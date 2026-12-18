@@ -169,6 +169,8 @@ class Handler(BaseHTTPRequestHandler):
             ".ico": "image/x-icon",
             ".css": "text/css; charset=utf-8",
             ".js": "application/javascript; charset=utf-8",
+            ".mp4": "video/mp4",
+            ".webm": "video/webm",
         }.get(fp.suffix.lower(), "text/html; charset=utf-8")
         self._send(200, fp.read_bytes(), ctype)
 
@@ -218,6 +220,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send_file(PUBLIC / "admin.html")
         elif path == "/earth.gif":
             self._send_file(PUBLIC / "earth.gif")
+        elif path == "/hero.mp4":
+            self._send_file(PUBLIC / "hero.mp4")
         elif path in ("/ui.css", "/widget.js"):
             self._send_file(PUBLIC / path.lstrip("/"))
         else:

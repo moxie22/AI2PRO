@@ -9,4 +9,4 @@
 - [x] 7. widget.js：`startResize` 指针拖拽、尺寸夹取、localStorage 持久化、mount 恢复尺寸。
 - [x] 8. 自检：node 语法、HTML 结构、DOM 断言、接口实测。
 - [x] 9. 同步 SHA-256 账本克隆，提交推送 GitHub。
-- [ ] 10. 服务器更新部署，线上验证三页面与缩放。
+- [x] 10. 服务器更新部署，线上验证三页面与缩放。

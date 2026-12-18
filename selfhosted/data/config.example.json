@@ -1,0 +1,19 @@
+{
+  "bot_name": "小保",
+  "welcome": "你好，我是小保，有什么可以帮你？",
+  "system_prompt": "你是一名产品咨询客服，你叫做小保。你只依据产品资料回答问题，语气友好、简洁。资料里没有的就说明不确定，不要编造。",
+  "temperature": 0.3,
+  "max_tokens": 250,
+  "model": "deepseek-chat",
+  "knowledge": "【示例资料】营业时间 9:00-21:00；招牌拿铁 28 元、美式 22 元；支持线上下单到店自取。请在后台产品资料里替换为你的真实内容。",
+  "tools_enabled": [
+    "get_weather",
+    "city_to_coords",
+    "get_weather_by_coords",
+    "get_exchange_rate",
+    "translate_text",
+    "ip_lookup",
+    "get_current_time",
+    "get_holidays"
+  ]
+}

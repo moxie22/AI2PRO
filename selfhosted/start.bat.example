@@ -1,0 +1,7 @@
+@echo off
+cd /d C:\cs-bot
+set DEEPSEEK_KEY=__REPLACE_WITH_YOUR_KEY__
+set ADMIN_TOKEN=change-me
+set PORT=8000
+"C:\Program Files\Python312\python.exe" server.py
+pause

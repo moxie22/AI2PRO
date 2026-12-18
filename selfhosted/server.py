@@ -1,0 +1,285 @@
+import os
+import json
+import time
+import datetime
+import urllib.request
+import urllib.error
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from pathlib import Path
+from urllib.parse import urlparse
+import tools
+
+START_TIME = time.time()
+
+BASE = Path(__file__).resolve().parent
+PUBLIC = BASE / "public"
+DATA = BASE / "data"
+CONFIG_FILE = DATA / "config.json"
+
+PORT = int(os.environ.get("PORT", "8000"))
+DEEPSEEK_KEY = os.environ.get("DEEPSEEK_KEY", "")
+ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN", "change-me")
+MAX_TOOL_ROUNDS = 5
+
+DEFAULT_CONFIG = {
+    "bot_name": "产品咨询客服",
+    "welcome": "你好，有什么可以帮你？",
+    "system_prompt": "你是一名产品咨询客服。只依据产品资料回答问题，语气友好、简洁。资料里没有的就说明不确定，不要编造。",
+    "temperature": 0.3,
+    "max_tokens": 800,
+    "model": "deepseek-chat",
+    "knowledge": "【示例资料】营业时间 9:00-21:00；招牌拿铁 28 元、美式 22 元；支持线上下单到店自取。请在后台产品资料里替换为你的真实内容。",
+    "tools_enabled": [t["name"] for t in tools.TOOLS],
+}
+
+
+def load_config():
+    """读取配置，并用默认值补齐缺失字段（兼容旧配置文件）。"""
+    cfg = dict(DEFAULT_CONFIG)
+    if CONFIG_FILE.exists():
+        try:
+            cfg.update(json.loads(CONFIG_FILE.read_text(encoding="utf-8")))
+        except Exception:
+            pass
+    if not isinstance(cfg.get("tools_enabled"), list):
+        cfg["tools_enabled"] = list(DEFAULT_CONFIG["tools_enabled"])
+    return cfg
+
+
+def save_config(cfg):
+    DATA.mkdir(exist_ok=True)
+    CONFIG_FILE.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def build_status():
+    """给驾驶舱总览用的运行快照：全部只读，不需要口令。"""
+    cfg = load_config()
+    # 配置完整度：关键字段填了没
+    checks = {
+        "客服名称": bool(str(cfg.get("bot_name", "")).strip()),
+        "欢迎语": bool(str(cfg.get("welcome", "")).strip()),
+        "系统提示词": bool(str(cfg.get("system_prompt", "")).strip()),
+        "产品资料": bool(str(cfg.get("knowledge", "")).strip())
+                   and "【示例资料】" not in cfg.get("knowledge", ""),
+        "模型": bool(str(cfg.get("model", "")).strip()),
+    }
+    # 工具统计与分类分布
+    enabled = set(cfg.get("tools_enabled", []))
+    by_cat = {}
+    for t in tools.catalog():
+        c = t["category"]
+        slot = by_cat.setdefault(c, {"total": 0, "enabled": 0})
+        slot["total"] += 1
+        if t["name"] in enabled:
+            slot["enabled"] += 1
+    updated = None
+    if CONFIG_FILE.exists():
+        updated = datetime.datetime.fromtimestamp(
+            CONFIG_FILE.stat().st_mtime).strftime("%Y-%m-%d %H:%M:%S")
+    return {
+        "ok": True,
+        "now": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "uptime": int(time.time() - START_TIME),
+        "key_ready": bool(DEEPSEEK_KEY),
+        "config": {
+            "checks": checks,
+            "done": sum(1 for v in checks.values() if v),
+            "total": len(checks),
+            "updated_at": updated,
+        },
+        "tools": {
+            "total": len(tools.TOOLS),
+            "enabled": len(enabled),
+            "by_category": by_cat,
+        },
+    }
+
+
+def call_model(messages, tool_schemas, cfg, timeout=90):
+    """调用大模型一次，返回 assistant 消息（可能含 tool_calls）。"""
+    payload = {
+        "model": cfg.get("model", "deepseek-chat"),
+        "messages": messages,
+        "temperature": cfg.get("temperature", 0.3),
+        "max_tokens": cfg.get("max_tokens", 800),
+        "stream": False,
+    }
+    if tool_schemas:
+        payload["tools"] = tool_schemas
+        payload["tool_choice"] = "auto"
+    req = urllib.request.Request(
+        "https://api.deepseek.com/chat/completions",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Authorization": "Bearer " + DEEPSEEK_KEY, "Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        result = json.loads(resp.read().decode("utf-8"))
+    return result["choices"][0]["message"]
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        print("[%s] %s" % (self.log_date_time_string(), fmt % args))
+
+    def _send(self, code, body, ctype="application/json; charset=utf-8"):
+        if isinstance(body, (dict, list)):
+            body = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        elif isinstance(body, str):
+            body = body.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Admin-Token")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _send_file(self, fp):
+        if not fp.exists():
+            self._send(404, {"error": "missing " + fp.name})
+            return
+        self._send(200, fp.read_bytes(), "text/html; charset=utf-8")
+
+    def do_OPTIONS(self):
+        self._send(204, "")
+
+    def do_GET(self):
+        path = urlparse(self.path).path
+        if path == "/api/config":
+            self._send(200, load_config())
+        elif path == "/api/status":
+            self._send(200, build_status())
+        elif path == "/api/tools":
+            cfg = load_config()
+            enabled = set(cfg.get("tools_enabled", []))
+            items = []
+            for t in tools.catalog():
+                item = dict(t)
+                item["enabled"] = t["name"] in enabled
+                items.append(item)
+            self._send(200, {"tools": items, "total": len(items),
+                             "enabled_count": len(enabled)})
+        elif path in ("/", "/index.html"):
+            self._send_file(PUBLIC / "index.html")
+        elif path in ("/admin.html", "/admin"):
+            self._send_file(PUBLIC / "admin.html")
+        else:
+            self._send(404, {"error": "not found"})
+
+    def do_POST(self):
+        path = urlparse(self.path).path
+        length = int(self.headers.get("Content-Length", "0"))
+        raw = self.rfile.read(length) if length else b"{}"
+        try:
+            data = json.loads(raw or b"{}")
+        except Exception:
+            self._send(400, {"error": "invalid json"})
+            return
+
+        if path == "/api/config":
+            if self.headers.get("X-Admin-Token") != ADMIN_TOKEN:
+                self._send(401, {"error": "unauthorized"})
+                return
+            cfg = load_config()
+            for key in DEFAULT_CONFIG:
+                if key in data:
+                    cfg[key] = data[key]
+            save_config(cfg)
+            self._send(200, {"ok": True, "config": cfg})
+            return
+
+        if path == "/api/tool/test":
+            if self.headers.get("X-Admin-Token") != ADMIN_TOKEN:
+                self._send(401, {"error": "unauthorized"})
+                return
+            name = data.get("name", "")
+            params = data.get("params", {})
+            self._send(200, tools.execute(name, params))
+            return
+
+        if path == "/api/chat":
+            self._handle_chat(data)
+            return
+
+        self._send(404, {"error": "not found"})
+
+    def _handle_chat(self, data):
+        if not DEEPSEEK_KEY:
+            self._send(500, {"error": "server DEEPSEEK_KEY not set"})
+            return
+        cfg = load_config()
+        messages = data.get("messages", [])
+        if not isinstance(messages, list) or not messages:
+            self._send(400, {"error": "messages required"})
+            return
+
+        enabled = set(cfg.get("tools_enabled", []))
+        schemas = tools.schemas(enabled)
+
+        system = cfg["system_prompt"] + "\n\n产品资料：\n" + cfg.get("knowledge", "")
+        if schemas:
+            system += ("\n\n【可用工具】你可以调用工具查询实时信息（天气、坐标、汇率、翻译、"
+                       "IP、时间、节假日）。遇到这类实时问题请调用工具，不要凭记忆回答；"
+                       "产品资料相关问题仍按资料回答。")
+        full = [{"role": "system", "content": system}] + list(messages)
+
+        calls_log = []
+        try:
+            for round_i in range(MAX_TOOL_ROUNDS):
+                assistant = call_model(full, schemas, cfg)
+                tool_calls = assistant.get("tool_calls") or []
+
+                if not tool_calls:
+                    reply = assistant.get("content") or ""
+                    self._send(200, {"reply": reply, "tool_calls": calls_log})
+                    return
+
+                # 把 assistant 的工具调用意图放进对话历史
+                full.append({
+                    "role": "assistant",
+                    "content": assistant.get("content") or "",
+                    "tool_calls": tool_calls,
+                })
+                # 逐个执行工具，把结果作为 tool 消息回灌
+                for tc in tool_calls:
+                    fn = tc.get("function", {})
+                    name = fn.get("name", "")
+                    try:
+                        params = json.loads(fn.get("arguments") or "{}")
+                    except Exception:
+                        params = {}
+                    result = tools.execute(name, params)
+                    calls_log.append({"name": name, "params": params, "result": result})
+                    print("  [tool round %d] %s %s -> %s" % (
+                        round_i + 1, name, json.dumps(params, ensure_ascii=False),
+                        "OK" if result.get("ok") else result.get("error")))
+                    full.append({
+                        "role": "tool",
+                        "tool_call_id": tc.get("id", ""),
+                        "content": json.dumps(result, ensure_ascii=False),
+                    })
+            # 达到轮次上限仍未收敛
+            self._send(200, {"reply": "抱歉，这个问题调用工具次数过多，请换个说法再试。",
+                             "tool_calls": calls_log})
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode("utf-8", "ignore")[:300]
+            self._send(502, {"error": "model api error " + str(e.code), "detail": detail})
+        except Exception as e:
+            self._send(502, {"error": "model api failed", "detail": str(e)[:300]})
+
+
+if __name__ == "__main__":
+    save_config(load_config())
+    cfg = load_config()
+    print("=" * 54)
+    print("自建客服服务已启动（支持工具调用）")
+    print("访客对话页:   http://<服务器IP>:%s/" % PORT)
+    print("后台配置页:   http://<服务器IP>:%s/admin.html" % PORT)
+    print("工具清单接口: http://<服务器IP>:%s/api/tools" % PORT)
+    print("运行状态接口: http://<服务器IP>:%s/api/status" % PORT)
+    print("已启用工具:   %d / %d" % (len(cfg.get("tools_enabled", [])), len(tools.TOOLS)))
+    print("配置文件:     %s" % CONFIG_FILE)
+    print("=" * 54)
+    ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

@@ -6,6 +6,8 @@
 
   var STYLE_ID = 'cw-style';
   var ROOT_ID = 'chat-widget-root';
+  var SIZE_KEY = 'cw_panel_size';
+  var MIN_W = 300, MIN_H = 360;
   var history = [];
   var busy = false;
   var botName = '客服';
@@ -15,8 +17,19 @@
     return [
       '#' + ROOT_ID + ' *{box-sizing:border-box;font-family:var(--ant-font,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Arial,sans-serif)}',
       '#' + ROOT_ID + '{position:fixed;right:24px;bottom:24px;z-index:1000;display:flex;flex-direction:column;align-items:flex-end;gap:14px}',
-      '.cw-panel{width:360px;height:520px;max-height:calc(100vh - 110px);background:#fff;border-radius:var(--ant-radius-lg,8px);box-shadow:0 12px 32px -8px rgba(0,0,0,.12),0 8px 24px rgba(0,0,0,.06);display:flex;flex-direction:column;overflow:hidden;transform-origin:bottom right;transition:opacity .18s,transform .18s}',
+      '.cw-panel{width:360px;height:520px;max-width:calc(100vw - 32px);max-height:calc(100vh - 96px);background:#fff;border-radius:var(--ant-radius-lg,8px);box-shadow:0 12px 32px -8px rgba(0,0,0,.12),0 8px 24px rgba(0,0,0,.06);display:flex;flex-direction:column;position:relative;transform-origin:bottom right;transition:opacity .18s,transform .18s}',
       '.cw-panel.hidden{opacity:0;transform:scale(.92) translateY(10px);pointer-events:none;position:absolute;bottom:60px;right:0}',
+      '.cw-rz{position:absolute;z-index:5;touch-action:none}',
+      '.cw-rz.n{top:0;left:14px;right:14px;height:7px;cursor:ns-resize}',
+      '.cw-rz.s{bottom:0;left:14px;right:14px;height:7px;cursor:ns-resize}',
+      '.cw-rz.w{left:0;top:14px;bottom:14px;width:7px;cursor:ew-resize}',
+      '.cw-rz.e{right:0;top:14px;bottom:14px;width:7px;cursor:ew-resize}',
+      '.cw-rz.nw{top:0;left:0;width:14px;height:14px;cursor:nwse-resize}',
+      '.cw-rz.ne{top:0;right:0;width:14px;height:14px;cursor:nesw-resize}',
+      '.cw-rz.sw{bottom:0;left:0;width:14px;height:14px;cursor:nesw-resize}',
+      '.cw-rz.se{bottom:0;right:0;width:16px;height:16px;cursor:nwse-resize}',
+      '.cw-rz.se::after{content:"";position:absolute;right:3px;bottom:3px;width:8px;height:8px;border-right:2px solid #bfc4cc;border-bottom:2px solid #bfc4cc;border-radius:0 0 2px 0}',
+      '.cw-panel.resizing{transition:none;user-select:none}',
       '.cw-head{padding:16px 18px;background:#1677ff;color:#fff;display:flex;align-items:center;gap:10px;flex:0 0 auto}',
       '.cw-avatar{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:15px}',
       '.cw-meta{flex:1;min-width:0}',
@@ -131,6 +144,72 @@
     return det;
   }
 
+  function loadSize() {
+    try {
+      var raw = window.localStorage.getItem(SIZE_KEY);
+      if (!raw) return null;
+      var s = JSON.parse(raw);
+      if (s && typeof s.w === 'number' && typeof s.h === 'number') return s;
+    } catch (e) {}
+    return null;
+  }
+
+  function saveSize(w, h) {
+    try { window.localStorage.setItem(SIZE_KEY, JSON.stringify({ w: Math.round(w), h: Math.round(h) })); } catch (e) {}
+  }
+
+  function clampSize(panel, w, h) {
+    var maxW = Math.max(MIN_W, window.innerWidth - 32);
+    var maxH = Math.max(MIN_H, window.innerHeight - 96);
+    return {
+      w: Math.min(maxW, Math.max(MIN_W, w)),
+      h: Math.min(maxH, Math.max(MIN_H, h))
+    };
+  }
+
+  function applySize(panel, w, h) {
+    var s = clampSize(panel, w, h);
+    panel.style.width = s.w + 'px';
+    panel.style.height = s.h + 'px';
+  }
+
+  function startResize(e, dir) {
+    if (e.button != null && e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    var panel = document.getElementById('cw-panel');
+    if (!panel) return;
+    var rect = panel.getBoundingClientRect();
+    var sx = e.clientX, sy = e.clientY;
+    var sw = rect.width, sh = rect.height;
+    var handle = e.currentTarget;
+    panel.classList.add('resizing');
+    try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+
+    function onMove(ev) {
+      var dx = ev.clientX - sx, dy = ev.clientY - sy;
+      var w = sw, h = sh;
+      if (dir.indexOf('e') !== -1) w = sw + dx;
+      if (dir.indexOf('w') !== -1) w = sw - dx;
+      if (dir.indexOf('s') !== -1) h = sh + dy;
+      if (dir.indexOf('n') !== -1) h = sh - dy;
+      applySize(panel, w, h);
+    }
+    function onEnd(ev) {
+      panel.classList.remove('resizing');
+      try { handle.releasePointerCapture(ev.pointerId); } catch (err) {}
+      handle.removeEventListener('pointermove', onMove);
+      handle.removeEventListener('pointerup', onEnd);
+      handle.removeEventListener('pointercancel', onEnd);
+      var finalW = panel.getBoundingClientRect().width;
+      var finalH = panel.getBoundingClientRect().height;
+      saveSize(finalW, finalH);
+    }
+    handle.addEventListener('pointermove', onMove);
+    handle.addEventListener('pointerup', onEnd);
+    handle.addEventListener('pointercancel', onEnd);
+  }
+
   function addMsg(role, text, trace) {
     var msgs = document.getElementById('cw-msgs');
     var row = document.createElement('div');
@@ -240,12 +319,32 @@
           '<input class="cw-input" id="cw-input" placeholder="输入你的问题" aria-label="输入消息">' +
           '<button class="cw-send" id="cw-send">发送</button>' +
         '</div>' +
+        '<div class="cw-rz n" data-rz="n"></div>' +
+        '<div class="cw-rz s" data-rz="s"></div>' +
+        '<div class="cw-rz w" data-rz="w"></div>' +
+        '<div class="cw-rz e" data-rz="e"></div>' +
+        '<div class="cw-rz nw" data-rz="nw"></div>' +
+        '<div class="cw-rz ne" data-rz="ne"></div>' +
+        '<div class="cw-rz sw" data-rz="sw"></div>' +
+        '<div class="cw-rz se" data-rz="se"></div>' +
       '</section>' +
       '<button class="cw-fab" id="cw-fab" title="联系客服" aria-label="联系客服">' +
         '<svg viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5z"/></svg>' +
         '<span class="cw-badge" id="cw-badge"></span>' +
       '</button>';
     document.body.appendChild(root);
+
+    var panel = document.getElementById('cw-panel');
+    var saved = loadSize();
+    if (saved) applySize(panel, saved.w, saved.h);
+    panel.querySelectorAll('[data-rz]').forEach(function (h) {
+      h.addEventListener('pointerdown', function (e) { startResize(e, h.getAttribute('data-rz')); });
+    });
+    window.addEventListener('resize', function () {
+      var r = panel.getBoundingClientRect();
+      applySize(panel, r.width, r.height);
+    });
+
     document.getElementById('cw-fab').addEventListener('click', toggle);
     document.getElementById('cw-close').addEventListener('click', toggle);
     document.getElementById('cw-send').addEventListener('click', send);

@@ -16,28 +16,28 @@
   --mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
 }
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:var(--ant-font);background:var(--bg);color:var(--txt);font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased}
-.app{display:flex;min-height:100vh}
+html,body{height:100%}
+body{font-family:var(--ant-font);background:var(--bg);color:var(--txt);font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased;overflow:hidden}
+.app{display:flex;height:100vh;overflow:hidden}
 
 /* 侧栏 */
 .sidebar{width:216px;flex:0 0 216px;background:var(--sidebar);border-right:1px solid var(--line2);position:fixed;top:0;left:0;bottom:0;display:flex;flex-direction:column;z-index:20}
-.brand{padding:22px 20px 18px;border-bottom:1px solid var(--line2)}
+.brand{padding:18px 20px 16px;border-bottom:1px solid var(--line2)}
 .brand h1{font-size:16px;font-weight:700;letter-spacing:.2px;display:flex;align-items:center;gap:9px}
 .brand .logo{width:26px;height:26px;border-radius:8px;background:var(--brand);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff}
-.brand p{font-size:11px;color:var(--dim);margin-top:4px;letter-spacing:1.2px;font-family:var(--mono)}
-.nav{padding:12px 10px;flex:1}
-.nav-group{font-size:10px;color:var(--dim);letter-spacing:1.4px;padding:10px 12px 6px;font-weight:600}
-.nav-item{display:flex;align-items:center;gap:11px;width:100%;padding:10px 12px;border:0;background:none;color:var(--muted);font-size:13px;border-radius:8px;cursor:pointer;text-align:left;margin-bottom:2px;transition:.15s}
+.nav{padding:10px 10px;flex:1;min-height:0;overflow-y:auto}
+.nav-group{font-size:10px;color:var(--dim);letter-spacing:1.4px;padding:8px 12px 5px;font-weight:600}
+.nav-item{display:flex;align-items:center;gap:11px;width:100%;padding:9px 12px;border:0;background:none;color:var(--muted);font-size:13px;border-radius:8px;cursor:pointer;text-align:left;margin-bottom:2px;transition:.15s}
 .nav-item svg{width:17px;height:17px;flex:0 0 17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .nav-item:hover{background:var(--card2);color:var(--txt)}
 .nav-item.active{background:rgba(22,119,255,.08);color:var(--brand);position:relative}
-.nav-item.active::before{content:"";position:absolute;left:-10px;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:var(--brand)}
-.side-foot{padding:14px 18px;border-top:1px solid var(--line2);font-size:11px;color:var(--dim)}
+.nav-item.active::before{content:"";position:absolute;left:-10px;top:7px;bottom:7px;width:3px;border-radius:0 3px 3px 0;background:var(--brand)}
+.side-foot{padding:12px 18px;border-top:1px solid var(--line2);font-size:11px;color:var(--dim)}
 .side-foot a{color:var(--muted);text-decoration:none}
 
 /* 主区 */
-.main{margin-left:216px;flex:1;min-width:0;display:flex;flex-direction:column}
-.topbar{height:64px;flex:0 0 64px;position:sticky;top:0;z-index:15;background:rgba(255,255,255,.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--line2);display:flex;align-items:center;gap:16px;padding:0 26px}
+.main{margin-left:216px;flex:1;min-width:0;height:100vh;overflow:hidden;display:flex;flex-direction:column}
+.topbar{height:60px;flex:0 0 60px;background:rgba(255,255,255,.95);backdrop-filter:blur(12px);border-bottom:1px solid var(--line2);display:flex;align-items:center;gap:14px;padding:0 24px}
 .topbar h2{font-size:16px;font-weight:600}
 .status-pill{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);background:var(--card2);border:1px solid var(--line);padding:6px 12px;border-radius:20px}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--dim)}
@@ -45,7 +45,7 @@ body{font-family:var(--ant-font);background:var(--bg);color:var(--txt);font-size
 .dot.off{background:var(--err);box-shadow:0 0 0 3px rgba(255,77,79,.2)}
 .spacer{flex:1}
 .token-wrap{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted)}
-.token-wrap input{width:150px;padding:7px 10px;font-size:12px}
+.token-wrap input{width:140px;padding:7px 10px;font-size:12px}
 .remember{display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap}
 .remember input{width:auto}
 .btn{border:0;border-radius:var(--radius);padding:9px 16px;font-size:13px;font-weight:500;cursor:pointer;transition:.15s;font-family:inherit}
@@ -58,27 +58,40 @@ body{font-family:var(--ant-font);background:var(--bg);color:var(--txt);font-size
 .btn.sm{padding:6px 12px;font-size:12px}
 .dirty{display:none;width:6px;height:6px;border-radius:50%;background:var(--warn);margin-left:4px;vertical-align:middle}
 
-.view{display:none;padding:26px 28px 60px;max-width:1240px}
-.view.active{display:block}
-.view-head{margin-bottom:20px}
-.view-head h3{font-size:19px;font-weight:650}
+/* 一屏视图骨架 */
+.view{flex:1;min-height:0;display:none;overflow:hidden}
+.view.active{display:flex;flex-direction:column}
+.view-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:18px 24px 22px}
+.view-head{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.view-head h3{font-size:18px;font-weight:650}
+.live-clock{margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--dim)}
+.flex-card{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.list-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden}
 
 /* 卡片 */
-.grid{display:grid;gap:16px}
+.grid{display:grid;gap:14px}
 .kpis{grid-template-columns:repeat(4,1fr)}
 .cols-2{grid-template-columns:1fr 1fr}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg);padding:18px 20px}
-.card h4{font-size:13px;font-weight:600;color:var(--txt);margin-bottom:14px;display:flex;align-items:center;justify-content:space-between}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg);padding:16px 18px}
+.card h4{font-size:13px;font-weight:600;color:var(--txt);margin-bottom:12px;display:flex;align-items:center;justify-content:space-between}
 .kpi{cursor:pointer;transition:.15s;position:relative;overflow:hidden}
-.kpi:hover{border-color:#91caff;transform:translateY(-2px)}
+.kpi:hover{border-color:#91caff;transform:translateY(-1px)}
+.kpi-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
 .kpi .klab{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:7px}
-.kpi .kic{width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center}
+.kpi .kic{width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;flex:0 0 26px}
 .kpi .kic svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.kpi .kv{font-family:var(--mono);font-size:27px;font-weight:700;margin:10px 0 2px;letter-spacing:-.5px}
+.kpi .kv{font-family:var(--mono);font-size:26px;font-weight:700;margin:8px 0 1px;letter-spacing:-.5px}
 .kpi .kv.ok{color:var(--ok)}.kpi .kv.err{color:var(--err)}
 .kpi .ksub{font-size:11px;color:var(--dim)}
-.kpi .bar{height:3px;background:var(--line2);border-radius:2px;margin-top:11px;overflow:hidden}
+.kpi .bar{height:3px;background:var(--line2);border-radius:2px;margin-top:9px;overflow:hidden}
 .kpi .bar i{display:block;height:100%;background:var(--brand);border-radius:2px}
+
+/* 环形仪表 */
+.ring{width:46px;height:46px;border-radius:50%;background:conic-gradient(var(--brand) calc(var(--p,0)*1%), #eef2f7 0);display:grid;place-items:center;position:relative;flex:0 0 46px}
+.ring::before{content:"";position:absolute;inset:5px;border-radius:50%;background:#fff}
+.ring span{position:relative;font-size:10px;font-weight:700;color:var(--brand);font-family:var(--mono)}
+.ring.bad{background:conic-gradient(var(--err) calc(var(--p,0)*1%), #eef2f7 0)}
+.ring.bad span{color:var(--err)}
 
 .tint-brand{background:rgba(22,119,255,.1);color:var(--brand)}
 .tint-ok{background:rgba(22,119,255,.1);color:var(--brand)}
@@ -86,32 +99,34 @@ body{font-family:var(--ant-font);background:var(--bg);color:var(--txt);font-size
 .tint-cyan{background:rgba(22,119,255,.1);color:var(--brand)}
 
 /* 检查清单 / 分类条 */
-.check-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line2);font-size:13px}
+.check-sum{font-size:11px;color:var(--dim);font-family:var(--mono)}
+.check-row{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line2);font-size:13px}
 .check-row:last-child{border-bottom:0}
 .ci{width:19px;height:19px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex:0 0 19px}
 .ci.ok{background:rgba(82,196,26,.12);color:var(--ok)}
 .ci.warn{background:rgba(250,173,20,.12);color:var(--warn)}
 .check-state{margin-left:auto;font-size:11px}
 .check-state.ok{color:var(--ok)}.check-state.warn{color:var(--warn)}
-.cat-row{display:flex;align-items:center;gap:12px;padding:7px 0;font-size:12px}
+.cat-row{display:flex;align-items:center;gap:12px;padding:6px 0;font-size:12px}
 .cat-name{width:52px;color:var(--muted)}
 .cat-track{flex:1;height:8px;background:var(--line2);border-radius:5px;overflow:hidden}
 .cat-fill{height:100%;background:#e5e7eb;border-radius:5px;position:relative}
 .cat-enfill{position:absolute;left:0;top:0;bottom:0;background:var(--brand);border-radius:5px}
-.cat-num{width:34px;text-align:right;font-family:var(--mono);color:var(--muted)}
+.cat-num{width:38px;text-align:right;font-family:var(--mono);color:var(--muted)}
+.cat-pct{width:38px;text-align:right;font-family:var(--mono);color:var(--brand)}
 
 /* 快捷入口 */
-.quick{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-.quick button{display:flex;align-items:center;gap:12px;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:14px 16px;color:var(--txt);cursor:pointer;text-align:left;transition:.15s}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.quick button{display:flex;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:11px 13px;color:var(--txt);cursor:pointer;text-align:left;transition:.15s}
 .quick button:hover{border-color:var(--brand);background:var(--card)}
-.quick .qi{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex:0 0 32px}
-.quick .qi svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.quick .qi{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex:0 0 30px}
+.quick .qi svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .quick b{font-size:13px;font-weight:600;display:block}
 .quick span{font-size:11px;color:var(--dim)}
 
 /* 表单 */
-.field{margin-bottom:16px}
-.field label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:7px;font-weight:600}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:6px;font-weight:600}
 input[type=text],input[type=number],textarea,select{width:100%;padding:10px 12px;background:var(--card2);border:1px solid var(--line);border-radius:var(--radius);color:var(--txt);font-size:13.5px;font-family:var(--ant-font);outline:none;transition:.15s}
 input:focus,textarea:focus,select:focus{border-color:var(--brand);box-shadow:0 0 0 2px rgba(22,119,255,.1)}
 textarea{resize:vertical;line-height:1.7}
@@ -121,8 +136,8 @@ textarea{resize:vertical;line-height:1.7}
 .count{font-size:11px;color:var(--dim);text-align:right;margin-top:4px;font-family:var(--mono)}
 
 /* 预览 */
-.preview{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:18px}
-.preview .pv-head{display:flex;align-items:center;gap:8px;padding-bottom:14px;border-bottom:1px solid var(--line2);margin-bottom:16px}
+.preview{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:16px}
+.preview .pv-head{display:flex;align-items:center;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line2);margin-bottom:14px}
 .preview .pv-bot{width:30px;height:30px;border-radius:9px;background:var(--brand);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff}
 .preview .pv-name{font-size:13px;font-weight:600}
 .preview .pv-tag{font-size:10px;color:var(--dim);font-family:var(--mono)}
@@ -138,15 +153,15 @@ textarea{resize:vertical;line-height:1.7}
 .presets button:hover{border-color:var(--brand);color:var(--txt)}
 
 /* 工具中心 */
-.toolbar{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.toolbar{display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap;flex:0 0 auto}
 .toolbar input[type=text]{width:230px}
 .chips{display:flex;gap:7px;flex-wrap:wrap}
 .chip{background:var(--card2);border:1px solid var(--line);color:var(--muted);border-radius:18px;padding:5px 13px;font-size:12px;cursor:pointer;transition:.15s}
 .chip:hover{color:var(--txt)}
 .chip.active{background:rgba(22,119,255,.1);border-color:var(--brand);color:var(--brand)}
 .tool-count{font-size:12px;color:var(--dim);margin-left:auto;font-family:var(--mono)}
-.toolgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
-.tool{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:15px 16px}
+.toolgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.tool{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:13px 15px}
 .tool.off{opacity:.62}
 .tool-head{display:flex;align-items:center;gap:9px}
 .tool-name{font-family:var(--mono);font-size:13px;font-weight:600;color:var(--brand)}
@@ -154,9 +169,9 @@ textarea{resize:vertical;line-height:1.7}
 .tag.src{background:var(--card2);color:var(--dim);border:1px solid var(--line)}
 .switch{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);cursor:pointer;white-space:nowrap}
 .switch input{width:auto;accent-color:var(--brand);cursor:pointer}
-.tool-desc{font-size:12px;color:var(--muted);margin:10px 0 8px;line-height:1.6;min-height:38px}
+.tool-desc{font-size:12px;color:var(--muted);margin:8px 0 7px;line-height:1.6;min-height:36px}
 .tool-params{font-size:11px;color:var(--dim);font-family:var(--mono)}
-.tool-actions{margin-top:11px;display:flex;gap:8px}
+.tool-actions{margin-top:10px;display:flex;gap:8px}
 .testpanel{margin-top:12px;padding:12px;background:var(--card2);border:1px solid var(--line);border-radius:8px;display:none}
 .testpanel.open{display:block}
 .arg{display:flex;align-items:center;gap:9px;margin-bottom:8px}
@@ -165,14 +180,14 @@ textarea{resize:vertical;line-height:1.7}
 .test-result{margin-top:10px;font-size:11px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px;white-space:pre-wrap;word-break:break-all;font-family:var(--mono);max-height:180px;overflow:auto;color:var(--muted)}
 
 /* 知识库 */
-.kbitem{background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:12px 14px;margin-bottom:10px}
-.kbitem-head{display:flex;align-items:center;gap:9px;margin-bottom:7px}
+.kbitem{background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:11px 13px;margin-bottom:10px}
+.kbitem-head{display:flex;align-items:center;gap:9px;margin-bottom:6px}
 .kbnum{width:21px;height:21px;border-radius:6px;background:rgba(22,119,255,.1);color:var(--brand);font-family:var(--mono);font-size:11px;display:flex;align-items:center;justify-content:center;flex:0 0 21px}
 .kbitem input{background:transparent;border:1px solid transparent;border-radius:5px;color:var(--txt)}
 .kbitem input:hover{border-color:var(--line)}
 .kbitem input:focus{background:var(--bg)}
 .kb-title{font-weight:600;font-size:13px;flex:1}
-.kb-content{width:100%;min-height:52px;font-size:12.5px}
+.kb-content{width:100%;min-height:50px;font-size:12.5px}
 .kb-del{background:none;border:0;color:var(--dim);cursor:pointer;font-size:16px;line-height:1;padding:2px 6px}
 .kb-del:hover{color:var(--err)}
 .kb-hit{background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px;font-size:12px}
@@ -180,12 +195,12 @@ textarea{resize:vertical;line-height:1.7}
 .kb-hit-title{font-weight:600;color:var(--brand)}
 .kb-score{font-family:var(--mono);font-size:10px;color:var(--purple);background:rgba(22,119,255,.1);padding:1px 7px;border-radius:9px}
 .kb-hit-body{color:var(--muted);line-height:1.6}
-.kb-empty{padding:34px 12px;text-align:center;color:var(--dim);font-size:13px}
+.kb-empty{padding:30px 12px;text-align:center;color:var(--dim);font-size:13px}
 
 /* 本体标准 */
-.ont-head{display:grid;grid-template-columns:1.4fr 1.1fr .6fr 1.4fr;gap:12px;padding:8px 12px;font-size:11px;color:var(--dim);font-weight:600;border-bottom:1px solid var(--line)}
+.ont-head{display:grid;grid-template-columns:1.4fr 1.1fr .6fr 1.4fr;gap:12px;padding:8px 12px;font-size:11px;color:var(--dim);font-weight:600;border-bottom:1px solid var(--line);flex:0 0 auto}
 .ont-row{border-bottom:1px solid var(--line2)}
-.ont-line{display:grid;grid-template-columns:1.4fr 1.1fr .6fr 1.4fr;gap:12px;padding:11px 12px;font-size:12.5px;cursor:pointer;align-items:center;transition:.12s}
+.ont-line{display:grid;grid-template-columns:1.4fr 1.1fr .6fr 1.4fr;gap:12px;padding:10px 12px;font-size:12.5px;cursor:pointer;align-items:center;transition:.12s}
 .ont-line:hover{background:var(--card2)}
 .ont-name{font-weight:600;color:var(--txt)}
 .ont-code{font-family:var(--mono);font-size:11px;color:var(--muted)}
@@ -203,21 +218,26 @@ textarea{resize:vertical;line-height:1.7}
 .ont-excl{margin-top:12px;font-size:12px;color:var(--muted)}
 .ont-excl b{color:var(--txt)}
 
-/* 分页 */
-.pager{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:18px;flex-wrap:wrap}
-.pager button{background:var(--card);border:1px solid var(--line);color:var(--muted);border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;font-family:inherit;transition:.15s}
-.pager button:hover:not(:disabled){border-color:var(--brand);color:var(--brand)}
-.pager button:disabled{opacity:.4;cursor:not-allowed}
-.pager button.cur{background:var(--brand);color:#fff;border-color:var(--brand)}
-.pager .pg-info{font-size:12px;color:var(--dim);font-family:var(--mono);margin-left:6px}
-.pager select{padding:6px 8px;font-size:12px;width:auto}
+/* Ant Design 标准分页 */
+.pager{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:12px;flex:0 0 auto;flex-wrap:wrap}
+.pg-total{font-size:12px;color:var(--muted);margin-right:auto}
+.pager .pg-item{min-width:32px;height:32px;padding:0 7px;border:1px solid var(--line);background:#fff;border-radius:var(--radius);color:var(--txt);font-size:13px;cursor:pointer;font-family:inherit;line-height:1;transition:.15s}
+.pager .pg-item:hover:not(:disabled):not(.cur){border-color:var(--brand);color:var(--brand)}
+.pager .pg-item.cur{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+.pager .pg-item:disabled{opacity:.4;cursor:not-allowed}
+.pg-ellipsis{color:var(--dim);padding:0 2px}
+.pager .pg-size{height:32px;padding:0 6px;border:1px solid var(--line);border-radius:var(--radius);font-size:12px;background:#fff;color:var(--txt);width:auto;font-family:inherit;cursor:pointer}
+.pg-jump{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);white-space:nowrap}
+.pager .pg-jump-input{width:46px;height:32px;padding:0 6px;border:1px solid var(--line);border-radius:var(--radius);font-size:12px;text-align:center;background:#fff;color:var(--txt);font-family:var(--mono)}
+.pager .pg-jump-go{height:32px;padding:0 10px;border:1px solid var(--line);background:#fff;border-radius:var(--radius);font-size:12px;color:var(--muted);cursor:pointer;font-family:inherit}
+.pager .pg-jump-go:hover{border-color:var(--brand);color:var(--brand)}
 
 /* 系统状态 */
 .kv-table{width:100%;border-collapse:collapse;font-size:12.5px}
-.kv-table td{padding:9px 4px;border-bottom:1px solid var(--line2)}
+.kv-table td{padding:8px 4px;border-bottom:1px solid var(--line2)}
 .kv-table td:first-child{color:var(--muted);width:40%}
 .kv-table td:last-child{font-family:var(--mono);text-align:right}
-.ep-row{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line2);font-size:12px}
+.ep-row{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line2);font-size:12px}
 .ep-row:last-child{border-bottom:0}
 .ep-row code{flex:1;font-family:var(--mono);color:var(--muted);font-size:11px}
 .ep-row .ok{color:var(--ok)}.ep-row .err{color:var(--err)}
@@ -229,10 +249,13 @@ textarea{resize:vertical;line-height:1.7}
 .toast.ok{border-left-color:var(--ok)}
 .toast.err{border-left-color:var(--err)}
 
-@media(max-width:960px){
+@media(max-width:1100px){
   .kpis{grid-template-columns:repeat(2,1fr)}
-  .toolgrid{grid-template-columns:1fr}
+  .quick{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:960px){
   .cols-2{grid-template-columns:1fr}
+  .toolgrid{grid-template-columns:1fr}
   .row.c3{grid-template-columns:1fr}
 }
 </style>
@@ -284,66 +307,82 @@ textarea{resize:vertical;line-height:1.7}
 
     <!-- 总览 -->
     <section class="view active" id="view-overview">
-      <div class="view-head"><h3>运行总览</h3></div>
-      <div class="grid kpis">
-        <div class="card kpi" data-goto="system">
-          <div class="klab"><span class="kic tint-ok"><svg viewBox="0 0 24 24"><path d="M5 12l4 4L19 6"/></svg></span>服务状态</div>
-          <div class="kv ok" id="kpiService">—</div>
-          <div class="ksub">模型通道 <span id="kpiKey">—</span></div>
+      <div class="view-scroll">
+        <div class="view-head"><h3>运行总览</h3><span class="live-clock" id="liveClock">—</span></div>
+        <div class="grid kpis">
+          <div class="card kpi" data-goto="system">
+            <div class="kpi-top">
+              <div class="klab"><span class="kic tint-ok"><svg viewBox="0 0 24 24"><path d="M5 12l4 4L19 6"/></svg></span>服务状态</div>
+              <div class="ring" id="ringService" style="--p:0"><span>—</span></div>
+            </div>
+            <div class="kv ok" id="kpiService">—</div>
+            <div class="ksub">模型通道 <span id="kpiKey">—</span></div>
+          </div>
+          <div class="card kpi" data-goto="tools">
+            <div class="kpi-top">
+              <div class="klab"><span class="kic tint-brand"><svg viewBox="0 0 24 24"><path d="M14 7a5 5 0 0 0-6 6L4 17l3 3 4-4a5 5 0 0 0 6-6l-3 3-3-3z"/></svg></span>已启用工具</div>
+              <div class="ring" id="ringTools" style="--p:0"><span>—</span></div>
+            </div>
+            <div class="kv" id="kpiTools">—</div>
+            <div class="ksub">共 <span id="kpiToolsTotal">—</span> 个已封装</div>
+          </div>
+          <div class="card kpi" data-goto="basic">
+            <div class="kpi-top">
+              <div class="klab"><span class="kic tint-purple"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span>配置完成度</div>
+              <div class="ring" id="ringConfig" style="--p:0"><span>—</span></div>
+            </div>
+            <div class="kv" id="kpiConfig">—</div>
+            <div class="bar"><i id="kpiConfigBar" style="width:0"></i></div>
+          </div>
+          <div class="card kpi" data-goto="system">
+            <div class="kpi-top">
+              <div class="klab"><span class="kic tint-cyan"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>运行时长</div>
+              <div class="ring" id="ringUptime" style="--p:100"><span>LIVE</span></div>
+            </div>
+            <div class="kv" id="kpiUptime">—</div>
+            <div class="ksub">配置更新 <span id="lastUpdate">—</span></div>
+          </div>
         </div>
-        <div class="card kpi" data-goto="tools">
-          <div class="klab"><span class="kic tint-brand"><svg viewBox="0 0 24 24"><path d="M14 7a5 5 0 0 0-6 6L4 17l3 3 4-4a5 5 0 0 0 6-6l-3 3-3-3z"/></svg></span>已启用工具</div>
-          <div class="kv" id="kpiTools">—</div>
-          <div class="ksub">共 <span id="kpiToolsTotal">—</span> 个已封装</div>
-        </div>
-        <div class="card kpi" data-goto="basic">
-          <div class="klab"><span class="kic tint-purple"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span>配置完成度</div>
-          <div class="kv" id="kpiConfig">—</div>
-          <div class="bar"><i id="kpiConfigBar" style="width:0"></i></div>
-        </div>
-        <div class="card kpi" data-goto="system">
-          <div class="klab"><span class="kic tint-cyan"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>运行时长</div>
-          <div class="kv" id="kpiUptime">—</div>
-          <div class="ksub">配置更新 <span id="lastUpdate">—</span></div>
-        </div>
-      </div>
 
-      <div class="grid cols-2" style="margin-top:16px">
-        <div class="card">
-          <h4>配置检查清单 </h4>
-          <div id="checkList"></div>
+        <div class="grid cols-2" style="margin-top:14px">
+          <div class="card">
+            <h4>配置检查清单 <span class="check-sum" id="checkSum">—</span></h4>
+            <div id="checkList"></div>
+          </div>
+          <div class="card">
+            <h4>工具分类分布 <span class="check-sum" id="catSum">—</span></h4>
+            <div id="catBars"></div>
+          </div>
         </div>
-        <div class="card">
-          <h4>工具分类分布 </h4>
-          <div id="catBars"></div>
-        </div>
-      </div>
 
-      <div class="card" style="margin-top:16px">
-        <h4>快捷操作</h4>
-        <div class="quick">
-          <button data-goto="basic"><span class="qi tint-brand"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span><span><b>基础配置</b><span>客服名称、欢迎语</span></span></button>
-          <button data-goto="ontology"><span class="qi tint-brand"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5M3 16l9 5 9-5"/></svg></span><span><b>本体标准</b><span>3292 条品类规格</span></span></button>
-          <button data-goto="kb"><span class="qi tint-purple"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span><span><b>知识库</b><span>分条检索式资料</span></span></button>
-          <button data-goto="tools"><span class="qi tint-cyan"><svg viewBox="0 0 24 24"><path d="M14 7a5 5 0 0 0-6 6L4 17l3 3 4-4a5 5 0 0 0 6-6l-3 3-3-3z"/></svg></span><span><b>工具中心</b><span>开关与接口单测</span></span></button>
+        <div class="card" style="margin-top:14px">
+          <h4>快捷操作</h4>
+          <div class="quick">
+            <button data-goto="basic"><span class="qi tint-brand"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span><span><b>基础配置</b><span>名称与欢迎语</span></span></button>
+            <button data-goto="ontology"><span class="qi tint-brand"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5M3 16l9 5 9-5"/></svg></span><span><b>本体标准</b><span>品类规格浏览</span></span></button>
+            <button data-goto="kb"><span class="qi tint-purple"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span><span><b>知识库</b><span>分条检索资料</span></span></button>
+            <button data-goto="tools"><span class="qi tint-cyan"><svg viewBox="0 0 24 24"><path d="M14 7a5 5 0 0 0-6 6L4 17l3 3 4-4a5 5 0 0 0 6-6l-3 3-3-3z"/></svg></span><span><b>工具中心</b><span>开关与接口单测</span></span></button>
+          </div>
         </div>
       </div>
     </section>
 
     <!-- 基础配置 -->
     <section class="view" id="view-basic">
-      <div class="view-head"><h3>基础配置</h3></div>
-      <div class="grid cols-2">
-        <div class="card">
-          <div class="field"><label>客服名称</label><input type="text" id="bot_name" placeholder="产品咨询客服"></div>
-          <div class="field"><label>欢迎语</label><input type="text" id="welcome" placeholder="你好，有什么可以帮你？"></div>
-        </div>
-        <div class="card">
-          <h4>访客视角预览</h4>
-          <div class="preview">
-            <div class="pv-head"><span class="pv-bot" id="pvBot">C</span><span class="pv-name" id="pvName">产品咨询客服</span><span class="pv-tag">在线</span></div>
-            <div class="pv-meta">今天</div>
-            <div class="bubble" id="pvBubble">你好，有什么可以帮你？</div>
+      <div class="view-scroll">
+        <div class="view-head"><h3>基础配置</h3></div>
+        <div class="grid cols-2">
+          <div class="card">
+            <div class="field"><label>客服名称</label><input type="text" id="bot_name" placeholder="产品咨询客服"></div>
+            <div class="field"><label>欢迎语</label><input type="text" id="welcome" placeholder="你好，有什么可以帮你？"></div>
+          </div>
+          <div class="card">
+            <h4>访客视角预览</h4>
+            <div class="preview">
+              <div class="pv-head"><span class="pv-bot" id="pvBot">C</span><span class="pv-name" id="pvName">产品咨询客服</span><span class="pv-tag">在线</span></div>
+              <div class="pv-meta">今天</div>
+              <div class="bubble" id="pvBubble">你好，有什么可以帮你？</div>
+            </div>
           </div>
         </div>
       </div>
@@ -351,21 +390,23 @@ textarea{resize:vertical;line-height:1.7}
 
     <!-- 模型参数 -->
     <section class="view" id="view-model">
-      <div class="view-head"><h3>模型参数</h3></div>
-      <div class="grid">
-        <div class="card">
-          <div class="field">
-            <label>模型 </label>
-            <input type="text" id="model" placeholder="deepseek-chat">
-            <div class="presets" id="modelPresets"><button data-model="deepseek-chat">deepseek-chat</button><button data-model="deepseek-reasoner">deepseek-reasoner</button></div>
-          </div>
-          <div class="field">
-            <label>温度 temperature </label>
-            <div class="range-row"><input type="range" id="tempRange" min="0" max="2" step="0.1" value="0.3"><input type="number" id="temperature" step="0.1" min="0" max="2"></div>
-          </div>
-          <div class="field">
-            <label>最大输出 max_tokens </label>
-            <div class="range-row"><input type="range" id="tokRange" min="100" max="4000" step="50" value="800"><input type="number" id="max_tokens" step="50" min="1"></div>
+      <div class="view-scroll">
+        <div class="view-head"><h3>模型参数</h3></div>
+        <div class="grid">
+          <div class="card">
+            <div class="field">
+              <label>模型</label>
+              <input type="text" id="model" placeholder="deepseek-chat">
+              <div class="presets" id="modelPresets"><button data-model="deepseek-chat">deepseek-chat</button><button data-model="deepseek-reasoner">deepseek-reasoner</button></div>
+            </div>
+            <div class="field">
+              <label>温度 temperature</label>
+              <div class="range-row"><input type="range" id="tempRange" min="0" max="2" step="0.1" value="0.3"><input type="number" id="temperature" step="0.1" min="0" max="2"></div>
+            </div>
+            <div class="field">
+              <label>最大输出 max_tokens</label>
+              <div class="range-row"><input type="range" id="tokRange" min="100" max="4000" step="50" value="800"><input type="number" id="max_tokens" step="50" min="1"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -373,81 +414,85 @@ textarea{resize:vertical;line-height:1.7}
 
     <!-- 本体标准 -->
     <section class="view" id="view-ontology">
-      <div class="view-head"><h3>本体标准 <span id="ontTotal" class="pv-tag" style="margin-left:8px">—</span></h3></div>
-      <div class="card">
-        <div class="toolbar" style="margin-bottom:14px">
-          <input type="text" id="ontSearch" placeholder="搜索品类 / 别名 / 编码">
-          <button class="btn btn-ghost sm" id="ontSearchBtn">搜索</button>
-          <span class="tool-count" id="ontPageInfo">—</span>
+      <div class="view-scroll" style="display:flex;flex-direction:column">
+        <div class="view-head"><h3>本体标准 <span id="ontTotal" class="pv-tag" style="margin-left:8px">—</span></h3></div>
+        <div class="card flex-card">
+          <div class="toolbar">
+            <input type="text" id="ontSearch" placeholder="搜索品类 / 别名 / 编码">
+            <button class="btn btn-ghost sm" id="ontSearchBtn">搜索</button>
+            <span class="tool-count" id="ontPageInfo">—</span>
+          </div>
+          <div id="ontHead" class="ont-head"><span>品类</span><span>编码</span><span>属性数</span><span>来源</span></div>
+          <div class="list-scroll"><div id="ontList"><div class="testing">加载中…</div></div></div>
         </div>
-        <div id="ontHead" class="ont-head"><span>品类</span><span>编码</span><span>属性数</span><span>来源</span></div>
-        <div id="ontList"><div class="testing">加载中…</div></div>
         <div class="pager" id="ontPager"></div>
       </div>
     </section>
 
     <!-- 知识库 RAG -->
     <section class="view" id="view-kb">
-      <div class="view-head"><h3>知识库 <span style="font-size:11px;color:var(--purple);font-family:var(--mono);vertical-align:middle">RAG</span></h3></div>
-
-      <div class="grid">
-        <div class="card">
-          <h4>检索测试 </h4>
-          <div class="field" style="margin-bottom:10px">
-            <input type="text" id="kbQuery" placeholder="例如：招牌拿铁多少钱？">
+      <div class="view-scroll" style="display:flex;flex-direction:column">
+        <div class="view-head"><h3>知识库 <span style="font-size:11px;color:var(--purple);font-family:var(--mono);vertical-align:middle">RAG</span></h3></div>
+        <div class="card" style="flex:0 0 auto">
+          <h4>检索测试</h4>
+          <div style="display:flex;gap:10px;align-items:center">
+            <input type="text" id="kbQuery" placeholder="例如：招牌拿铁多少钱？" style="flex:1">
+            <button class="btn btn-ghost sm" id="kbSearchBtn">检索一下</button>
           </div>
-          <button class="btn btn-ghost sm" id="kbSearchBtn">检索一下</button>
-          <div id="kbSearchResult" style="margin-top:14px"></div>
+          <div id="kbSearchResult" style="margin-top:12px"></div>
         </div>
-      </div>
-
-      <div class="card" style="margin-top:16px">
-        <h4>知识条目 <span id="kbTotal">—</span></h4>
-        <div class="toolbar" style="margin-bottom:12px">
-          <button class="btn btn-primary sm" id="kbAddBtn">+ 新增一条</button>
-          <button class="btn btn-ghost sm" id="kbSaveBtn">保存知识库</button>
-          <span class="tool-count" id="kbDirtyInfo"></span>
+        <div class="card flex-card" style="margin-top:14px">
+          <h4>知识条目 <span id="kbTotal">—</span></h4>
+          <div class="toolbar">
+            <button class="btn btn-primary sm" id="kbAddBtn">+ 新增一条</button>
+            <button class="btn btn-ghost sm" id="kbSaveBtn">保存知识库</button>
+            <span class="tool-count" id="kbDirtyInfo"></span>
+          </div>
+          <div class="list-scroll"><div id="kbList"><div class="testing">加载中…</div></div></div>
         </div>
-        <div id="kbList"><div class="testing">加载中…</div></div>
         <div class="pager" id="kbPager"></div>
       </div>
     </section>
 
     <!-- 工具中心 -->
     <section class="view" id="view-tools">
-      <div class="view-head"><h3>工具中心</h3></div>
-      <div class="toolbar">
-        <input type="text" id="toolSearch" placeholder="搜索工具名 / 说明 / 来源">
-        <div class="chips" id="catChips"></div>
-        <span class="tool-count" id="toolCount">—</span>
+      <div class="view-scroll" style="display:flex;flex-direction:column">
+        <div class="view-head"><h3>工具中心</h3></div>
+        <div class="toolbar">
+          <input type="text" id="toolSearch" placeholder="搜索工具名 / 说明 / 来源">
+          <div class="chips" id="catChips"></div>
+          <span class="tool-count" id="toolCount">—</span>
+        </div>
+        <div class="list-scroll"><div class="toolgrid" id="toolGrid"><div class="testing">加载中…</div></div></div>
+        <div class="pager" id="toolPager"></div>
       </div>
-      <div class="toolgrid" id="toolGrid"><div class="testing">加载中…</div></div>
-      <div class="pager" id="toolPager"></div>
     </section>
 
     <!-- 系统状态 -->
     <section class="view" id="view-system">
-      <div class="view-head"><h3>系统状态</h3></div>
-      <div class="grid cols-2">
-        <div class="card">
-          <h4>运行快照</h4>
-          <table class="kv-table">
-            <tr><td>服务状态</td><td id="sysOnline">—</td></tr>
-            <tr><td>当前时间</td><td id="sysNow">—</td></tr>
-            <tr><td>运行时长</td><td id="sysUptime">—</td></tr>
-            <tr><td>模型通道密钥</td><td id="sysKey">—</td></tr>
-            <tr><td>配置更新时间</td><td id="sysCfgTime">—</td></tr>
-            <tr><td>工具启用</td><td id="sysToolCount">—</td></tr>
-            <tr><td>知识库条目</td><td id="sysKbCount">—</td></tr>
-            <tr><td>本体品类数</td><td id="sysOntCount">—</td></tr>
-            <tr><td>配置文件</td><td>data/config.json</td></tr>
-            <tr><td>知识库文件</td><td>data/kb.json</td></tr>
-            <tr><td>本体知识文件</td><td>data/ontology.json</td></tr>
-          </table>
-        </div>
-        <div class="card">
-          <h4>接口自检 <button class="btn btn-ghost sm" id="selfTestBtn">重新检测</button></h4>
-          <div id="selfTest"><div class="testing">进入本页自动检测…</div></div>
+      <div class="view-scroll">
+        <div class="view-head"><h3>系统状态</h3></div>
+        <div class="grid cols-2">
+          <div class="card">
+            <h4>运行快照</h4>
+            <table class="kv-table">
+              <tr><td>服务状态</td><td id="sysOnline">—</td></tr>
+              <tr><td>当前时间</td><td id="sysNow">—</td></tr>
+              <tr><td>运行时长</td><td id="sysUptime">—</td></tr>
+              <tr><td>模型通道密钥</td><td id="sysKey">—</td></tr>
+              <tr><td>配置更新时间</td><td id="sysCfgTime">—</td></tr>
+              <tr><td>工具启用</td><td id="sysToolCount">—</td></tr>
+              <tr><td>知识库条目</td><td id="sysKbCount">—</td></tr>
+              <tr><td>本体品类数</td><td id="sysOntCount">—</td></tr>
+              <tr><td>配置文件</td><td>data/config.json</td></tr>
+              <tr><td>知识库文件</td><td>data/kb.json</td></tr>
+              <tr><td>本体知识文件</td><td>data/ontology.json</td></tr>
+            </table>
+          </div>
+          <div class="card">
+            <h4>接口自检 <button class="btn btn-ghost sm" id="selfTestBtn">重新检测</button></h4>
+            <div id="selfTest"><div class="testing">进入本页自动检测…</div></div>
+          </div>
         </div>
       </div>
     </section>
@@ -464,6 +509,7 @@ const state = {
   toolPage:1, toolSize:8, kbPage:1, kbSize:10,
   ont:{total:0,page:1,pages:1,size:20,q:'',items:[]}
 };
+let uptimeBase=0, uptimeAt=0;
 
 function toast(msg, type){
   const t = $('toast');
@@ -479,6 +525,18 @@ function markDirty(){ $('saveBtn').classList.add('hot'); $('dirtyTag').style.dis
 function markClean(){ $('saveBtn').classList.remove('hot'); $('dirtyTag').style.display='none'; }
 function fmtUptime(s){ const h=Math.floor(s/3600), m=Math.floor(s%3600/60), sec=s%60; return (h?h+':':'')+String(m).padStart(h?2:1,'0')+':'+String(sec).padStart(2,'0'); }
 function setOnline(on){ $('statusDot').className='dot '+(on?'on':'off'); $('statusText').textContent=on?'服务在线':'服务离线'; }
+function setRing(id, pct, txt, bad){
+  const el=$(id); if(!el) return;
+  el.style.setProperty('--p', Math.max(0,Math.min(100,Math.round(pct))));
+  const s=el.querySelector('span'); if(s) s.textContent=txt;
+  el.classList.toggle('bad', !!bad);
+}
+function tick(){
+  const d=new Date();
+  $('liveClock').textContent=d.toLocaleTimeString('zh-CN',{hour12:false});
+  if(state.status && state.status.ok) $('kpiUptime').textContent=fmtUptime(uptimeBase+Math.floor((Date.now()-uptimeAt)/1000));
+}
+setInterval(tick,1000); tick();
 
 async function loadAll(){
   try{
@@ -510,15 +568,22 @@ function renderPreview(){
 function renderOverview(){
   const s=state.status;
   if(!s || !s.ok) return;
-  $('kpiService').textContent='在线';
+  const on=s.ok && s.key_ready;
+  $('kpiService').textContent=on?'在线':'待命';
+  $('kpiService').className='kv '+(on?'ok':'err');
   $('kpiKey').textContent=s.key_ready?'就绪':'未设置';
   $('kpiKey').className=s.key_ready?'ok':'err';
   $('kpiTools').textContent=s.tools.enabled+'/'+s.tools.total;
   $('kpiToolsTotal').textContent=s.tools.total;
   $('kpiConfig').textContent=s.config.done+'/'+s.config.total;
   $('kpiConfigBar').style.width=(s.config.done/s.config.total*100)+'%';
+  uptimeBase=s.uptime; uptimeAt=Date.now();
   $('kpiUptime').textContent=fmtUptime(s.uptime);
   $('lastUpdate').textContent=s.config.updated_at||'—';
+
+  setRing('ringService', on?100:0, on?'OK':'!', !on);
+  setRing('ringTools', s.tools.total?s.tools.enabled/s.tools.total*100:0, s.tools.total?Math.round(s.tools.enabled/s.tools.total*100)+'%':'—', false);
+  setRing('ringConfig', s.config.total?s.config.done/s.config.total*100:0, Math.round(s.config.done/s.config.total*100)+'%', s.config.done<s.config.total);
 
   const ck=$('checkList'); ck.innerHTML='';
   Object.entries(s.config.checks).forEach(([k,v])=>{
@@ -526,15 +591,17 @@ function renderOverview(){
     d.innerHTML='<span class="ci '+(v?'ok':'warn')+'">'+(v?'✓':'!')+'</span><span>'+k+'</span><span class="check-state '+(v?'ok':'warn')+'">'+(v?'已配置':'待补充')+'</span>';
     ck.appendChild(d);
   });
+  $('checkSum').textContent=s.config.done+' / '+s.config.total+' 项就绪';
 
   const cb=$('catBars'); cb.innerHTML='';
   const max=Math.max(1,...Object.values(s.tools.by_category).map(x=>x.total));
   Object.entries(s.tools.by_category).forEach(([cat,v])=>{
     const row=document.createElement('div'); row.className='cat-row';
     const fp=v.total?Math.round(v.enabled/v.total*100):0;
-    row.innerHTML='<span class="cat-name">'+cat+'</span><div class="cat-track"><div class="cat-fill" style="width:'+(v.total/max*100)+'%"><span class="cat-enfill" style="width:'+fp+'%"></span></div></div><span class="cat-num">'+v.enabled+'/'+v.total+'</span>';
+    row.innerHTML='<span class="cat-name">'+cat+'</span><div class="cat-track"><div class="cat-fill" style="width:'+(v.total/max*100)+'%"><span class="cat-enfill" style="width:'+fp+'%"></span></div></div><span class="cat-num">'+v.enabled+'/'+v.total+'</span><span class="cat-pct">'+fp+'%</span>';
     cb.appendChild(row);
   });
+  $('catSum').textContent='启用 '+s.tools.enabled+' / '+s.tools.total;
 }
 
 function renderTools(){
@@ -544,7 +611,7 @@ function renderTools(){
     const b=document.createElement('button');
     b.className='chip'+(state.filterCat===c?' active':'');
     b.textContent=c;
-    b.onclick=()=>{ state.filterCat=c; renderTools(); };
+    b.onclick=()=>{ state.filterCat=c; state.toolPage=1; renderTools(); };
     chips.appendChild(b);
   });
 
@@ -567,7 +634,7 @@ function renderTools(){
     const cat=document.createElement('span'); cat.className='tag'; cat.textContent=t.category; head.appendChild(cat);
     const src=document.createElement('span'); src.className='tag src'; src.textContent=t.source; head.appendChild(src);
     const sw=document.createElement('label'); sw.className='switch';
-    const cb=document.createElement('input'); cb.type='checkbox'; cb.checked=!!t.enabled; cb.value=t.name; cb.dataset.tool=t.name; cb.onchange=()=>{ card.classList.toggle('off',!cb.checked); markDirty(); };
+    const cb=document.createElement('input'); cb.type='checkbox'; cb.checked=!!t.enabled; cb.value=t.name; cb.dataset.tool=t.name; cb.onchange=()=>{ t.enabled=cb.checked; card.classList.toggle('off',!cb.checked); markDirty(); };
     sw.appendChild(cb); sw.appendChild(document.createTextNode('启用')); head.appendChild(sw);
     card.appendChild(head);
 
@@ -601,19 +668,19 @@ function renderTools(){
   renderPager('toolPager', state.toolPage, pages, filtered.length, state.toolSize, p=>{ state.toolPage=p; renderTools(); }, s=>{ state.toolSize=s; state.toolPage=1; renderTools(); });
 }
 
-// 通用分页控件
+// Ant Design 标准分页控件
 function renderPager(id, page, pages, total, size, onPage, onSize){
   const box=$(id); if(!box) return;
   if(total===0){ box.innerHTML=''; return; }
-  let h='<button '+(page<=1?'disabled':'')+' data-pg="prev">上一页</button>';
-  // 页码窗口
+  let h='<span class="pg-total">共 '+total.toLocaleString()+' 条</span>';
+  h+='<button class="pg-item" data-pg="prev" '+(page<=1?'disabled':'')+' aria-label="上一页">‹</button>';
   const win=2; let from=Math.max(1,page-win), to=Math.min(pages,page+win);
-  if(from>1) h+='<button data-pg="1">1</button><span class="pg-info">…</span>';
-  for(let i=from;i<=to;i++) h+='<button data-pg="'+i+'"'+(i===page?' class="cur"':'')+'>'+i+'</button>';
-  if(to<pages) h+='<span class="pg-info">…</span><button data-pg="'+pages+'">'+pages+'</button>';
-  h+='<button '+(page>=pages?'disabled':'')+' data-pg="next">下一页</button>';
-  h+='<span class="pg-info">第 '+page+' / '+pages+' 页</span>';
-  h+='<select class="pg-size">'+[5,8,10,20,50].map(s=>'<option value="'+s+'"'+(s===size?' selected':'')+'>'+s+' 条/页</option>').join('')+'</select>';
+  if(from>1){ h+='<button class="pg-item" data-pg="1">1</button>'; if(from>2) h+='<span class="pg-ellipsis">…</span>'; }
+  for(let i=from;i<=to;i++) h+='<button class="pg-item'+(i===page?' cur':'')+'" data-pg="'+i+'"'+(i===page?' aria-current="page"':'')+'>'+i+'</button>';
+  if(to<pages){ if(to<pages-1) h+='<span class="pg-ellipsis">…</span>'; h+='<button class="pg-item" data-pg="'+pages+'">'+pages+'</button>'; }
+  h+='<button class="pg-item" data-pg="next" '+(page>=pages?'disabled':'')+' aria-label="下一页">›</button>';
+  h+='<select class="pg-size" aria-label="每页条数">'+[5,8,10,20,50].map(s=>'<option value="'+s+'"'+(s===size?' selected':'')+'>'+s+' 条/页</option>').join('')+'</select>';
+  h+='<span class="pg-jump">跳至 <input class="pg-jump-input" type="number" min="1" max="'+pages+'" aria-label="跳转页码"> 页 <button class="pg-jump-go">确定</button></span>';
   box.innerHTML=h;
   box.querySelectorAll('button[data-pg]').forEach(b=>{
     b.onclick=()=>{
@@ -624,6 +691,10 @@ function renderPager(id, page, pages, total, size, onPage, onSize){
   });
   const sel=box.querySelector('.pg-size');
   if(sel) sel.onchange=()=>onSize(parseInt(sel.value,10));
+  const inp=box.querySelector('.pg-jump-input');
+  const go=()=>{ const p=parseInt(inp.value,10); if(p>=1 && p<=pages) onPage(p); else inp.value=''; };
+  const goBtn=box.querySelector('.pg-jump-go'); if(goBtn) goBtn.onclick=go;
+  if(inp) inp.onkeydown=e=>{ if(e.key==='Enter') go(); };
 }
 
 async function runTest(name, panel){
@@ -667,7 +738,6 @@ async function loadOntology(){
     row.appendChild(line);
 
     const det=document.createElement('div'); det.className='ont-detail'; det.dataset.idx=idx;
-    // 别名
     const syns=(it.synonyms||[]).filter(Boolean);
     if(syns.length){
       const s=document.createElement('div'); s.className='ont-syn';
@@ -675,7 +745,6 @@ async function loadOntology(){
       s.appendChild(document.createTextNode(syns.join('、')));
       det.appendChild(s);
     }
-    // 属性表
     const attrs=it.attrs||[];
     if(attrs.length){
       const tb=document.createElement('table'); tb.className='ont-table';
@@ -696,7 +765,6 @@ async function loadOntology(){
       });
       tb.appendChild(tbody); det.appendChild(tb);
     }
-    // 排除项
     const excl=it.exclusions||[];
     if(excl.length){
       const e=document.createElement('div'); e.className='ont-excl';
@@ -704,7 +772,6 @@ async function loadOntology(){
       e.appendChild(document.createTextNode(excl.join('；')));
       det.appendChild(e);
     }
-    // 来源
     if(it.source){
       const src=document.createElement('div'); src.className='ont-excl';
       src.innerHTML='<b>来源：</b>';
@@ -743,9 +810,8 @@ function renderKB(){
   }
   const start=(state.kbPage-1)*state.kbSize;
   state.kb.slice(start,start+state.kbSize).forEach((it,li)=>{
-    const i=start+li; // 全局索引，删除时用
+    const i=start+li;
     const row=document.createElement('div'); row.className='kbitem';
-
     const head=document.createElement('div'); head.className='kbitem-head';
     const num=document.createElement('span'); num.className='kbnum'; num.textContent=i+1; head.appendChild(num);
     const title=document.createElement('input'); title.type='text'; title.className='kb-title';
@@ -756,7 +822,6 @@ function renderKB(){
     del.onclick=()=>{ if(confirm('删除这条知识？记得点「保存知识库」才生效。')){ state.kb.splice(i,1); kbMarkDirty(); renderKB(); } };
     head.appendChild(del);
     row.appendChild(head);
-
     const content=document.createElement('textarea'); content.className='kb-content'; content.rows=2;
     content.value=it.content; content.placeholder='这条知识的具体内容，写成明确的事实';
     content.oninput=()=>{ it.content=content.value; kbMarkDirty(); };
@@ -769,7 +834,7 @@ function kbMarkDirty(){ state.kbDirty=true; $('kbDirtyInfo').textContent='有未
 
 $('kbAddBtn').onclick=()=>{
   state.kb.push({id:Date.now(),title:'',content:''});
-  state.kbPage=Math.ceil(state.kb.length/state.kbSize); // 跳到新条目所在页
+  state.kbPage=Math.ceil(state.kb.length/state.kbSize);
   kbMarkDirty(); renderKB();
   const rows=$('kbList').querySelectorAll('.kbitem');
   const last=rows[rows.length-1]; if(last){ last.scrollIntoView({block:'nearest',behavior:'smooth'}); const inp=last.querySelector('.kb-title'); if(inp) inp.focus(); }
@@ -829,7 +894,6 @@ async function selfTest(){
   state.selfTested=true;
 }
 
-// 导航切换
 document.querySelectorAll('.nav-item').forEach(n=>{
   n.onclick=()=>{
     document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));
@@ -845,7 +909,6 @@ document.querySelectorAll('[data-goto]').forEach(b=>{
   b.onclick=()=>{ const nav=document.querySelector('.nav-item[data-view="'+b.dataset.goto+'"]'); if(nav) nav.click(); };
 });
 
-// 字段联动
 FIELDS.forEach(f=>{
   const el=$(f); if(!el) return;
   el.addEventListener('input',()=>{ markDirty(); renderPreview(); });
@@ -855,7 +918,7 @@ $('temperature').oninput=e=>{ $('tempRange').value=e.target.value; markDirty(); 
 $('tokRange').oninput=e=>{ $('max_tokens').value=e.target.value; markDirty(); };
 $('max_tokens').oninput=e=>{ $('tokRange').value=e.target.value; markDirty(); };
 $('modelPresets').querySelectorAll('button').forEach(b=> b.onclick=()=>{ $('model').value=b.dataset.model; markDirty(); });
-$('toolSearch').oninput=e=>{ state.search=e.target.value; renderTools(); };
+$('toolSearch').oninput=e=>{ state.search=e.target.value; state.toolPage=1; renderTools(); };
 $('remember').onchange=persistToken;
 $('token').addEventListener('input',persistToken);
 
@@ -868,7 +931,7 @@ $('saveBtn').onclick=async()=>{
   FIELDS.forEach(f=> cfg[f]=$(f).value);
   cfg.temperature=parseFloat(cfg.temperature);
   cfg.max_tokens=parseInt(cfg.max_tokens);
-  cfg.tools_enabled=Array.from(document.querySelectorAll('input[data-tool]:checked')).map(cb=>cb.value);
+  cfg.tools_enabled=state.tools.filter(t=>t.enabled).map(t=>t.name);
   try{
     const r=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json','X-Admin-Token':token()},body:JSON.stringify(cfg)});
     const d=await r.json();

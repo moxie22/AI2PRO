@@ -108,7 +108,7 @@ def build_status():
 
 
 def call_model(messages, tool_schemas, cfg, timeout=90):
-    """调用大模型一次，返回 assistant 消息（可能含 tool_calls）。"""
+    """调用大模型一次，返回 (assistant消息, usage, 耗时毫秒)。不打印输入内容。"""
     payload = {
         "model": cfg.get("model", "deepseek-chat"),
         "messages": messages,
@@ -125,9 +125,18 @@ def call_model(messages, tool_schemas, cfg, timeout=90):
         headers={"Authorization": "Bearer " + DEEPSEEK_KEY, "Content-Type": "application/json"},
         method="POST",
     )
+    started = time.time()
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         result = json.loads(resp.read().decode("utf-8"))
-    return result["choices"][0]["message"]
+    elapsed_ms = round((time.time() - started) * 1000)
+    message = result["choices"][0]["message"]
+    u = result.get("usage") or {}
+    usage = {
+        "prompt": u.get("prompt_tokens"),
+        "completion": u.get("completion_tokens"),
+        "total": u.get("total_tokens"),
+    }
+    return message, usage, elapsed_ms
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -308,15 +317,52 @@ class Handler(BaseHTTPRequestHandler):
         calls_log = []
         kb_log = [{"id": h.get("id"), "title": h.get("title"), "score": h.get("score")}
                   for h in hits]
+        trace_rounds = []
+        usage_total = {"prompt": 0, "completion": 0, "total": 0}
+        usage_known = False
+        req_started = time.time()
+
+        def finish(reply, status=200):
+            trace = {
+                "total_ms": round((time.time() - req_started) * 1000),
+                "rounds": trace_rounds,
+                "usage": usage_total if usage_known else
+                         {"prompt": None, "completion": None, "total": None,
+                          "note": "接口未提供 token 用量"},
+            }
+            body = {"reply": reply, "tool_calls": calls_log,
+                    "kb_source": kb_source, "kb_hits": kb_log, "trace": trace}
+            self._send(status, body)
+
         try:
             for round_i in range(MAX_TOOL_ROUNDS):
-                assistant = call_model(full, schemas, cfg)
+                round_started = time.time()
+                # 输入快照：仅记录角色与内容，工具参数另在工具调用里记录
+                input_snapshot = [
+                    {"role": m.get("role", ""),
+                     "content": m.get("content", "")}
+                    for m in full
+                ]
+                assistant, usage, model_ms = call_model(full, schemas, cfg)
                 tool_calls = assistant.get("tool_calls") or []
 
+                if usage.get("total") is not None:
+                    usage_known = True
+                    for k in ("prompt", "completion", "total"):
+                        usage_total[k] = (usage_total[k] or 0) + (usage[k] or 0)
+
+                tool_logs = []
                 if not tool_calls:
                     reply = assistant.get("content") or ""
-                    self._send(200, {"reply": reply, "tool_calls": calls_log,
-                                     "kb_source": kb_source, "kb_hits": kb_log})
+                    trace_rounds.append({
+                        "round": round_i + 1,
+                        "input": input_snapshot,
+                        "output": reply,
+                        "tool_calls": [],
+                        "model_ms": model_ms,
+                        "round_ms": round((time.time() - round_started) * 1000),
+                    })
+                    finish(reply)
                     return
 
                 # 把 assistant 的工具调用意图放进对话历史
@@ -333,8 +379,12 @@ class Handler(BaseHTTPRequestHandler):
                         params = json.loads(fn.get("arguments") or "{}")
                     except Exception:
                         params = {}
+                    tool_started = time.time()
                     result = tools.execute(name, params)
+                    tool_ms = round((time.time() - tool_started) * 1000)
                     calls_log.append({"name": name, "params": params, "result": result})
+                    tool_logs.append({"name": name, "params": params,
+                                      "result": result, "ms": tool_ms})
                     print("  [tool round %d] %s %s -> %s" % (
                         round_i + 1, name, json.dumps(params, ensure_ascii=False),
                         "OK" if result.get("ok") else result.get("error")))
@@ -343,9 +393,16 @@ class Handler(BaseHTTPRequestHandler):
                         "tool_call_id": tc.get("id", ""),
                         "content": json.dumps(result, ensure_ascii=False),
                     })
+                trace_rounds.append({
+                    "round": round_i + 1,
+                    "input": input_snapshot,
+                    "output": assistant.get("content") or "",
+                    "tool_calls": tool_logs,
+                    "model_ms": model_ms,
+                    "round_ms": round((time.time() - round_started) * 1000),
+                })
             # 达到轮次上限仍未收敛
-            self._send(200, {"reply": "抱歉，这个问题调用工具次数过多，请换个说法再试。",
-                             "tool_calls": calls_log})
+            finish("抱歉，这个问题调用工具次数过多，请换个说法再试。")
         except urllib.error.HTTPError as e:
             detail = e.read().decode("utf-8", "ignore")[:300]
             self._send(502, {"error": "model api error " + str(e.code), "detail": detail})

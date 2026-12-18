@@ -41,11 +41,97 @@
       '.cw-fab svg{width:26px;height:26px;fill:none;stroke:#fff;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}',
       '.cw-badge{position:absolute;top:-2px;right:-2px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#ff4d4f;color:#fff;font-size:11px;line-height:18px;text-align:center;border:2px solid #fff;display:none}',
       '.cw-badge.show{display:block}',
+      '.cw-row.bot.with-trace{flex-direction:column;align-items:flex-start}',
+      '.cw-row.bot.with-trace .cw-bubble{max-width:100%}',
+      '.cw-trace{width:min(420px,100%);margin-top:6px;border:1px solid #f0f0f0;border-radius:6px;overflow:hidden;background:#fafafa}',
+      '.cw-trace>summary{cursor:pointer;padding:7px 11px;font-size:12px;color:rgba(0,0,0,.65);list-style:none;display:flex;align-items:center;gap:8px;user-select:none}',
+      '.cw-trace>summary::-webkit-details-marker{display:none}',
+      '.cw-trace>summary::before{content:"▸";font-size:11px;color:rgba(0,0,0,.45);transition:transform .15s}',
+      '.cw-trace[open]>summary::before{transform:rotate(90deg)}',
+      '.cw-trace>summary:hover{background:rgba(0,0,0,.04)}',
+      '.cw-trace-body{padding:2px 11px 11px;border-top:1px solid #f0f0f0}',
+      '.cw-trace-round{padding:9px 0;border-bottom:1px solid #f0f0f0}',
+      '.cw-trace-round:last-child{border-bottom:0}',
+      '.cw-trace-h{font-size:12px;font-weight:600;color:#1677ff;margin-bottom:6px;display:flex;gap:10px;flex-wrap:wrap}',
+      '.cw-trace-h span{font-weight:400;color:rgba(0,0,0,.45)}',
+      '.cw-trace-sec{margin-top:6px}',
+      '.cw-trace-lbl{font-size:11px;color:rgba(0,0,0,.45);margin-bottom:3px;font-weight:600}',
+      '.cw-trace-pre{margin:0;padding:7px 9px;background:#fff;border:1px solid #f0f0f0;border-radius:4px;font-size:11.5px;line-height:1.55;color:rgba(0,0,0,.65);white-space:pre-wrap;word-break:break-word;max-height:150px;overflow:auto;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}',
+      '.cw-trace-tool{padding:7px 9px;background:#fff;border:1px solid #f0f0f0;border-radius:4px;margin-bottom:6px}',
+      '.cw-trace-tool b{font-size:11.5px;color:#1677ff}',
+      '.cw-trace-usage{font-size:11px;color:rgba(0,0,0,.45);margin-top:6px}',
       '@media(max-width:420px){.cw-panel{width:calc(100vw - 32px)}#' + ROOT_ID + '{right:16px;bottom:16px}}'
     ].join('\n');
   }
 
-  function addMsg(role, text) {
+  function preBlock(label, text) {
+    var sec = document.createElement('div');
+    sec.className = 'cw-trace-sec';
+    var lbl = document.createElement('div');
+    lbl.className = 'cw-trace-lbl';
+    lbl.textContent = label;
+    var pre = document.createElement('pre');
+    pre.className = 'cw-trace-pre';
+    pre.textContent = text;
+    sec.appendChild(lbl);
+    sec.appendChild(pre);
+    return sec;
+  }
+
+  function renderTrace(trace) {
+    if (!trace || Object.prototype.toString.call(trace.rounds) !== '[object Array]' || !trace.rounds.length) return null;
+    var det = document.createElement('details');
+    det.className = 'cw-trace';
+    var sum = document.createElement('summary');
+    var toolCount = 0;
+    trace.rounds.forEach(function (r) { toolCount += (r.tool_calls ? r.tool_calls.length : 0); });
+    sum.textContent = '查看链路 · ' + (trace.total_ms != null ? trace.total_ms + 'ms' : '—')
+      + ' · ' + trace.rounds.length + ' 轮 · ' + toolCount + ' 次工具';
+    det.appendChild(sum);
+    var body = document.createElement('div');
+    body.className = 'cw-trace-body';
+    trace.rounds.forEach(function (r) {
+      var rd = document.createElement('div');
+      rd.className = 'cw-trace-round';
+      var h = document.createElement('div');
+      h.className = 'cw-trace-h';
+      h.textContent = '第 ' + r.round + ' 轮';
+      var ms = document.createElement('span');
+      ms.textContent = '模型 ' + (r.model_ms != null ? r.model_ms + 'ms' : '—')
+        + ' · 本轮 ' + (r.round_ms != null ? r.round_ms + 'ms' : '—');
+      h.appendChild(ms);
+      rd.appendChild(h);
+      (r.input || []).forEach(function (m) {
+        rd.appendChild(preBlock('输入 · ' + (m.role || ''), m.content == null ? '' : String(m.content)));
+      });
+      if (r.output) rd.appendChild(preBlock('输出', r.output));
+      (r.tool_calls || []).forEach(function (tc) {
+        var box = document.createElement('div');
+        box.className = 'cw-trace-tool';
+        var b = document.createElement('b');
+        b.textContent = '工具 · ' + tc.name + (tc.ms != null ? ' · ' + tc.ms + 'ms' : '');
+        box.appendChild(b);
+        box.appendChild(preBlock('参数', JSON.stringify(tc.params == null ? {} : tc.params, null, 2)));
+        box.appendChild(preBlock('返回', JSON.stringify(tc.result == null ? {} : tc.result, null, 2)));
+        rd.appendChild(box);
+      });
+      body.appendChild(rd);
+    });
+    if (trace.usage) {
+      var u = trace.usage;
+      var ub = document.createElement('div');
+      ub.className = 'cw-trace-usage';
+      ub.textContent = u.total != null
+        ? ('Token · 输入 ' + (u.prompt == null ? '—' : u.prompt)
+           + ' · 输出 ' + (u.completion == null ? '—' : u.completion) + ' · 合计 ' + u.total)
+        : (u.note || 'Token · 接口未提供');
+      body.appendChild(ub);
+    }
+    det.appendChild(body);
+    return det;
+  }
+
+  function addMsg(role, text, trace) {
     var msgs = document.getElementById('cw-msgs');
     var row = document.createElement('div');
     row.className = 'cw-row ' + (role === 'user' ? 'user' : 'bot');
@@ -53,6 +139,10 @@
     b.className = 'cw-bubble';
     b.textContent = text;
     row.appendChild(b);
+    if (role !== 'user') {
+      var tr = renderTrace(trace);
+      if (tr) { row.classList.add('with-trace'); row.appendChild(tr); }
+    }
     msgs.appendChild(row);
     msgs.scrollTop = msgs.scrollHeight;
   }
@@ -84,7 +174,7 @@
     }).then(function (r) { return r.json(); }).then(function (data) {
       pending.remove();
       var reply = data.reply || ('出错了：' + (data.error || '请求失败'));
-      addMsg('bot', reply);
+      addMsg('bot', reply, data.trace);
       history.push({ role: 'assistant', content: reply });
     }).catch(function (e) {
       pending.remove();

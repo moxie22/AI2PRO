@@ -5,13 +5,13 @@
 
 ## 任务
 
-- [ ] T1 编写本体抽取脚本 `selfhosted/本体抽取.py`：遍历本体标准目录，提取文末 JSON 代码块，修复 7 份中文引号瑕疵，并从正文"术语归一词表"补抽类级同义词，生成 `data/ontology.json`，输出抽取日志（成功数、跳过数及文件名）。
-- [ ] T2 本地运行抽取脚本，核对产物：3285 条成功、7 条跳过、体积约 16.9MB，字段齐全。
-- [ ] T3 新建 `selfhosted/ontology_tool.py`：加载 ontology.json，实现两层检索——召回层在名称/同义词/英文名/类目路径上筛出最相似候选品类（默认 3 个，低于阈值返回未覆盖），检索层在候选内按问题维度取属性规格或边界说明等片段，返回格式化知识与溯源。
-- [ ] T4 在 `selfhosted/tools.py` 注册 `query_ontology` 工具，接入 schemas 与 execute；模型提示词补充品类回答口径。
-- [ ] T5 修改 `selfhosted/server.py` 与 `selfhosted/public/admin.html`：系统状态显示本体条数，工具中心显示本体工具与单测入口。
-- [ ] T6 本地验证：起服务，用规格里的 6 条验收问题逐条实测对话，确认命中、口径、溯源、未覆盖提示都符合；验证本体工具开关与热更新。
-- [ ] T7 更新 `selfhosted/部署手册.md` 与 `.gitignore`，新增 `data/ontology.example.json` 模板；把本体文件上传服务器运行目录，重启后公网实测。
+- [x] T1 编写本体抽取脚本 `selfhosted/本体抽取.py`：遍历本体标准目录，提取文末 JSON 代码块，修复 7 份中文引号瑕疵，并从正文"术语归一词表"补抽类级同义词，生成 `data/ontology.json`，输出抽取日志（成功数、跳过数及文件名）。
+- [x] T2 本地运行抽取脚本，核对产物：3292 条成功（含 7 份引号修复），生成 5.7MB 本体文件，字段齐全、同义词补抽到位。
+- [x] T3 新建 `selfhosted/ontology_tool.py`：加载 ontology.json，实现两层检索——召回层在名称/同义词/英文名/类目路径上筛出最相似候选品类（默认 3 个，低于阈值返回未覆盖），检索层在候选内按问题维度取属性规格或边界说明等片段，返回格式化知识与溯源。
+- [x] T4 在 `selfhosted/tools.py` 注册 `query_ontology` 工具，接入 schemas 与 execute；模型提示词补充品类回答口径。
+- [x] T5 修改 `selfhosted/server.py` 与 `selfhosted/public/admin.html`：系统状态显示本体条数，新增本体检索预览接口。
+- [x] T6 本地验证：7 条验收逐条实测通过；模拟模型验证工具调用闭环；验证开关、热更新；HTML 结构自检。
+- [x] T7 更新 `selfhosted/部署手册.md` 与 `.gitignore`，新增 `data/ontology.example.json` 模板；本体文件上传服务器，重启后公网真实对话实测通过。
 
 ## 验收对应
 

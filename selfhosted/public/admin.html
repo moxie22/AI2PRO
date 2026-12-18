@@ -141,6 +141,11 @@ body{font-family:var(--ant-font);background:var(--bg);color:var(--txt);font-size
 .quick .qi svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .quick b{font-size:13px;font-weight:600;display:block}
 .quick span{font-size:11px;color:var(--dim)}
+/* 模块版本基线 */
+.baseline-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.baseline-cell{background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:9px 12px}
+.baseline-cell b{display:block;font-size:11px;color:var(--dim);font-weight:500;margin-bottom:3px}
+.baseline-cell code{font-family:var(--mono);font-size:13px;color:var(--brand);font-weight:600;letter-spacing:.3px}
 
 /* 表单 */
 .field{margin-bottom:14px}
@@ -360,6 +365,11 @@ textarea{resize:vertical;line-height:1.7}
           </div>
         </div>
 
+        <div class="card" style="margin-top:14px">
+          <h4>模块版本基线</h4>
+          <div class="baseline-row" id="baselineRow"></div>
+        </div>
+
         <div class="grid cols-2" style="margin-top:14px">
           <div class="card">
             <h4>配置检查清单 <span class="check-sum" id="checkSum">—</span></h4>
@@ -564,15 +574,16 @@ setInterval(tick,1000); tick();
 
 async function loadAll(){
   try{
-    const [cfg, tools, status] = await Promise.all([
+    const [cfg, tools, status, baseline] = await Promise.all([
       fetch('/api/config').then(r=>r.json()),
       fetch('/api/tools').then(r=>r.json()),
-      fetch('/api/status').then(r=>r.json())
+      fetch('/api/status').then(r=>r.json()),
+      fetch('/api/baseline').then(r=>r.json())
     ]);
     state.cfg=cfg; state.tools=tools.tools||[]; state.status=status;
     FIELDS.forEach(f=>{ const el=$(f); if(el && cfg[f]!==undefined) el.value=cfg[f]; });
     syncSliders(); renderPreview();
-    renderOverview(); renderTools(); renderSystem();
+    renderOverview(); renderTools(); renderSystem(); renderBaseline(baseline);
     if(!state.kbDirty) { await loadKB(); }
     markClean(); setOnline(true);
   }catch(e){ setOnline(false); toast('加载失败：'+e.message,'err'); }
@@ -626,6 +637,16 @@ function renderOverview(){
     cb.appendChild(row);
   });
   $('catSum').textContent='启用 '+s.tools.enabled+' / '+s.tools.total;
+}
+
+function renderBaseline(d){
+  const row=$('baselineRow'); if(!row) return; row.innerHTML='';
+  (d && d.modules ? d.modules : []).forEach(m=>{
+    const cell=document.createElement('div'); cell.className='baseline-cell';
+    const n=document.createElement('b'); n.textContent=m.name;
+    const v=document.createElement('code'); v.textContent=m.version;
+    cell.appendChild(n); cell.appendChild(v); row.appendChild(cell);
+  });
 }
 
 function renderTools(){

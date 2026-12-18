@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 import tools
 import rag
 import ontology_tool
+import baseline
 
 START_TIME = time.time()
 
@@ -224,6 +225,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, load_config())
         elif path == "/api/status":
             self._send(200, build_status())
+        elif path == "/api/baseline":
+            self._send(200, baseline.payload())
         elif path == "/api/tools":
             cfg = load_config()
             enabled = set(cfg.get("tools_enabled", []))

@@ -154,6 +154,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Admin-Token")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        if isinstance(body, bytes) and len(body) > 1024 * 1024:
+            self.send_header("Accept-Ranges", "bytes")
         self.end_headers()
         self.wfile.write(body)
 
@@ -172,6 +174,39 @@ class Handler(BaseHTTPRequestHandler):
             ".mp4": "video/mp4",
             ".webm": "video/webm",
         }.get(fp.suffix.lower(), "text/html; charset=utf-8")
+
+        # 视频走 Range 分块响应：浏览器边下边播、拖动、断线续传都依赖它。
+        # 无 Range 头时仍整体返回，保持原有行为。
+        range_hdr = self.headers.get("Range", "")
+        total = fp.stat().st_size
+        if fp.suffix.lower() in (".mp4", ".webm") and range_hdr.startswith("bytes="):
+            spec = range_hdr[6:].split(",")[0].strip()
+            try:
+                if "-" in spec:
+                    a, _, b = spec.partition("-")
+                    start = int(a) if a else 0
+                    end = int(b) if b else total - 1
+                else:
+                    start, end = 0, total - 1
+                start = max(0, start)
+                end = min(total - 1, end)
+                if start > end:
+                    raise ValueError("bad range")
+                length = end - start + 1
+                with fp.open("rb") as f:
+                    f.seek(start)
+                    chunk = f.read(length)
+                self.send_response(206)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(chunk)))
+                self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, total))
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.end_headers()
+                self.wfile.write(chunk)
+                return
+            except (ValueError, OSError):
+                pass  # 解析失败则退回整体返回
         self._send(200, fp.read_bytes(), ctype)
 
     def do_OPTIONS(self):
@@ -222,6 +257,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send_file(PUBLIC / "earth.gif")
         elif path == "/hero.mp4":
             self._send_file(PUBLIC / "hero.mp4")
+        elif path == "/hero-poster.jpg":
+            self._send_file(PUBLIC / "hero-poster.jpg")
         elif path in ("/ui.css", "/widget.js"):
             self._send_file(PUBLIC / path.lstrip("/"))
         else:

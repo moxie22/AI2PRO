@@ -1,8 +1,13 @@
 $ErrorActionPreference = 'Stop'
 $repo    = 'C:\cs-bot-repo'
-$git     = 'C:\Program Files\Git\bin\git.exe'
+$git     = 'C:/Program Files/Git/bin/git.exe'
 $updater = 'C:\cs-bot\update.ps1'
 $log     = 'C:\cs-bot\autoupdate.log'
+
+# 定时任务以 SYSTEM 运行，让 git 子进程信任仓库目录，避免 dubious ownership 报错
+$env:GIT_CONFIG_COUNT = '1'
+$env:GIT_CONFIG_KEY_0 = 'safe.directory'
+$env:GIT_CONFIG_VALUE_0 = '*'
 
 function Write-Log($msg) {
   $line = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' ' + $msg

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>客服控制台</title>
+<title>管理后台</title>
 <!-- sync-probe: 008-20261218 -->
 <link rel="stylesheet" href="/ui.css">
 <style>
@@ -33,6 +33,23 @@ body{font-family:var(--ant-font);background:var(--bg);color:var(--txt);font-size
 .nav-item:hover{background:var(--card2);color:var(--txt)}
 .nav-item.active{background:rgba(22,119,255,.08);color:var(--brand);position:relative}
 .nav-item.active::before{content:"";position:absolute;left:-10px;top:7px;bottom:7px;width:3px;border-radius:0 3px 3px 0;background:var(--brand)}
+/* 两级导航：模块 + 页面 */
+.nav-mod{display:flex;align-items:center;gap:11px;width:100%;padding:9px 12px;margin-top:4px;border:0;background:none;color:var(--txt);font-size:13px;font-weight:600;border-radius:8px;cursor:pointer;text-align:left;transition:.15s}
+.nav-mod:hover{background:var(--card2)}
+.nav-mod svg{width:17px;height:17px;flex:0 0 17px;stroke:var(--brand);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav-mod .caret{margin-left:auto;font-size:10px;color:var(--dim);transition:transform .15s}
+.nav-mod.open .caret{transform:rotate(90deg)}
+.nav-sub{display:none;padding:2px 0 4px 12px}
+.nav-sub.open{display:block}
+.nav-sub .nav-item{padding:7px 12px 7px 16px;font-size:12.5px;margin-bottom:1px}
+.nav-sub .nav-item.active::before{left:-1px}
+.nav-sub .nav-item svg{width:15px;height:15px;flex-basis:15px}
+.nav-empty{font-size:11px;color:var(--dim);padding:5px 16px 7px;line-height:1.5}
+/* 占位页 */
+.placeholder{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:var(--dim)}
+.placeholder svg{width:52px;height:52px;stroke:#c9ced6;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.placeholder b{font-size:15px;color:var(--muted);font-weight:600}
+.placeholder span{font-size:12px}
 .side-foot{padding:12px 18px;border-top:1px solid var(--line2);font-size:11px;color:var(--dim)}
 .side-foot a{color:var(--muted);text-decoration:none}
 
@@ -265,33 +282,31 @@ textarea{resize:vertical;line-height:1.7}
 <div class="app">
   <aside class="sidebar">
     <div class="brand">
-      <h1><span class="logo">C</span>客服控制台</h1>
+      <h1><span class="logo">C</span>管理后台</h1>
     </div>
     <nav class="nav">
-      <div class="nav-group">工作台</div>
-      <button class="nav-item active" data-view="overview" data-title="总览">
-        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>总览
-      </button>
-      <div class="nav-group">配置</div>
-      <button class="nav-item" data-view="basic" data-title="基础配置">
-        <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>基础配置
-      </button>
-      <button class="nav-item" data-view="model" data-title="模型参数">
-        <svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>模型参数
-      </button>
-      <button class="nav-item" data-view="ontology" data-title="本体标准">
-        <svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5M3 16l9 5 9-5"/></svg>本体标准
-      </button>
-      <button class="nav-item" data-view="kb" data-title="知识库">
-        <svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>知识库
-      </button>
-      <button class="nav-item" data-view="tools" data-title="工具中心">
-        <svg viewBox="0 0 24 24"><path d="M14 7a5 5 0 0 0-6 6L4 17l3 3 4-4a5 5 0 0 0 6-6l-3 3-3-3z"/></svg>工具中心
-      </button>
-      <div class="nav-group">运维</div>
-      <button class="nav-item" data-view="system" data-title="系统状态">
-        <svg viewBox="0 0 24 24"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>系统状态
-      </button>
+      <button class="nav-mod open" data-module="workspace"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>工作台<span class="caret">▶</span></button>
+      <div class="nav-sub open" data-sub="workspace">
+        <button class="nav-item active" data-view="overview" data-title="总览">总览</button>
+      </div>
+
+      <button class="nav-mod" data-module="service"><svg viewBox="0 0 24 24"><path d="M4 5h16v12H8l-4 4V5z"/><path d="M8 10h8M8 13h5"/></svg>客服中心<span class="caret">▶</span></button>
+      <div class="nav-sub" data-sub="service">
+        <button class="nav-item" data-view="service" data-title="客服配置">客服配置</button>
+      </div>
+
+      <button class="nav-mod" data-module="product"><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/></svg>商品中心<span class="caret">▶</span></button>
+      <div class="nav-sub" data-sub="product">
+        <button class="nav-item" data-view="products" data-title="商品库">商品库</button>
+        <button class="nav-item" data-view="governance" data-title="商品治理">商品治理</button>
+      </div>
+
+      <button class="nav-mod" data-module="orchestration"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5M3 16l9 5 9-5"/></svg>编排中心<span class="caret">▶</span></button>
+      <div class="nav-sub" data-sub="orchestration">
+        <button class="nav-item" data-view="ontology" data-title="本体标准">本体标准</button>
+        <button class="nav-item" data-view="kb" data-title="知识库">知识库</button>
+        <button class="nav-item" data-view="tools" data-title="工具中心">工具中心</button>
+      </div>
     </nav>
     <div class="side-foot"><a href="/" target="_blank">打开网站首页 ↗</a></div>
   </aside>
@@ -311,7 +326,7 @@ textarea{resize:vertical;line-height:1.7}
       <div class="view-scroll">
         <div class="view-head"><h3>运行总览</h3><span class="live-clock" id="liveClock">—</span></div>
         <div class="grid kpis">
-          <div class="card kpi" data-goto="system">
+          <div class="card kpi" data-goto="overview">
             <div class="kpi-top">
               <div class="klab"><span class="kic tint-ok"><svg viewBox="0 0 24 24"><path d="M5 12l4 4L19 6"/></svg></span>服务状态</div>
               <div class="ring" id="ringService" style="--p:0"><span>—</span></div>
@@ -327,7 +342,7 @@ textarea{resize:vertical;line-height:1.7}
             <div class="kv" id="kpiTools">—</div>
             <div class="ksub">共 <span id="kpiToolsTotal">—</span> 个已封装</div>
           </div>
-          <div class="card kpi" data-goto="basic">
+          <div class="card kpi" data-goto="service">
             <div class="kpi-top">
               <div class="klab"><span class="kic tint-purple"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span>配置完成度</div>
               <div class="ring" id="ringConfig" style="--p:0"><span>—</span></div>
@@ -335,7 +350,7 @@ textarea{resize:vertical;line-height:1.7}
             <div class="kv" id="kpiConfig">—</div>
             <div class="bar"><i id="kpiConfigBar" style="width:0"></i></div>
           </div>
-          <div class="card kpi" data-goto="system">
+          <div class="card kpi" data-goto="overview">
             <div class="kpi-top">
               <div class="klab"><span class="kic tint-cyan"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>运行时长</div>
               <div class="ring" id="ringUptime" style="--p:100"><span>LIVE</span></div>
@@ -359,42 +374,46 @@ textarea{resize:vertical;line-height:1.7}
         <div class="card" style="margin-top:14px">
           <h4>快捷操作</h4>
           <div class="quick">
-            <button data-goto="basic"><span class="qi tint-brand"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span><span><b>基础配置</b><span>名称与欢迎语</span></span></button>
+            <button data-goto="service"><span class="qi tint-brand"><svg viewBox="0 0 24 24"><path d="M4 5h16v12H8l-4 4V5z"/><path d="M8 10h8M8 13h5"/></svg></span><span><b>客服配置</b><span>名称与模型参数</span></span></button>
             <button data-goto="ontology"><span class="qi tint-brand"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5M3 16l9 5 9-5"/></svg></span><span><b>本体标准</b><span>品类规格浏览</span></span></button>
             <button data-goto="kb"><span class="qi tint-purple"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span><span><b>知识库</b><span>分条检索资料</span></span></button>
             <button data-goto="tools"><span class="qi tint-cyan"><svg viewBox="0 0 24 24"><path d="M14 7a5 5 0 0 0-6 6L4 17l3 3 4-4a5 5 0 0 0 6-6l-3 3-3-3z"/></svg></span><span><b>工具中心</b><span>开关与接口单测</span></span></button>
           </div>
         </div>
-      </div>
-    </section>
 
-    <!-- 基础配置 -->
-    <section class="view" id="view-basic">
-      <div class="view-scroll">
-        <div class="view-head"><h3>基础配置</h3></div>
-        <div class="grid cols-2">
+        <div class="grid cols-2" style="margin-top:14px">
           <div class="card">
-            <div class="field"><label>客服名称</label><input type="text" id="bot_name" placeholder="产品咨询客服"></div>
-            <div class="field"><label>欢迎语</label><input type="text" id="welcome" placeholder="你好，有什么可以帮你？"></div>
+            <h4>运行快照</h4>
+            <table class="kv-table">
+              <tr><td>服务状态</td><td id="sysOnline">—</td></tr>
+              <tr><td>当前时间</td><td id="sysNow">—</td></tr>
+              <tr><td>运行时长</td><td id="sysUptime">—</td></tr>
+              <tr><td>模型通道密钥</td><td id="sysKey">—</td></tr>
+              <tr><td>配置更新时间</td><td id="sysCfgTime">—</td></tr>
+              <tr><td>工具启用</td><td id="sysToolCount">—</td></tr>
+              <tr><td>知识库条目</td><td id="sysKbCount">—</td></tr>
+              <tr><td>本体品类数</td><td id="sysOntCount">—</td></tr>
+              <tr><td>配置文件</td><td>data/config.json</td></tr>
+              <tr><td>知识库文件</td><td>data/kb.json</td></tr>
+              <tr><td>本体知识文件</td><td>data/ontology.json</td></tr>
+            </table>
           </div>
           <div class="card">
-            <h4>访客视角预览</h4>
-            <div class="preview">
-              <div class="pv-head"><span class="pv-bot" id="pvBot">C</span><span class="pv-name" id="pvName">产品咨询客服</span><span class="pv-tag">在线</span></div>
-              <div class="pv-meta">今天</div>
-              <div class="bubble" id="pvBubble">你好，有什么可以帮你？</div>
-            </div>
+            <h4>接口自检 <button class="btn btn-ghost sm" id="selfTestBtn">重新检测</button></h4>
+            <div id="selfTest"><div class="testing">进入本页自动检测…</div></div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- 模型参数 -->
-    <section class="view" id="view-model">
+    <!-- 客服配置：基础配置 + 模型参数合并 -->
+    <section class="view" id="view-service">
       <div class="view-scroll">
-        <div class="view-head"><h3>模型参数</h3></div>
-        <div class="grid">
+        <div class="view-head"><h3>客服配置</h3></div>
+        <div class="grid cols-2">
           <div class="card">
+            <div class="field"><label>客服名称</label><input type="text" id="bot_name" placeholder="产品咨询客服"></div>
+            <div class="field"><label>欢迎语</label><input type="text" id="welcome" placeholder="你好，有什么可以帮你？"></div>
             <div class="field">
               <label>模型</label>
               <input type="text" id="model" placeholder="deepseek-chat">
@@ -409,6 +428,38 @@ textarea{resize:vertical;line-height:1.7}
               <div class="range-row"><input type="range" id="tokRange" min="100" max="4000" step="50" value="800"><input type="number" id="max_tokens" step="50" min="1"></div>
             </div>
           </div>
+          <div class="card">
+            <h4>访客视角预览</h4>
+            <div class="preview">
+              <div class="pv-head"><span class="pv-bot" id="pvBot">C</span><span class="pv-name" id="pvName">产品咨询客服</span><span class="pv-tag">在线</span></div>
+              <div class="pv-meta">今天</div>
+              <div class="bubble" id="pvBubble">你好，有什么可以帮你？</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 商品库（占位） -->
+    <section class="view" id="view-products">
+      <div class="view-scroll" style="display:flex;flex-direction:column">
+        <div class="view-head"><h3>商品库</h3></div>
+        <div class="placeholder">
+          <svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/></svg>
+          <b>商品库</b>
+          <span>尚未开放</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 商品治理（占位） -->
+    <section class="view" id="view-governance">
+      <div class="view-scroll" style="display:flex;flex-direction:column">
+        <div class="view-head"><h3>商品治理</h3></div>
+        <div class="placeholder">
+          <svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z"/><path d="M9 12l2 2 4-4"/></svg>
+          <b>商品治理</b>
+          <span>尚未开放</span>
         </div>
       </div>
     </section>
@@ -469,34 +520,6 @@ textarea{resize:vertical;line-height:1.7}
       </div>
     </section>
 
-    <!-- 系统状态 -->
-    <section class="view" id="view-system">
-      <div class="view-scroll">
-        <div class="view-head"><h3>系统状态</h3></div>
-        <div class="grid cols-2">
-          <div class="card">
-            <h4>运行快照</h4>
-            <table class="kv-table">
-              <tr><td>服务状态</td><td id="sysOnline">—</td></tr>
-              <tr><td>当前时间</td><td id="sysNow">—</td></tr>
-              <tr><td>运行时长</td><td id="sysUptime">—</td></tr>
-              <tr><td>模型通道密钥</td><td id="sysKey">—</td></tr>
-              <tr><td>配置更新时间</td><td id="sysCfgTime">—</td></tr>
-              <tr><td>工具启用</td><td id="sysToolCount">—</td></tr>
-              <tr><td>知识库条目</td><td id="sysKbCount">—</td></tr>
-              <tr><td>本体品类数</td><td id="sysOntCount">—</td></tr>
-              <tr><td>配置文件</td><td>data/config.json</td></tr>
-              <tr><td>知识库文件</td><td>data/kb.json</td></tr>
-              <tr><td>本体知识文件</td><td>data/ontology.json</td></tr>
-            </table>
-          </div>
-          <div class="card">
-            <h4>接口自检 <button class="btn btn-ghost sm" id="selfTestBtn">重新检测</button></h4>
-            <div id="selfTest"><div class="testing">进入本页自动检测…</div></div>
-          </div>
-        </div>
-      </div>
-    </section>
   </main>
 </div>
 
@@ -895,19 +918,41 @@ async function selfTest(){
   state.selfTested=true;
 }
 
-document.querySelectorAll('.nav-item').forEach(n=>{
-  n.onclick=()=>{
-    document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));
-    document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
-    n.classList.add('active');
-    $('view-'+n.dataset.view).classList.add('active');
-    $('pageTitle').textContent=n.dataset.title;
-    if(n.dataset.view==='system') selfTest();
-    if(n.dataset.view==='ontology' && !state.ont.items.length) loadOntology();
+function openModule(mod){
+  document.querySelectorAll('.nav-mod').forEach(m=>m.classList.toggle('open', m.dataset.module===mod));
+  document.querySelectorAll('.nav-sub').forEach(s=>s.classList.toggle('open', s.dataset.sub===mod));
+}
+function showView(view, title){
+  document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+  const nav=document.querySelector('.nav-item[data-view="'+view+'"]');
+  if(nav){
+    nav.classList.add('active');
+    const mod=nav.closest('.nav-sub').dataset.sub;
+    openModule(mod);
+  }
+  const sec=$('view-'+view); if(sec) sec.classList.add('active');
+  $('pageTitle').textContent=title||'';
+  if(view==='overview') selfTest();
+  if(view==='ontology' && !state.ont.items.length) loadOntology();
+}
+document.querySelectorAll('.nav-mod').forEach(m=>{
+  m.onclick=()=>{
+    const mod=m.dataset.module;
+    const sub=document.querySelector('.nav-sub[data-sub="'+mod+'"]');
+    const first=sub && sub.querySelector('.nav-item');
+    if(first) showView(first.dataset.view, first.dataset.title);
+    else openModule(mod);
   };
 });
+document.querySelectorAll('.nav-item').forEach(n=>{
+  n.onclick=()=>showView(n.dataset.view, n.dataset.title);
+});
 document.querySelectorAll('[data-goto]').forEach(b=>{
-  b.onclick=()=>{ const nav=document.querySelector('.nav-item[data-view="'+b.dataset.goto+'"]'); if(nav) nav.click(); };
+  b.onclick=()=>{
+    const nav=document.querySelector('.nav-item[data-view="'+b.dataset.goto+'"]');
+    if(nav) nav.click();
+  };
 });
 
 FIELDS.forEach(f=>{

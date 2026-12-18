@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 import tools
 import rag
+import ontology_tool
 
 START_TIME = time.time()
 
@@ -87,6 +88,10 @@ def build_status():
         "kb": {
             "count": len(kb_items),
             "ready": len(kb_items) > 0,
+        },
+        "ontology": {
+            "count": ontology_tool.count(),
+            "ready": ontology_tool.count() > 0,
         },
         "config": {
             "checks": checks,
@@ -180,6 +185,13 @@ class Handler(BaseHTTPRequestHandler):
             hits = rag.search(query, items, top_k=3) if query.strip() else []
             self._send(200, {"query": query, "hits": hits,
                              "context": rag.fmt_context(hits)})
+        elif path == "/api/ontology/search":
+            # 只读本体检索预览：传 ?q=问题，看召回哪些品类、取到什么片段
+            from urllib.parse import parse_qs, unquote
+            qs = parse_qs(urlparse(self.path).query)
+            query = unquote(qs.get("q", [""])[0])
+            self._send(200, ontology_tool.query(query) if query.strip()
+                       else {"ok": False, "error": "缺少查询内容"})
         elif path in ("/", "/index.html"):
             self._send_file(PUBLIC / "index.html")
         elif path in ("/admin.html", "/admin"):
@@ -266,8 +278,13 @@ class Handler(BaseHTTPRequestHandler):
             kb_source = "产品资料" if str(cfg.get("knowledge", "")).strip() else "无"
         if schemas:
             system += ("\n\n【可用工具】你可以调用工具查询实时信息（天气、坐标、汇率、翻译、"
-                       "IP、时间、节假日）。遇到这类实时问题请调用工具，不要凭记忆回答；"
-                       "产品知识相关问题仍按上面的资料回答。")
+                       "IP、时间、节假日），以及商品知识（品类、规格、品类区别）。"
+                       "遇到这类问题请调用工具，不要凭记忆回答；产品知识相关问题仍按上面的资料回答。")
+            if "query_ontology" in enabled:
+                system += ("\n\n【商品品类问题】问到商品品类、规格、相近品类区别时，调用 query_ontology。"
+                           "它返回的是品类共性规格，不是具体商品参数。回答时按'这个品类通常有 X/Y/Z 等规格，"
+                           "你需要哪一种？'的方式给出规格并反问客户，同时说明具体商品以商品页为准；"
+                           "没有的信息不要编造。")
         full = [{"role": "system", "content": system}] + list(messages)
 
         calls_log = []
@@ -328,8 +345,10 @@ if __name__ == "__main__":
     print("工具清单接口: http://<服务器IP>:%s/api/tools" % PORT)
     print("运行状态接口: http://<服务器IP>:%s/api/status" % PORT)
     print("知识库接口:   http://<服务器IP>:%s/api/kb" % PORT)
+    print("本体检索接口: http://<服务器IP>:%s/api/ontology/search?q=养生壶" % PORT)
     print("已启用工具:   %d / %d" % (len(cfg.get("tools_enabled", [])), len(tools.TOOLS)))
     print("知识库条目:   %d" % len(rag.load(KB_FILE)))
+    print("本体品类数:   %d" % ontology_tool.count())
     print("配置文件:     %s" % CONFIG_FILE)
     print("=" * 54)
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

@@ -3,6 +3,8 @@ __pycache__/
 .env
 selfhosted/data/config.json
 selfhosted/data/kb.json
+selfhosted/data/ontology.json
+selfhosted/data/ontology_extract.log
 selfhosted/start.bat
 selfhosted_deploy.zip
 自建客服_交接包.zip

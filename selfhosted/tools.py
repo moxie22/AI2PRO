@@ -11,6 +11,7 @@ import json
 import urllib.parse
 import urllib.request
 import urllib.error
+import ontology_tool
 
 UA = {"User-Agent": "Mozilla/5.0 (agent-tool)"}
 
@@ -147,6 +148,13 @@ def run_holidays(p):
     return _ok({"年份": year, "国家": country, "数量": len(items), "节假日": items})
 
 
+def run_ontology(p):
+    q = (p.get("query") or "").strip()
+    if not q:
+        return _err("缺少查询内容")
+    return ontology_tool.query(q)
+
+
 # ---------- 工具注册表：说明书 + 执行函数 ----------
 
 TOOLS = [
@@ -265,6 +273,22 @@ TOOLS = [
         "run": run_holidays,
         "category": "工具",
         "source": "Nager.Date",
+    },
+    {
+        "name": "query_ontology",
+        "description": ("查询商品本体知识：识别商品品类（含别名、英文名）、了解品类有哪些规格属性及可选值、"
+                        "辨别相近品类的区别。当用户问某个商品品类是什么、有哪些规格、某属性能选哪些值、"
+                        "两个品类有什么区别时使用。参数是品类名称或客户的问题。"),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "品类名称或客户问题，例如：养生壶有哪些规格、保健壶和养生壶一样吗"},
+            },
+            "required": ["query"],
+        },
+        "run": run_ontology,
+        "category": "商品知识",
+        "source": "商品本体标准",
     },
 ]
 

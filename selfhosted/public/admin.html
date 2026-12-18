@@ -431,8 +431,10 @@ textarea{resize:vertical;line-height:1.7}
             <tr><td>配置更新时间</td><td id="sysCfgTime">—</td></tr>
             <tr><td>工具启用</td><td id="sysToolCount">—</td></tr>
             <tr><td>知识库条目</td><td id="sysKbCount">—</td></tr>
+            <tr><td>本体品类数</td><td id="sysOntCount">—</td></tr>
             <tr><td>配置文件</td><td>data/config.json</td></tr>
             <tr><td>知识库文件</td><td>data/kb.json</td></tr>
+            <tr><td>本体知识文件</td><td>data/ontology.json</td></tr>
           </table>
         </div>
         <div class="card">
@@ -684,10 +686,11 @@ function renderSystem(){
   $('sysCfgTime').textContent=s.config.updated_at||'—';
   $('sysToolCount').textContent=s.tools.enabled+' / '+s.tools.total;
   $('sysKbCount').textContent=(s.kb&&s.kb.count!==undefined)?s.kb.count+' 条':'—';
+  $('sysOntCount').textContent=(s.ontology&&s.ontology.count!==undefined)?s.ontology.count+' 个品类':'—';
 }
 async function selfTest(){
   if(state.selfTested && $('selfTest').dataset.stamp===state.status.now) return;
-  const eps=[['配置读取','/api/config'],['工具清单','/api/tools'],['知识库','/api/kb'],['运行状态','/api/status']];
+  const eps=[['配置读取','/api/config'],['工具清单','/api/tools'],['知识库','/api/kb'],['本体检索','/api/ontology/search?q=养生壶'],['运行状态','/api/status']];
   const box=$('selfTest'); box.innerHTML='<div class="testing">检测中…</div>';
   const out=[];
   for(const [name,url] of eps){

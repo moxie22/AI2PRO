@@ -1,0 +1,28 @@
+{
+  "count": 1,
+  "source": "本体标准目录（示例）",
+  "items": [
+    {
+      "ontologyId": "CAT-00.00.000.0000",
+      "name": "示例品类",
+      "categoryCode": "00.00.000.0000",
+      "categoryPath": "示例一级>示例二级>示例三级>示例品类",
+      "synonyms": ["别名一", "英文名 Example"],
+      "terms": ["示例品类", "别名一", "英文名 Example"],
+      "attrs": [
+        {
+          "name": "示例属性",
+          "type": "enum-single",
+          "unit": "",
+          "values": ["值一", "值二"],
+          "examples": [],
+          "required": true,
+          "note": "属性说明"
+        }
+      ],
+      "exclusions": ["易混淆品类（边界说明）"],
+      "disjointWith": [],
+      "source": "[000000]示例品类本体标准.md"
+    }
+  ]
+}

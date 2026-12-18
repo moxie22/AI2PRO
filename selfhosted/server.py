@@ -8,6 +8,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlparse
 import tools
+import rag
 
 START_TIME = time.time()
 
@@ -15,6 +16,7 @@ BASE = Path(__file__).resolve().parent
 PUBLIC = BASE / "public"
 DATA = BASE / "data"
 CONFIG_FILE = DATA / "config.json"
+KB_FILE = DATA / "kb.json"
 
 PORT = int(os.environ.get("PORT", "8000"))
 DEEPSEEK_KEY = os.environ.get("DEEPSEEK_KEY", "")
@@ -76,11 +78,16 @@ def build_status():
     if CONFIG_FILE.exists():
         updated = datetime.datetime.fromtimestamp(
             CONFIG_FILE.stat().st_mtime).strftime("%Y-%m-%d %H:%M:%S")
+    kb_items = rag.load(KB_FILE)
     return {
         "ok": True,
         "now": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "uptime": int(time.time() - START_TIME),
         "key_ready": bool(DEEPSEEK_KEY),
+        "kb": {
+            "count": len(kb_items),
+            "ready": len(kb_items) > 0,
+        },
         "config": {
             "checks": checks,
             "done": sum(1 for v in checks.values() if v),
@@ -161,6 +168,18 @@ class Handler(BaseHTTPRequestHandler):
                 items.append(item)
             self._send(200, {"tools": items, "total": len(items),
                              "enabled_count": len(enabled)})
+        elif path == "/api/kb":
+            items = rag.load(KB_FILE)
+            self._send(200, {"items": items, "total": len(items)})
+        elif path == "/api/kb/search":
+            # 只读检索预览：传 ?q=问题，看会命中哪些知识、拼成什么上下文
+            from urllib.parse import parse_qs, unquote
+            qs = parse_qs(urlparse(self.path).query)
+            query = unquote(qs.get("q", [""])[0])
+            items = rag.load(KB_FILE)
+            hits = rag.search(query, items, top_k=3) if query.strip() else []
+            self._send(200, {"query": query, "hits": hits,
+                             "context": rag.fmt_context(hits)})
         elif path in ("/", "/index.html"):
             self._send_file(PUBLIC / "index.html")
         elif path in ("/admin.html", "/admin"):
@@ -199,6 +218,15 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, tools.execute(name, params))
             return
 
+        if path == "/api/kb":
+            if self.headers.get("X-Admin-Token") != ADMIN_TOKEN:
+                self._send(401, {"error": "unauthorized"})
+                return
+            items = rag.clean_items(data.get("items", []))
+            rag.save(KB_FILE, items)
+            self._send(200, {"ok": True, "total": len(items), "items": items})
+            return
+
         if path == "/api/chat":
             self._handle_chat(data)
             return
@@ -218,14 +246,33 @@ class Handler(BaseHTTPRequestHandler):
         enabled = set(cfg.get("tools_enabled", []))
         schemas = tools.schemas(enabled)
 
-        system = cfg["system_prompt"] + "\n\n产品资料：\n" + cfg.get("knowledge", "")
+        # 从用户最后一句话检索知识库：命中就把相关条目喂给模型，
+        # 没命中则退回原来的整段产品资料，兼容旧配置。
+        last_user = ""
+        for m in reversed(messages):
+            if isinstance(m, dict) and m.get("role") == "user":
+                last_user = str(m.get("content", ""))
+                break
+        kb_items = rag.load(KB_FILE)
+        hits = rag.search(last_user, kb_items, top_k=3) if last_user.strip() else []
+        if hits:
+            system = (cfg["system_prompt"]
+                      + "\n\n以下是从知识库检索到的资料，请优先依据这些内容回答；"
+                      "资料没有覆盖的部分就说明不确定，不要编造：\n"
+                      + rag.fmt_context(hits))
+            kb_source = "知识库"
+        else:
+            system = cfg["system_prompt"] + "\n\n产品资料：\n" + cfg.get("knowledge", "")
+            kb_source = "产品资料" if str(cfg.get("knowledge", "")).strip() else "无"
         if schemas:
             system += ("\n\n【可用工具】你可以调用工具查询实时信息（天气、坐标、汇率、翻译、"
                        "IP、时间、节假日）。遇到这类实时问题请调用工具，不要凭记忆回答；"
-                       "产品资料相关问题仍按资料回答。")
+                       "产品知识相关问题仍按上面的资料回答。")
         full = [{"role": "system", "content": system}] + list(messages)
 
         calls_log = []
+        kb_log = [{"id": h.get("id"), "title": h.get("title"), "score": h.get("score")}
+                  for h in hits]
         try:
             for round_i in range(MAX_TOOL_ROUNDS):
                 assistant = call_model(full, schemas, cfg)
@@ -233,7 +280,8 @@ class Handler(BaseHTTPRequestHandler):
 
                 if not tool_calls:
                     reply = assistant.get("content") or ""
-                    self._send(200, {"reply": reply, "tool_calls": calls_log})
+                    self._send(200, {"reply": reply, "tool_calls": calls_log,
+                                     "kb_source": kb_source, "kb_hits": kb_log})
                     return
 
                 # 把 assistant 的工具调用意图放进对话历史
@@ -279,7 +327,9 @@ if __name__ == "__main__":
     print("后台配置页:   http://<服务器IP>:%s/admin.html" % PORT)
     print("工具清单接口: http://<服务器IP>:%s/api/tools" % PORT)
     print("运行状态接口: http://<服务器IP>:%s/api/status" % PORT)
+    print("知识库接口:   http://<服务器IP>:%s/api/kb" % PORT)
     print("已启用工具:   %d / %d" % (len(cfg.get("tools_enabled", [])), len(tools.TOOLS)))
+    print("知识库条目:   %d" % len(rag.load(KB_FILE)))
     print("配置文件:     %s" % CONFIG_FILE)
     print("=" * 54)
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

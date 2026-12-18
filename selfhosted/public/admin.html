@@ -167,6 +167,24 @@ textarea{resize:vertical;line-height:1.7}
 .arg input{padding:7px 9px;font-size:12px}
 .test-result{margin-top:10px;font-size:11px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px;white-space:pre-wrap;word-break:break-all;font-family:var(--mono);max-height:180px;overflow:auto;color:var(--muted)}
 
+/* 知识库 */
+.kbitem{background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:12px 14px;margin-bottom:10px}
+.kbitem-head{display:flex;align-items:center;gap:9px;margin-bottom:7px}
+.kbnum{width:21px;height:21px;border-radius:6px;background:rgba(163,113,247,.15);color:var(--purple);font-family:var(--mono);font-size:11px;display:flex;align-items:center;justify-content:center;flex:0 0 21px}
+.kbitem input{background:transparent;border:1px solid transparent;border-radius:5px;color:var(--txt)}
+.kbitem input:hover{border-color:var(--line)}
+.kbitem input:focus{background:var(--bg)}
+.kb-title{font-weight:600;font-size:13px;flex:1}
+.kb-content{width:100%;min-height:52px;font-size:12.5px}
+.kb-del{background:none;border:0;color:var(--dim);cursor:pointer;font-size:16px;line-height:1;padding:2px 6px}
+.kb-del:hover{color:var(--err)}
+.kb-hit{background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px;font-size:12px}
+.kb-hit-head{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.kb-hit-title{font-weight:600;color:#cfe0ff}
+.kb-score{font-family:var(--mono);font-size:10px;color:var(--purple);background:rgba(163,113,247,.12);padding:1px 7px;border-radius:9px}
+.kb-hit-body{color:var(--muted);line-height:1.6}
+.kb-empty{padding:34px 12px;text-align:center;color:var(--dim);font-size:13px}
+
 /* 系统状态 */
 .kv-table{width:100%;border-collapse:collapse;font-size:12.5px}
 .kv-table td{padding:9px 4px;border-bottom:1px solid var(--line2)}
@@ -213,6 +231,9 @@ textarea{resize:vertical;line-height:1.7}
       </button>
       <button class="nav-item" data-view="knowledge" data-title="知识资料">
         <svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h7M8 11h7"/></svg>知识资料
+      </button>
+      <button class="nav-item" data-view="kb" data-title="知识库">
+        <svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>知识库
       </button>
       <button class="nav-item" data-view="tools" data-title="工具中心">
         <svg viewBox="0 0 24 24"><path d="M14 7a5 5 0 0 0-6 6L4 17l3 3 4-4a5 5 0 0 0 6-6l-3 3-3-3z"/></svg>工具中心
@@ -277,6 +298,7 @@ textarea{resize:vertical;line-height:1.7}
         <div class="quick">
           <button data-goto="basic"><span class="qi tint-brand"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span><span><b>基础配置</b><span>客服名称、欢迎语</span></span></button>
           <button data-goto="knowledge"><span class="qi tint-purple"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h7M8 11h7"/></svg></span><span><b>知识资料</b><span>提示词、产品资料</span></span></button>
+          <button data-goto="kb"><span class="qi tint-purple"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span><span><b>知识库</b><span>分条检索式资料</span></span></button>
           <button data-goto="tools"><span class="qi tint-cyan"><svg viewBox="0 0 24 24"><path d="M14 7a5 5 0 0 0-6 6L4 17l3 3 4-4a5 5 0 0 0 6-6l-3 3-3-3z"/></svg></span><span><b>工具中心</b><span>开关与接口单测</span></span></button>
         </div>
       </div>
@@ -349,6 +371,40 @@ textarea{resize:vertical;line-height:1.7}
       </div>
     </section>
 
+    <!-- 知识库 RAG -->
+    <section class="view" id="view-kb">
+      <div class="view-head"><h3>知识库 <span style="font-size:11px;color:var(--purple);font-family:var(--mono);vertical-align:middle">RAG</span></h3><p>一条一条维护事实资料。客服提问时会先检索这里，只把相关条目交给模型。</p></div>
+
+      <div class="grid cols-2">
+        <div class="card">
+          <h4>检索测试 <span class="hint">输入访客可能问的话，看会命中哪几条</span></h4>
+          <div class="field" style="margin-bottom:10px">
+            <input type="text" id="kbQuery" placeholder="例如：招牌拿铁多少钱？">
+          </div>
+          <button class="btn btn-ghost sm" id="kbSearchBtn">检索一下</button>
+          <div id="kbSearchResult" style="margin-top:14px"></div>
+          <div class="note">这里只做检索预览，不调用大模型、不花 token。命中的条目会按相关度排序。</div>
+        </div>
+        <div class="card">
+          <h4>使用说明</h4>
+          <div class="note" style="border-left-color:var(--purple)"><b>知识库与产品资料的区别：</b>下面的「知识资料」是整段文字，每次都发给模型；知识库是分条存储、按问题检索，只发相关的几条。条目多时优先用知识库。</div>
+          <div class="note" style="margin-top:10px"><b>检索不到时：</b>客服会自动退回使用「知识资料」里的整段内容，所以两边可以并存。</div>
+          <div class="note" style="margin-top:10px"><b>改动即生效：</b>知识库保存后立即对访客生效，不需要点右上角的「保存配置」。</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <h4>知识条目 <span class="hint" id="kbTotal">—</span></h4>
+        <div class="toolbar" style="margin-bottom:12px">
+          <button class="btn btn-primary sm" id="kbAddBtn">+ 新增一条</button>
+          <button class="btn btn-ghost sm" id="kbSaveBtn">保存知识库</button>
+          <span class="tool-count" id="kbDirtyInfo"></span>
+        </div>
+        <div id="kbList"><div class="testing">加载中…</div></div>
+        <div class="note" style="margin-top:12px">保存会<b>整体替换</b>知识库内容。删除条目后记得点「保存知识库」才生效。</div>
+      </div>
+    </section>
+
     <!-- 工具中心 -->
     <section class="view" id="view-tools">
       <div class="view-head"><h3>工具中心</h3><p>已封装的免费 API。开启后客服在需要时自行调用，可逐个单测验证连通性。</p></div>
@@ -374,7 +430,9 @@ textarea{resize:vertical;line-height:1.7}
             <tr><td>模型通道密钥</td><td id="sysKey">—</td></tr>
             <tr><td>配置更新时间</td><td id="sysCfgTime">—</td></tr>
             <tr><td>工具启用</td><td id="sysToolCount">—</td></tr>
+            <tr><td>知识库条目</td><td id="sysKbCount">—</td></tr>
             <tr><td>配置文件</td><td>data/config.json</td></tr>
+            <tr><td>知识库文件</td><td>data/kb.json</td></tr>
           </table>
         </div>
         <div class="card">
@@ -392,7 +450,7 @@ textarea{resize:vertical;line-height:1.7}
 <script>
 const $ = id => document.getElementById(id);
 const FIELDS = ['bot_name','welcome','system_prompt','knowledge','model','temperature','max_tokens'];
-const state = { cfg:{}, tools:[], status:{}, filterCat:'全部', search:'', selfTested:false };
+const state = { cfg:{}, tools:[], status:{}, kb:[], kbDirty:false, filterCat:'全部', search:'', selfTested:false };
 
 function toast(msg, type){
   const t = $('toast');
@@ -420,6 +478,7 @@ async function loadAll(){
     FIELDS.forEach(f=>{ const el=$(f); if(el && cfg[f]!==undefined) el.value=cfg[f]; });
     syncSliders(); renderPreview(); renderCounts();
     renderOverview(); renderTools(); renderSystem();
+    if(!state.kbDirty) { await loadKB(); }
     markClean(); setOnline(true);
   }catch(e){ setOnline(false); toast('加载失败：'+e.message,'err'); }
 }
@@ -546,6 +605,75 @@ async function runTest(name, panel){
   }catch(e){ res.textContent='失败：'+e.message; }
 }
 
+// ===== 知识库 =====
+async function loadKB(){
+  try{
+    const d=await fetch('/api/kb').then(r=>r.json());
+    state.kb=(d.items||[]).map(x=>({id:x.id,title:x.title||'',content:x.content||''}));
+    state.kbDirty=false; renderKB();
+  }catch(e){ $('kbList').innerHTML='<div class="kb-empty">知识库加载失败：'+e.message+'</div>'; }
+}
+function renderKB(){
+  const box=$('kbList'); box.innerHTML='';
+  $('kbTotal').textContent='共 '+state.kb.length+' 条';
+  $('kbDirtyInfo').textContent=state.kbDirty?'有未保存的改动':'';
+  if(!state.kb.length){ box.innerHTML='<div class="kb-empty">还没有知识条目，点「+ 新增一条」开始。</div>'; return; }
+  state.kb.forEach((it,i)=>{
+    const row=document.createElement('div'); row.className='kbitem';
+
+    const head=document.createElement('div'); head.className='kbitem-head';
+    const num=document.createElement('span'); num.className='kbnum'; num.textContent=i+1; head.appendChild(num);
+    const title=document.createElement('input'); title.type='text'; title.className='kb-title';
+    title.value=it.title; title.placeholder='条目标题，例如：营业时间';
+    title.oninput=()=>{ it.title=title.value; kbMarkDirty(); };
+    head.appendChild(title);
+    const del=document.createElement('button'); del.className='kb-del'; del.textContent='×'; del.title='删除这条';
+    del.onclick=()=>{ if(confirm('删除这条知识？记得点「保存知识库」才生效。')){ state.kb.splice(i,1); kbMarkDirty(); renderKB(); } };
+    head.appendChild(del);
+    row.appendChild(head);
+
+    const content=document.createElement('textarea'); content.className='kb-content'; content.rows=2;
+    content.value=it.content; content.placeholder='这条知识的具体内容，写成明确的事实';
+    content.oninput=()=>{ it.content=content.value; kbMarkDirty(); };
+    row.appendChild(content);
+    box.appendChild(row);
+  });
+}
+function kbMarkDirty(){ state.kbDirty=true; $('kbDirtyInfo').textContent='有未保存的改动'; }
+
+$('kbAddBtn').onclick=()=>{
+  state.kb.push({id:Date.now(),title:'',content:''});
+  kbMarkDirty(); renderKB();
+  const rows=$('kbList').querySelectorAll('.kbitem');
+  const last=rows[rows.length-1]; if(last) last.scrollIntoView({block:'nearest',behavior:'smooth'});
+};
+$('kbSaveBtn').onclick=async()=>{
+  if(!token()){ toast('请先在右上角填写管理口令','err'); return; }
+  const items=state.kb.filter(x=>x.title.trim()||x.content.trim());
+  if(!items.length && state.kb.length){ toast('请至少填写一条内容完整的信息','err'); return; }
+  try{
+    const r=await fetch('/api/kb',{method:'POST',headers:{'Content-Type':'application/json','X-Admin-Token':token()},body:JSON.stringify({items:items})});
+    const d=await r.json();
+    if(r.ok){ state.kb=(d.items||[]).map(x=>({id:x.id,title:x.title||'',content:x.content||''})); state.kbDirty=false; renderKB(); toast('知识库已保存 · 访客下次提问生效','ok'); }
+    else toast('保存失败：'+(d.error||r.status),'err');
+  }catch(e){ toast('保存失败：'+e.message,'err'); }
+};
+$('kbSearchBtn').onclick=async()=>{
+  const q=$('kbQuery').value.trim();
+  if(!q){ toast('先输入一个问题','err'); return; }
+  const box=$('kbSearchResult'); box.innerHTML='<div class="testing">检索中…</div>';
+  try{
+    const d=await fetch('/api/kb/search?q='+encodeURIComponent(q)).then(r=>r.json());
+    if(!d.hits||!d.hits.length){ box.innerHTML='<div class="kb-empty">没有命中知识库条目，客服会退回使用「知识资料」。</div>'; return; }
+    box.innerHTML=d.hits.map(h=>
+      '<div class="kb-hit"><div class="kb-hit-head"><span class="kb-hit-title">'+
+      escapeHtml(h.title||('知识 '+h.id))+'</span><span class="kb-score">相关度 '+h.score+'</span></div>'+
+      '<div class="kb-hit-body">'+escapeHtml(h.content)+'</div></div>'
+    ).join('');
+  }catch(e){ box.innerHTML='<div class="kb-empty">检索失败：'+e.message+'</div>'; }
+};
+function escapeHtml(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
 function renderSystem(){
   const s=state.status;
   if(!s||!s.ok) return;
@@ -555,10 +683,11 @@ function renderSystem(){
   $('sysKey').textContent=s.key_ready?'已设置':'未设置';
   $('sysCfgTime').textContent=s.config.updated_at||'—';
   $('sysToolCount').textContent=s.tools.enabled+' / '+s.tools.total;
+  $('sysKbCount').textContent=(s.kb&&s.kb.count!==undefined)?s.kb.count+' 条':'—';
 }
 async function selfTest(){
   if(state.selfTested && $('selfTest').dataset.stamp===state.status.now) return;
-  const eps=[['配置读取','/api/config'],['工具清单','/api/tools'],['运行状态','/api/status']];
+  const eps=[['配置读取','/api/config'],['工具清单','/api/tools'],['知识库','/api/kb'],['运行状态','/api/status']];
   const box=$('selfTest'); box.innerHTML='<div class="testing">检测中…</div>';
   const out=[];
   for(const [name,url] of eps){

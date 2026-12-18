@@ -1,2 +1,10 @@
 __pycache__/
 *.pyc
+.env
+selfhosted/data/config.json
+selfhosted/data/kb.json
+selfhosted/start.bat
+selfhosted_deploy.zip
+自建客服_交接包.zip
+我的服务器运维卡.md
+selfhosted/部署手册_本机版.md

@@ -4,17 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>客服控制台</title>
+<link rel="stylesheet" href="/ui.css">
 <style>
 :root{
   --bg:#0b0f16; --sidebar:#0d1219; --card:#141b25; --card2:#111821;
   --line:#232d3a; --line2:#1a2330;
   --txt:#d9e2ee; --muted:#7d8da3; --dim:#55637a;
-  --brand:#4f8cff; --brand2:#2f6fe4;
-  --ok:#3fb950; --warn:#d29922; --err:#f85149; --purple:#a371f7; --cyan:#39c5cf;
+  --brand:#1677ff; --brand2:#0958d9;
+  --ok:#52c41a; --warn:#faad14; --err:#ff4d4f; --purple:#a371f7; --cyan:#39c5cf;
+  --radius:6px; --radius-lg:8px;
   --mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
 }
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--txt);font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased}
+body{font-family:var(--ant-font);background:var(--bg);color:var(--txt);font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased}
 .app{display:flex;min-height:100vh}
 
 /* 侧栏 */
@@ -28,7 +30,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",s
 .nav-item{display:flex;align-items:center;gap:11px;width:100%;padding:10px 12px;border:0;background:none;color:var(--muted);font-size:13px;border-radius:8px;cursor:pointer;text-align:left;margin-bottom:2px;transition:.15s}
 .nav-item svg{width:17px;height:17px;flex:0 0 17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .nav-item:hover{background:var(--card);color:var(--txt)}
-.nav-item.active{background:linear-gradient(90deg,rgba(79,140,255,.18),rgba(79,140,255,.04));color:#cfe0ff;position:relative}
+.nav-item.active{background:linear-gradient(90deg,rgba(22,119,255,.18),rgba(22,119,255,.04));color:#cfe0ff;position:relative}
 .nav-item.active::before{content:"";position:absolute;left:-10px;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:var(--brand)}
 .side-foot{padding:14px 18px;border-top:1px solid var(--line2);font-size:11px;color:var(--dim)}
 .side-foot a{color:var(--muted);text-decoration:none}
@@ -46,11 +48,11 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",s
 .token-wrap input{width:150px;padding:7px 10px;font-size:12px}
 .remember{display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap}
 .remember input{width:auto}
-.btn{border:0;border-radius:8px;padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer;transition:.15s;font-family:inherit}
+.btn{border:0;border-radius:var(--radius);padding:9px 16px;font-size:13px;font-weight:500;cursor:pointer;transition:.15s;font-family:inherit}
 .btn-primary{background:var(--brand);color:#fff}
 .btn-primary:hover{background:#6699ff}
-.btn-primary.hot{background:var(--brand);box-shadow:0 0 0 0 rgba(79,140,255,.5);animation:glow 1.8s infinite}
-@keyframes glow{50%{box-shadow:0 0 0 6px rgba(79,140,255,0)}}
+.btn-primary.hot{background:var(--brand);box-shadow:0 0 0 0 rgba(22,119,255,.5);animation:glow 1.8s infinite}
+@keyframes glow{50%{box-shadow:0 0 0 6px rgba(22,119,255,0)}}
 .btn-ghost{background:var(--card);color:var(--muted);border:1px solid var(--line)}
 .btn-ghost:hover{color:var(--txt);border-color:#3a4759}
 .btn.sm{padding:6px 12px;font-size:12px}
@@ -66,7 +68,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",s
 .grid{display:grid;gap:16px}
 .kpis{grid-template-columns:repeat(4,1fr)}
 .cols-2{grid-template-columns:1fr 1fr}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg);padding:18px 20px}
 .card h4{font-size:13px;font-weight:600;color:var(--txt);margin-bottom:14px;display:flex;align-items:center;justify-content:space-between}
 .card h4 .hint{font-size:11px;color:var(--dim);font-weight:400}
 .kpi{cursor:pointer;transition:.15s;position:relative;overflow:hidden}
@@ -80,7 +82,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",s
 .kpi .bar{height:3px;background:var(--line2);border-radius:2px;margin-top:11px;overflow:hidden}
 .kpi .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--brand),var(--purple));border-radius:2px}
 
-.tint-brand{background:rgba(79,140,255,.15);color:var(--brand)}
+.tint-brand{background:rgba(22,119,255,.15);color:var(--brand)}
 .tint-ok{background:rgba(63,185,80,.15);color:var(--ok)}
 .tint-purple{background:rgba(163,113,247,.15);color:var(--purple)}
 .tint-cyan{background:rgba(57,197,207,.15);color:var(--cyan)}
@@ -113,8 +115,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",s
 .field{margin-bottom:16px}
 .field label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:7px;font-weight:600}
 .field label .tip{font-weight:400;color:var(--dim);margin-left:6px}
-input[type=text],input[type=number],textarea,select{width:100%;padding:10px 12px;background:var(--card2);border:1px solid var(--line);border-radius:8px;color:var(--txt);font-size:13.5px;font-family:inherit;outline:none;transition:.15s}
-input:focus,textarea:focus,select:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(79,140,255,.1)}
+input[type=text],input[type=number],textarea,select{width:100%;padding:10px 12px;background:var(--card2);border:1px solid var(--line);border-radius:var(--radius);color:var(--txt);font-size:13.5px;font-family:var(--ant-font);outline:none;transition:.15s}
+input:focus,textarea:focus,select:focus{border-color:var(--brand);box-shadow:0 0 0 2px rgba(22,119,255,.1)}
 textarea{resize:vertical;line-height:1.7}
 .row{display:grid;gap:14px}
 .row.c3{grid-template-columns:repeat(3,1fr)}
@@ -146,14 +148,14 @@ textarea{resize:vertical;line-height:1.7}
 .chips{display:flex;gap:7px;flex-wrap:wrap}
 .chip{background:var(--card2);border:1px solid var(--line);color:var(--muted);border-radius:18px;padding:5px 13px;font-size:12px;cursor:pointer;transition:.15s}
 .chip:hover{color:var(--txt)}
-.chip.active{background:rgba(79,140,255,.15);border-color:var(--brand);color:#cfe0ff}
+.chip.active{background:rgba(22,119,255,.15);border-color:var(--brand);color:#cfe0ff}
 .tool-count{font-size:12px;color:var(--dim);margin-left:auto;font-family:var(--mono)}
 .toolgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
 .tool{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:15px 16px}
 .tool.off{opacity:.62}
 .tool-head{display:flex;align-items:center;gap:9px}
 .tool-name{font-family:var(--mono);font-size:13px;font-weight:600;color:#cfe0ff}
-.tag{font-size:10px;padding:2px 8px;border-radius:10px;background:rgba(79,140,255,.14);color:var(--brand);white-space:nowrap}
+.tag{font-size:10px;padding:2px 8px;border-radius:10px;background:rgba(22,119,255,.14);color:var(--brand);white-space:nowrap}
 .tag.src{background:var(--card2);color:var(--dim);border:1px solid var(--line)}
 .switch{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);cursor:pointer;white-space:nowrap}
 .switch input{width:auto;accent-color:var(--brand);cursor:pointer}
@@ -243,7 +245,7 @@ textarea{resize:vertical;line-height:1.7}
         <svg viewBox="0 0 24 24"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>系统状态
       </button>
     </nav>
-    <div class="side-foot">自建部署 · 数据留在你的服务器<br><a href="/" target="_blank">打开访客对话页 ↗</a></div>
+    <div class="side-foot">自建部署 · 数据留在你的服务器<br><a href="/" target="_blank">打开网站首页 ↗</a></div>
   </aside>
 
   <main class="main">

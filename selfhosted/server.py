@@ -158,6 +158,8 @@ class Handler(BaseHTTPRequestHandler):
             ".jpg": "image/jpeg",
             ".svg": "image/svg+xml",
             ".ico": "image/x-icon",
+            ".css": "text/css; charset=utf-8",
+            ".js": "application/javascript; charset=utf-8",
         }.get(fp.suffix.lower(), "text/html; charset=utf-8")
         self._send(200, fp.read_bytes(), ctype)
 
@@ -207,6 +209,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send_file(PUBLIC / "admin.html")
         elif path == "/earth.gif":
             self._send_file(PUBLIC / "earth.gif")
+        elif path in ("/ui.css", "/widget.js"):
+            self._send_file(PUBLIC / path.lstrip("/"))
         else:
             self._send(404, {"error": "not found"})
 

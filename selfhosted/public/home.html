@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>欢迎</title>
+<link rel="stylesheet" href="/ui.css">
 <style>
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
@@ -70,21 +71,24 @@
   }
   .enter {
     position: relative;
-    display: inline-block;
-    padding: 13px 40px;
-    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    padding: 12px 32px;
+    border-radius: 6px;
     text-decoration: none;
-    color: #06122b;
+    color: #fff;
+    font-family: var(--ant-font);
     font-size: 15px;
-    font-weight: 600;
-    letter-spacing: .08em;
-    background: linear-gradient(135deg, #8fc6ff, #4f8ff0);
-    box-shadow: 0 8px 30px rgba(79,143,240,.35);
-    transition: transform .2s ease, box-shadow .2s ease;
+    font-weight: 500;
+    letter-spacing: .04em;
+    background: var(--ant-color-primary);
+    box-shadow: 0 2px 8px rgba(22,119,255,.35);
+    transition: background .2s, transform .2s, box-shadow .2s;
   }
   .enter:hover {
+    background: var(--ant-color-primary-hover);
     transform: translateY(-2px);
-    box-shadow: 0 12px 38px rgba(79,143,240,.5);
+    box-shadow: 0 6px 16px rgba(22,119,255,.45);
   }
   .foot {
     position: absolute;
@@ -103,5 +107,7 @@
   <p class="subtitle">有任何问题，随时与我们对话</p>
   <a class="enter" href="/chat">进入客服</a>
   <div class="foot">powered by AI<br>地球动图：NASA / NOAA EPIC Team（公有领域）</div>
+  <script src="/widget.js"></script>
+  <script>window.ChatWidget.mount();</script>
 </body>
 </html>

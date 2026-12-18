@@ -14,58 +14,62 @@ function Write-Log($msg) {
   Add-Content -Path $log -Value $line -Encoding UTF8
 }
 
+function Get-Hash($path) {
+  if (-not (Test-Path $path)) { return '' }
+  try { return (Get-FileHash -Path $path -Algorithm SHA256).Hash } catch { return '' }
+}
+
 try {
   Write-Log 'TICK'
-  if (-not (Test-Path $git)) { Write-Log 'ERROR git.exe missing'; exit 1 }
+  if (-not (Test-Path $git))  { Write-Log 'ERROR git.exe missing'; exit 1 }
   if (-not (Test-Path $repo)) { Write-Log 'ERROR repo missing'; exit 1 }
 
-  # 本地 HEAD 与 GitHub 权威远端 SHA 比较（ls-remote 直连远端，不依赖本地 ref 是否被 fetch 更新）
   $local = [string](& $git -C $repo rev-parse HEAD 2>&1).Trim()
   if ($LASTEXITCODE -ne 0) { Write-Log ('ERROR rev-parse ' + $local); exit 1 }
+  Write-Log ('HEAD local=' + $local.Substring(0, 7))
 
-  $remoteLine = [string](& $git -C $repo ls-remote origin refs/heads/main 2>&1 | Select-Object -First 1)
-  if (-not $remoteLine -or $remoteLine -match 'fatal|error|unable|Could not') {
-    Write-Log ('ERROR ls-remote ' + $remoteLine)
-    exit 1
-  }
-  $remote = ($remoteLine -split '\s+')[0]
-
-  $shortLocal  = $local.Substring(0, 7)
-  $shortRemote = $remote.Substring(0, 7)
-  Write-Log ("CHECK local=$shortLocal remote=$shortRemote")
-
-  if ($local -eq $remote) {
-    Write-Log ('NO CHANGE ' + $shortLocal)
-    exit 0
-  }
-
-  Write-Log ('NEW COMMIT ' + $shortLocal + ' -> ' + $shortRemote)
-
-  # 1. 更新仓库到远端
+  # 每次先 pull 到远端最新（已是最新则为空操作，幂等）
   $pull = (& $git -C $repo pull --ff-only 2>&1)
   if ($LASTEXITCODE -ne 0) {
     Write-Log ('PULL FAILED ' + ($pull -join ' | '))
     exit 1
   }
   $head = [string](& $git -C $repo rev-parse HEAD).Trim()
-  if ($head -ne $remote) { Write-Log ('HEAD MISMATCH after pull ' + $head); exit 1 }
-  Write-Log 'PULL ok'
+  Write-Log ('HEAD now=' + $head.Substring(0, 7))
 
-  # 2. 同步代码：只覆盖运行代码，逐文件复制，绝不删除运行态文件
-  #    py 全部；public 仅 html/js/css。hero.mp4 / *.jpg / earth.gif / data / start.bat 均不碰。
+  # 以「文件内容」为准逐文件比对：仓库与运行目录不一致就覆盖。
+  # 不依赖 git SHA 早退 —— 重装命令已 pull 到最新时，SHA 相同但服务目录仍是旧文件。
+  # 白名单：py 全部；public 仅 html/js/css。hero.mp4 / *.jpg / earth.gif / data / start.bat 均不碰。
+  $changed = $false
+
   $srcPy = Join-Path $repo 'selfhosted'
-  Get-ChildItem -Path $srcPy -Filter '*.py' -File | ForEach-Object {
-    Copy-Item $_.FullName (Join-Path $run $_.Name) -Force
-    Write-Log ('SYNC py ' + $_.Name)
+  foreach ($f in (Get-ChildItem -Path $srcPy -Filter '*.py' -File)) {
+    $dst = Join-Path $run $f.Name
+    if ((Get-Hash $f.FullName) -ne (Get-Hash $dst)) {
+      Copy-Item $f.FullName $dst -Force
+      $changed = $true
+      Write-Log ('SYNC py ' + $f.Name)
+    }
   }
+
   $srcWeb = Join-Path $repo 'selfhosted\public'
   $dstWeb = Join-Path $run 'public'
-  Get-ChildItem -Path $srcWeb -File | Where-Object { $_.Extension -in '.html', '.js', '.css' } | ForEach-Object {
-    Copy-Item $_.FullName (Join-Path $dstWeb $_.Name) -Force
-    Write-Log ('SYNC web ' + $_.Name)
+  foreach ($f in (Get-ChildItem -Path $srcWeb -File | Where-Object { $_.Extension -in '.html', '.js', '.css' })) {
+    $dst = Join-Path $dstWeb $f.Name
+    if ((Get-Hash $f.FullName) -ne (Get-Hash $dst)) {
+      Copy-Item $f.FullName $dst -Force
+      $changed = $true
+      Write-Log ('SYNC web ' + $f.Name)
+    }
   }
 
-  # 3. 重启服务并确认端口
+  if (-not $changed) {
+    Write-Log ('NO CHANGE ' + $head.Substring(0, 7))
+    exit 0
+  }
+
+  # 有文件变化才重启服务
+  Write-Log 'RESTART'
   Stop-ScheduledTask -TaskName 'cs-bot' -ErrorAction SilentlyContinue
   Start-Sleep -Seconds 2
   Start-ScheduledTask -TaskName 'cs-bot'

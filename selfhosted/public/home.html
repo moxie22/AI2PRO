@@ -17,10 +17,48 @@
     object-fit: cover;
     display: block;
   }
+  #mute-btn {
+    position: fixed; top: 20px; right: 20px; z-index: 20;
+    width: 40px; height: 40px; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid rgba(255,255,255,.55);
+    border-radius: 50%;
+    background: rgba(0,0,0,.38);
+    color: #fff; cursor: pointer;
+    backdrop-filter: blur(4px);
+    transition: background .18s, transform .18s;
+  }
+  #mute-btn:hover { background: rgba(0,0,0,.55); }
+  #mute-btn:active { transform: scale(.94); }
+  #mute-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 </style>
 </head>
 <body>
-  <video id="hero" src="/hero.mp4" poster="/hero-poster.jpg" autoplay muted loop playsinline preload="metadata"></video>
+  <video id="hero" src="/hero.mp4" poster="/hero-poster.jpg" autoplay muted loop playsinline preload="auto"></video>
+  <button id="mute-btn" type="button" aria-label="开启声音" title="开启声音"></button>
+  <script>
+    (function () {
+      var v = document.getElementById('hero');
+      var b = document.getElementById('mute-btn');
+      var ICON_MUTED =
+        '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="m16 9 5 6m0-6-5 6"></path></svg>';
+      var ICON_SOUND =
+        '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7"></path><path d="M18.5 5.5a9 9 0 0 1 0 13"></path></svg>';
+      function sync() {
+        b.innerHTML = v.muted ? ICON_MUTED : ICON_SOUND;
+        var label = v.muted ? '开启声音' : '静音';
+        b.setAttribute('aria-label', label);
+        b.setAttribute('title', label);
+      }
+      v.muted = true;
+      sync();
+      b.addEventListener('click', function () {
+        v.muted = !v.muted;
+        if (!v.muted && v.paused) { v.play().catch(function () {}); }
+        sync();
+      });
+    })();
+  </script>
   <script src="/widget.js"></script>
   <script>window.ChatWidget.mount();</script>
 </body>

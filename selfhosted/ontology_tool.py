@@ -59,6 +59,41 @@ def count():
     return len(load())
 
 
+def paginate(page=1, size=20, q=""):
+    """后台浏览用：分页返回本体条目完整标准。
+
+    q 为空时按原顺序；非空时按名称/别名/术语/编码做子串匹配。
+    返回 {total, page, size, pages, items}。
+    """
+    items = load()
+    kw = (q or "").strip().lower()
+    if kw:
+        def match(it):
+            fields = [it.get("name", ""), it.get("ontologyId", ""),
+                      it.get("categoryCode", "")]
+            fields += list(it.get("synonyms") or []) + list(it.get("terms") or [])
+            return any(kw in str(f).lower() for f in fields)
+        items = [it for it in items if match(it)]
+    total = len(items)
+    try:
+        size = max(1, min(100, int(size)))
+    except (TypeError, ValueError):
+        size = 20
+    pages = max(1, (total + size - 1) // size)
+    try:
+        page = max(1, min(pages, int(page)))
+    except (TypeError, ValueError):
+        page = 1
+    start = (page - 1) * size
+    return {
+        "total": total,
+        "page": page,
+        "size": size,
+        "pages": pages,
+        "items": items[start:start + size],
+    }
+
+
 def _recall_score(query, item):
     """召回打分：只比品类词，品类名命中额外加权。"""
     q = _tokens(query) - _tokens(" ".join(_STOPWORDS))

@@ -24,14 +24,19 @@ DEEPSEEK_KEY = os.environ.get("DEEPSEEK_KEY", "")
 ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN", "change-me")
 MAX_TOOL_ROUNDS = 5
 
+# 回答口径由编排层统一控制，不在后台暴露为可编辑配置。
+# 业务事实走 RAG 知识库；命中时把检索内容拼进 system，未命中用本常量。
+ORCHESTRATION_PROMPT = (
+    "你是一名产品咨询客服。只依据知识库资料回答问题，语气友好、简洁。"
+    "资料里没有的就说明不确定，不要编造。"
+)
+
 DEFAULT_CONFIG = {
     "bot_name": "产品咨询客服",
     "welcome": "你好，有什么可以帮你？",
-    "system_prompt": "你是一名产品咨询客服。只依据产品资料回答问题，语气友好、简洁。资料里没有的就说明不确定，不要编造。",
     "temperature": 0.3,
     "max_tokens": 800,
     "model": "deepseek-chat",
-    "knowledge": "【示例资料】营业时间 9:00-21:00；招牌拿铁 28 元、美式 22 元；支持线上下单到店自取。请在后台产品资料里替换为你的真实内容。",
     "tools_enabled": [t["name"] for t in tools.TOOLS],
 }
 
@@ -46,6 +51,9 @@ def load_config():
             pass
     if not isinstance(cfg.get("tools_enabled"), list):
         cfg["tools_enabled"] = list(DEFAULT_CONFIG["tools_enabled"])
+    # 废弃字段：提示词已收归编排，读取时忽略旧配置里的残留（不改动用户文件）
+    cfg.pop("system_prompt", None)
+    cfg.pop("knowledge", None)
     return cfg
 
 
@@ -57,13 +65,12 @@ def save_config(cfg):
 def build_status():
     """给驾驶舱总览用的运行快照：全部只读，不需要口令。"""
     cfg = load_config()
+    kb_items = rag.load(KB_FILE)
     # 配置完整度：关键字段填了没
     checks = {
         "客服名称": bool(str(cfg.get("bot_name", "")).strip()),
         "欢迎语": bool(str(cfg.get("welcome", "")).strip()),
-        "系统提示词": bool(str(cfg.get("system_prompt", "")).strip()),
-        "产品资料": bool(str(cfg.get("knowledge", "")).strip())
-                   and "【示例资料】" not in cfg.get("knowledge", ""),
+        "知识库": bool(kb_items),
         "模型": bool(str(cfg.get("model", "")).strip()),
     }
     # 工具统计与分类分布
@@ -79,7 +86,6 @@ def build_status():
     if CONFIG_FILE.exists():
         updated = datetime.datetime.fromtimestamp(
             CONFIG_FILE.stat().st_mtime).strftime("%Y-%m-%d %H:%M:%S")
-    kb_items = rag.load(KB_FILE)
     return {
         "ok": True,
         "now": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -247,6 +253,14 @@ class Handler(BaseHTTPRequestHandler):
             query = unquote(qs.get("q", [""])[0])
             self._send(200, ontology_tool.query(query) if query.strip()
                        else {"ok": False, "error": "缺少查询内容"})
+        elif path == "/api/ontology/list":
+            # 后台浏览用：分页返回本体标准完整内容 ?page=&size=&q=
+            from urllib.parse import parse_qs, unquote
+            qs = parse_qs(urlparse(self.path).query)
+            page = qs.get("page", ["1"])[0]
+            size = qs.get("size", ["20"])[0]
+            query = unquote(qs.get("q", [""])[0])
+            self._send(200, ontology_tool.paginate(page=page, size=size, q=query))
         elif path in ("/", "/home.html"):
             self._send_file(PUBLIC / "home.html")
         elif path in ("/chat", "/index.html"):
@@ -333,14 +347,14 @@ class Handler(BaseHTTPRequestHandler):
         kb_items = rag.load(KB_FILE)
         hits = rag.search(last_user, kb_items, top_k=3) if last_user.strip() else []
         if hits:
-            system = (cfg["system_prompt"]
+            system = (ORCHESTRATION_PROMPT
                       + "\n\n以下是从知识库检索到的资料，请优先依据这些内容回答；"
                       "资料没有覆盖的部分就说明不确定，不要编造：\n"
                       + rag.fmt_context(hits))
             kb_source = "知识库"
         else:
-            system = cfg["system_prompt"] + "\n\n产品资料：\n" + cfg.get("knowledge", "")
-            kb_source = "产品资料" if str(cfg.get("knowledge", "")).strip() else "无"
+            system = ORCHESTRATION_PROMPT
+            kb_source = "无"
         if schemas:
             system += ("\n\n【可用工具】你可以调用工具查询实时信息（天气、坐标、汇率、翻译、"
                        "IP、时间、节假日），以及商品知识（品类、规格、品类区别）。"

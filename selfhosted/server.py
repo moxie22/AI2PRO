@@ -152,7 +152,14 @@ class Handler(BaseHTTPRequestHandler):
         if not fp.exists():
             self._send(404, {"error": "missing " + fp.name})
             return
-        self._send(200, fp.read_bytes(), "text/html; charset=utf-8")
+        ctype = {
+            ".gif": "image/gif",
+            ".png": "image/png",
+            ".jpg": "image/jpeg",
+            ".svg": "image/svg+xml",
+            ".ico": "image/x-icon",
+        }.get(fp.suffix.lower(), "text/html; charset=utf-8")
+        self._send(200, fp.read_bytes(), ctype)
 
     def do_OPTIONS(self):
         self._send(204, "")
@@ -192,10 +199,14 @@ class Handler(BaseHTTPRequestHandler):
             query = unquote(qs.get("q", [""])[0])
             self._send(200, ontology_tool.query(query) if query.strip()
                        else {"ok": False, "error": "缺少查询内容"})
-        elif path in ("/", "/index.html"):
+        elif path in ("/", "/home.html"):
+            self._send_file(PUBLIC / "home.html")
+        elif path in ("/chat", "/index.html"):
             self._send_file(PUBLIC / "index.html")
         elif path in ("/admin.html", "/admin"):
             self._send_file(PUBLIC / "admin.html")
+        elif path == "/earth.gif":
+            self._send_file(PUBLIC / "earth.gif")
         else:
             self._send(404, {"error": "not found"})
 

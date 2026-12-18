@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>欢迎</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: #05070d;
+    color: #e8eef7;
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    overflow: hidden;
+    position: relative;
+  }
+  .stars {
+    position: absolute; inset: 0;
+    background-image:
+      radial-gradient(1px 1px at 12% 22%, #fff 50%, transparent 51%),
+      radial-gradient(1px 1px at 78% 14%, #cfe0ff 50%, transparent 51%),
+      radial-gradient(2px 2px at 33% 68%, #fff 45%, transparent 46%),
+      radial-gradient(1px 1px at 88% 55%, #9fc4ff 50%, transparent 51%),
+      radial-gradient(1px 1px at 60% 82%, #fff 50%, transparent 51%),
+      radial-gradient(2px 2px at 20% 88%, #e8f0ff 45%, transparent 46%),
+      radial-gradient(1px 1px at 92% 78%, #fff 50%, transparent 51%),
+      radial-gradient(1px 1px at 45% 8%, #bcd4ff 50%, transparent 51%);
+    background-repeat: repeat;
+    background-size: 420px 420px;
+    opacity: .55;
+  }
+  .earth {
+    position: relative;
+    width: min(62vw, 460px);
+    aspect-ratio: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .earth::before {
+    content: "";
+    position: absolute;
+    width: 130%; height: 130%;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(70,130,220,.16) 0%, rgba(30,60,120,.06) 45%, transparent 70%);
+    pointer-events: none;
+  }
+  .earth img {
+    width: 100%; height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+  .title {
+    margin: 34px 0 8px;
+    font-size: clamp(22px, 4vw, 34px);
+    font-weight: 600;
+    letter-spacing: .12em;
+    position: relative;
+  }
+  .subtitle {
+    margin: 0 0 34px;
+    color: #8a9bb5;
+    font-size: 14px;
+    letter-spacing: .18em;
+  }
+  .enter {
+    position: relative;
+    display: inline-block;
+    padding: 13px 40px;
+    border-radius: 999px;
+    text-decoration: none;
+    color: #06122b;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: .08em;
+    background: linear-gradient(135deg, #8fc6ff, #4f8ff0);
+    box-shadow: 0 8px 30px rgba(79,143,240,.35);
+    transition: transform .2s ease, box-shadow .2s ease;
+  }
+  .enter:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 38px rgba(79,143,240,.5);
+  }
+  .foot {
+    position: absolute;
+    bottom: 18px;
+    color: #46536b;
+    font-size: 12px;
+    text-align: center;
+    line-height: 1.7;
+  }
+</style>
+</head>
+<body>
+  <div class="stars"></div>
+  <div class="earth"><img src="/earth.gif" alt="旋转的地球"></div>
+  <h1 class="title">欢迎光临</h1>
+  <p class="subtitle">有任何问题，随时与我们对话</p>
+  <a class="enter" href="/chat">进入客服</a>
+  <div class="foot">powered by AI<br>地球动图：NASA / NOAA EPIC Team（公有领域）</div>
+</body>
+</html>

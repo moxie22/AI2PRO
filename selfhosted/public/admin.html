@@ -62,7 +62,6 @@ body{font-family:var(--ant-font);background:var(--bg);color:var(--txt);font-size
 .view.active{display:block}
 .view-head{margin-bottom:20px}
 .view-head h3{font-size:19px;font-weight:650}
-.view-head p{color:var(--muted);font-size:12.5px;margin-top:3px}
 
 /* 卡片 */
 .grid{display:grid;gap:16px}
@@ -70,7 +69,6 @@ body{font-family:var(--ant-font);background:var(--bg);color:var(--txt);font-size
 .cols-2{grid-template-columns:1fr 1fr}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg);padding:18px 20px}
 .card h4{font-size:13px;font-weight:600;color:var(--txt);margin-bottom:14px;display:flex;align-items:center;justify-content:space-between}
-.card h4 .hint{font-size:11px;color:var(--dim);font-weight:400}
 .kpi{cursor:pointer;transition:.15s;position:relative;overflow:hidden}
 .kpi:hover{border-color:#91caff;transform:translateY(-2px)}
 .kpi .klab{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:7px}
@@ -114,7 +112,6 @@ body{font-family:var(--ant-font);background:var(--bg);color:var(--txt);font-size
 /* 表单 */
 .field{margin-bottom:16px}
 .field label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:7px;font-weight:600}
-.field label .tip{font-weight:400;color:var(--dim);margin-left:6px}
 input[type=text],input[type=number],textarea,select{width:100%;padding:10px 12px;background:var(--card2);border:1px solid var(--line);border-radius:var(--radius);color:var(--txt);font-size:13.5px;font-family:var(--ant-font);outline:none;transition:.15s}
 input:focus,textarea:focus,select:focus{border-color:var(--brand);box-shadow:0 0 0 2px rgba(22,119,255,.1)}
 textarea{resize:vertical;line-height:1.7}
@@ -139,8 +136,6 @@ textarea{resize:vertical;line-height:1.7}
 .presets{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
 .presets button{background:var(--card2);border:1px solid var(--line);color:var(--muted);border-radius:6px;padding:5px 10px;font-size:11px;font-family:var(--mono);cursor:pointer}
 .presets button:hover{border-color:var(--brand);color:var(--txt)}
-.note{font-size:11.5px;color:var(--dim);line-height:1.7;margin-top:8px;padding:10px 12px;background:var(--card2);border-left:2px solid var(--line);border-radius:0 6px 6px 0}
-.note b{color:var(--muted)}
 
 /* 工具中心 */
 .toolbar{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
@@ -245,7 +240,7 @@ textarea{resize:vertical;line-height:1.7}
         <svg viewBox="0 0 24 24"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>系统状态
       </button>
     </nav>
-    <div class="side-foot">自建部署 · 数据留在你的服务器<br><a href="/" target="_blank">打开网站首页 ↗</a></div>
+    <div class="side-foot"><a href="/" target="_blank">打开网站首页 ↗</a></div>
   </aside>
 
   <main class="main">
@@ -260,7 +255,7 @@ textarea{resize:vertical;line-height:1.7}
 
     <!-- 总览 -->
     <section class="view active" id="view-overview">
-      <div class="view-head"><h3>运行总览</h3><p>服务与配置的实时快照，数据来自后端运行状态接口。</p></div>
+      <div class="view-head"><h3>运行总览</h3></div>
       <div class="grid kpis">
         <div class="card kpi" data-goto="system">
           <div class="klab"><span class="kic tint-ok"><svg viewBox="0 0 24 24"><path d="M5 12l4 4L19 6"/></svg></span>服务状态</div>
@@ -286,11 +281,11 @@ textarea{resize:vertical;line-height:1.7}
 
       <div class="grid cols-2" style="margin-top:16px">
         <div class="card">
-          <h4>配置检查清单 <span class="hint">关键项是否填写</span></h4>
+          <h4>配置检查清单 </h4>
           <div id="checkList"></div>
         </div>
         <div class="card">
-          <h4>工具分类分布 <span class="hint">启用 / 总数</span></h4>
+          <h4>工具分类分布 </h4>
           <div id="catBars"></div>
         </div>
       </div>
@@ -308,12 +303,11 @@ textarea{resize:vertical;line-height:1.7}
 
     <!-- 基础配置 -->
     <section class="view" id="view-basic">
-      <div class="view-head"><h3>基础配置</h3><p>访客看到的身份与开场白，右侧为实时预览。</p></div>
+      <div class="view-head"><h3>基础配置</h3></div>
       <div class="grid cols-2">
         <div class="card">
           <div class="field"><label>客服名称</label><input type="text" id="bot_name" placeholder="产品咨询客服"></div>
           <div class="field"><label>欢迎语</label><input type="text" id="welcome" placeholder="你好，有什么可以帮你？"></div>
-          <div class="note"><b>生效方式：</b>保存后，访客刷新对话页即可看到新身份与欢迎语。历史对话不受影响。</div>
         </div>
         <div class="card">
           <h4>访客视角预览</h4>
@@ -328,100 +322,83 @@ textarea{resize:vertical;line-height:1.7}
 
     <!-- 模型参数 -->
     <section class="view" id="view-model">
-      <div class="view-head"><h3>模型参数</h3><p>控制客服的回答风格与输出长度。</p></div>
-      <div class="grid cols-2">
+      <div class="view-head"><h3>模型参数</h3></div>
+      <div class="grid">
         <div class="card">
           <div class="field">
-            <label>模型 <span class="tip">接口兼容 OpenAI 格式</span></label>
+            <label>模型 </label>
             <input type="text" id="model" placeholder="deepseek-chat">
             <div class="presets" id="modelPresets"><button data-model="deepseek-chat">deepseek-chat</button><button data-model="deepseek-reasoner">deepseek-reasoner</button></div>
           </div>
           <div class="field">
-            <label>温度 temperature <span class="tip">越低越稳定，越高越发散</span></label>
+            <label>温度 temperature </label>
             <div class="range-row"><input type="range" id="tempRange" min="0" max="2" step="0.1" value="0.3"><input type="number" id="temperature" step="0.1" min="0" max="2"></div>
-            <div class="note"><b>建议：</b>客服场景保持 0～0.5，回答更稳定可控；提示词的约束优先于温度值。</div>
           </div>
           <div class="field">
-            <label>最大输出 max_tokens <span class="tip">单次回答的长度上限</span></label>
+            <label>最大输出 max_tokens </label>
             <div class="range-row"><input type="range" id="tokRange" min="100" max="4000" step="50" value="800"><input type="number" id="max_tokens" step="50" min="1"></div>
           </div>
-        </div>
-        <div class="card">
-          <h4>参数说明</h4>
-          <div class="note" style="border-left-color:var(--brand)"><b>temperature</b> 只影响用词的变化幅度，不改变知识边界。资料里没有的内容，无论温度高低，都不该编造。</div>
-          <div class="note" style="margin-top:10px"><b>max_tokens</b> 是硬上限。设得太小，回答会被截断；太大则单次成本更高。客服短问答 800 通常够用。</div>
-          <div class="note" style="margin-top:10px"><b>模型切换</b> 需服务端密钥支持对应模型；切换后建议回到总览确认服务状态仍为在线。</div>
         </div>
       </div>
     </section>
 
     <!-- 知识资料 -->
     <section class="view" id="view-knowledge">
-      <div class="view-head"><h3>知识资料</h3><p>客服依据这些内容作答，资料外的信息会说明不确定。</p></div>
+      <div class="view-head"><h3>知识资料</h3></div>
       <div class="card">
         <div class="field">
-          <label>系统提示词 <span class="tip">定义角色、语气与边界</span></label>
+          <label>系统提示词 </label>
           <textarea id="system_prompt" rows="4"></textarea>
           <div class="count" id="spCount">0 字</div>
         </div>
         <div class="field">
-          <label>产品资料 <span class="tip">真实内容替换掉示例文字</span></label>
+          <label>产品资料 </label>
           <textarea id="knowledge" rows="10"></textarea>
           <div class="count" id="knCount">0 字</div>
         </div>
-        <div class="note">提示词与资料会在每次提问时随问题一起发送给模型。资料要写成明确的问答事实，避免含糊描述。</div>
       </div>
     </section>
 
     <!-- 知识库 RAG -->
     <section class="view" id="view-kb">
-      <div class="view-head"><h3>知识库 <span style="font-size:11px;color:var(--purple);font-family:var(--mono);vertical-align:middle">RAG</span></h3><p>一条一条维护事实资料。客服提问时会先检索这里，只把相关条目交给模型。</p></div>
+      <div class="view-head"><h3>知识库 <span style="font-size:11px;color:var(--purple);font-family:var(--mono);vertical-align:middle">RAG</span></h3></div>
 
-      <div class="grid cols-2">
+      <div class="grid">
         <div class="card">
-          <h4>检索测试 <span class="hint">输入访客可能问的话，看会命中哪几条</span></h4>
+          <h4>检索测试 </h4>
           <div class="field" style="margin-bottom:10px">
             <input type="text" id="kbQuery" placeholder="例如：招牌拿铁多少钱？">
           </div>
           <button class="btn btn-ghost sm" id="kbSearchBtn">检索一下</button>
           <div id="kbSearchResult" style="margin-top:14px"></div>
-          <div class="note">这里只做检索预览，不调用大模型、不花 token。命中的条目会按相关度排序。</div>
-        </div>
-        <div class="card">
-          <h4>使用说明</h4>
-          <div class="note" style="border-left-color:var(--purple)"><b>知识库与产品资料的区别：</b>下面的「知识资料」是整段文字，每次都发给模型；知识库是分条存储、按问题检索，只发相关的几条。条目多时优先用知识库。</div>
-          <div class="note" style="margin-top:10px"><b>检索不到时：</b>客服会自动退回使用「知识资料」里的整段内容，所以两边可以并存。</div>
-          <div class="note" style="margin-top:10px"><b>改动即生效：</b>知识库保存后立即对访客生效，不需要点右上角的「保存配置」。</div>
         </div>
       </div>
 
       <div class="card" style="margin-top:16px">
-        <h4>知识条目 <span class="hint" id="kbTotal">—</span></h4>
+        <h4>知识条目 <span id="kbTotal">—</span></h4>
         <div class="toolbar" style="margin-bottom:12px">
           <button class="btn btn-primary sm" id="kbAddBtn">+ 新增一条</button>
           <button class="btn btn-ghost sm" id="kbSaveBtn">保存知识库</button>
           <span class="tool-count" id="kbDirtyInfo"></span>
         </div>
         <div id="kbList"><div class="testing">加载中…</div></div>
-        <div class="note" style="margin-top:12px">保存会<b>整体替换</b>知识库内容。删除条目后记得点「保存知识库」才生效。</div>
       </div>
     </section>
 
     <!-- 工具中心 -->
     <section class="view" id="view-tools">
-      <div class="view-head"><h3>工具中心</h3><p>已封装的免费 API。开启后客服在需要时自行调用，可逐个单测验证连通性。</p></div>
+      <div class="view-head"><h3>工具中心</h3></div>
       <div class="toolbar">
         <input type="text" id="toolSearch" placeholder="搜索工具名 / 说明 / 来源">
         <div class="chips" id="catChips"></div>
         <span class="tool-count" id="toolCount">—</span>
       </div>
       <div class="toolgrid" id="toolGrid"><div class="testing">加载中…</div></div>
-      <div class="note" style="margin-top:14px">工具开关改动后，点右上角<b>保存配置</b>生效。单测直接请求真实接口，失败会自动重试两次。</div>
     </section>
 
     <!-- 系统状态 -->
     <section class="view" id="view-system">
-      <div class="view-head"><h3>系统状态</h3><p>服务运行快照与接口自检，用于判断链路是否正常。</p></div>
+      <div class="view-head"><h3>系统状态</h3></div>
       <div class="grid cols-2">
         <div class="card">
           <h4>运行快照</h4>
@@ -442,7 +419,6 @@ textarea{resize:vertical;line-height:1.7}
         <div class="card">
           <h4>接口自检 <button class="btn btn-ghost sm" id="selfTestBtn">重新检测</button></h4>
           <div id="selfTest"><div class="testing">进入本页自动检测…</div></div>
-          <div class="note" style="margin-top:12px">自检只读取接口状态，不修改任何配置。全部 HTTP 200 表示后端链路正常。</div>
         </div>
       </div>
     </section>

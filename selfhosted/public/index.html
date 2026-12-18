@@ -13,7 +13,7 @@
   header .name { font-size:16px; font-weight:600; }
   header #status { font-size:12px; color:var(--ant-color-text-tertiary); margin-left:auto; }
   .home-link { font-size:13px; color:var(--ant-color-primary); text-decoration:none; }
-  #msgs { flex:1; overflow-y:auto; padding:20px; background:#f7f9fc; }
+  #msgs { flex:1; overflow-y:auto; padding:20px; background:var(--color-bg-layout); }
   .row { display:flex; margin-bottom:16px; }
   .row.user { justify-content:flex-end; }
   .bubble { max-width:78%; padding:10px 14px; border-radius:10px; line-height:1.65; white-space:pre-wrap; word-break:break-word; font-size:14px; }
@@ -21,13 +21,13 @@
   .user .bubble { background:var(--ant-color-primary); color:#fff; border-top-right-radius:3px; }
   .foot { padding:12px 18px; background:#fff; border-top:1px solid var(--ant-color-border-secondary); display:flex; gap:10px; flex:0 0 auto; }
   #input { flex:1; min-width:0; padding:9px 13px; border:1px solid var(--ant-color-border); border-radius:var(--ant-radius); font-size:14px; outline:none; font-family:var(--ant-font); transition:all .2s; }
-  #input:focus { border-color:var(--ant-color-primary); box-shadow:0 0 0 2px rgba(5,145,255,.1); }
+  #input:focus { border-color:var(--ant-color-primary); box-shadow:0 0 0 2px var(--color-primary-bg); }
   #send { padding:0 22px; background:var(--ant-color-primary); color:#fff; border:0; border-radius:var(--ant-radius); font-size:14px; cursor:pointer; font-family:var(--ant-font); }
   #send:hover { background:var(--ant-color-primary-hover); }
   #send:disabled { opacity:.55; cursor:not-allowed; }
   .row.bot.with-trace { flex-direction:column; align-items:flex-start; }
   .row.bot.with-trace .bubble { max-width:100%; }
-  .trace { width:min(480px,100%); margin-top:6px; border:1px solid var(--ant-color-border-secondary); border-radius:var(--ant-radius); overflow:hidden; background:#fafafa; }
+  .trace { width:min(480px,100%); margin-top:6px; border:1px solid var(--ant-color-border-secondary); border-radius:var(--ant-radius); overflow:hidden; background:var(--color-bg-layout); }
   .trace>summary { cursor:pointer; padding:7px 11px; font-size:12px; color:var(--ant-color-text-secondary); list-style:none; display:flex; align-items:center; gap:8px; user-select:none; }
   .trace>summary::-webkit-details-marker { display:none; }
   .trace>summary::before { content:'▸'; font-size:11px; color:var(--ant-color-text-tertiary); transition:transform .15s; }

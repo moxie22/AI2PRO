@@ -5,15 +5,15 @@
 
 ## 任务
 
-- [ ] T1 新建 ui.css，定义 antd 设计变量与通用组件样式
-- [ ] T2 新建 widget.js，实现悬浮客服气泡组件
-- [ ] T3 server.py 的 _send_file 补 .css、.js Content-Type
-- [ ] T4 home.html 引入 ui.css、widget.js 并挂载悬浮客服，视觉对齐
-- [ ] T5 index.html 引入 ui.css、widget.js 并挂载悬浮客服，整页对话视觉对齐
-- [ ] T6 admin.html 引入 ui.css 覆盖变量，视觉对齐且功能不动
-- [ ] T7 本地结构自检与 DOM 断言、接口实测
-- [ ] T8 部署手册与运维文档更新
-- [ ] T9 推 GitHub、服务器更新脚本纳入新资源、线上验证
+- [x] T1 新建 ui.css，定义 antd 设计变量与通用组件样式
+- [x] T2 新建 widget.js，实现悬浮客服气泡组件
+- [x] T3 server.py 的 _send_file 补 .css、.js Content-Type
+- [x] T4 home.html 引入 ui.css、widget.js 并挂载悬浮客服，视觉对齐
+- [x] T5 index.html 引入 ui.css、widget.js 并挂载悬浮客服，整页对话视觉对齐
+- [x] T6 admin.html 引入 ui.css 覆盖变量，视觉对齐且功能不动
+- [x] T7 本地结构自检与 DOM 断言、接口实测
+- [x] T8 部署手册与运维文档更新
+- [x] T9 推 GitHub、服务器更新脚本纳入新资源、线上验证
 
 ## 验收对应
 

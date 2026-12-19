@@ -11,6 +11,7 @@ import tools
 import rag
 import ontology_tool
 import baseline
+import products
 
 START_TIME = time.time()
 
@@ -264,6 +265,20 @@ class Handler(BaseHTTPRequestHandler):
             size = qs.get("size", ["20"])[0]
             query = unquote(qs.get("q", [""])[0])
             self._send(200, ontology_tool.paginate(page=page, size=size, q=query))
+        elif path == "/api/products":
+            # 商品库列表：只读分页 ?page=&size=&q=
+            from urllib.parse import parse_qs, unquote
+            qs = parse_qs(urlparse(self.path).query)
+            page = qs.get("page", ["1"])[0]
+            size = qs.get("size", ["20"])[0]
+            query = unquote(qs.get("q", [""])[0])
+            self._send(200, products.payload(page=page, size=size, q=query))
+        elif path == "/api/products/detail":
+            # 商品库详情：只读 ?id=商品编码
+            from urllib.parse import parse_qs, unquote
+            qs = parse_qs(urlparse(self.path).query)
+            pid = unquote(qs.get("id", [""])[0])
+            self._send(200, products.detail_payload(pid))
         elif path in ("/", "/home.html"):
             self._send_file(PUBLIC / "home.html")
         elif path in ("/chat", "/index.html"):

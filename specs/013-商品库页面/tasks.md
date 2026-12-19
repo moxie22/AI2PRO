@@ -5,13 +5,13 @@
 
 ## 任务
 
-- [ ] T1 新增 `products.py` 和 `products.example.json`，自测检索、分页、详情查询
-- [ ] T2 `server.py` 增加 `/api/products`、`/api/products/detail` 两个只读接口
-- [ ] T3 `admin.html` 替换商品库占位视图为列表态结构
-- [ ] T4 实现列表加载、关键词搜索和标准分页
-- [ ] T5 实现详情态结构、动态属性渲染、返回保留状态
-- [ ] T6 推进商品中心基线版本（`版本基线.md`、`baseline.py`）
-- [ ] T7 结构自检、令牌自检和功能回归
+- [x] T1 新增 `products.py` 和 `products.example.json`，自测检索、分页、详情查询
+- [x] T2 `server.py` 增加 `/api/products`、`/api/products/detail` 两个只读接口
+- [x] T3 `admin.html` 替换商品库占位视图为列表态结构
+- [x] T4 实现列表加载、关键词搜索和标准分页
+- [x] T5 实现详情态结构、动态属性渲染、返回保留状态
+- [x] T6 推进商品中心基线版本（`版本基线.md`、`baseline.py`）
+- [x] T7 结构自检、令牌自检和功能回归
 
 ## 验收对应
 

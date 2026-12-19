@@ -1,0 +1,314 @@
+{
+  "count": 14,
+  "source": "商品库示例数据",
+  "items": [
+    {
+      "id": "SKU1001",
+      "name": "无线静音鼠标",
+      "brand": "罗技",
+      "category": "电脑外设",
+      "title": "轻量便携 蓝牙双模 静音按键",
+      "image": "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27320%27%20height%3D%27240%27%3E%3Crect%20width%3D%27320%27%20height%3D%27240%27%20fill%3D%27%235B8DEF%27/%3E%3Ctext%20x%3D%27160%27%20y%3D%27150%27%20font-size%3D%2772%27%20text-anchor%3D%27middle%27%20fill%3D%27%23ffffff%27%20font-family%3D%27sans-serif%27%3E%E6%97%A0%3C/text%3E%3C/svg%3E",
+      "attrs": [
+        {
+          "name": "DPI",
+          "value": "1600"
+        },
+        {
+          "name": "连接方式",
+          "value": "蓝牙5.0"
+        },
+        {
+          "name": "颜色",
+          "value": "深空灰"
+        }
+      ]
+    },
+    {
+      "id": "SKU1002",
+      "name": "机械键盘 87 键",
+      "brand": "凯华",
+      "category": "电脑外设",
+      "title": "紧凑布局 热插拔 全键无冲",
+      "image": "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27320%27%20height%3D%27240%27%3E%3Crect%20width%3D%27320%27%20height%3D%27240%27%20fill%3D%27%234C9A8A%27/%3E%3Ctext%20x%3D%27160%27%20y%3D%27150%27%20font-size%3D%2772%27%20text-anchor%3D%27middle%27%20fill%3D%27%23ffffff%27%20font-family%3D%27sans-serif%27%3E%E6%9C%BA%3C/text%3E%3C/svg%3E",
+      "attrs": [
+        {
+          "name": "轴体",
+          "value": "茶轴"
+        },
+        {
+          "name": "键位",
+          "value": "87键"
+        },
+        {
+          "name": "背光",
+          "value": "RGB"
+        }
+      ]
+    },
+    {
+      "id": "SKU1003",
+      "name": "27 英寸 2K 显示器",
+      "brand": "戴尔",
+      "category": "显示设备",
+      "title": " IPS 广色域 165Hz",
+      "image": "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27320%27%20height%3D%27240%27%3E%3Crect%20width%3D%27320%27%20height%3D%27240%27%20fill%3D%27%236A7FC1%27/%3E%3Ctext%20x%3D%27160%27%20y%3D%27150%27%20font-size%3D%2772%27%20text-anchor%3D%27middle%27%20fill%3D%27%23ffffff%27%20font-family%3D%27sans-serif%27%3E2%3C/text%3E%3C/svg%3E",
+      "attrs": [
+        {
+          "name": "尺寸",
+          "value": "27英寸"
+        },
+        {
+          "name": "分辨率",
+          "value": "2560×1440"
+        },
+        {
+          "name": "刷新率",
+          "value": "165Hz"
+        }
+      ]
+    },
+    {
+      "id": "SKU1004",
+      "name": "4K 高清投影仪",
+      "brand": "爱普生",
+      "category": "显示设备",
+      "title": "家用办公 自动对焦",
+      "image": "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27320%27%20height%3D%27240%27%3E%3Crect%20width%3D%27320%27%20height%3D%27240%27%20fill%3D%27%238A6FB5%27/%3E%3Ctext%20x%3D%27160%27%20y%3D%27150%27%20font-size%3D%2772%27%20text-anchor%3D%27middle%27%20fill%3D%27%23ffffff%27%20font-family%3D%27sans-serif%27%3E4%3C/text%3E%3C/svg%3E",
+      "attrs": [
+        {
+          "name": "亮度",
+          "value": "3000流明"
+        },
+        {
+          "name": "分辨率",
+          "value": "3840×2160"
+        },
+        {
+          "name": "投射比",
+          "value": "1.2:1"
+        }
+      ]
+    },
+    {
+      "id": "SKU1005",
+      "name": "头戴式降噪耳机",
+      "brand": "索尼",
+      "category": "音频设备",
+      "title": "主动降噪 长续航",
+      "image": "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27320%27%20height%3D%27240%27%3E%3Crect%20width%3D%27320%27%20height%3D%27240%27%20fill%3D%27%233F8C9E%27/%3E%3Ctext%20x%3D%27160%27%20y%3D%27150%27%20font-size%3D%2772%27%20text-anchor%3D%27middle%27%20fill%3D%27%23ffffff%27%20font-family%3D%27sans-serif%27%3E%E5%A4%B4%3C/text%3E%3C/svg%3E",
+      "attrs": [
+        {
+          "name": "佩戴方式",
+          "value": "头戴式"
+        },
+        {
+          "name": "降噪",
+          "value": "主动降噪"
+        },
+        {
+          "name": "续航",
+          "value": "30小时"
+        }
+      ]
+    },
+    {
+      "id": "SKU1006",
+      "name": "便携蓝牙音箱",
+      "brand": "JBL",
+      "category": "音频设备",
+      "title": "防水防尘 户外便携",
+      "image": "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27320%27%20height%3D%27240%27%3E%3Crect%20width%3D%27320%27%20height%3D%27240%27%20fill%3D%27%23C07A3E%27/%3E%3Ctext%20x%3D%27160%27%20y%3D%27150%27%20font-size%3D%2772%27%20text-anchor%3D%27middle%27%20fill%3D%27%23ffffff%27%20font-family%3D%27sans-serif%27%3E%E4%BE%BF%3C/text%3E%3C/svg%3E",
+      "attrs": [
+        {
+          "name": "功率",
+          "value": "20W"
+        },
+        {
+          "name": "防水等级",
+          "value": "IP67"
+        },
+        {
+          "name": "连接方式",
+          "value": "蓝牙5.1"
+        }
+      ]
+    },
+    {
+      "id": "SKU1007",
+      "name": "移动固态硬盘 1TB",
+      "brand": "三星",
+      "category": "存储设备",
+      "title": "高速传输 小巧便携",
+      "image": "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27320%27%20height%3D%27240%27%3E%3Crect%20width%3D%27320%27%20height%3D%27240%27%20fill%3D%27%235A6B7B%27/%3E%3Ctext%20x%3D%27160%27%20y%3D%27150%27%20font-size%3D%2772%27%20text-anchor%3D%27middle%27%20fill%3D%27%23ffffff%27%20font-family%3D%27sans-serif%27%3E%E7%A7%BB%3C/text%3E%3C/svg%3E",
+      "attrs": [
+        {
+          "name": "容量",
+          "value": "1TB"
+        },
+        {
+          "name": "接口",
+          "value": "USB-C"
+        },
+        {
+          "name": "读取速度",
+          "value": "1050MB/s"
+        }
+      ]
+    },
+    {
+      "id": "SKU1008",
+      "name": "网络附加存储 NAS",
+      "brand": "群晖",
+      "category": "存储设备",
+      "title": "四盘位 私有云备份",
+      "image": "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27320%27%20height%3D%27240%27%3E%3Crect%20width%3D%27320%27%20height%3D%27240%27%20fill%3D%27%237A8B5A%27/%3E%3Ctext%20x%3D%27160%27%20y%3D%27150%27%20font-size%3D%2772%27%20text-anchor%3D%27middle%27%20fill%3D%27%23ffffff%27%20font-family%3D%27sans-serif%27%3E%E7%BD%91%3C/text%3E%3C/svg%3E",
+      "attrs": [
+        {
+          "name": "盘位",
+          "value": "4盘位"
+        },
+        {
+          "name": "网口",
+          "value": "2.5GbE"
+        },
+        {
+          "name": "内存",
+          "value": "4GB"
+        }
+      ]
+    },
+    {
+      "id": "SKU1009",
+      "name": "千兆无线路由器",
+      "brand": "华为",
+      "category": "网络设备",
+      "title": "Wi-Fi 6 全屋覆盖",
+      "image": "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27320%27%20height%3D%27240%27%3E%3Crect%20width%3D%27320%27%20height%3D%27240%27%20fill%3D%27%234E7A9C%27/%3E%3Ctext%20x%3D%27160%27%20y%3D%27150%27%20font-size%3D%2772%27%20text-anchor%3D%27middle%27%20fill%3D%27%23ffffff%27%20font-family%3D%27sans-serif%27%3E%E5%8D%83%3C/text%3E%3C/svg%3E",
+      "attrs": [
+        {
+          "name": "协议",
+          "value": "Wi-Fi 6"
+        },
+        {
+          "name": "速率",
+          "value": "3000Mbps"
+        },
+        {
+          "name": "天线",
+          "value": "4根"
+        }
+      ]
+    },
+    {
+      "id": "SKU1010",
+      "name": "8 口千兆交换机",
+      "brand": "TP-LINK",
+      "category": "网络设备",
+      "title": "即插即用 无风扇",
+      "image": "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27320%27%20height%3D%27240%27%3E%3Crect%20width%3D%27320%27%20height%3D%27240%27%20fill%3D%27%239A6A8C%27/%3E%3Ctext%20x%3D%27160%27%20y%3D%27150%27%20font-size%3D%2772%27%20text-anchor%3D%27middle%27%20fill%3D%27%23ffffff%27%20font-family%3D%27sans-serif%27%3E8%3C/text%3E%3C/svg%3E",
+      "attrs": [
+        {
+          "name": "端口数",
+          "value": "8口"
+        },
+        {
+          "name": "速率",
+          "value": "千兆"
+        },
+        {
+          "name": "供电",
+          "value": "外置电源"
+        }
+      ]
+    },
+    {
+      "id": "SKU1011",
+      "name": "人体工学办公椅",
+      "brand": "西昊",
+      "category": "办公家具",
+      "title": "腰托支撑 可调节",
+      "image": "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27320%27%20height%3D%27240%27%3E%3Crect%20width%3D%27320%27%20height%3D%27240%27%20fill%3D%27%23A0743E%27/%3E%3Ctext%20x%3D%27160%27%20y%3D%27150%27%20font-size%3D%2772%27%20text-anchor%3D%27middle%27%20fill%3D%27%23ffffff%27%20font-family%3D%27sans-serif%27%3E%E4%BA%BA%3C/text%3E%3C/svg%3E",
+      "attrs": [
+        {
+          "name": "材质",
+          "value": "网布"
+        },
+        {
+          "name": "承重",
+          "value": "150kg"
+        },
+        {
+          "name": "调节",
+          "value": "3档腰托"
+        }
+      ]
+    },
+    {
+      "id": "SKU1012",
+      "name": "电动升降办公桌",
+      "brand": "乐歌",
+      "category": "办公家具",
+      "title": "双电机 记忆高度",
+      "image": "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27320%27%20height%3D%27240%27%3E%3Crect%20width%3D%27320%27%20height%3D%27240%27%20fill%3D%27%236C7F52%27/%3E%3Ctext%20x%3D%27160%27%20y%3D%27150%27%20font-size%3D%2772%27%20text-anchor%3D%27middle%27%20fill%3D%27%23ffffff%27%20font-family%3D%27sans-serif%27%3E%E7%94%B5%3C/text%3E%3C/svg%3E",
+      "attrs": [
+        {
+          "name": "桌面尺寸",
+          "value": "140×70cm"
+        },
+        {
+          "name": "升降范围",
+          "value": "72-121cm"
+        },
+        {
+          "name": "电机",
+          "value": "双电机"
+        }
+      ]
+    },
+    {
+      "id": "SKU1013",
+      "name": "无线扫地机器人",
+      "brand": "科沃斯",
+      "category": "家用电器",
+      "title": "激光导航 自动集尘",
+      "image": "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27320%27%20height%3D%27240%27%3E%3Crect%20width%3D%27320%27%20height%3D%27240%27%20fill%3D%27%235B6E96%27/%3E%3Ctext%20x%3D%27160%27%20y%3D%27150%27%20font-size%3D%2772%27%20text-anchor%3D%27middle%27%20fill%3D%27%23ffffff%27%20font-family%3D%27sans-serif%27%3E%E6%97%A0%3C/text%3E%3C/svg%3E",
+      "attrs": [
+        {
+          "name": "导航",
+          "value": "激光导航"
+        },
+        {
+          "name": "吸力",
+          "value": "5000Pa"
+        },
+        {
+          "name": "水箱",
+          "value": "300ml"
+        }
+      ]
+    },
+    {
+      "id": "SKU1014",
+      "name": "空气净化器",
+      "brand": "小米",
+      "category": "家用电器",
+      "title": "除甲醛 静音模式",
+      "image": "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27320%27%20height%3D%27240%27%3E%3Crect%20width%3D%27320%27%20height%3D%27240%27%20fill%3D%27%237E9A8C%27/%3E%3Ctext%20x%3D%27160%27%20y%3D%27150%27%20font-size%3D%2772%27%20text-anchor%3D%27middle%27%20fill%3D%27%23ffffff%27%20font-family%3D%27sans-serif%27%3E%E7%A9%BA%3C/text%3E%3C/svg%3E",
+      "attrs": [
+        {
+          "name": "适用面积",
+          "value": "60㎡"
+        },
+        {
+          "name": "CADR",
+          "value": "400m³/h"
+        },
+        {
+          "name": "噪音",
+          "value": "32dB"
+        }
+      ]
+    }
+  ]
+}

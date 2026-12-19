@@ -73,6 +73,44 @@
       '.cw-trace-tool{padding:7px 9px;background:#fff;border:1px solid var(--color-border-light,#eff0f1);border-radius:4px;margin-bottom:6px}',
       '.cw-trace-tool b{font-size:11.5px;color:var(--color-primary,#3370ff)}',
       '.cw-trace-usage{font-size:11px;color:var(--color-text-tertiary,#8f959e);margin-top:6px}',
+      '.cw-wait{display:inline-flex;align-items:center;gap:8px;color:var(--color-text-secondary,#646a73)}',
+      '.cw-wait-dots{display:inline-flex;gap:3px}',
+      '.cw-wait-dots i{width:5px;height:5px;border-radius:50%;background:var(--color-text-tertiary,#8f959e);animation:cwBlink 1.2s infinite ease-in-out}',
+      '.cw-wait-dots i:nth-child(2){animation-delay:.18s}',
+      '.cw-wait-dots i:nth-child(3){animation-delay:.36s}',
+      '@keyframes cwBlink{0%,60%,100%{opacity:.3}30%{opacity:1}}',
+      '.cw-caret{display:inline-block;width:2px;height:1.05em;vertical-align:-2px;margin-left:2px;background:var(--color-primary,#3370ff);animation:cwCaret .8s steps(1) infinite}',
+      '@keyframes cwCaret{0%,50%{opacity:1}51%,100%{opacity:0}}',
+      '.cw-actions{display:flex;gap:2px;margin-top:6px;align-self:flex-start}',
+      '.cw-act{border:0;background:transparent;cursor:pointer;padding:5px;border-radius:5px;color:var(--color-text-tertiary,#8f959e);line-height:1;display:inline-flex;align-items:center;justify-content:center}',
+      '.cw-act:hover{background:var(--color-bg-hover,rgba(31,35,41,.06));color:var(--color-text-secondary,#646a73)}',
+      '.cw-act.on{color:var(--color-primary,#3370ff);background:var(--color-primary-bg,rgba(51,112,255,.1))}',
+      '.cw-act svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}',
+      '.cw-card{width:100%;align-self:stretch;margin-top:8px;border:1px solid var(--color-border,#dee0e3);border-radius:8px;background:#fff;overflow:hidden}',
+      '.cw-card-hd{padding:9px 12px;background:var(--color-bg-layout,#f5f6f7);border-bottom:1px solid var(--color-border-light,#eff0f1);display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--color-text,#1f2329)}',
+      '.cw-card-hd svg{width:15px;height:15px;fill:none;stroke:var(--color-primary,#3370ff);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}',
+      '.cw-card-bd{padding:10px 12px}',
+      '.cw-card-note{font-size:11px;color:var(--color-text-tertiary,#8f959e);margin-bottom:9px}',
+      '.cw-flow-step{display:flex;align-items:center;gap:9px;padding:6px 0;font-size:12px;color:var(--color-text,#1f2329)}',
+      '.cw-flow-step+.cw-flow-step{border-top:1px solid var(--color-border-light,#eff0f1)}',
+      '.cw-flow-dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto;background:var(--color-text-disabled,#bbbfc4)}',
+      '.cw-flow-dot.done{background:var(--color-success,#2ea121)}',
+      '.cw-flow-dot.doing{background:var(--color-warning,#ff8800)}',
+      '.cw-flow-name{flex:1;min-width:0}',
+      '.cw-flow-status{font-size:11px;color:var(--color-text-tertiary,#8f959e);flex:0 0 auto}',
+      '.cw-result-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}',
+      '.cw-result-item{background:var(--color-bg-layout,#f5f6f7);border-radius:6px;padding:7px 9px;min-width:0}',
+      '.cw-result-label{font-size:11px;color:var(--color-text-tertiary,#8f959e);margin-bottom:2px}',
+      '.cw-result-value{font-size:12px;color:var(--color-text,#1f2329);word-break:break-word}',
+      '.cw-field-row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;font-size:12px;color:var(--color-text,#1f2329)}',
+      '.cw-field-row+.cw-field-row{border-top:1px solid var(--color-border-light,#eff0f1)}',
+      '.cw-field-type{font-size:11px;color:var(--color-text-tertiary,#8f959e)}',
+      '.cw-err-card{width:100%;align-self:stretch;margin-top:6px;border:1px solid var(--color-danger,#f54a45);border-radius:8px;background:#fff;overflow:hidden}',
+      '.cw-err-hd{padding:9px 12px;background:var(--color-primary-bg,rgba(51,112,255,.1));border-bottom:1px solid var(--color-border-light,#eff0f1);font-size:12.5px;font-weight:600;color:var(--color-danger,#f54a45)}',
+      '.cw-err-bd{padding:10px 12px;font-size:12px;line-height:1.6;color:var(--color-text-secondary,#646a73);white-space:pre-wrap;word-break:break-word}',
+      '.cw-retry{margin-top:9px;border:0;background:var(--color-primary,#3370ff);color:#fff;border-radius:6px;padding:6px 13px;font-size:12px;cursor:pointer}',
+      '.cw-retry:hover{background:var(--color-primary-hover,#4e83fd)}',
+      '.cw-stream-list{max-height:clamp(120px,calc(var(--cw-h,520px) * .45),360px);overflow-y:auto}',
       '@media(max-width:420px){.cw-panel{width:calc(100vw - 32px)}#' + ROOT_ID + '{right:16px;bottom:16px}}'
     ].join('\n');
   }
@@ -211,6 +249,152 @@
     handle.addEventListener('pointercancel', onEnd);
   }
 
+  var ICON_PATHS = {
+    copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
+    like: '<path d="M7 10v10H4V10z"/><path d="M7 10l4-6c1.4 0 2 1 2 2l-1 4h6c1.2 0 1.9 1 1.7 2l-1.6 7c-.2 1-1 1.6-2 1.6H7"/>',
+    dislike: '<path d="M7 4v10H4V4z"/><path d="M7 14l4 6c1.4 0 2-1 2-2l-1-4h6c1.2 0 1.9-1 1.7-2l-1.6-7C17.9 4 17.1 3.4 16 3.4H7"/>',
+    retry: '<path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/>',
+    flow: '<rect x="2" y="3" width="7" height="5" rx="1"/><rect x="15" y="3" width="7" height="5" rx="1"/><rect x="15" y="16" width="7" height="5" rx="1"/><path d="M5.5 8v7a4 4 0 0 0 4 4H15M9 3h6"/>',
+    result: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6"/>',
+    binding: '<path d="M9 12H5a4 4 0 0 1 0-8h4M15 20h4a4 4 0 0 0 0-8h-4M8 16h8"/>'
+  };
+
+  function icon(name) {
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.innerHTML = ICON_PATHS[name] || '';
+    return svg;
+  }
+
+  function renderCard(card) {
+    var wrap = document.createElement('div');
+    wrap.className = 'cw-card';
+    var hd = document.createElement('div');
+    hd.className = 'cw-card-hd';
+    hd.appendChild(icon(card.type === 'flow' ? 'flow' : card.type === 'result' ? 'result' : 'binding'));
+    var title = document.createElement('span');
+    title.textContent = card.title || '运行结果';
+    hd.appendChild(title);
+    var bd = document.createElement('div');
+    bd.className = 'cw-card-bd';
+    var note = document.createElement('div');
+    note.className = 'cw-card-note';
+    note.textContent = '示例数据，非真实执行结果';
+    bd.appendChild(note);
+    if (card.type === 'flow') {
+      var list = document.createElement('div');
+      list.className = 'cw-stream-list';
+      (card.steps || []).forEach(function (s) {
+        var row = document.createElement('div');
+        row.className = 'cw-flow-step';
+        var dot = document.createElement('span');
+        dot.className = 'cw-flow-dot' + (s.status === '完成' ? ' done' : s.status === '进行中' ? ' doing' : '');
+        var name = document.createElement('span');
+        name.className = 'cw-flow-name';
+        name.textContent = s.name || '';
+        var st = document.createElement('span');
+        st.className = 'cw-flow-status';
+        st.textContent = (s.status || '') + (s.ms != null ? ' · ' + s.ms + 'ms' : '');
+        row.appendChild(dot); row.appendChild(name); row.appendChild(st);
+        list.appendChild(row);
+      });
+      bd.appendChild(list);
+    } else if (card.type === 'result') {
+      if (card.summary) {
+        var sm = document.createElement('div');
+        sm.className = 'cw-card-note';
+        sm.textContent = card.summary;
+        bd.appendChild(sm);
+      }
+      var grid = document.createElement('div');
+      grid.className = 'cw-result-grid';
+      (card.items || []).forEach(function (it) {
+        var cell = document.createElement('div');
+        cell.className = 'cw-result-item';
+        var lb = document.createElement('div');
+        lb.className = 'cw-result-label';
+        lb.textContent = it.label || '';
+        var vl = document.createElement('div');
+        vl.className = 'cw-result-value';
+        vl.textContent = it.value == null ? '' : String(it.value);
+        cell.appendChild(lb); cell.appendChild(vl);
+        grid.appendChild(cell);
+      });
+      bd.appendChild(grid);
+    } else {
+      if (card.source) {
+        var src = document.createElement('div');
+        src.className = 'cw-card-note';
+        src.textContent = '数据源 · ' + card.source;
+        bd.appendChild(src);
+      }
+      (card.fields || []).forEach(function (f) {
+        var row = document.createElement('div');
+        row.className = 'cw-field-row';
+        var nm = document.createElement('span');
+        nm.textContent = f.name || '';
+        var tp = document.createElement('span');
+        tp.className = 'cw-field-type';
+        tp.textContent = f.type || '';
+        row.appendChild(nm); row.appendChild(tp);
+        bd.appendChild(row);
+      });
+    }
+    wrap.appendChild(hd); wrap.appendChild(bd);
+    return wrap;
+  }
+
+  function appendActions(row, text, slice) {
+    var act = document.createElement('div');
+    act.className = 'cw-actions';
+    [['copy', '复制'], ['like', '赞'], ['dislike', '踩'], ['retry', '重新生成']].forEach(function (item) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'cw-act';
+      b.title = item[1];
+      b.setAttribute('aria-label', item[1]);
+      b.appendChild(icon(item[0]));
+      b.addEventListener('click', function () {
+        if (item[0] === 'copy') {
+          var done = function () {
+            var old = b.title; b.title = '已复制';
+            setTimeout(function () { b.title = old; }, 1200);
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done, function () {});
+          }
+        } else if (item[0] === 'like' || item[0] === 'dislike') {
+          var on = !b.classList.contains('on');
+          Array.prototype.forEach.call(act.querySelectorAll('.cw-act'), function (x) { x.classList.remove('on'); });
+          if (on) b.classList.add('on');
+        } else if (item[0] === 'retry') {
+          runChat(slice.slice());
+        }
+      });
+      act.appendChild(b);
+    });
+    row.appendChild(act);
+  }
+
+  function typeText(el, text, done) {
+    var i = 0;
+    var caret = document.createElement('span');
+    caret.className = 'cw-caret';
+    el.textContent = '';
+    var msgs = document.getElementById('cw-msgs');
+    var timer = setInterval(function () {
+      i += 3;
+      el.textContent = text.slice(0, i);
+      if (i < text.length) el.appendChild(caret);
+      if (msgs) msgs.scrollTop = msgs.scrollHeight;
+      if (i >= text.length) {
+        clearInterval(timer);
+        done();
+      }
+    }, 24);
+  }
+
   function addMsg(role, text, trace) {
     var msgs = document.getElementById('cw-msgs');
     var row = document.createElement('div');
@@ -227,43 +411,97 @@
     msgs.scrollTop = msgs.scrollHeight;
   }
 
+  function waitBubble(msgs) {
+    var pending = document.createElement('div');
+    pending.className = 'cw-row bot';
+    var pb = document.createElement('div');
+    pb.className = 'cw-bubble cw-wait';
+    pb.appendChild(document.createTextNode('正在处理'));
+    var dots = document.createElement('span');
+    dots.className = 'cw-wait-dots';
+    for (var i = 0; i < 3; i++) dots.appendChild(document.createElement('i'));
+    pb.appendChild(dots);
+    pending.appendChild(pb);
+    msgs.appendChild(pending);
+    msgs.scrollTop = msgs.scrollHeight;
+    return pending;
+  }
+
+  function errorCard(message, slice) {
+    var row = document.createElement('div');
+    row.className = 'cw-row bot';
+    var card = document.createElement('div');
+    card.className = 'cw-err-card';
+    var hd = document.createElement('div');
+    hd.className = 'cw-err-hd';
+    hd.textContent = '请求失败';
+    var bd = document.createElement('div');
+    bd.className = 'cw-err-bd';
+    bd.textContent = message || '未知错误';
+    var retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'cw-retry';
+    retry.textContent = '重新生成';
+    retry.addEventListener('click', function () { runChat(slice.slice()); });
+    bd.appendChild(retry);
+    card.appendChild(hd); card.appendChild(bd);
+    row.appendChild(card);
+    return row;
+  }
+
+  function runChat(slice) {
+    if (busy) return;
+    busy = true;
+    var btn = document.getElementById('cw-send');
+    btn.disabled = true;
+    var msgs = document.getElementById('cw-msgs');
+    var pending = waitBubble(msgs);
+    fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: slice })
+    }).then(function (r) { return r.json(); }).then(function (data) {
+      pending.remove();
+      if (data.error) {
+        msgs.appendChild(errorCard('出错了：' + data.error, slice));
+        msgs.scrollTop = msgs.scrollHeight;
+        return;
+      }
+      var reply = data.reply || '';
+      var row = document.createElement('div');
+      row.className = 'cw-row bot';
+      var bub = document.createElement('div');
+      bub.className = 'cw-bubble';
+      row.appendChild(bub);
+      msgs.appendChild(row);
+      typeText(bub, reply, function () {
+        appendActions(row, reply, slice);
+        var tr = renderTrace(data.trace);
+        if (tr) { row.classList.add('with-trace'); row.appendChild(tr); }
+        (data.cards || []).forEach(function (c) { row.appendChild(renderCard(c)); });
+        msgs.scrollTop = msgs.scrollHeight;
+      });
+      history.push({ role: 'assistant', content: reply });
+    }).catch(function (e) {
+      pending.remove();
+      msgs.appendChild(errorCard('连接失败：' + e.message, slice));
+      msgs.scrollTop = msgs.scrollHeight;
+    }).finally(function () {
+      busy = false;
+      btn.disabled = false;
+      document.getElementById('cw-input').focus();
+    });
+  }
+
   function send() {
     if (busy) return;
     var input = document.getElementById('cw-input');
     var text = input.value.trim();
     if (!text) return;
-    busy = true;
-    var btn = document.getElementById('cw-send');
-    btn.disabled = true;
     input.value = '';
     addMsg('user', text);
     history.push({ role: 'user', content: text });
-    var msgs = document.getElementById('cw-msgs');
-    var pending = document.createElement('div');
-    pending.className = 'cw-row bot';
-    var pb = document.createElement('div');
-    pb.className = 'cw-bubble';
-    pb.textContent = '思考中…';
-    pending.appendChild(pb);
-    msgs.appendChild(pending);
-    msgs.scrollTop = msgs.scrollHeight;
-    fetch('/api/chat', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: history })
-    }).then(function (r) { return r.json(); }).then(function (data) {
-      pending.remove();
-      var reply = data.reply || ('出错了：' + (data.error || '请求失败'));
-      addMsg('bot', reply, data.trace);
-      history.push({ role: 'assistant', content: reply });
-    }).catch(function (e) {
-      pending.remove();
-      addMsg('bot', '连接失败：' + e.message);
-    }).finally(function () {
-      busy = false;
-      btn.disabled = false;
-      input.focus();
-    });
+    runChat(history.slice());
   }
 
   function toggle() {

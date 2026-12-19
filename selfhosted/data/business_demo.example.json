@@ -1,0 +1,58 @@
+{
+  "source": "示例数据，非真实执行结果",
+  "flows": {
+    "default": {
+      "title": "方案数据同步任务",
+      "steps": [
+        {"name": "读取源数据", "status": "完成", "ms": 320},
+        {"name": "字段映射", "status": "完成", "ms": 180},
+        {"name": "数据校验", "status": "进行中", "ms": 0},
+        {"name": "写入目标库", "status": "等待", "ms": 0}
+      ]
+    },
+    "对账": {
+      "title": "月度对账任务",
+      "steps": [
+        {"name": "拉取账单", "status": "完成", "ms": 410},
+        {"name": "逐笔核对", "status": "进行中", "ms": 0},
+        {"name": "生成差异表", "status": "等待", "ms": 0}
+      ]
+    }
+  },
+  "results": {
+    "default": {
+      "title": "方案数据同步任务",
+      "summary": "字段映射完成，待确认后写入",
+      "items": [
+        {"label": "同步方案", "value": "商品主数据同步"},
+        {"label": "源端", "value": "商品中心"},
+        {"label": "目标端", "value": "搜索索引"},
+        {"label": "字段数", "value": "12"},
+        {"label": "执行方式", "value": "每日 02:00"},
+        {"label": "当前状态", "value": "待确认"}
+      ]
+    },
+    "对账": {
+      "title": "月度对账配置",
+      "summary": "对账规则已生成",
+      "items": [
+        {"label": "对账周期", "value": "每月 1 日"},
+        {"label": "数据源", "value": "订单系统"},
+        {"label": "核对字段", "value": "金额、数量"},
+        {"label": "差异阈值", "value": "0.01 元"}
+      ]
+    }
+  },
+  "bindings": {
+    "default": {
+      "title": "外部数据添加",
+      "summary": "数据源字段已就绪",
+      "fields": [
+        {"name": "商品编码", "type": "文本"},
+        {"name": "商品品名", "type": "文本"},
+        {"name": "品牌", "type": "文本"},
+        {"name": "类目", "type": "文本"}
+      ]
+    }
+  }
+}

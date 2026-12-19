@@ -155,6 +155,72 @@ def run_ontology(p):
     return ontology_tool.query(q)
 
 
+# ---------- 业务能力工具（示例数据，非真实执行） ----------
+
+_BIZ_DEMO_FILE = "data/business_demo.example.json"
+_BIZ_DEMO_FALLBACK = {
+    "flows": {"default": {"title": "方案数据同步任务", "steps": []}},
+    "results": {"default": {"title": "方案数据同步任务", "summary": "", "items": []}},
+    "bindings": {"default": {"title": "外部数据添加", "summary": "", "fields": []}},
+}
+
+
+def _load_biz_demo():
+    """读取业务示例数据，文件缺失时回退内置模板。"""
+    import os
+    path = _BIZ_DEMO_FILE
+    if not os.path.isabs(path):
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), path)
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            doc = json.load(f)
+        if isinstance(doc, dict):
+            return doc
+    except Exception:
+        pass
+    return dict(_BIZ_DEMO_FALLBACK, source="示例数据，非真实执行结果")
+
+
+def run_build_flow(p):
+    topic = (p.get("topic") or "").strip()
+    if not topic:
+        return _err("缺少任务描述")
+    demo = _load_biz_demo()
+    flows = demo.get("flows", {})
+    flow = flows.get(topic) or flows.get("default") or _BIZ_DEMO_FALLBACK["flows"]["default"]
+    card = {"type": "flow", "title": flow.get("title", "任务进展"),
+            "steps": flow.get("steps", [])}
+    return _ok({"任务描述": topic, "card": card,
+                "提示": "示例数据，非真实执行结果"})
+
+
+def run_get_task_result(p):
+    task = (p.get("task") or "").strip()
+    if not task:
+        return _err("缺少任务标识")
+    demo = _load_biz_demo()
+    results = demo.get("results", {})
+    result = results.get(task) or results.get("default") or _BIZ_DEMO_FALLBACK["results"]["default"]
+    card = {"type": "result", "title": result.get("title", "运行结果"),
+            "summary": result.get("summary", ""), "items": result.get("items", [])}
+    return _ok({"任务标识": task, "card": card,
+                "提示": "示例数据，非真实执行结果"})
+
+
+def run_bind_external_data(p):
+    source = (p.get("source") or "").strip()
+    if not source:
+        return _err("缺少数据源名称")
+    demo = _load_biz_demo()
+    bindings = demo.get("bindings", {})
+    binding = bindings.get("default") or _BIZ_DEMO_FALLBACK["bindings"]["default"]
+    card = {"type": "binding", "title": binding.get("title", "外部数据添加"),
+            "source": source, "summary": binding.get("summary", ""),
+            "fields": binding.get("fields", [])}
+    return _ok({"数据源": source, "card": card,
+                "提示": "示例数据，非真实执行结果"})
+
+
 # ---------- 工具注册表：说明书 + 执行函数 ----------
 
 TOOLS = [
@@ -292,6 +358,48 @@ TOOLS = [
         "run": run_ontology,
         "category": "商品知识",
         "source": "商品本体标准",
+    },
+    {
+        "name": "build_flow",
+        "description": "生成一个任务的流程图步骤列表。当用户要求生成流程图、列出任务步骤、看看某个任务的处理流程时使用。参数是任务描述。返回的是示例步骤，非真实执行结果。",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "topic": {"type": "string", "description": "任务描述，例如：方案数据同步、月度对账"}
+            },
+            "required": ["topic"],
+        },
+        "run": run_build_flow,
+        "category": "业务能力",
+        "source": "示例数据",
+    },
+    {
+        "name": "get_task_result",
+        "description": "查看某个任务的运行结果卡片，含方案配置项和结果摘要。当用户要求查看任务结果、看运行结果、查看方案配置时使用。参数是任务标识。返回的是示例数据，非真实执行结果。",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "task": {"type": "string", "description": "任务标识，例如：方案数据同步任务、对账"}
+            },
+            "required": ["task"],
+        },
+        "run": run_get_task_result,
+        "category": "业务能力",
+        "source": "示例数据",
+    },
+    {
+        "name": "bind_external_data",
+        "description": "把一个外部数据源添加到当前方案，返回字段清单。当用户要求添加外部数据、绑定数据源、接入某个系统数据时使用。参数是数据源名称。返回的是示例数据，非真实执行结果。",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "source": {"type": "string", "description": "数据源名称，例如：订单系统、商品中心"}
+            },
+            "required": ["source"],
+        },
+        "run": run_bind_external_data,
+        "category": "业务能力",
+        "source": "示例数据",
     },
 ]
 

@@ -376,7 +376,11 @@ class Handler(BaseHTTPRequestHandler):
         if schemas:
             system += ("\n\n【可用工具】你可以调用工具查询实时信息（天气、坐标、汇率、翻译、"
                        "IP、时间、节假日），以及商品知识（品类、规格、品类区别）。"
-                       "遇到这类问题请调用工具，不要凭记忆回答；产品知识相关问题仍按上面的资料回答。")
+                       "遇到这类问题请调用工具，不要凭记忆回答；产品知识相关问题仍按上面的资料回答。"
+                       "\n\n【业务能力】用户要求生成流程图、列出任务步骤时调用 build_flow；"
+                       "要求查看任务结果、方案配置时调用 get_task_result；"
+                       "要求添加外部数据、绑定数据源时调用 bind_external_data。"
+                       "这三类工具返回的是示例数据，回答时要说明这一点，不要当成真实执行结果。")
             if "query_ontology" in enabled:
                 system += ("\n\n【商品品类问题】只要客户提到某个商品品类，就必须先调用 query_ontology，"
                            "不管他问的是品类介绍、有哪些规格、相近品类区别，还是问这个品类的型号、价格、"
@@ -388,6 +392,7 @@ class Handler(BaseHTTPRequestHandler):
         full = [{"role": "system", "content": system}] + list(messages)
 
         calls_log = []
+        collected_cards = []
         kb_log = [{"id": h.get("id"), "title": h.get("title"), "score": h.get("score")}
                   for h in hits]
         trace_rounds = []
@@ -404,7 +409,8 @@ class Handler(BaseHTTPRequestHandler):
                           "note": "接口未提供 token 用量"},
             }
             body = {"reply": reply, "tool_calls": calls_log,
-                    "kb_source": kb_source, "kb_hits": kb_log, "trace": trace}
+                    "kb_source": kb_source, "kb_hits": kb_log, "trace": trace,
+                    "cards": collected_cards}
             self._send(status, body)
 
         try:
@@ -455,6 +461,10 @@ class Handler(BaseHTTPRequestHandler):
                     tool_started = time.time()
                     result = tools.execute(name, params)
                     tool_ms = round((time.time() - tool_started) * 1000)
+                    if isinstance(result, dict) and result.get("ok"):
+                        card = (result.get("data") or {}).get("card")
+                        if isinstance(card, dict) and card.get("type"):
+                            collected_cards.append(card)
                     calls_log.append({"name": name, "params": params, "result": result})
                     tool_logs.append({"name": name, "params": params,
                                       "result": result, "ms": tool_ms})

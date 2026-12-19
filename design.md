@@ -46,10 +46,22 @@
 
 ### 字体
 
+字体类型共用两族，页面只引用令牌，不写字体名字面量。
+
 | 令牌 | 取值 | 用途 |
 |---|---|---|
-| `--font-family` | `-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif` | 全站正文 |
+| `--font-family` | `-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif` | 全站正文、标题、按钮、标签 |
 | `--font-mono` | `ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace` | 版本号、指标数字、参数、接口结果 |
+
+字号只设五档，页面从令牌取值，不写字号字面量。层级靠字重与灰阶区分，不靠增加档位。
+
+| 令牌 | 取值 | 用途 |
+|---|---|---|
+| `--font-size-aux` | `12px` | 辅助信息、表格、标签、次级说明 |
+| `--font-size-body` | `14px` | 正文、按钮、表单、列表主字段 |
+| `--font-size-section` | `16px` | 区块标题、品牌名、顶栏标题 |
+| `--font-size-page` | `18px` | 页面标题 |
+| `--font-size-metric` | `26px` | 指标数字（等宽字体） |
 
 ### 圆角
 
@@ -116,9 +128,10 @@
 
 ## 后台布局
 
-- 侧栏固定 216px 宽、白底、右侧 `--color-border-light` 边框，模块导航与页面导航两级呈现。选中页使用主色浅底加主色文字，选中模块图标使用主色。
-- 顶栏高 60px、白底、底部 `--color-border-light` 边框，左侧放页面标题，右侧放状态与操作区。
+- 侧栏固定 216px 宽、白底、右侧 `--color-border-light` 边框，模块导航与页面导航两级呈现。选中页使用主色浅底加主色文字，选中模块图标使用主色。两级导航不显示折叠箭头，子页面随模块切换展开。
+- 顶栏高 60px、白底、底部 `--color-border-light` 边框，左侧放页面标题，标题右侧为当前模块版本徽标（模块名加等宽字体版本号，主色文字、浅底胶囊），顶栏不显示服务在线状态。
 - 内容区占满剩余高度，视图切换只显示当前视图；视图内部 `overflow: hidden`，滚动交给 `.view-scroll` 或 `.list-scroll`。
+- 工作台驾驶舱整屏不滚动：标题、指标卡、快捷入口固定高度，中部四个信息卡以二列二行网格占满剩余高度，超出内容仅在卡片内部滚动。
 - 工具栏固定在视图顶部，列表与卡片区在中部滚动，分页栏固定在底部。
 - 工作台、客服中心、商品中心、编排中心四个模块共用这一布局骨架，不另起一套间距。
 
@@ -133,7 +146,7 @@
 ## 接入方式
 
 - 页面 `<head>` 引入 `<link rel="stylesheet" href="/ui.css">`，令牌随页面加载即可用。
-- 颜色、圆角、阴影、字体引用 `var(--color-*)`、`var(--radius*)`、`var(--shadow-*)`、`var(--font-*)`，不写十六进制色值。老页面已有的 `var(--brand)`、`var(--line)`、`--ant-*` 兼容别名由 `ui.css` 指向同一令牌，继续沿用；新页面优先使用 `var(--color-*)` 语义令牌。
+- 颜色、圆角、阴影、字体引用 `var(--color-*)`、`var(--radius*)`、`var(--shadow-*)`、`var(--font-*)`，字号引用 `var(--font-size-*)` 五档令牌，不写十六进制色值与字号字面量。老页面已有的 `var(--brand)`、`var(--line)`、`--ant-*` 兼容别名由 `ui.css` 指向同一令牌，继续沿用；新页面优先使用 `var(--color-*)` 语义令牌。
 - 新组件优先使用 `ui-` 前缀基线类；页面专有结构可保留私有类名，但样式值取自令牌。
 - 悬浮窗等脚本注入样式同样使用 `var(--color-*)`，并为变量提供与令牌一致的默认值兜底。
 - 不在页面内新增 `:root` 色值定义。同名变量由 `ui.css` 统一提供。

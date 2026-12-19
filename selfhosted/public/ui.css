@@ -27,6 +27,13 @@
   --font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
 
+  /* 字号：全站仅五档，辅助 / 正文 / 区块标题 / 页面标题 / 指标数字 */
+  --font-size-aux: 12px;
+  --font-size-body: 14px;
+  --font-size-section: 16px;
+  --font-size-page: 18px;
+  --font-size-metric: 26px;
+
   /* 圆角 */
   --radius-sm: 4px;
   --radius: 6px;

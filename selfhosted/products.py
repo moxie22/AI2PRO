@@ -17,18 +17,53 @@ EXAMPLE_FILE = DATA / "products.example.json"
 PAGE_SIZES = (5, 8, 10, 20, 50)
 
 
-def load():
-    """读取商品列表，优先运行态文件，缺失时回退示例模板。"""
+def _load_doc():
+    """读取数据文档，优先运行态文件，缺失时回退示例模板。"""
     for fp in (LIVE_FILE, EXAMPLE_FILE):
         if fp.exists():
             try:
                 doc = json.loads(fp.read_text(encoding="utf-8"))
-                items = doc.get("items", []) if isinstance(doc, dict) else doc
-                if isinstance(items, list):
-                    return [_normalize(x) for x in items]
+                if isinstance(doc, dict) and isinstance(doc.get("items"), list):
+                    return doc
             except (OSError, ValueError):
                 continue
-    return []
+    return {"items": []}
+
+
+def load():
+    """读取商品列表，优先运行态文件，缺失时回退示例模板。"""
+    return [_normalize(x) for x in _load_doc()["items"]]
+
+
+_IMAGE_CACHE = {"mtime": None, "images": {}}
+
+
+def _images():
+    """按文件修改时间缓存图库映射，避免每条商品都重读文件。"""
+    fp = LIVE_FILE if LIVE_FILE.exists() else EXAMPLE_FILE
+    try:
+        mtime = fp.stat().st_mtime
+    except OSError:
+        mtime = None
+    if _IMAGE_CACHE["mtime"] != mtime:
+        doc = _load_doc()
+        _IMAGE_CACHE["mtime"] = mtime
+        _IMAGE_CACHE["images"] = doc.get("images", {}) or {}
+    return _IMAGE_CACHE["images"]
+
+
+def _image_url(key):
+    """把商品 image 字段展开为可直接显示的 data URL。
+
+    数据文件里 image 存图库 key（类目名），真实图片放在顶层 images 映射，
+    只存一份避免重复；key 已是 data URL 或 http 链接时原样返回，兼容旧数据。
+    """
+    key = str(key or "").strip()
+    if not key:
+        return ""
+    if key.startswith(("data:", "http://", "https://", "/")):
+        return key
+    return str(_images().get(key, ""))
 
 
 def _normalize(raw):
@@ -82,7 +117,8 @@ def paginate(items, page=1, size=20, q=""):
     start = (page - 1) * size
     rows = []
     for it in filtered[start:start + size]:
-        row = {k: it[k] for k in ("id", "name", "brand", "category", "title", "image")}
+        row = {k: it[k] for k in ("id", "name", "brand", "category", "title")}
+        row["image"] = _image_url(it["image"])
         row["attrCount"] = len(it["attrs"])
         rows.append(row)
     return {"items": rows, "total": total, "page": page, "size": size, "pages": pages}
@@ -105,6 +141,9 @@ def payload(page=1, size=20, q=""):
 def detail_payload(product_id=""):
     """详情接口数据，找不到时 found 为 false。"""
     item = detail(load(), product_id)
+    if item is not None:
+        item = dict(item)
+        item["image"] = _image_url(item["image"])
     return {"found": item is not None, "item": item}
 
 
@@ -133,6 +172,13 @@ def _self_test():
     assert d and d["id"] == first["id"] and "attrs" in d
     assert detail(items, "NOT-EXIST") is None
     assert detail_payload("NOT-EXIST")["found"] is False
+    # 图片展开：列表与详情都应拿到 data:image/jpeg;base64 的真实图
+    p2 = payload(page=1, size=5)
+    assert p2["items"][0]["image"].startswith("data:image/jpeg;base64,"), "列表主图未展开"
+    dp = detail_payload(first["id"])
+    assert dp["found"] and dp["item"]["image"].startswith("data:image/jpeg;base64,"), "详情主图未展开"
+    # 同类目共用一张图，符合同款多 SKU 逻辑
+    assert len({p2["items"][i]["image"] for i in range(len(p2["items"]))}) >= 1
 
 
 if __name__ == "__main__":

@@ -63,6 +63,22 @@ try {
     }
   }
 
+  # 示例数据按需放行：只同步仓库内的 *.example.json，运行态 products.json 一律不碰。
+  # 运行目录可能尚无 data 子目录，先建好再按文件内容比对。
+  $srcData = Join-Path $repo 'selfhosted\data'
+  $dstData = Join-Path $run 'data'
+  if (Test-Path $srcData) {
+    if (-not (Test-Path $dstData)) { New-Item -ItemType Directory -Path $dstData -Force | Out-Null }
+    foreach ($f in (Get-ChildItem -Path $srcData -File -Filter '*.example.json')) {
+      $dst = Join-Path $dstData $f.Name
+      if ((Get-Hash $f.FullName) -ne (Get-Hash $dst)) {
+        Copy-Item $f.FullName $dst -Force
+        $changed = $true
+        Write-Log ('SYNC data ' + $f.Name)
+      }
+    }
+  }
+
   if (-not $changed) {
     Write-Log ('NO CHANGE ' + $head.Substring(0, 7))
     exit 0

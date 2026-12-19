@@ -151,7 +151,7 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         print("[%s] %s" % (self.log_date_time_string(), fmt % args))
 
-    def _send(self, code, body, ctype="application/json; charset=utf-8"):
+    def _send(self, code, body, ctype="application/json; charset=utf-8", cache_control=None):
         if isinstance(body, (dict, list)):
             body = json.dumps(body, ensure_ascii=False).encode("utf-8")
         elif isinstance(body, str):
@@ -159,6 +159,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
+        if cache_control:
+            self.send_header("Cache-Control", cache_control)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Admin-Token")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
@@ -182,6 +184,11 @@ class Handler(BaseHTTPRequestHandler):
             ".mp4": "video/mp4",
             ".webm": "video/webm",
         }.get(fp.suffix.lower(), "text/html; charset=utf-8")
+
+        # 会变的静态资源禁止浏览器缓存，避免样式/脚本改了线上仍是旧文件。
+        # 视频、图片不设此头，保证首页大视频仍可缓存与 Range 分段加载。
+        ext = fp.suffix.lower()
+        cache = "no-store" if ext in (".html", ".css", ".js") else None
 
         # 视频走 Range 分块响应：浏览器边下边播、拖动、断线续传都依赖它。
         # 无 Range 头时仍整体返回，保持原有行为。
@@ -209,13 +216,15 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Content-Length", str(len(chunk)))
                 self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, total))
                 self.send_header("Accept-Ranges", "bytes")
+                if cache:
+                    self.send_header("Cache-Control", cache)
                 self.send_header("Access-Control-Allow-Origin", "*")
                 self.end_headers()
                 self.wfile.write(chunk)
                 return
             except (ValueError, OSError):
                 pass  # 解析失败则退回整体返回
-        self._send(200, fp.read_bytes(), ctype)
+        self._send(200, fp.read_bytes(), ctype, cache_control=cache)
 
     def do_OPTIONS(self):
         self._send(204, "")

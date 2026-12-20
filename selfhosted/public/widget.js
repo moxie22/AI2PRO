@@ -17,7 +17,7 @@
     return [
       '#' + ROOT_ID + ' *{box-sizing:border-box;font-family:var(--ant-font,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Arial,sans-serif)}',
       '#' + ROOT_ID + '{position:fixed;right:24px;bottom:24px;z-index:1000;display:flex;flex-direction:column;align-items:flex-end;gap:14px}',
-      '.cw-panel{--cw-h:520px;width:360px;height:520px;max-width:calc(100vw - 32px);max-height:calc(100vh - 96px);background:#fff;border-radius:var(--ant-radius-lg,8px);box-shadow:0 12px 32px -8px rgba(0,0,0,.12),0 8px 24px rgba(0,0,0,.06);display:flex;flex-direction:column;position:relative;transform-origin:bottom right;transition:opacity .18s,transform .18s}',
+      '.cw-panel{--cw-h:520px;width:360px;height:520px;max-width:calc(100vw - 32px);max-height:calc(100vh - 96px);background:#fff;border:1px solid var(--color-border-light,#eff0f1);border-radius:10px;overflow:hidden;box-shadow:0 8px 24px -8px rgba(0,0,0,.10);display:flex;flex-direction:column;position:relative;transform-origin:bottom right;transition:opacity .18s,transform .18s}',
       '.cw-panel.hidden{opacity:0;transform:scale(.92) translateY(10px);pointer-events:none;position:absolute;bottom:60px;right:0}',
       '.cw-rz{position:absolute;z-index:5;touch-action:none}',
       '.cw-rz.n{top:0;left:14px;right:14px;height:7px;cursor:ns-resize}',
@@ -30,14 +30,10 @@
       '.cw-rz.se{bottom:0;right:0;width:16px;height:16px;cursor:nwse-resize}',
       '.cw-rz.se::after{content:"";position:absolute;right:3px;bottom:3px;width:8px;height:8px;border-right:2px solid var(--color-text-disabled,#bbbfc4);border-bottom:2px solid var(--color-text-disabled,#bbbfc4);border-radius:0 0 2px 0}',
       '.cw-panel.resizing{transition:none;user-select:none}',
-      '.cw-head{padding:16px 18px;background:var(--color-primary,#3370ff);color:#fff;display:flex;align-items:center;gap:10px;flex:0 0 auto}',
-      '.cw-avatar{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:15px}',
-      '.cw-meta{flex:1;min-width:0}',
-      '.cw-name{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-      '.cw-online{font-size:12px;opacity:.85;display:flex;align-items:center;gap:5px}',
-      '.cw-online .dot{width:6px;height:6px;border-radius:50%;background:var(--color-success,#2ea121);display:inline-block}',
-      '.cw-close{border:0;background:transparent;color:#fff;font-size:20px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:4px}',
-      '.cw-close:hover{background:rgba(255,255,255,.18)}',
+      '.cw-head{padding:13px 16px;background:#fff;color:var(--color-text,#1f2329);display:flex;align-items:center;gap:10px;flex:0 0 auto;border-bottom:1px solid var(--color-border-light,#eff0f1)}',
+      '.cw-name{flex:1;min-width:0;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--color-text,#1f2329)}',
+      '.cw-close{border:0;background:transparent;color:var(--color-text-secondary,#646a73);font-size:20px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:4px}',
+      '.cw-close:hover{background:var(--color-bg-layout,#f5f6f7)}',
       '.cw-msgs{flex:1;overflow-y:auto;padding:16px;background:var(--color-bg-layout,#f5f6f7)}',
       '.cw-row{display:flex;margin-bottom:14px}',
       '.cw-row.user{justify-content:flex-end}',
@@ -49,9 +45,10 @@
       '.cw-send{border:0;background:var(--color-primary,#3370ff);color:#fff;border-radius:6px;padding:0 16px;font-size:13.5px;cursor:pointer;font-weight:500}',
       '.cw-send:hover{background:var(--color-primary-hover,#4e83fd)}',
       '.cw-send:disabled{opacity:.55;cursor:not-allowed}',
-      '.cw-fab{width:56px;height:56px;border-radius:50%;background:var(--color-primary,#3370ff);border:0;cursor:pointer;box-shadow:0 6px 16px -8px rgba(51,112,255,.6),0 8px 24px rgba(0,0,0,.12);display:flex;align-items:center;justify-content:center;position:relative;transition:transform .18s,background .2s}',
-      '.cw-fab:hover{background:var(--color-primary-hover,#4e83fd);transform:translateY(-2px)}',
-      '.cw-fab svg{width:26px;height:26px;fill:none;stroke:#fff;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}',
+      '.cw-fab{width:52px;height:52px;border-radius:50%;background:rgba(0,0,0,.38);border:1px solid rgba(255,255,255,.55);cursor:pointer;box-shadow:0 6px 16px -8px rgba(0,0,0,.32);display:flex;align-items:center;justify-content:center;position:relative;color:#fff;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);transition:background .18s,transform .18s}',
+      '.cw-fab:hover{background:rgba(0,0,0,.55)}',
+      '.cw-fab:active{transform:scale(.94)}',
+      '.cw-fab svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}',
       '.cw-badge{position:absolute;top:-2px;right:-2px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--color-danger,#f54a45);color:#fff;font-size:11px;line-height:18px;text-align:center;border:2px solid #fff;display:none}',
       '.cw-badge.show{display:block}',
       '.cw-row.bot.with-trace{flex-direction:column;align-items:stretch}',
@@ -520,8 +517,6 @@
         botName = cfg.bot_name;
         var n = document.getElementById('cw-name');
         if (n) n.textContent = botName;
-        var a = document.getElementById('cw-avatar');
-        if (a) a.textContent = botName.charAt(0);
       }
       if (cfg.welcome) {
         welcome = cfg.welcome;
@@ -546,11 +541,7 @@
     root.innerHTML =
       '<section class="cw-panel hidden" id="cw-panel" aria-label="客服对话">' +
         '<div class="cw-head">' +
-          '<div class="cw-avatar" id="cw-avatar">客</div>' +
-          '<div class="cw-meta">' +
-            '<div class="cw-name" id="cw-name">客服</div>' +
-            '<div class="cw-online"><span class="dot"></span>在线</div>' +
-          '</div>' +
+          '<div class="cw-name" id="cw-name">客服</div>' +
           '<button class="cw-close" id="cw-close" title="收起">&times;</button>' +
         '</div>' +
         '<div class="cw-msgs" id="cw-msgs"></div>' +
@@ -568,7 +559,7 @@
         '<div class="cw-rz se" data-rz="se"></div>' +
       '</section>' +
       '<button class="cw-fab" id="cw-fab" title="联系客服" aria-label="联系客服">' +
-        '<svg viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5z"/></svg>' +
+        '<svg viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5 8 8 0 0 1-3.4-.8L4 20l1.6-4.6a7.5 7.5 0 1 1 14.4-3.9z"/><circle cx="9" cy="11.5" r=".7" fill="currentColor" stroke="none"/><circle cx="12.5" cy="11.5" r=".7" fill="currentColor" stroke="none"/><circle cx="16" cy="11.5" r=".7" fill="currentColor" stroke="none"/></svg>' +
         '<span class="cw-badge" id="cw-badge"></span>' +
       '</button>';
     document.body.appendChild(root);

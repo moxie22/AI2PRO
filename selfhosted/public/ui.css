@@ -206,6 +206,40 @@
 .ui-scroll { overflow-y: auto; overflow-x: hidden; }
 .ui-divider { height: 1px; background: var(--color-border-light); border: 0; margin: 12px 0; }
 
+/* 页面级构件：面包屑 */
+.ui-crumb { display: flex; align-items: center; gap: 8px; font-size: var(--font-size-aux); color: var(--color-text-tertiary); margin-bottom: 8px; }
+.ui-crumb .sep { color: var(--color-text-disabled); }
+.ui-crumb .cur { color: var(--color-text-secondary); }
+.ui-crumb-link { background: transparent; border: 0; padding: 0; font: inherit; color: var(--color-text-tertiary); cursor: pointer; }
+.ui-crumb-link:hover { color: var(--color-primary); }
+.ui-crumb > .ui-count { margin-left: auto; margin-right: 0; }
+
+/* 页面级构件：页面顶部 */
+.ui-page-head { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; margin-bottom: 16px; }
+.ui-page-head .titles { display: flex; flex-direction: column; min-width: 0; }
+.ui-page-title { font-size: var(--font-size-page); font-weight: 650; color: var(--color-text); line-height: 1.3; }
+.ui-count { font-size: var(--font-size-aux); font-family: var(--font-mono); font-weight: 400; color: var(--color-text-tertiary); margin-left: 8px; white-space: nowrap; }
+
+/* 页面级构件：按钮区域 */
+.ui-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; flex: 0 0 auto; }
+
+/* 页面级构件：筛选区域 */
+.ui-filter { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: 0 0 auto; margin-bottom: 14px; }
+.ui-filter input[type=text] { width: 240px; height: 34px; padding: 0 11px; }
+.ui-filter input[type=text].grow { flex: 1; width: auto; }
+.ui-filter .ui-btn { height: 34px; padding: 0 14px; }
+.ui-filter-count { margin-left: auto; font-size: var(--font-size-aux); font-family: var(--font-mono); color: var(--color-text-tertiary); white-space: nowrap; }
+
+/* 页面级构件：表单区域 */
+.ui-form { display: grid; gap: 14px; }
+.ui-form.c2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ui-form.c1 { grid-template-columns: 1fr; }
+.ui-field { display: flex; flex-direction: column; gap: 6px; }
+.ui-field label { font-size: var(--font-size-aux); color: var(--color-text-secondary); font-weight: 600; }
+.ui-field .control { display: flex; flex-direction: column; gap: 6px; }
+.ui-field .control input, .ui-field .control textarea, .ui-field .control select { width: 100%; }
+@media(max-width:960px){ .ui-form.c2 { grid-template-columns: 1fr; } }
+
 /* 兼容旧类名 */
 .ant-btn { font-family: var(--font-family); border-radius: var(--radius); font-size: 14px; line-height: 1.5714; padding: 6px 16px; border: 1px solid transparent; cursor: pointer; transition: all .2s; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .ant-btn-primary { background: var(--color-primary); color: #fff; }

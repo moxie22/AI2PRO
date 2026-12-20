@@ -9,7 +9,7 @@ import re
 
 # 模块基线：name 展示名，prefix 固定前缀，version 当前版本号（不含前缀）
 BASELINE = {
-    "workspace": {"name": "工作台", "prefix": "WORK", "version": "1.0.0.2"},
+    "workspace": {"name": "工作台", "prefix": "WORK", "version": "1.0.0.8"},
     "service":   {"name": "客服中心", "prefix": "CHAT", "version": "1.0.0.4"},
     "product":   {"name": "商品中心", "prefix": "ITEM", "version": "1.0.0.3"},
     "orchestration": {"name": "编排中心", "prefix": "FLOW", "version": "1.0.0.1"},

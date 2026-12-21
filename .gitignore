@@ -15,3 +15,6 @@ selfhosted/部署手册_本机版.md
 # 首页视频素材：运行态资源，单独上传服务器，不进公开账本
 selfhosted/public/hero.mp4
 selfhosted/public/hero-poster.jpg
+
+# Git Credential Manager 本地哨兵文件
+system-commandline-sentinel-files/

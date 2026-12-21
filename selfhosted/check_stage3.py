@@ -62,11 +62,12 @@ def main():
     # 基准来自拆分文件自身：外壳 + 样式 + 7 视图 + 脚本按占位符填回。
     # 单体 admin.html 已移出仓库，check 不再依赖它，协作人 clone 后可直接跑。
     d = PUBLIC / "admin"
-    shell = (d / "shell.html").read_text(encoding="utf-8")
-    style = (d / "style.css").read_text(encoding="utf-8")
-    script = (d / "app.js").read_text(encoding="utf-8")
-    views = "".join((d / "views" / f).read_text(encoding="utf-8")
-                    for f in admin_view.VIEW_FILES)
+    # 用 read_bytes().decode() 与组装器口径一致：不受 git autocrlf 换行符转换影响
+    rb = lambda p: p.read_bytes().decode("utf-8")
+    shell = rb(d / "shell.html")
+    style = rb(d / "style.css")
+    script = rb(d / "app.js")
+    views = "".join(rb(d / "views" / f) for f in admin_view.VIEW_FILES)
     src = (shell.replace("{{CS_STYLE}}", style)
                 .replace("{{CS_VIEWS}}", views)
                 .replace("{{CS_SCRIPT}}", script))

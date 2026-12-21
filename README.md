@@ -44,6 +44,24 @@
 | `/chat` | 访客对话页 |
 | `/admin` | 运营后台，视图直达路径为 `/admin/{视图名}` |
 
-数据库与缓存可选：连接参数缺失时自动回退 JSON 文件读取，单机也能跑。密钥、口令、数据库参数与运行态数据只留在服务器环境变量和运维卡，不进仓库。
+## 数据库连接
+
+MySQL 存权威数据，Redis 缓存本体、商品图库、配置三个热点。连接参数齐全才启用 MySQL，缺任一参数自动回退 JSON 文件读取，服务不因缺库而中断。Redis 连接失败时静默降级直读，缓存只是加速项。
+
+连接参数写在 `selfhosted/.env`（本地）或服务器环境变量（线上），`.env` 已排除出仓库。五个 MySQL 参数齐全才生效：
+
+| 参数 | 说明 |
+|---|---|
+| `MYSQL_HOST` | 数据库地址 |
+| `MYSQL_PORT` | 端口，默认 3306 |
+| `MYSQL_USER` | 账号 |
+| `MYSQL_PASSWORD` | 口令 |
+| `MYSQL_DB` | 库名，本项目用 `cs_bot` |
+
+Redis 参数：`REDIS_HOST`、`REDIS_PORT`（默认 6379）、`REDIS_DB`，密码 `REDIS_PASSWORD` 可空。连接参数模板见 `selfhosted/.env.example`。
+
+首次连库要先把四类 JSON 迁进 MySQL，执行 `cd selfhosted && python migrate.py`，脚本幂等可重复执行，JSON 源文件只读不改、保留作回滚源。迁移后核对表行数：`config` 6、`kb` 8、`products` 1000、`product_images` 15、`ontology` 3292。
+
+切换连接无需改代码：配齐参数后重启服务，服务启动时读取环境变量。要确认是否走库，在 `selfhosted` 目录执行 `python -c "import db; print(db.mysql_enabled())"`，输出 `True` 即连库、`False` 即回退 JSON；回退模式下把这些参数留空即可。
 
 部署步骤、更新流程、版本核对与回滚操作见[部署手册](docs/部署手册.md)。

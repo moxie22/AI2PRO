@@ -65,8 +65,14 @@ def render():
 
 
 def render_mono():
-    """回滚入口：原单体文件字节。"""
-    return _read_bytes(MONO)
+    """回滚入口：原单体快照字节。
+
+    单体文件已从公开仓库移除（协作人只改拆分文件，避免同改一份大 HTML）；
+    本地/服务器磁盘保留快照供应急回滚。快照缺失时降级到组装结果，保证开关不会 500。
+    """
+    if MONO.exists():
+        return _read_bytes(MONO)
+    return render()
 
 
 def dispatch():

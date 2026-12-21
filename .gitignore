@@ -20,3 +20,5 @@ selfhosted/public/hero-poster.jpg
 system-commandline-sentinel-files/
 # Windows 容器构建上下文中复制的 Python 运行时（本地生成，不进仓库）
 selfhosted/winruntime/
+# 后台单体回滚快照：拆分已上线，此文件仅本地/服务器保留作应急回滚，不进仓库
+selfhosted/public/admin.html

@@ -146,7 +146,7 @@ def main():
     deploy.fetch_baseline = orig
 
     print("== 回滚开关 ==")
-    check("单体 admin.html 保留", (BASE / "public" / "admin.html").exists())
+    check("单体 admin.html 已排除出仓库", "selfhosted/public/admin.html" in (BASE.parent / ".gitignore").read_text(encoding="utf-8"))
     check("server.py 单机入口保留", (BASE / "server.py").exists())
     check("启动客服.bat 保留", (BASE / "启动客服.bat").exists())
     check("ADMIN_SHELL 回滚开关在网关", "shell_enabled" in (BASE / "admin_view.py").read_text(encoding="utf-8"))

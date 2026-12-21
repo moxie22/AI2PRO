@@ -13,6 +13,7 @@ import ontology_tool
 import baseline
 import products
 import db
+import admin_view
 
 START_TIME = time.time()
 
@@ -289,7 +290,12 @@ class Handler(BaseHTTPRequestHandler):
         elif path in ("/chat", "/index.html"):
             self._send_file(PUBLIC / "index.html")
         elif path in ("/admin.html", "/admin"):
-            self._send_file(PUBLIC / "admin.html")
+            # 单体快照仅本地/服务器保留；协作人 clone 后无此文件，走拆分组装兜底。
+            if (PUBLIC / "admin.html").exists():
+                self._send_file(PUBLIC / "admin.html")
+            else:
+                self._send(200, admin_view.render().decode("utf-8"),
+                           ctype="text/html; charset=utf-8")
         elif path == "/earth.gif":
             self._send_file(PUBLIC / "earth.gif")
         elif path == "/hero.mp4":

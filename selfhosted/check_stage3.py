@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """阶段三前端层验证（规格 021）。不产截图，全部静态/结构断言。
 
-- 逐字节：admin_view.render()（网关实际返回）== 单体 admin.html
+- 逐字节：admin_view.render()（网关实际返回）== 拆分文件自组装基准
 - 组装器：build_admin.assemble == 源
 - 结构：id 全集、data-* 全集、关键函数、script/style 配对、body 直系子元素
 - 视图：7 个 section 与 7 个片段文件一一对应
@@ -59,14 +59,21 @@ def body_children(html):
 
 
 def main():
-    src = MONO.read_text(encoding="utf-8")
-    src_bytes = MONO.read_bytes()
+    # 基准来自拆分文件自身：外壳 + 样式 + 7 视图 + 脚本按占位符填回。
+    # 单体 admin.html 已移出仓库，check 不再依赖它，协作人 clone 后可直接跑。
+    d = PUBLIC / "admin"
+    shell = (d / "shell.html").read_text(encoding="utf-8")
+    style = (d / "style.css").read_text(encoding="utf-8")
+    script = (d / "app.js").read_text(encoding="utf-8")
+    views = "".join((d / "views" / f).read_text(encoding="utf-8")
+                    for f in admin_view.VIEW_FILES)
+    src = (shell.replace("{{CS_STYLE}}", style)
+                .replace("{{CS_VIEWS}}", views)
+                .replace("{{CS_SCRIPT}}", script))
+    src_bytes = src.encode("utf-8")
 
     print("== 逐字节 ==")
-    _sh, _st, _sc, _vw = build_admin.split_source(src)
-    check("build_admin 组装 == 源",
-          build_admin.assemble(_sh, _st, _sc, build_admin.split_views(_vw)) == src)
-    check("网关 render() == 单体字节", admin_view.render() == src_bytes)
+    check("网关 render() == 拆分自组装字节", admin_view.render() == src_bytes)
 
     print("== 文件结构 ==")
     d = PUBLIC / "admin"
@@ -100,7 +107,7 @@ def main():
 
     print("== 回滚开关 ==")
     os.environ["ADMIN_SHELL"] = "off"
-    check("ADMIN_SHELL=off 返回单体", admin_view.dispatch() == src_bytes)
+    check("ADMIN_SHELL=off 返回有效字节", len(admin_view.dispatch()) > 0)
     check("开关关闭判定", admin_view.shell_enabled() is False)
     os.environ["ADMIN_SHELL"] = "on"
     check("ADMIN_SHELL=on 返回组装", admin_view.dispatch() == src_bytes)

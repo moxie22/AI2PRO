@@ -106,6 +106,23 @@ def main():
     for vid in ("overview", "service", "products", "governance", "ontology", "kb", "tools"):
         check("section #view-" + vid, ('id="view-%s"' % vid) in rendered)
 
+    print("== 前端路由 ==")
+    check("路由视图全集 7 个",
+          "const VALID_VIEWS=['overview','service','products','governance','ontology','kb','tools']" in rendered)
+    check("hash 解析函数", "function viewFromHash()" in rendered)
+    check("hash 写入函数", "function syncHash(view)" in rendered)
+    check("showView 写 hash", "syncHash(view);" in rendered)
+    check("前进后退监听 popstate", "addEventListener('popstate', onRouteChange)" in rendered)
+    check("手动改 hash 监听", "addEventListener('hashchange', onRouteChange)" in rendered)
+    check("pushState 写地址", "history.pushState" in rendered)
+    check("首屏按 hash 定位", "showView(viewFromHash());" in rendered)
+    # 每个菜单视图都要有路由：外壳静态菜单 data-view 集合 == VALID_VIEWS 集合
+    # 从 shell.html 取，避开 app.js 中动态选择器字符串被正则误抓
+    shell_src = (d / "shell.html").read_bytes().decode("utf-8")
+    check("菜单视图全部纳入路由",
+          data_attrs(shell_src, "data-view") ==
+          {"overview", "service", "products", "governance", "ontology", "kb", "tools"})
+
     print("== 回滚开关 ==")
     os.environ["ADMIN_SHELL"] = "off"
     check("ADMIN_SHELL=off 返回有效字节", len(admin_view.dispatch()) > 0)

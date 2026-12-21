@@ -9,7 +9,26 @@ const state = {
 };
 // 视图 → 版本模块 key
 const VIEW_MODULE={overview:'workspace',service:'service',products:'product',governance:'product',ontology:'orchestration',kb:'orchestration',tools:'orchestration'};
-let uptimeBase=0, uptimeAt=0;
+// 前端路由：合法视图全集，URL 形如 /admin#products；hash 与菜单一一对应
+const VALID_VIEWS=['overview','service','products','governance','ontology','kb','tools'];
+let uptimeBase=0, uptimeAt=0, suppressHash=false;
+
+function viewFromHash(){
+  const v=(location.hash||'').replace(/^#/,'');
+  return VALID_VIEWS.indexOf(v)>=0 ? v : 'overview';
+}
+function syncHash(view){
+  const target='#'+view;
+  if(location.hash===target) return;
+  suppressHash=true;
+  try{ history.pushState(null,'',location.pathname+location.search+target); }
+  catch(e){ location.hash=view; }
+  suppressHash=false;
+}
+function onRouteChange(){
+  if(suppressHash) return;
+  showView(viewFromHash());
+}
 
 function toast(msg, type){
   const t = $('toast');
@@ -482,6 +501,7 @@ function showView(view, title){
   }
   const sec=$('view-'+view); if(sec) sec.classList.add('active');
   state.currentView=view; renderVersion();
+  syncHash(view);
   if(view==='ontology' && !state.ont.items.length) loadOntology();
   if(view==='products'){
     showProdList();
@@ -507,6 +527,9 @@ document.addEventListener('click',e=>{
     if(nav) nav.click();
   }
 });
+// 浏览器前进/后退与手动改 hash 都回到对应视图（pushState 触发 popstate，location.hash 触发 hashchange）
+window.addEventListener('popstate', onRouteChange);
+window.addEventListener('hashchange', onRouteChange);
 
 FIELDS.forEach(f=>{
   const el=$(f); if(!el) return;
@@ -539,4 +562,6 @@ $('saveBtn').onclick=async()=>{
 };
 
 restoreToken();
+// 首屏按 URL hash 定位视图；无 hash 或非法值落在默认 overview，并写入 #overview 让地址反映当前视图
+showView(viewFromHash());
 loadAll();

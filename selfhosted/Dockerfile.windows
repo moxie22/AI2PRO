@@ -1,0 +1,38 @@
+# 客服 Agent Windows 容器镜像（规格 021 阶段四，ECS Windows Server 2022）
+# 基础镜像走 mcr.microsoft.com（本服务器可达）；Docker Hub 在本服务器超时，故不用 python 官方镜像。
+# Python 从 python.org 下载静默安装；密钥与运行态数据不进镜像，由 compose 环境变量与卷注入。
+FROM mcr.microsoft.com/windows/servercore:ltsc2022
+
+SHELL ["powershell", "-NoProfile", "-Command", "$ErrorActionPreference = 'Stop';"]
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONIOENCODING=utf-8
+
+WORKDIR C:\app
+
+# 下载并安装 Python 3.13.1（python.org 在本服务器可达）
+RUN $url = 'https://www.python.org/ftp/python/3.13.1/python-3.13.1-amd64.exe'; \
+    Invoke-WebRequest $url -OutFile C:\python-installer.exe -UseBasicParsing; \
+    Start-Process -FilePath C:\python-installer.exe -ArgumentList '/quiet','InstallAllUsers=1','PrependPath=1','Include_pip=1' -Wait; \
+    Remove-Item C:\python-installer.exe -Force; \
+    $env:Path = [System.Environment]::GetEnvironmentVariable('Path','Machine') + ';' + $env:Path; \
+    python --version
+
+# 依赖单独一层：COPY requirements 后安装，代码变动不重装
+COPY requirements.txt ./
+RUN $env:Path = [System.Environment]::GetEnvironmentVariable('Path','Machine') + ';' + $env:Path; \
+    python -m pip install --no-cache-dir --upgrade pip; \
+    python -m pip install --no-cache-dir -r requirements.txt
+
+COPY db.py migrate.py rag.py products.py ontology_tool.py tools.py server.py ./
+COPY admin_view.py baseline.py ./
+COPY services/ services/
+
+# 前端：html/css/js 与拆分后的 admin 视图进镜像；视频与图片由卷挂载
+COPY public/*.html public/*.css public/*.js public/
+COPY public/admin/ public/admin/
+
+EXPOSE 8000
+
+CMD ["python", "services/gateway.py"]

@@ -1,0 +1,131 @@
+# 客服 Agent Windows 容器编排（规格 021 阶段四，ECS Windows Server 2022）
+# 与 docker-compose.yml 等价，仅改基础镜像与卷路径写法。
+# 一个镜像五个角色：gateway 唯一对外 8000，四个业务服务只在同一网络内互访。
+# 密钥与连接参数从 .env 注入；运行态数据从宿主机卷挂载；均不进镜像。
+services:
+  gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile.windows
+    image: cs-bot:local
+    command: ["python", "services/gateway.py"]
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      PORT: "8000"
+      CHAT_HOST: chat
+      KB_HOST: kb
+      PRODUCT_HOST: product
+      ADMIN_HOST: admin
+      ADMIN_SHELL: "${ADMIN_SHELL:-on}"
+      ADMIN_TOKEN: "${ADMIN_TOKEN:?ADMIN_TOKEN is required}"
+      DEEPSEEK_KEY: "${DEEPSEEK_KEY:?DEEPSEEK_KEY is required}"
+      MYSQL_HOST: "${MYSQL_HOST:-}"
+      MYSQL_PORT: "${MYSQL_PORT:-3306}"
+      MYSQL_USER: "${MYSQL_USER:-}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:-}"
+      MYSQL_DB: "${MYSQL_DB:-}"
+      REDIS_HOST: "${REDIS_HOST:-}"
+      REDIS_PORT: "${REDIS_PORT:-6379}"
+      REDIS_DB: "${REDIS_DB:-0}"
+      REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
+    volumes:
+      - ./data:C:\app\data
+      - ./public/hero.mp4:C:\app\public\hero.mp4:ro
+      - ./public/hero-poster.jpg:C:\app\public\hero-poster.jpg:ro
+      - ./public/earth.gif:C:\app\public\earth.gif:ro
+    depends_on:
+      - chat
+      - kb
+      - product
+      - admin
+    restart: unless-stopped
+
+  chat:
+    image: cs-bot:local
+    command: ["python", "services/chat_service.py"]
+    environment:
+      SERVICE_BIND: "0.0.0.0"
+      ADMIN_TOKEN: "${ADMIN_TOKEN:?ADMIN_TOKEN is required}"
+      DEEPSEEK_KEY: "${DEEPSEEK_KEY:?DEEPSEEK_KEY is required}"
+      MYSQL_HOST: "${MYSQL_HOST:-}"
+      MYSQL_PORT: "${MYSQL_PORT:-3306}"
+      MYSQL_USER: "${MYSQL_USER:-}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:-}"
+      MYSQL_DB: "${MYSQL_DB:-}"
+      REDIS_HOST: "${REDIS_HOST:-}"
+      REDIS_PORT: "${REDIS_PORT:-6379}"
+      REDIS_DB: "${REDIS_DB:-0}"
+      REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
+    volumes:
+      - ./data:C:\app\data
+    restart: unless-stopped
+
+  kb:
+    image: cs-bot:local
+    command: ["python", "services/kb_service.py"]
+    environment:
+      SERVICE_BIND: "0.0.0.0"
+      ADMIN_TOKEN: "${ADMIN_TOKEN:?ADMIN_TOKEN is required}"
+      MYSQL_HOST: "${MYSQL_HOST:-}"
+      MYSQL_PORT: "${MYSQL_PORT:-3306}"
+      MYSQL_USER: "${MYSQL_USER:-}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:-}"
+      MYSQL_DB: "${MYSQL_DB:-}"
+      REDIS_HOST: "${REDIS_HOST:-}"
+      REDIS_PORT: "${REDIS_PORT:-6379}"
+      REDIS_DB: "${REDIS_DB:-0}"
+      REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
+    volumes:
+      - ./data:C:\app\data
+    restart: unless-stopped
+
+  product:
+    image: cs-bot:local
+    command: ["python", "services/product_service.py"]
+    environment:
+      SERVICE_BIND: "0.0.0.0"
+      MYSQL_HOST: "${MYSQL_HOST:-}"
+      MYSQL_PORT: "${MYSQL_PORT:-3306}"
+      MYSQL_USER: "${MYSQL_USER:-}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:-}"
+      MYSQL_DB: "${MYSQL_DB:-}"
+      REDIS_HOST: "${REDIS_HOST:-}"
+      REDIS_PORT: "${REDIS_PORT:-6379}"
+      REDIS_DB: "${REDIS_DB:-0}"
+      REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
+    volumes:
+      - ./data:C:\app\data
+    restart: unless-stopped
+
+  admin:
+    image: cs-bot:local
+    command: ["python", "services/admin_service.py"]
+    environment:
+      SERVICE_BIND: "0.0.0.0"
+      ADMIN_TOKEN: "${ADMIN_TOKEN:?ADMIN_TOKEN is required}"
+      DEEPSEEK_KEY: "${DEEPSEEK_KEY:?DEEPSEEK_KEY is required}"
+      MYSQL_HOST: "${MYSQL_HOST:-}"
+      MYSQL_PORT: "${MYSQL_PORT:-3306}"
+      MYSQL_USER: "${MYSQL_USER:-}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:-}"
+      MYSQL_DB: "${MYSQL_DB:-}"
+      REDIS_HOST: "${REDIS_HOST:-}"
+      REDIS_PORT: "${REDIS_PORT:-6379}"
+      REDIS_DB: "${REDIS_DB:-0}"
+      REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
+    volumes:
+      - ./data:C:\app\data
+    restart: unless-stopped
+
+# Windows 容器下 MySQL/Redis 仍可用镜像，但默认走外部实例或回退 JSON。
+# 需要时用 --profile infra 启用（Windows 容器对应镜像）。
+  mysql:
+    image: mcr.microsoft.com/windows/servercore:ltsc2022
+    profiles: ["infra"]
+    restart: unless-stopped
+
+  redis:
+    image: mcr.microsoft.com/windows/servercore:ltsc2022
+    profiles: ["infra"]
+    restart: unless-stopped

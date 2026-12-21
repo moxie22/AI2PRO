@@ -28,9 +28,10 @@ services:
       REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
     volumes:
       - ./data:/app/data
-      - ./public/hero.mp4:/app/public/hero.mp4:ro
-      - ./public/hero-poster.jpg:/app/public/hero-poster.jpg:ro
-      - ./public/earth.gif:/app/public/earth.gif:ro
+      # 服务代码整目录挂载覆盖镜像：改 services/*.py 只 restart 对应服务即可生效
+      - ./services:/app/services:ro
+      # 前端整目录挂载：改 views/*.js/css 刷新即生效（含 admin 拆分文件与媒体资源）
+      - ./public:/app/public:ro
     depends_on:
       - chat
       - kb
@@ -56,6 +57,7 @@ services:
       REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
     volumes:
       - ./data:/app/data
+      - ./services:/app/services:ro
     restart: unless-stopped
 
   kb:
@@ -75,6 +77,7 @@ services:
       REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
     volumes:
       - ./data:/app/data
+      - ./services:/app/services:ro
     restart: unless-stopped
 
   product:
@@ -93,6 +96,7 @@ services:
       REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
     volumes:
       - ./data:/app/data
+      - ./services:/app/services:ro
     restart: unless-stopped
 
   admin:
@@ -113,6 +117,7 @@ services:
       REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
     volumes:
       - ./data:/app/data
+      - ./services:/app/services:ro
     restart: unless-stopped
 
 # 可选数据库：需要容器化 MySQL/Redis 时用 `docker compose --profile infra up` 启用。

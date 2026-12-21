@@ -1,0 +1,18 @@
+/* 商品库：列表态与详情态（列表表格与分页改用 ui.css 的 ui-table / ui-pager 组件） */
+.prod-list{display:flex;flex-direction:column;gap:12px}
+
+.prod-detail{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg);padding:20px 22px}
+.prod-detail-head{display:flex;align-items:center;gap:8px;margin-bottom:16px}
+.prod-detail-grid{display:grid;grid-template-columns:280px 1fr;gap:24px;align-items:start}
+.prod-hero{width:100%;aspect-ratio:4/3;object-fit:cover;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--card2);display:block}
+.prod-fields{display:grid;grid-template-columns:1fr 1fr;gap:14px 20px}
+.prod-field{min-width:0}
+.prod-field .lab{font-size:var(--font-size-aux);color:var(--dim);margin-bottom:4px}
+.prod-field .val{font-size:var(--font-size-body);color:var(--txt);font-weight:500;word-break:break-word}
+.prod-field .val.mono{font-family:var(--font-mono);font-size:var(--font-size-body)}
+.prod-section{margin-top:20px}
+.prod-section h4{font-size:var(--font-size-body);font-weight:600;color:var(--txt);margin-bottom:10px;display:flex;align-items:center;gap:8px}
+@media(max-width:960px){
+  .prod-detail-grid{grid-template-columns:1fr}
+  .prod-fields{grid-template-columns:1fr}
+}

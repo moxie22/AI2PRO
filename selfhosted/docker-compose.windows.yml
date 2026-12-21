@@ -31,6 +31,8 @@ services:
       REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
     volumes:
       - ./data:C:/app/data
+      # 服务代码整目录挂载覆盖镜像：改 services/*.py 只 restart 对应服务即可生效
+      - ./services:C:/app/services:ro
       # Windows 容器不支持单文件 bind mount，整目录挂载；含视频/图片/前端静态资源
       - ./public:C:/app/public:ro
     depends_on:
@@ -58,6 +60,7 @@ services:
       REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
     volumes:
       - ./data:C:/app/data
+      - ./services:C:/app/services:ro
     restart: unless-stopped
 
   kb:
@@ -77,6 +80,7 @@ services:
       REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
     volumes:
       - ./data:C:/app/data
+      - ./services:C:/app/services:ro
     restart: unless-stopped
 
   product:
@@ -95,6 +99,7 @@ services:
       REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
     volumes:
       - ./data:C:/app/data
+      - ./services:C:/app/services:ro
     restart: unless-stopped
 
   admin:
@@ -115,6 +120,7 @@ services:
       REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
     volumes:
       - ./data:C:/app/data
+      - ./services:C:/app/services:ro
     restart: unless-stopped
 
 # Windows 容器下 MySQL/Redis 仍可用镜像，但默认走外部实例或回退 JSON。

@@ -1,0 +1,20 @@
+/* 分页、表格组件统一由 ui.css 的 .ui-pager / .ui-table 承担 */
+
+/* 加载态 */
+.testing{color:var(--muted);font-size:var(--font-size-aux);padding:8px 0}
+
+/* toast */
+.toast{position:fixed;right:26px;bottom:26px;z-index:50;background:var(--card);border:1px solid var(--line);border-left:3px solid var(--brand);border-radius:9px;padding:12px 18px;font-size:var(--font-size-body);box-shadow:0 12px 32px rgba(0,0,0,.12);opacity:0;transform:translateY(12px);pointer-events:none;transition:.22s}
+.toast.show{opacity:1;transform:none}
+.toast.ok{border-left-color:var(--ok)}
+.toast.err{border-left-color:var(--err)}
+
+@media(max-width:1100px){
+  .kpis{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:960px){
+  .cols-2{grid-template-columns:1fr}
+  .toolgrid{grid-template-columns:1fr}
+  .row.c3{grid-template-columns:1fr}
+}
+

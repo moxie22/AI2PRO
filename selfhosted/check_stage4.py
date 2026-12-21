@@ -62,9 +62,26 @@ def main():
                                    for k in ("chat", "kb", "product", "admin")))
     check("密钥必填校验", compose.count("ADMIN_TOKEN:?") >= 4 and compose.count("DEEPSEEK_KEY:?") >= 2)
     check("数据卷挂载", compose.count("./data:/app/data") == 5)
-    check("视频只读卷", compose.count("hero.mp4:/app/public/hero.mp4:ro") == 1)
+    check("前端整目录只读挂载", "./public:/app/public:ro" in compose)
     check("数据库可选 profile", 'profiles: ["infra"]' in compose)
     check("run_all 仍能一键起（单机/本地）", (BASE / "services" / "run_all.py").exists())
+
+    print("== 前后端独立更新 ==")
+    wincompose = (BASE / "docker-compose.windows.yml").read_text(encoding="utf-8")
+    # Linux 与 Windows 两套 compose 都要把 services 整目录挂载覆盖镜像（单服务重启才生效）
+    check("Linux 挂 services 目录", compose.count("./services:/app/services:ro") == 5)
+    check("Windows 挂 services 目录", wincompose.count("./services:C:/app/services:ro") == 5)
+    check("Windows 前端整目录挂载", "./public:C:/app/public:ro" in wincompose)
+    # 单服务更新脚本存在且逻辑正确
+    check("update_service.py 存在", (BASE / "update_service.py").exists())
+    upd = (BASE / "update_service.py").read_text(encoding="utf-8")
+    for svc in ("gateway", "chat", "kb", "product", "admin"):
+        check("更新脚本含服务 " + svc, '"%s": "%s"' % (svc, svc) in upd)
+    check("更新脚本只 restart 不重建", "restart" in upd and '"restart"' in upd)
+    check("更新脚本拒绝未挂载", "mount_ok" in upd and "拒绝重启" in upd)
+    check("更新脚本含前端刷新路径", "frontend" in upd and "刷新浏览器" in upd)
+    # 服务代码挂载只覆盖 services/，共享数据模块仍走镜像（边界声明在脚本注释里）
+    check("独立更新边界已声明", "共享模块" in upd and "deploy.py up" in upd)
 
     print("== 环境变量边界 ==")
     for key in ("DEEPSEEK_KEY", "ADMIN_TOKEN", "MYSQL_HOST", "MYSQL_PASSWORD", "REDIS_HOST", "REDIS_PASSWORD"):

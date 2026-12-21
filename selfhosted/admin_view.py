@@ -1,9 +1,13 @@
 # -*- coding: utf-8 -*-
 """后台入口组装器（规格 021 阶段三）。
 
-按视图把拆分的片段组装成完整后台 HTML，对外与单体 admin.html 逐字节一致。
-源码物理拆成外壳 + 7 视图片段 + 样式 + 脚本，协作人改不同文件互不冲突；
-入口路径 /admin、/admin.html 不变。
+按视图把拆分的片段组装成完整后台 HTML。源码物理拆成：
+  外壳 + 7 视图(html/js/css) + 公共样式头/尾 + 公共脚本头/尾。
+每个视图的 html/js/css 三件套各自独立，改商品中心只碰 views/03-products.*，
+协作人改不同视图互不冲突。入口路径 /admin、/admin.html 不变。
+
+脚本拼接顺序：公共头 → 各视图 js → 公共尾（含初始化，必须最后执行）。
+样式拼接顺序：公共头 → 各视图 css（层叠安全顺序）→ 公共尾。
 
 回滚开关：环境变量 ADMIN_SHELL=off 时网关改走原单体 admin.html。
 """
@@ -24,6 +28,17 @@ VIEW_FILES = [
 # history 路由的合法视图名（/admin/{view}），与前端 app.js 的 VALID_VIEWS 一致
 VIEW_NAMES = ["overview", "service", "products", "governance", "ontology", "kb", "tools"]
 
+# 视图级 css 拼接顺序：保持原 style.css 的层叠顺序（197 行本体在 181 行知识库之后）
+VIEW_CSS_ORDER = [
+    "01-overview.css", "02-service.css", "07-tools.css",
+    "06-kb.css", "05-ontology.css", "03-products.css", "04-governance.css",
+]
+# 视图级 js 拼接顺序：均为函数声明，无顶层执行依赖；初始化位于公共尾，最后执行
+VIEW_JS_ORDER = [
+    "01-overview.js", "02-service.js", "07-tools.js", "03-products.js",
+    "05-ontology.js", "06-kb.js", "04-governance.js",
+]
+
 _cache = {"sig": None, "body": None}
 
 
@@ -37,13 +52,31 @@ def _read_bytes(p):
 
 
 def _signature():
-    files = [ADMIN_DIR / "shell.html", ADMIN_DIR / "style.css", ADMIN_DIR / "app.js"]
+    files = [ADMIN_DIR / "shell.html",
+             ADMIN_DIR / "style.css", ADMIN_DIR / "style-tail.css",
+             ADMIN_DIR / "app.js", ADMIN_DIR / "app-tail.js"]
     files += [ADMIN_DIR / "views" / f for f in VIEW_FILES]
+    files += [ADMIN_DIR / "views" / f for f in VIEW_CSS_ORDER]
+    files += [ADMIN_DIR / "views" / f for f in VIEW_JS_ORDER]
     sig = []
     for f in files:
         st = f.stat()
         sig.append((str(f), st.st_size, st.st_mtime_ns))
     return tuple(sig)
+
+
+def _assemble_style():
+    parts = [_read_bytes(ADMIN_DIR / "style.css").decode("utf-8")]
+    parts += [_read_bytes(ADMIN_DIR / "views" / f).decode("utf-8") for f in VIEW_CSS_ORDER]
+    parts += [_read_bytes(ADMIN_DIR / "style-tail.css").decode("utf-8")]
+    return "".join(parts)
+
+
+def _assemble_script():
+    parts = [_read_bytes(ADMIN_DIR / "app.js").decode("utf-8")]
+    parts += [_read_bytes(ADMIN_DIR / "views" / f).decode("utf-8") for f in VIEW_JS_ORDER]
+    parts += [_read_bytes(ADMIN_DIR / "app-tail.js").decode("utf-8")]
+    return "".join(parts)
 
 
 def render():
@@ -53,13 +86,10 @@ def render():
         return _cache["body"]
 
     shell = _read_bytes(ADMIN_DIR / "shell.html").decode("utf-8")
-    style = _read_bytes(ADMIN_DIR / "style.css").decode("utf-8")
     views = "".join(_read_bytes(ADMIN_DIR / "views" / f).decode("utf-8") for f in VIEW_FILES)
-    script = _read_bytes(ADMIN_DIR / "app.js").decode("utf-8")
-
-    html = (shell.replace(S_STYLE, style)
+    html = (shell.replace(S_STYLE, _assemble_style())
                  .replace(S_VIEWS, views)
-                 .replace(S_SCRIPT, script))
+                 .replace(S_SCRIPT, _assemble_script()))
     body = html.encode("utf-8")
     _cache["sig"] = sig
     _cache["body"] = body

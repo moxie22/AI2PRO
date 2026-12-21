@@ -1,0 +1,18 @@
+/* 知识库 */
+.kbitem{background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:11px 13px;margin-bottom:10px}
+.kbitem-head{display:flex;align-items:center;gap:9px;margin-bottom:6px}
+.kbnum{width:21px;height:21px;border-radius:6px;background:rgba(51,112,255,.1);color:var(--brand);font-family:var(--font-mono);font-size:var(--font-size-aux);display:flex;align-items:center;justify-content:center;flex:0 0 21px}
+.kbitem input{background:transparent;border:1px solid transparent;border-radius:5px;color:var(--txt)}
+.kbitem input:hover{border-color:var(--line)}
+.kbitem input:focus{background:var(--bg)}
+.kb-title{font-weight:600;font-size:var(--font-size-body);flex:1}
+.kb-content{width:100%;min-height:50px;font-size:var(--font-size-aux)}
+.kb-del{background:none;border:0;color:var(--dim);cursor:pointer;font-size:var(--font-size-section);line-height:1;padding:2px 6px}
+.kb-del:hover{color:var(--err)}
+.kb-hit{background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px;font-size:var(--font-size-aux)}
+.kb-hit-head{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.kb-hit-title{font-weight:600;color:var(--brand)}
+.kb-score{font-family:var(--font-mono);font-size:var(--font-size-aux);color:var(--purple);background:rgba(51,112,255,.1);padding:1px 7px;border-radius:9px}
+.kb-hit-body{color:var(--muted);line-height:1.6}
+.kb-empty{padding:30px 12px;text-align:center;color:var(--dim);font-size:var(--font-size-body)}
+

@@ -130,8 +130,11 @@ class Gateway(BaseHTTPRequestHandler):
         elif path.startswith("/admin/"):
             # 拆分的源文件按路径放行，便于协作与调试；白名单防目录穿越
             rel = path[len("/admin/"):]
-            allowed = {"shell.html", "style.css", "app.js"} | {
-                "views/" + f for f in admin_view.VIEW_FILES}
+            allowed = {"shell.html", "style.css", "style-tail.css", "app.js", "app-tail.js"}
+            allowed |= {"views/" + f for f in admin_view.VIEW_FILES}
+            # 视图级 js/css 独立放行：协作人改商品中心只碰 views/03-products.*
+            allowed |= {"views/" + f for f in admin_view.VIEW_CSS_ORDER}
+            allowed |= {"views/" + f for f in admin_view.VIEW_JS_ORDER}
             if rel in allowed:
                 self._send_file(admin_view.ADMIN_DIR / rel)
             elif rel in admin_view.VIEW_NAMES:

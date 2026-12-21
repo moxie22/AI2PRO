@@ -65,8 +65,12 @@ def main():
     # 用 read_bytes().decode() 与组装器口径一致：不受 git autocrlf 换行符转换影响
     rb = lambda p: p.read_bytes().decode("utf-8")
     shell = rb(d / "shell.html")
-    style = rb(d / "style.css")
-    script = rb(d / "app.js")
+    style = ("".join(rb(d / "style.css") for _ in [0])
+             + "".join(rb(d / "views" / f) for f in admin_view.VIEW_CSS_ORDER)
+             + rb(d / "style-tail.css"))
+    script = (rb(d / "app.js")
+              + "".join(rb(d / "views" / f) for f in admin_view.VIEW_JS_ORDER)
+              + rb(d / "app-tail.js"))
     views = "".join(rb(d / "views" / f) for f in admin_view.VIEW_FILES)
     src = (shell.replace("{{CS_STYLE}}", style)
                 .replace("{{CS_VIEWS}}", views)
@@ -79,12 +83,39 @@ def main():
     print("== 文件结构 ==")
     d = PUBLIC / "admin"
     check("外壳存在", (d / "shell.html").exists())
-    check("样式存在", (d / "style.css").exists())
-    check("脚本存在", (d / "app.js").exists())
+    check("公共样式头存在", (d / "style.css").exists())
+    check("公共样式尾存在", (d / "style-tail.css").exists())
+    check("公共脚本头存在", (d / "app.js").exists())
+    check("公共脚本尾存在", (d / "app-tail.js").exists())
     for f in admin_view.VIEW_FILES:
         check("视图片段 " + f, (d / "views" / f).exists())
+    # 每个视图的 html/js/css 三件套齐全（4 个占位视图的 js/css 是空壳，也要求存在）
+    for stem in ("01-overview", "02-service", "03-products", "04-governance",
+                 "05-ontology", "06-kb", "07-tools"):
+        check("视图三件套 " + stem,
+              all((d / "views" / (stem + ext)).exists() for ext in (".html", ".js", ".css")))
     check("占位符 3 个", all(x in (d / "shell.html").read_text(encoding="utf-8")
                           for x in ("{{CS_STYLE}}", "{{CS_VIEWS}}", "{{CS_SCRIPT}}")))
+
+    print("== 视图级 JS/CSS 独立 ==")
+    # 商品中心的所有逻辑与样式必须只在 03-products.* 里，不在其它视图文件里
+    prod_js = rb(d / "views" / "03-products.js")
+    prod_css = rb(d / "views" / "03-products.css")
+    check("商品库逻辑在 03-products.js", "function loadProducts" in prod_js and "function renderProductDetail" in prod_js)
+    check("商品库样式在 03-products.css", ".prod-detail-grid" in prod_css)
+    check("商品库逻辑不混入其它视图 js",
+          all("function loadProducts" not in rb(d / "views" / f)
+              for f in admin_view.VIEW_JS_ORDER if f != "03-products.js"))
+    # 公共头/尾不含任何视图专属函数（协作人改视图不动公共文件）
+    pub_js = rb(d / "app.js") + rb(d / "app-tail.js")
+    check("公共脚本不含视图专属函数",
+          all(fn not in pub_js for fn in ("function loadProducts", "function loadOntology",
+              "function loadKB", "function renderTools", "function renderOverview")))
+    check("初始化在公共尾最后执行", "showView(viewFromPath());" in rb(d / "app-tail.js"))
+    # 网关白名单放行视图级 js/css
+    gw = (BASE / "services" / "gateway.py").read_text(encoding="utf-8")
+    check("网关放行 VIEW_CSS_ORDER", "admin_view.VIEW_CSS_ORDER" in gw)
+    check("网关放行 VIEW_JS_ORDER", "admin_view.VIEW_JS_ORDER" in gw)
 
     print("== 结构断言 ==")
     rendered = admin_view.render().decode("utf-8")

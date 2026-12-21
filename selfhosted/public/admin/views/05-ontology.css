@@ -1,0 +1,16 @@
+/* 本体标准 */
+.ont-head{display:grid;grid-template-columns:1.4fr 1.1fr .6fr 1.4fr;gap:12px;padding:8px 12px;font-size:var(--font-size-aux);color:var(--dim);font-weight:600;border-bottom:1px solid var(--line);flex:0 0 auto}
+.ont-row{border-bottom:1px solid var(--line2)}
+.ont-line{display:grid;grid-template-columns:1.4fr 1.1fr .6fr 1.4fr;gap:12px;padding:10px 12px;font-size:var(--font-size-aux);cursor:pointer;align-items:center;transition:.12s}
+.ont-line:hover{background:var(--card2)}
+.ont-name{font-weight:600;color:var(--txt)}
+.ont-code{font-family:var(--font-mono);font-size:var(--font-size-aux);color:var(--muted)}
+.ont-num{font-family:var(--font-mono);color:var(--brand)}
+.ont-src{font-size:var(--font-size-aux);color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ont-detail{padding:14px 16px;background:var(--card2);border-top:1px solid var(--line2);display:none}
+.ont-detail.open{display:block}
+.ont-syn{font-size:var(--font-size-aux);color:var(--muted);margin-bottom:12px}
+.ont-syn b{color:var(--txt);font-weight:600}
+.ont-excl{margin-top:12px;font-size:var(--font-size-aux);color:var(--muted)}
+.ont-excl b{color:var(--txt)}
+

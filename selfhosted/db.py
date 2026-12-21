@@ -136,15 +136,17 @@ DDL = (
         `category` VARCHAR(255) NOT NULL DEFAULT '',
         `title` TEXT NOT NULL,
         `image` VARCHAR(255) NOT NULL DEFAULT '',
-        `attrs` TEXT NOT NULL DEFAULT '[]'
+        `attrs` TEXT NOT NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
     """CREATE TABLE IF NOT EXISTS product_images (
         `key` VARCHAR(255) NOT NULL PRIMARY KEY,
         `data_url` LONGTEXT NOT NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
     """CREATE TABLE IF NOT EXISTS ontology (
-        `category_code` VARCHAR(64) NOT NULL PRIMARY KEY,
-        `payload` LONGTEXT NOT NULL
+        `id` INT AUTO_INCREMENT PRIMARY KEY,
+        `category_code` VARCHAR(64) NOT NULL DEFAULT '',
+        `payload` LONGTEXT NOT NULL,
+        KEY `idx_category_code` (`category_code`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
 )
 

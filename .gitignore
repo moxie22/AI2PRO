@@ -18,3 +18,5 @@ selfhosted/public/hero-poster.jpg
 
 # Git Credential Manager 本地哨兵文件
 system-commandline-sentinel-files/
+# Windows 容器构建上下文中复制的 Python 运行时（本地生成，不进仓库）
+selfhosted/winruntime/

@@ -162,6 +162,17 @@ Redis 作缓存层，MySQL 是唯一权威数据源，缓存只加速读、不�
 - 部署入口的期望版本取自 baseline.py 权威基线，与 /api/baseline 逐模块比对；核对失败触发 compose down 回滚到单机。
 - 回滚路径两条：ADMIN_SHELL=off 切回单体 admin.html；compose down 停容器切回单机脚本。server.py、启动客服.bat、run_all.py 原样保留。
 
+## Windows 容器适配（ECS 实跑）
+
+目标服务器是 Windows Server 2022，与 Linux 容器不兼容，落地时做如下适配：
+
+- Docker Engine 27.3.1（静态包手工安装）+ Compose v2.29.7（GitHub release 下载）；Containers 功能安装后需重启加载。
+- Docker Hub 在本服务器超时，Python 官方 Linux/Windows 镜像均拉不到；基础镜像改用 mcr.microsoft.com 的 nanoserver:ltsc2022（305MB），servercore 大层下载反复卡死，弃用。
+- Python 运行时由构建上下文 winruntime/（宿主机 Python312 复制）COPY 进镜像，pip 依赖从 pypi 安装；winruntime 不进仓库。
+- 新增 Dockerfile.windows 与 docker-compose.windows.yml，与 Linux 版等价；Windows 容器不支持单文件 bind mount，public 整目录挂载；所有路径用正斜杠，command 用 python.exe 完整路径。
+- 启动方式：cs-bot 计划任务动作改为 start_container.bat（compose up -d，PORT=8000），BootTrigger 开机自启保留；switch_to_mono.ps1 一键回滚到单机单体。
+- 实跑验收：五服务 Up、deploy.py 版本核对通过、9 接口与单体逐字节一致、公网 9 项端到端全过。
+
 ## 回滚方式
 
 每层独立可回滚：

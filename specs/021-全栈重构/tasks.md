@@ -53,6 +53,14 @@
 - [x] 本地验证：本机无 Docker，check_stage4.py 63 项静态/逻辑断言（镜像边界、编排、密钥边界、版本核对四路、回滚两路）；五进程接口实测 10 接口，9 个逐字节一致，/api/status 仅动态值不同结构一致；deploy.py verify 真实 HTTP 核对通过。
 - [x] 版本推进工作台模块 WORK1.0.1.3，版本基线两处一致。
 
+## 服务器实跑与切换（2026-12-21）
+
+- [x] 服务器实跑：ECS Windows Server 2022 无 Docker，手工装 Docker Engine 27.3.1 + Compose v2.29.7；Containers 功能需重启加载。
+- [x] Windows 容器适配：Docker Hub 超时，改 mcr 的 nanoserver:ltsc2022 + 复制 Python 运行时；新增 Dockerfile.windows 与 docker-compose.windows.yml；镜像 cs-bot:local 构建成功。
+- [x] 容器实测：五服务全部 Up，deploy.py verify 版本核对通过（四模块一致）；9 接口与单体逐字节一致；公网 9 项端到端全过。
+- [x] 切换启动方式：cs-bot 计划任务动作由 start.bat 改为 start_container.bat（BootTrigger 开机自启保留）；单机 start.bat 与回滚脚本 switch_to_mono.ps1 保留，可一键退回。
+- [x] 全部部署文件已推 GitHub（HEAD 332b522 起为 Windows 容器版）。
+
 ## 切换
 
 - [ ] 四层全部本地验证通过后，一次性在服务器切换。

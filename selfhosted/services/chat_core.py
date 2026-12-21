@@ -11,7 +11,7 @@ import urllib.error
 
 from common import (
     KB_FILE, DEEPSEEK_KEY, MAX_TOOL_ROUNDS, ORCHESTRATION_PROMPT,
-    SEMANTIC_SEARCH, load_config, call_model,
+    SEMANTIC_SEARCH, FILE_SERVICE, load_config, call_model,
 )
 import tools
 import rag
@@ -38,9 +38,10 @@ def handle_chat(data, send):
             break
     kb_items = rag.load(KB_FILE)
     semantic_used = False
+    doc_enabled = bool(FILE_SERVICE and SEMANTIC_SEARCH)
     if last_user.strip():
         if SEMANTIC_SEARCH:
-            hits = rag.hybrid_search(last_user, kb_items, top_k=3, ref_type="kb")
+            hits = rag.all_search(last_user, kb_items, top_k=3, doc_enabled=doc_enabled)
             semantic_used = any(h.get("source") in ("semantic", "both") for h in hits)
         else:
             hits = rag.search(last_user, kb_items, top_k=3)
@@ -78,7 +79,9 @@ def handle_chat(data, send):
     calls_log = []
     collected_cards = []
     kb_log = [{"id": h.get("id"), "title": h.get("title"), "score": h.get("score"),
-               "source": h.get("source"), "semantic_score": h.get("semantic_score")}
+               "source": h.get("source"), "semantic_score": h.get("semantic_score"),
+               "rrf_score": h.get("rrf_score"), "file_name": h.get("file_name"),
+               "chunk_index": h.get("chunk_index")}
               for h in hits]
     trace_rounds = []
     usage_total = {"prompt": 0, "completion": 0, "total": 0}

@@ -11,8 +11,8 @@ import re
 BASELINE = {
     "workspace": {"name": "工作台", "prefix": "WORK", "version": "1.0.1.6"},
     "service":   {"name": "客服中心", "prefix": "CHAT", "version": "1.0.0.7"},
-    "product":   {"name": "商品中心", "prefix": "ITEM", "version": "1.0.0.5"},
-    "orchestration": {"name": "编排中心", "prefix": "FLOW", "version": "1.0.0.5"},
+    "product":   {"name": "商品中心", "prefix": "ITEM", "version": "1.0.0.6"},
+    "orchestration": {"name": "编排中心", "prefix": "FLOW", "version": "1.0.0.6"},
     "front":     {"name": "前端", "prefix": "FRONT", "version": "1.0.0.1"},
 }
 

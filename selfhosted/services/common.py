@@ -51,6 +51,13 @@ MAX_TOOL_ROUNDS = 5
 # 语义检索开关：默认关闭，显式设为 on 才启用。
 SEMANTIC_SEARCH = os.environ.get("SEMANTIC_SEARCH", "off").strip().lower() == "on"
 
+# 文件服务开关：默认关闭，显式设为 on 才启用上传下载与文档解析。
+FILE_SERVICE = os.environ.get("FILE_SERVICE", "off").strip().lower() == "on"
+# 文件存储根目录：宿主机目录，容器内挂载为 C:/app/files。
+FILE_DIR = os.environ.get("FILE_DIR", str(BASE / "files"))
+# 后台解析任务扫描间隔（秒）。
+DOC_SCAN_INTERVAL = int(os.environ.get("DOC_SCAN_INTERVAL", "5"))
+
 ORCHESTRATION_PROMPT = (
     "你是一名产品咨询客服。只依据知识库资料回答问题，语气友好、简洁。"
     "资料里没有的就说明不确定，不要编造。"
@@ -71,6 +78,7 @@ SERVICE_PORTS = {
     "kb": int(os.environ.get("KB_PORT", "8102")),
     "product": int(os.environ.get("PRODUCT_PORT", "8103")),
     "admin": int(os.environ.get("ADMIN_PORT", "8104")),
+    "file": int(os.environ.get("FILE_PORT", "8105")),
 }
 
 # 监听地址：本地默认回环（无回归）；容器编排时设 SERVICE_BIND=0.0.0.0 供网关跨容器访问。
@@ -88,11 +96,13 @@ API_ROUTES = (
     ("/api/tool/test", "chat"),
     ("/api/tools", "chat"),
     ("/api/kb/search", "kb"),
+    ("/api/doc/search", "kb"),
     ("/api/kb", "kb"),
     ("/api/ontology/search", "kb"),
     ("/api/ontology/list", "kb"),
     ("/api/products/detail", "product"),
     ("/api/products", "product"),
+    ("/api/file", "file"),
     ("/api/config", "admin"),
     ("/api/status", "admin"),
     ("/api/baseline", "admin"),

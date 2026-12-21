@@ -144,12 +144,68 @@ def hybrid_search(query, items, top_k=3, ref_type="kb"):
     return out
 
 
+def doc_items():
+    """读取已解析文档切片作为检索条目，复用 db.load_doc_items。"""
+    return db.load_doc_items()
+
+
+def doc_hybrid_search(query, top_k=3):
+    """文档路检索：字面 + 语义混合召回，复用与知识库相同的 RRF 融合。
+
+    文档未解析、模型不可用、版本不匹配时自动降级为字面检索或返回空。
+    """
+    items = doc_items()
+    if not items:
+        return []
+    return hybrid_search(query, items, top_k=top_k, ref_type="doc")
+
+
+def all_search(query, kb_items, top_k=3, doc_enabled=False):
+    """知识库与文档两路检索合并，按 RRF 分数统一排序取 top_k。
+
+    doc_enabled 为 False 或文档无命中时，结果与 023 的知识库检索一致。
+    两路同分时用来源标注区分，命中文档带文件名与切片序号供前端标注出处。
+    """
+    kb_hits = hybrid_search(query, kb_items, top_k=top_k, ref_type="kb")
+    if not doc_enabled:
+        return kb_hits
+    doc_hits = doc_hybrid_search(query, top_k=top_k)
+    if not doc_hits:
+        return kb_hits
+    # 统一 id 命名空间，避免知识库与文档 id 撞车。
+    for h in kb_hits:
+        h["_key"] = "kb:" + str(h.get("id", ""))
+    for h in doc_hits:
+        h["_key"] = "doc:" + str(h.get("id", ""))
+    merged = {}
+    for h in kb_hits + doc_hits:
+        key = h["_key"]
+        rrf = h.get("rrf_score")
+        if rrf is None:
+            rrf = 1.0 / (60 + 1)
+        merged.setdefault(key, []).append((rrf, h))
+    out = []
+    for key, group in merged.items():
+        best_rrf, row = max(group, key=lambda x: x[0])
+        row = dict(row)
+        row["rrf_score"] = round(best_rrf, 6)
+        row.pop("_key", None)
+        if row.get("source") == "doc":
+            row["source"] = "doc"
+        out.append(row)
+    out.sort(key=lambda x: -x.get("rrf_score", 0))
+    return out[:top_k]
+
+
 def fmt_context(hits):
-    """把命中条目拼成给模型看的上下文。"""
+    """把命中条目拼成给模型看的上下文。文档命中带文件名与切片序号。"""
     blocks = []
     for i, h in enumerate(hits, 1):
         title = str(h.get("title", "")).strip() or ("知识 " + str(h.get("id", i)))
         content = str(h.get("content", "")).strip()
+        if h.get("source") == "doc":
+            title = "文档《%s》第%s段" % (h.get("file_name", title),
+                                     h.get("chunk_index", i))
         blocks.append("[%d] %s\n%s" % (i, title, content))
     return "\n\n".join(blocks)
 

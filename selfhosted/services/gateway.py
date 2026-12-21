@@ -178,7 +178,7 @@ class Gateway(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     print("gateway on 0.0.0.0:%d (static_fallback=%s)" % (PORT, STATIC_FALLBACK))
-    print("routes -> chat:%d kb:%d product:%d admin:%d" % (
+    print("routes -> chat:%d kb:%d product:%d admin:%d file:%d" % (
         SERVICE_PORTS["chat"], SERVICE_PORTS["kb"],
-        SERVICE_PORTS["product"], SERVICE_PORTS["admin"]))
+        SERVICE_PORTS["product"], SERVICE_PORTS["admin"], SERVICE_PORTS["file"]))
     ThreadingHTTPServer(("0.0.0.0", PORT), Gateway).serve_forever()

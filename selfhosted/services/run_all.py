@@ -19,6 +19,7 @@ SCRIPTS = [
     "kb_service.py",
     "product_service.py",
     "admin_service.py",
+    "file_service.py",
     "gateway.py",
 ]
 

@@ -59,11 +59,13 @@ def main():
     common = read("services/common.py")
     check("语义开关默认 off", 'SEMANTIC_SEARCH = os.environ.get("SEMANTIC_SEARCH", "off")' in common)
     core = read("services/chat_core.py")
-    check("对话按开关切换", "SEMANTIC_SEARCH" in core and "rag.hybrid_search" in core)
+    check("对话按开关切换", "SEMANTIC_SEARCH" in core and
+          ("rag.hybrid_search" in core or "rag.all_search" in core))
     check("降级标注", "literal(fallback)" in core)
     check("观测字段扩展", "semantic_score" in core and '"source"' in core)
     kb = read("services/kb_service.py")
-    check("知识库搜索接入", "rag.hybrid_search" in kb and "semantic" in kb)
+    check("知识库搜索接入", ("rag.hybrid_search" in kb or "rag.all_search" in kb)
+          and "semantic" in kb)
 
     print("== 向量化入口 ==")
     mig = read("migrate.py")
@@ -73,7 +75,8 @@ def main():
 
     print("== 版本与评测 ==")
     base = read("baseline.py")
-    check("FLOW 推进到 1.0.0.5", '"version": "1.0.0.5"' in base and "FLOW" in base)
+    check("FLOW 已推进（023 起 1.0.0.5，024 起 1.0.0.6）",
+          '"version": "1.0.0.6"' in base and "FLOW" in base)
     check("无 RAG 模块", '"prefix": "RAG"' not in base)
     cases = ROOT / "specs" / "023-向量语义检索" / "评测集.json"
     check("评测集存在", cases.exists())

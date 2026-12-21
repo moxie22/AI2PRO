@@ -15,7 +15,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # 业务代码与数据访问层
 COPY db.py migrate.py rag.py embedding.py products.py ontology_tool.py tools.py server.py ./
-COPY admin_view.py baseline.py ./
+COPY docparse.py admin_view.py baseline.py ./
 COPY services/ services/
 
 # 前端：html/css/js 与拆分后的 admin 视图进镜像；视频与图片由数据卷挂载（运行态资源）

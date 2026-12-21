@@ -35,6 +35,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default=BASE)
     ap.add_argument("--semantic", action="store_true", help="语义检索开启时额外校验")
+    ap.add_argument("--file", action="store_true", help="文件服务开启时额外校验")
     args = ap.parse_args()
     BASE = args.base.rstrip("/")
 
@@ -103,7 +104,8 @@ def main():
         data = json.loads(body.decode("utf-8"))
         mods = {m["key"]: m["version"] for m in data.get("modules", [])}
         check("FRONT 模块 FRONT1.0.0.1", mods.get("front") == "FRONT1.0.0.1", str(mods))
-        check("FLOW 模块 FLOW1.0.0.5", mods.get("orchestration") == "FLOW1.0.0.5", str(mods))
+        check("FLOW 模块 FLOW1.0.0.6", mods.get("orchestration") == "FLOW1.0.0.6", str(mods))
+        check("ITEM 模块 ITEM1.0.0.6", mods.get("product") == "ITEM1.0.0.6", str(mods))
     except Exception as e:
         check("版本基线断言", False, str(e)[:120])
 
@@ -119,6 +121,27 @@ def main():
                   str([h.get("source") for h in hits]))
         except Exception as e:
             check("语义检索断言", False, str(e)[:120])
+
+    if args.file:
+        print("== 文件服务（规格 024）==")
+        try:
+            st, body, _ = get("/api/file/status")
+            data = json.loads(body.decode("utf-8"))
+            check("文件服务已开启", st == 200 and data.get("ok") is True, "status=%d" % st)
+        except Exception as e:
+            check("文件服务断言", False, str(e)[:120])
+        try:
+            st, body, _ = get("/api/file/list?biz_type=doc")
+            data = json.loads(body.decode("utf-8"))
+            check("文件列表接口可达", st == 200 and "items" in data, "status=%d" % st)
+        except Exception as e:
+            check("文件列表断言", False, str(e)[:120])
+        try:
+            st, body, _ = get("/api/doc/search?q=" + quote("测试"))
+            data = json.loads(body.decode("utf-8"))
+            check("文档检索接口可达", st == 200 and "hits" in data, "status=%d" % st)
+        except Exception as e:
+            check("文档检索断言", False, str(e)[:120])
 
     print("\n线上验收：%d 通过，%d 失败" % (ok, fail))
     return 0 if fail == 0 else 1

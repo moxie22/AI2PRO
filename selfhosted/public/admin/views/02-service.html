@@ -1,0 +1,34 @@
+    <!-- 客服配置：基础配置 + 模型参数合并 -->
+    <section class="view" id="view-service">
+      <div class="view-scroll">
+        <div class="ui-crumb"><button class="ui-crumb-link" data-goto="service">客服中心</button></div>
+        <div class="ui-form c2">
+          <div class="card">
+            <div class="ui-field"><label>客服名称</label><input type="text" id="bot_name" placeholder="产品咨询客服"></div>
+            <div class="ui-field"><label>欢迎语</label><input type="text" id="welcome" placeholder="你好，有什么可以帮你？"></div>
+            <div class="ui-field">
+              <label>模型</label>
+              <div class="control"><input type="text" id="model" placeholder="deepseek-chat">
+              <div class="presets" id="modelPresets"><button data-model="deepseek-chat">deepseek-chat</button><button data-model="deepseek-reasoner">deepseek-reasoner</button></div></div>
+            </div>
+            <div class="ui-field">
+              <label>温度 temperature</label>
+              <div class="control"><div class="range-row"><input type="range" id="tempRange" min="0" max="2" step="0.1" value="0.3"><input type="number" id="temperature" step="0.1" min="0" max="2"></div></div>
+            </div>
+            <div class="ui-field">
+              <label>最大输出 max_tokens</label>
+              <div class="control"><div class="range-row"><input type="range" id="tokRange" min="100" max="4000" step="50" value="800"><input type="number" id="max_tokens" step="50" min="1"></div></div>
+            </div>
+          </div>
+          <div class="card">
+            <h4>访客视角预览</h4>
+            <div class="preview">
+              <div class="pv-head"><span class="pv-bot" id="pvBot">C</span><span class="pv-name" id="pvName">产品咨询客服</span><span class="pv-tag">在线</span></div>
+              <div class="pv-meta">今天</div>
+              <div class="bubble" id="pvBubble">你好，有什么可以帮你？</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+

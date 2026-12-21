@@ -1,0 +1,36 @@
+    <!-- 工作台驾驶舱 -->
+    <section class="view active" id="view-overview">
+      <div class="dash">
+        <div class="dash-head"><span class="live-clock" id="liveClock">—</span></div>
+        <div class="grid kpis dash-kpis">
+          <div class="card kpi" data-goto="overview">
+            <div class="klab">服务状态</div>
+            <div class="kv ok" id="kpiService">—</div>
+          </div>
+          <div class="card kpi" data-goto="tools">
+            <div class="klab">已启用工具</div>
+            <div class="kv" id="kpiTools">—</div>
+          </div>
+          <div class="card kpi" data-goto="service">
+            <div class="klab">配置完成度</div>
+            <div class="kv" id="kpiConfig">—</div>
+          </div>
+          <div class="card kpi" data-goto="overview">
+            <div class="klab">运行时长</div>
+            <div class="kv" id="kpiUptime">—</div>
+          </div>
+        </div>
+
+        <div class="dash-body">
+          <div class="card dash-card">
+            <h4>配置检查清单 <span class="check-sum" id="checkSum">—</span></h4>
+            <div class="dash-scroll" id="checkList"></div>
+          </div>
+          <div class="card dash-card">
+            <h4>工具分类分布 <span class="check-sum" id="catSum">—</span></h4>
+            <div class="dash-scroll" id="catBars"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+

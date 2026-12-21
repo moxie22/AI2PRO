@@ -1,0 +1,29 @@
+# 密钥与环境：绝不进镜像
+.env
+.env.*
+*.key
+
+# 运行态数据：JSON 数据由卷挂载，镜像只放 *.example.json 模板
+data/*.json
+!data/*.example.json
+data/*.log
+data/__pycache__/
+
+# 运行态视频与图片：由卷挂载，单独上传服务器
+public/hero.mp4
+public/hero-poster.jpg
+public/earth.gif
+
+# 本地验证与构建脚本不进镜像
+check_*.py
+build_admin.py
+auto_update.ps1
+部署手册_本机版.md
+*.bat
+*.ps1
+
+# Python 缓存与本地工具链
+__pycache__/
+*.pyc
+.devtools/
+.workbuddy/

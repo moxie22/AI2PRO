@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>管理后台</title>
+<!-- sync-probe: 008-20261218 -->
+<link rel="stylesheet" href="/ui.css">
+<style>
+{{CS_STYLE}}</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <h1><span class="logo">C</span>管理后台</h1>
+    </div>
+    <nav class="nav">
+      <button class="nav-mod open" data-module="workspace"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>工作台</button>
+      <div class="nav-sub open" data-sub="workspace">
+        <button class="nav-item active" data-view="overview" data-title="工作台驾驶舱">工作台驾驶舱</button>
+      </div>
+
+      <button class="nav-mod" data-module="service"><svg viewBox="0 0 24 24"><path d="M4 5h16v12H8l-4 4V5z"/><path d="M8 10h8M8 13h5"/></svg>客服中心</button>
+      <div class="nav-sub" data-sub="service">
+        <button class="nav-item" data-view="service" data-title="客服配置">客服配置</button>
+      </div>
+
+      <button class="nav-mod" data-module="product"><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/></svg>商品中心</button>
+      <div class="nav-sub" data-sub="product">
+        <button class="nav-item" data-view="products" data-title="商品库">商品库</button>
+        <button class="nav-item" data-view="governance" data-title="商品治理">商品治理</button>
+      </div>
+
+      <button class="nav-mod" data-module="orchestration"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5M3 16l9 5 9-5"/></svg>编排中心</button>
+      <div class="nav-sub" data-sub="orchestration">
+        <button class="nav-item" data-view="ontology" data-title="本体标准">本体标准</button>
+        <button class="nav-item" data-view="kb" data-title="知识库">知识库</button>
+        <button class="nav-item" data-view="tools" data-title="工具中心">工具中心</button>
+      </div>
+    </nav>
+    <div class="side-foot"><a href="/" target="_blank">打开网站首页 ↗</a></div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="version-pill"><code id="versionCode">—</code></div>
+      <div class="spacer"></div>
+      <div class="token-wrap"><span>口令</span><input type="text" id="token" placeholder="ADMIN_TOKEN" autocomplete="off"><label class="remember"><input type="checkbox" id="remember">记住</label></div>
+      <button class="ui-btn ui-btn-default ui-btn-sm" id="reloadBtn">重新加载</button>
+      <button class="ui-btn ui-btn-primary" id="saveBtn">保存配置<span class="dirty" id="dirtyTag"></span></button>
+    </header>
+
+{{CS_VIEWS}}  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+{{CS_SCRIPT}}</script>
+</body>
+</html>

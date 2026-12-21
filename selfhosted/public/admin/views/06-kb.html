@@ -1,0 +1,25 @@
+    <!-- 知识库 RAG -->
+    <section class="view" id="view-kb">
+      <div class="view-scroll view-col">
+        <div class="ui-crumb"><button class="ui-crumb-link" data-goto="ontology">编排中心</button><span class="ui-tag ui-tag-blue">RAG</span>
+          <div class="ui-actions">
+            <button class="ui-btn ui-btn-default ui-btn-sm" id="kbSaveBtn">保存知识库</button>
+            <button class="ui-btn ui-btn-primary ui-btn-sm" id="kbAddBtn">+ 新增一条</button>
+          </div>
+        </div>
+        <div class="card">
+          <h4>检索测试</h4>
+          <div class="ui-filter tight">
+            <input type="text" id="kbQuery" class="grow" placeholder="例如：招牌拿铁多少钱？">
+            <button class="ui-btn ui-btn-default ui-btn-sm" id="kbSearchBtn">检索一下</button>
+          </div>
+          <div id="kbSearchResult" class="kb-result"></div>
+        </div>
+        <div class="card flex-card kb-entries">
+          <h4>知识条目 <span id="kbTotal" class="ui-count">—</span><span id="kbDirtyInfo" class="ui-filter-count"></span></h4>
+          <div class="list-scroll"><div id="kbList"><div class="testing">加载中…</div></div></div>
+        </div>
+        <div class="ui-pager" id="kbPager"></div>
+      </div>
+    </section>
+

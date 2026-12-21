@@ -1,0 +1,22 @@
+    <!-- 商品库：列表态与详情态 -->
+    <section class="view" id="view-products">
+      <div class="view-scroll view-col">
+        <div id="prodListPane" class="flex-card">
+          <div class="ui-crumb"><button class="ui-crumb-link" data-goto="products">商品中心</button><span class="ui-count" id="prodTotal">—</span></div>
+          <div class="ui-filter">
+            <input type="text" id="prodSearch" placeholder="搜索商品品名 / 品牌 / 类目">
+            <button class="ui-btn ui-btn-default ui-btn-sm" id="prodSearchBtn">搜索</button>
+          </div>
+          <div class="list-scroll">
+            <table class="ui-table">
+              <thead><tr><th>主图</th><th>商品品名</th><th>品牌</th><th>类目</th><th>标题</th><th>动态属性</th></tr></thead>
+              <tbody id="prodRows"></tbody>
+            </table>
+            <div class="ui-table-empty" id="prodEmpty" style="display:none">没有匹配的商品。</div>
+          </div>
+          <div class="ui-pager" id="prodPager"></div>
+        </div>
+        <div id="prodDetailPane" class="prod-detail" style="display:none"></div>
+      </div>
+    </section>
+

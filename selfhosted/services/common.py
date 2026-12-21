@@ -1,0 +1,162 @@
+# -*- coding: utf-8 -*-
+"""服务层共享构件：HTTP 响应基类、配置读写、路径路由映射、网关转发。
+
+阶段二服务拆分后，四个独立服务与统一网关共用本文件。
+业务数据模块（db/rag/products/ontology_tool/tools）保持独立，不依赖本文件。
+单体 server.py 不引用本文件，原样保留作回滚开关。
+"""
+import sys
+from pathlib import Path
+
+# 服务以 services/ 为工作目录运行，业务模块在父目录；加入搜索路径。
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import os
+import json
+import time
+import datetime
+import urllib.request
+from http.server import BaseHTTPRequestHandler
+
+import tools
+import db
+
+BASE = Path(__file__).resolve().parent.parent
+PUBLIC = BASE / "public"
+DATA = BASE / "data"
+CONFIG_FILE = DATA / "config.json"
+KB_FILE = DATA / "kb.json"
+
+ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN", "change-me")
+DEEPSEEK_KEY = os.environ.get("DEEPSEEK_KEY", "")
+MAX_TOOL_ROUNDS = 5
+
+ORCHESTRATION_PROMPT = (
+    "你是一名产品咨询客服。只依据知识库资料回答问题，语气友好、简洁。"
+    "资料里没有的就说明不确定，不要编造。"
+)
+
+DEFAULT_CONFIG = {
+    "bot_name": "产品咨询客服",
+    "welcome": "你好，有什么可以帮你？",
+    "temperature": 0.3,
+    "max_tokens": 800,
+    "model": "deepseek-chat",
+    "tools_enabled": [t["name"] for t in tools.TOOLS],
+}
+
+# 服务端口：四个业务服务由网关对外暴露。
+SERVICE_PORTS = {
+    "chat": int(os.environ.get("CHAT_PORT", "8101")),
+    "kb": int(os.environ.get("KB_PORT", "8102")),
+    "product": int(os.environ.get("PRODUCT_PORT", "8103")),
+    "admin": int(os.environ.get("ADMIN_PORT", "8104")),
+}
+
+# 监听地址：本地默认回环（无回归）；容器编排时设 SERVICE_BIND=0.0.0.0 供网关跨容器访问。
+SERVICE_BIND = os.environ.get("SERVICE_BIND", "127.0.0.1")
+
+
+def service_host(name):
+    """网关转发目标主机：默认回环，容器里设 <NAME>_HOST 为服务名。"""
+    return os.environ.get(name.upper() + "_HOST", "127.0.0.1")
+
+# 路径到服务的映射。静态资源不在此表，由网关直接处理。
+# 顺序敏感：前缀长的排前面，避免 /api/products 抢先匹配 /api/products/detail。
+API_ROUTES = (
+    ("/api/chat", "chat"),
+    ("/api/tool/test", "chat"),
+    ("/api/tools", "chat"),
+    ("/api/kb/search", "kb"),
+    ("/api/kb", "kb"),
+    ("/api/ontology/search", "kb"),
+    ("/api/ontology/list", "kb"),
+    ("/api/products/detail", "product"),
+    ("/api/products", "product"),
+    ("/api/config", "admin"),
+    ("/api/status", "admin"),
+    ("/api/baseline", "admin"),
+)
+
+
+def route_service(path):
+    """返回路径归属的服务名，未匹配返回 None。精确相等或带子路径。"""
+    for prefix, service in API_ROUTES:
+        if path == prefix or path.startswith(prefix + "/"):
+            return service
+    return None
+
+
+def load_config():
+    """读取配置并用默认值补齐缺失字段，行为与 server.py 保持一致。"""
+    cfg = dict(DEFAULT_CONFIG)
+    cfg.update(db.load_config())
+    if not isinstance(cfg.get("tools_enabled"), list):
+        cfg["tools_enabled"] = list(DEFAULT_CONFIG["tools_enabled"])
+    cfg.pop("system_prompt", None)
+    cfg.pop("knowledge", None)
+    return cfg
+
+
+def save_config(cfg):
+    db.save_config(cfg)
+
+
+class ServiceHandler(BaseHTTPRequestHandler):
+    """四个业务服务共用的响应基类，行为逐字对齐 server.py 的 Handler。"""
+
+    def log_message(self, fmt, *args):
+        print("[%s] %s" % (self.log_date_time_string(), fmt % args))
+
+    def _send(self, code, body, ctype="application/json; charset=utf-8", cache_control=None):
+        if isinstance(body, (dict, list)):
+            body = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        elif isinstance(body, str):
+            body = body.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        if cache_control:
+            self.send_header("Cache-Control", cache_control)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Admin-Token")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        if isinstance(body, bytes) and len(body) > 1024 * 1024:
+            self.send_header("Accept-Ranges", "bytes")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_OPTIONS(self):
+        self._send(204, "")
+
+
+def call_model(messages, tool_schemas, cfg, timeout=90):
+    """调用大模型一次，返回 (assistant消息, usage, 耗时毫秒)。不打印输入内容。"""
+    payload = {
+        "model": cfg.get("model", "deepseek-chat"),
+        "messages": messages,
+        "temperature": cfg.get("temperature", 0.3),
+        "max_tokens": cfg.get("max_tokens", 800),
+        "stream": False,
+    }
+    if tool_schemas:
+        payload["tools"] = tool_schemas
+        payload["tool_choice"] = "auto"
+    req = urllib.request.Request(
+        "https://api.deepseek.com/chat/completions",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Authorization": "Bearer " + DEEPSEEK_KEY, "Content-Type": "application/json"},
+        method="POST",
+    )
+    started = time.time()
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        result = json.loads(resp.read().decode("utf-8"))
+    elapsed_ms = round((time.time() - started) * 1000)
+    message = result["choices"][0]["message"]
+    u = result.get("usage") or {}
+    usage = {
+        "prompt": u.get("prompt_tokens"),
+        "completion": u.get("completion_tokens"),
+        "total": u.get("total_tokens"),
+    }
+    return message, usage, elapsed_ms

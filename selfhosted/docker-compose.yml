@@ -1,0 +1,140 @@
+# 客服 Agent 多服务编排（规格 021 阶段四）
+# 一个镜像五个角色：gateway 唯一对外 8000，四个业务服务只在同一网络内互访。
+# 密钥与连接参数从 .env 注入（不进仓库）；运行态数据从宿主机卷挂载（不进镜像）。
+services:
+  gateway:
+    build: .
+    image: cs-bot:local
+    command: ["python", "services/gateway.py"]
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      PORT: "8000"
+      CHAT_HOST: chat
+      KB_HOST: kb
+      PRODUCT_HOST: product
+      ADMIN_HOST: admin
+      ADMIN_SHELL: "${ADMIN_SHELL:-on}"
+      ADMIN_TOKEN: "${ADMIN_TOKEN:?ADMIN_TOKEN is required}"
+      DEEPSEEK_KEY: "${DEEPSEEK_KEY:?DEEPSEEK_KEY is required}"
+      MYSQL_HOST: "${MYSQL_HOST:-}"
+      MYSQL_PORT: "${MYSQL_PORT:-3306}"
+      MYSQL_USER: "${MYSQL_USER:-}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:-}"
+      MYSQL_DB: "${MYSQL_DB:-}"
+      REDIS_HOST: "${REDIS_HOST:-}"
+      REDIS_PORT: "${REDIS_PORT:-6379}"
+      REDIS_DB: "${REDIS_DB:-0}"
+      REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
+    volumes:
+      - ./data:/app/data
+      - ./public/hero.mp4:/app/public/hero.mp4:ro
+      - ./public/hero-poster.jpg:/app/public/hero-poster.jpg:ro
+      - ./public/earth.gif:/app/public/earth.gif:ro
+    depends_on:
+      - chat
+      - kb
+      - product
+      - admin
+    restart: unless-stopped
+
+  chat:
+    image: cs-bot:local
+    command: ["python", "services/chat_service.py"]
+    environment:
+      SERVICE_BIND: "0.0.0.0"
+      ADMIN_TOKEN: "${ADMIN_TOKEN:?ADMIN_TOKEN is required}"
+      DEEPSEEK_KEY: "${DEEPSEEK_KEY:?DEEPSEEK_KEY is required}"
+      MYSQL_HOST: "${MYSQL_HOST:-}"
+      MYSQL_PORT: "${MYSQL_PORT:-3306}"
+      MYSQL_USER: "${MYSQL_USER:-}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:-}"
+      MYSQL_DB: "${MYSQL_DB:-}"
+      REDIS_HOST: "${REDIS_HOST:-}"
+      REDIS_PORT: "${REDIS_PORT:-6379}"
+      REDIS_DB: "${REDIS_DB:-0}"
+      REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+
+  kb:
+    image: cs-bot:local
+    command: ["python", "services/kb_service.py"]
+    environment:
+      SERVICE_BIND: "0.0.0.0"
+      ADMIN_TOKEN: "${ADMIN_TOKEN:?ADMIN_TOKEN is required}"
+      MYSQL_HOST: "${MYSQL_HOST:-}"
+      MYSQL_PORT: "${MYSQL_PORT:-3306}"
+      MYSQL_USER: "${MYSQL_USER:-}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:-}"
+      MYSQL_DB: "${MYSQL_DB:-}"
+      REDIS_HOST: "${REDIS_HOST:-}"
+      REDIS_PORT: "${REDIS_PORT:-6379}"
+      REDIS_DB: "${REDIS_DB:-0}"
+      REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+
+  product:
+    image: cs-bot:local
+    command: ["python", "services/product_service.py"]
+    environment:
+      SERVICE_BIND: "0.0.0.0"
+      MYSQL_HOST: "${MYSQL_HOST:-}"
+      MYSQL_PORT: "${MYSQL_PORT:-3306}"
+      MYSQL_USER: "${MYSQL_USER:-}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:-}"
+      MYSQL_DB: "${MYSQL_DB:-}"
+      REDIS_HOST: "${REDIS_HOST:-}"
+      REDIS_PORT: "${REDIS_PORT:-6379}"
+      REDIS_DB: "${REDIS_DB:-0}"
+      REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+
+  admin:
+    image: cs-bot:local
+    command: ["python", "services/admin_service.py"]
+    environment:
+      SERVICE_BIND: "0.0.0.0"
+      ADMIN_TOKEN: "${ADMIN_TOKEN:?ADMIN_TOKEN is required}"
+      DEEPSEEK_KEY: "${DEEPSEEK_KEY:?DEEPSEEK_KEY is required}"
+      MYSQL_HOST: "${MYSQL_HOST:-}"
+      MYSQL_PORT: "${MYSQL_PORT:-3306}"
+      MYSQL_USER: "${MYSQL_USER:-}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:-}"
+      MYSQL_DB: "${MYSQL_DB:-}"
+      REDIS_HOST: "${REDIS_HOST:-}"
+      REDIS_PORT: "${REDIS_PORT:-6379}"
+      REDIS_DB: "${REDIS_DB:-0}"
+      REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+
+# 可选数据库：需要容器化 MySQL/Redis 时用 `docker compose --profile infra up` 启用。
+# 默认走外部实例或未配置时回退 JSON 文件，与单机行为一致。
+  mysql:
+    image: mysql:8.0
+    profiles: ["infra"]
+    environment:
+      MYSQL_ROOT_PASSWORD: "${MYSQL_PASSWORD:?MYSQL_PASSWORD is required for infra}"
+      MYSQL_DATABASE: "${MYSQL_DB:-cs_bot}"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    profiles: ["infra"]
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:-}"]
+    volumes:
+      - redis-data:/data
+    restart: unless-stopped
+
+volumes:
+  mysql-data:
+  redis-data:

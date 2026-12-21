@@ -1,0 +1,162 @@
+# -*- coding: utf-8 -*-
+"""对话编排核心：从 server.py 的 _handle_chat 原样抽取为纯函数。
+
+业务逻辑不改，只把依赖注入为参数，方便对话服务独立调用：
+- send(status, body) 由服务的响应方法提供
+- load_config / call_model / tools / rag / kb 路径由 common 与本模块提供
+"""
+import json
+import time
+import urllib.error
+
+from common import (
+    KB_FILE, DEEPSEEK_KEY, MAX_TOOL_ROUNDS, ORCHESTRATION_PROMPT,
+    load_config, call_model,
+)
+import tools
+import rag
+
+
+def handle_chat(data, send):
+    """处理一次 /api/chat 请求。send 为 (status, body) -> None 的响应回调。"""
+    if not DEEPSEEK_KEY:
+        send(500, {"error": "server DEEPSEEK_KEY not set"})
+        return
+    cfg = load_config()
+    messages = data.get("messages", [])
+    if not isinstance(messages, list) or not messages:
+        send(400, {"error": "messages required"})
+        return
+
+    enabled = set(cfg.get("tools_enabled", []))
+    schemas = tools.schemas(enabled)
+
+    last_user = ""
+    for m in reversed(messages):
+        if isinstance(m, dict) and m.get("role") == "user":
+            last_user = str(m.get("content", ""))
+            break
+    kb_items = rag.load(KB_FILE)
+    hits = rag.search(last_user, kb_items, top_k=3) if last_user.strip() else []
+    if hits:
+        system = (ORCHESTRATION_PROMPT
+                  + "\n\n以下是从知识库检索到的资料，请优先依据这些内容回答；"
+                  "资料没有覆盖的部分就说明不确定，不要编造：\n"
+                  + rag.fmt_context(hits))
+        kb_source = "知识库"
+    else:
+        system = ORCHESTRATION_PROMPT
+        kb_source = "无"
+    if schemas:
+        system += ("\n\n【可用工具】你可以调用工具查询实时信息（天气、坐标、汇率、翻译、"
+                   "IP、时间、节假日），以及商品知识（品类、规格、品类区别）。"
+                   "遇到这类问题请调用工具，不要凭记忆回答；产品知识相关问题仍按上面的资料回答。"
+                   "\n\n【业务能力】用户要求生成流程图、列出任务步骤时调用 build_flow；"
+                   "要求查看任务结果、方案配置时调用 get_task_result；"
+                   "要求添加外部数据、绑定数据源时调用 bind_external_data。"
+                   "这三类工具返回的是示例数据，回答时要说明这一点，不要当成真实执行结果。")
+        if "query_ontology" in enabled:
+            system += ("\n\n【商品品类问题】只要客户提到某个商品品类，就必须先调用 query_ontology，"
+                       "不管他问的是品类介绍、有哪些规格、相近品类区别，还是问这个品类的型号、价格、"
+                       "推荐、怎么选购——涉及具体商品也要先查，不能因为本体没有具体商品就跳过调用。"
+                       "它返回的是品类共性规格，不是具体商品参数和价格。回答时按'这个品类通常有 X/Y/Z "
+                       "等规格，你需要哪一种？'的方式给出规格并反问客户；客户问具体型号、价格、推荐时，"
+                       "明确说明本体只有品类共性、具体商品以商品页为准，但仍要把查到的品类规格列出来，"
+                       "不要只回一句没有资料。没有的信息不要编造。")
+    full = [{"role": "system", "content": system}] + list(messages)
+
+    calls_log = []
+    collected_cards = []
+    kb_log = [{"id": h.get("id"), "title": h.get("title"), "score": h.get("score")}
+              for h in hits]
+    trace_rounds = []
+    usage_total = {"prompt": 0, "completion": 0, "total": 0}
+    usage_known = False
+    req_started = time.time()
+
+    def finish(reply, status=200):
+        trace = {
+            "total_ms": round((time.time() - req_started) * 1000),
+            "rounds": trace_rounds,
+            "usage": usage_total if usage_known else
+                     {"prompt": None, "completion": None, "total": None,
+                      "note": "接口未提供 token 用量"},
+        }
+        body = {"reply": reply, "tool_calls": calls_log,
+                "kb_source": kb_source, "kb_hits": kb_log, "trace": trace,
+                "cards": collected_cards}
+        send(status, body)
+
+    try:
+        for round_i in range(MAX_TOOL_ROUNDS):
+            round_started = time.time()
+            input_snapshot = [
+                {"role": m.get("role", ""), "content": m.get("content", "")}
+                for m in full
+            ]
+            assistant, usage, model_ms = call_model(full, schemas, cfg)
+            tool_calls = assistant.get("tool_calls") or []
+
+            if usage.get("total") is not None:
+                usage_known = True
+                for k in ("prompt", "completion", "total"):
+                    usage_total[k] = (usage_total[k] or 0) + (usage[k] or 0)
+
+            tool_logs = []
+            if not tool_calls:
+                reply = assistant.get("content") or ""
+                trace_rounds.append({
+                    "round": round_i + 1,
+                    "input": input_snapshot,
+                    "output": reply,
+                    "tool_calls": [],
+                    "model_ms": model_ms,
+                    "round_ms": round((time.time() - round_started) * 1000),
+                })
+                finish(reply)
+                return
+
+            full.append({
+                "role": "assistant",
+                "content": assistant.get("content") or "",
+                "tool_calls": tool_calls,
+            })
+            for tc in tool_calls:
+                fn = tc.get("function", {})
+                name = fn.get("name", "")
+                try:
+                    params = json.loads(fn.get("arguments") or "{}")
+                except Exception:
+                    params = {}
+                tool_started = time.time()
+                result = tools.execute(name, params)
+                tool_ms = round((time.time() - tool_started) * 1000)
+                if isinstance(result, dict) and result.get("ok"):
+                    card = (result.get("data") or {}).get("card")
+                    if isinstance(card, dict) and card.get("type"):
+                        collected_cards.append(card)
+                calls_log.append({"name": name, "params": params, "result": result})
+                tool_logs.append({"name": name, "params": params,
+                                  "result": result, "ms": tool_ms})
+                print("  [tool round %d] %s %s -> %s" % (
+                    round_i + 1, name, json.dumps(params, ensure_ascii=False),
+                    "OK" if result.get("ok") else result.get("error")))
+                full.append({
+                    "role": "tool",
+                    "tool_call_id": tc.get("id", ""),
+                    "content": json.dumps(result, ensure_ascii=False),
+                })
+            trace_rounds.append({
+                "round": round_i + 1,
+                "input": input_snapshot,
+                "output": assistant.get("content") or "",
+                "tool_calls": tool_logs,
+                "model_ms": model_ms,
+                "round_ms": round((time.time() - round_started) * 1000),
+            })
+        finish("抱歉，这个问题调用工具次数过多，请换个说法再试。")
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode("utf-8", "ignore")[:300]
+        send(502, {"error": "model api error " + str(e.code), "detail": detail})
+    except Exception as e:
+        send(502, {"error": "model api failed", "detail": str(e)[:300]})

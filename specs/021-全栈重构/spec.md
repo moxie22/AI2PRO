@@ -87,6 +87,43 @@ MySQL 单库，库名与连接参数由环境变量提供，表结构：
 - 数据库驱动用 pymysql，纯 Python 实现、无需编译；依赖写入 requirements.txt，本地与服务器各装一份。
 - 连接用环境变量：MYSQL_HOST、MYSQL_PORT、MYSQL_USER、MYSQL_PASSWORD、MYSQL_DB；缺任一参数时自动回退 JSON 文件，保证没配库也能跑。
 
+## 服务层设计
+
+单进程 `server.py` 拆为四个独立服务加一层网关，对外地址不变：
+
+| 进程 | 端口 | 承载接口 | 归属模块 |
+|---|---|---|---|
+| chat_service | 8101 | /api/chat、/api/tools、/api/tool/test | 客服中心 CHAT |
+| kb_service | 8102 | /api/kb、/api/kb/search、/api/ontology/search、/api/ontology/list | 编排中心 FLOW |
+| product_service | 8103 | /api/products、/api/products/detail | 商品中心 ITEM |
+| admin_service | 8104 | /api/config、/api/status、/api/baseline | 工作台 WORK |
+| gateway | 8000 | 静态资源自处理，/api/* 按路径转发四服务 | 接入层 |
+
+设计取向：
+
+- 四个业务服务只监听 127.0.0.1，由网关唯一对外，调用方只认 8000。
+- 业务数据模块（db/rag/products/ontology_tool/tools）保持独立共享，服务层只做路由与编排，不重复实现业务逻辑。
+- 对话编排逻辑抽为纯函数 chat_core.py，与单体 server.py 的 _handle_chat 逐字对齐，保证两套入口行为一致。
+- 网关转发保留 method、body、X-Admin-Token 头与 query；静态资源（含视频 Range、no-store）由网关直接处理，逻辑与单体一致。
+- 单体 server.py 原样保留作回滚开关，切换时启动哪套由部署层控制；服务拆分后对外接口地址、参数、返回结构零改动。
+
+## 前端层设计
+
+按视图把单体 admin.html 物理拆成独立文件，协作人改不同视图互不冲突：
+
+| 文件 | 内容 |
+|---|---|
+| public/admin/shell.html | 外壳：head、侧栏、顶栏、toast，含三个占位标记 |
+| public/admin/style.css | 后台私有样式，继续引用 ui.css 令牌与组件类 |
+| public/admin/app.js | 全部脚本逻辑，原样抽出 |
+| public/admin/views/*.html | 7 个视图片段：工作台、客服配置、商品库、商品治理、本体标准、知识库、工具中心 |
+
+- 构建器 build_admin.py 精确切分，自校验「组装结果逐字节等于原 admin.html」；可重复运行。
+- 组装器 admin_view.py 读取外壳与片段按视图组装，按 (size, mtime) 缓存；网关 /admin 与 /admin.html 调用它，对外字节与拆分前完全一致，前端零改动。
+- 回滚：原 admin.html 保留，ADMIN_SHELL=off 时网关直接返回单体文件。
+- 拆分源文件按白名单路径放行（/admin/shell.html、/admin/style.css、/admin/app.js、/admin/views/*.html），防目录穿越。
+- 验收靠静态断言与逐字节对比，不产截图：id 与 data-* 全集、关键函数、标签配对、body 直系子元素数量、组装字节一致。
+
 ## 缓存设计
 
 Redis 作缓存层，MySQL 是唯一权威数据源，缓存只加速读、不存权威数据。
@@ -105,6 +142,25 @@ Redis 作缓存层，MySQL 是唯一权威数据源，缓存只加速读、不�
 降级约束：Redis 连接参数缺失或连接失败时，静默跳过缓存直接读权威数据源，服务不因缓存故障中断。缓存是加速项，不是依赖项。
 
 连接参数：REDIS_HOST、REDIS_PORT、REDIS_PASSWORD、REDIS_DB；密码可空。缓存键统一前缀 `cs:`，配置、本体、商品图库各一个键。
+
+## 部署层设计
+
+容器打包拆分后的服务与前端，密钥与运行态数据不进镜像：
+
+| 文件 | 作用 |
+|---|---|
+| Dockerfile | 一个镜像五个角色，python:3.13-slim，依赖独立层；镜像只放代码与前端 html/css/js，视频与图片由卷挂载 |
+| docker-compose.yml | gateway 映射 8000，四业务服务只在同一网络内互访；.env 注入密钥与连接参数；data/ 与视频只读卷；MySQL/Redis 走 infra profile 可选 |
+| .dockerignore | 排除 .env、运行态 JSON、视频图片、本地脚本与缓存，只放行 *.example.json 模板 |
+| .env.example | 密钥与连接参数占位模板，不含真实值 |
+| deploy.py | 带版本核对的部署入口：up 部署后核对 /api/baseline，不一致自动回滚；verify/status/rollback；dry-run 演练 |
+
+设计取向：
+
+- 服务监听地址 SERVICE_BIND 与网关转发目标 <NAME>_HOST 均可配：本地默认 127.0.0.1 零回归，容器里业务服务绑 0.0.0.0、网关按服务名转发。
+- MySQL/Redis 连接参数缺失时回退 JSON 直读，与单机行为一致；infra profile 可一键起容器化数据库。
+- 部署入口的期望版本取自 baseline.py 权威基线，与 /api/baseline 逐模块比对；核对失败触发 compose down 回滚到单机。
+- 回滚路径两条：ADMIN_SHELL=off 切回单体 admin.html；compose down 停容器切回单机脚本。server.py、启动客服.bat、run_all.py 原样保留。
 
 ## 回滚方式
 

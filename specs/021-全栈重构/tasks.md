@@ -27,25 +27,31 @@
 
 ## 阶段二 服务层
 
-- [ ] 拆出对话编排、知识检索、商品、后台管理四个服务入口。
-- [ ] 新建统一入口按路径转发，对外地址不变。
-- [ ] 单体 server.py 保留为可切换入口。
-- [ ] 四类接口逐路径实测，版本推进。
+- [x] 新建 services/common.py：HTTP 响应基类、配置读写、路径路由映射、网关转发，业务模块经 sys.path 注入共享。
+- [x] 拆出四个独立服务：chat_service(8101) 对话编排、kb_service(8102) 知识检索、product_service(8103) 商品、admin_service(8104) 后台管理；各只监听 127.0.0.1、只处理本服务路由。
+- [x] 对话编排逻辑抽为 services/chat_core.py 纯函数，与 server.py 的 _handle_chat 逐字对齐。
+- [x] 新建 services/gateway.py 统一网关(8000)：静态资源自处理（含 Range/no-store），/api/* 按路径转发四服务，保留 method/body/headers/query。
+- [x] 新建 services/run_all.py 一键起五进程，Ctrl+C 统一关闭。
+- [x] 单体 server.py 原样保留作回滚开关，未改一字。
+- [x] 本地验证：四服务直连 200、网关十接口全通；拆分后 9 接口响应与单体逐字节一致；鉴权 401、chat 无 key 降级、视频 Range 206、带 token 写操作均与单体一致；status 字段结构一致。真实 MySQL+Redis 环境下验证。
+- [x] 四模块版本推进（WORK1.0.1.1 / CHAT1.0.0.6 / ITEM1.0.0.5 / FLOW1.0.0.3），版本基线两处一致。
 
 ## 阶段三 前端层
 
-- [ ] admin.html 按视图拆成独立文件。
-- [ ] 抽出共用组件层与令牌，沿用 ui.css 组件类。
-- [ ] 入口按视图加载，路径不变。
-- [ ] 结构断言与交互验证，版本推进。
+- [x] admin.html 按视图拆成独立文件：外壳 shell.html、7 个 views/*.html、独立 style.css 与 app.js；build_admin.py 为可重复构建器，admin.html 原文件保留作回滚源。
+- [x] 抽出共用组件层与令牌：令牌与组件类仍由 ui.css 承担，后台私有样式独立成 style.css 继续引用 ui.css 令牌，无内联 style 改动。
+- [x] 入口按视图加载，路径不变：admin_view.py 按视图组装返回，网关 /admin 与 /admin.html 组装输出与单体逐字节一致；ADMIN_SHELL=off 回滚单体。
+- [x] 结构断言与交互验证：check_stage3.py 42 项静态断言 + HTTP 16 项断言全通过（id/data-* 全集、关键函数、script/style 配对、body 直系子元素、逐字节、目录穿越拦截）。
+- [x] 版本推进工作台模块 WORK1.0.1.2，版本基线两处一致。
 
 ## 阶段四 部署层
 
-- [ ] 编写 Dockerfile 与各服务启动命令。
-- [ ] 密钥与配置通过环境变量与运行态数据卷注入。
-- [ ] 编写带版本核对与回滚的部署入口。
-- [ ] 单机脚本保留为可切换方式。
-- [ ] 容器启动、接口实测、版本核对、回滚演练。
+- [x] 编写 Dockerfile 与各服务启动命令：一个镜像五个角色，compose 的 command 指定 gateway/chat/kb/product/admin；业务服务 SERVICE_BIND 可配，网关按服务名转发。
+- [x] 密钥与配置通过环境变量与运行态数据卷注入：.env 注入 DEEPSEEK_KEY/ADMIN_TOKEN/MySQL/Redis；data/ 与视频只读卷挂载；.dockerignore 排除运行态 JSON、视频、密钥、本地脚本。
+- [x] 编写带版本核对与回滚的部署入口 deploy.py：up/verify/status/rollback 四个动作，部署后请求 /api/baseline 与 baseline.py 期望版本核对，不一致自动 compose down 回滚，--no-rollback 与 --dry-run 演练开关。
+- [x] 单机脚本保留为可切换方式：server.py、启动客服.bat、run_all.py 原样保留，ADMIN_SHELL=off 与 compose down 均可切回单机。
+- [x] 本地验证：本机无 Docker，check_stage4.py 63 项静态/逻辑断言（镜像边界、编排、密钥边界、版本核对四路、回滚两路）；五进程接口实测 10 接口，9 个逐字节一致，/api/status 仅动态值不同结构一致；deploy.py verify 真实 HTTP 核对通过。
+- [x] 版本推进工作台模块 WORK1.0.1.3，版本基线两处一致。
 
 ## 切换
 

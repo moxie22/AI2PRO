@@ -1,0 +1,113 @@
+# -*- coding: utf-8 -*-
+"""阶段三前端层验证（规格 021）。不产截图，全部静态/结构断言。
+
+- 逐字节：admin_view.render()（网关实际返回）== 单体 admin.html
+- 组装器：build_admin.assemble == 源
+- 结构：id 全集、data-* 全集、关键函数、script/style 配对、body 直系子元素
+- 视图：7 个 section 与 7 个片段文件一一对应
+- 回滚：ADMIN_SHELL=off 返回单体字节
+"""
+import os
+import re
+import sys
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parent
+sys.path.insert(0, str(BASE))
+sys.path.insert(0, str(BASE / "services"))
+
+import admin_view
+import build_admin
+
+PUBLIC = BASE / "public"
+MONO = PUBLIC / "admin.html"
+ok = 0
+
+
+def check(name, cond, detail=""):
+    global ok
+    assert cond, "FAIL %s %s" % (name, detail)
+    ok += 1
+    print("  ok  %s" % name)
+
+
+def ids(html):
+    return set(re.findall(r'\bid="([^"]+)"', html))
+
+
+def data_attrs(html, name):
+    return set(re.findall(r'\b%s="([^"]+)"' % name, html))
+
+
+def body_children(html):
+    body = re.search(r"<body[^>]*>(.*)</body>", html, re.S)
+    assert body, "no body"
+    inner = body.group(1)
+    # 去掉 script/style 整块，避免误计；只统计 body 直系 div/section 等顶层元素
+    clean = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", "", inner, flags=re.S)
+    depth = 0
+    count = 0
+    for m in re.finditer(r"<(/?)(div|section|aside|main|header|nav|table|span|button|h1|h2|h3|h4)\b", clean):
+        closing, _ = m.group(1), m.group(2)
+        if closing:
+            depth -= 1
+        else:
+            if depth == 0:
+                count += 1
+            depth += 1
+    return count
+
+
+def main():
+    src = MONO.read_text(encoding="utf-8")
+    src_bytes = MONO.read_bytes()
+
+    print("== 逐字节 ==")
+    _sh, _st, _sc, _vw = build_admin.split_source(src)
+    check("build_admin 组装 == 源",
+          build_admin.assemble(_sh, _st, _sc, build_admin.split_views(_vw)) == src)
+    check("网关 render() == 单体字节", admin_view.render() == src_bytes)
+
+    print("== 文件结构 ==")
+    d = PUBLIC / "admin"
+    check("外壳存在", (d / "shell.html").exists())
+    check("样式存在", (d / "style.css").exists())
+    check("脚本存在", (d / "app.js").exists())
+    for f in admin_view.VIEW_FILES:
+        check("视图片段 " + f, (d / "views" / f).exists())
+    check("占位符 3 个", all(x in (d / "shell.html").read_text(encoding="utf-8")
+                          for x in ("{{CS_STYLE}}", "{{CS_VIEWS}}", "{{CS_SCRIPT}}")))
+
+    print("== 结构断言 ==")
+    rendered = admin_view.render().decode("utf-8")
+    check("id 全集不减少", ids(rendered) == ids(src),
+          "src-only=%s rendered-only=%s" % (ids(src) - ids(rendered), ids(rendered) - ids(src)))
+    check("data-view 全集一致", data_attrs(rendered, "data-view") == data_attrs(src, "data-view"))
+    check("data-goto 全集一致", data_attrs(rendered, "data-goto") == data_attrs(src, "data-goto"))
+    check("data-module 全集一致", data_attrs(rendered, "data-module") == data_attrs(src, "data-module"))
+    check("data-sub 全集一致", data_attrs(rendered, "data-sub") == data_attrs(src, "data-sub"))
+    for fn in ("showView", "loadAll", "renderPager", "openProduct", "loadProducts",
+               "loadOntology", "loadKB", "renderTools", "runTest", "renderOverview"):
+        check("函数保留 " + fn, ("function " + fn) in rendered)
+    check("style 标签配对", rendered.count("<style>") == rendered.count("</style>") == 1)
+    check("script 标签配对", rendered.count("<script>") == rendered.count("</script>") == 1)
+    check("body 直系子元素数量一致", body_children(rendered) == body_children(src),
+          "rendered=%d src=%d" % (body_children(rendered), body_children(src)))
+
+    print("== 视图 section ==")
+    for vid in ("overview", "service", "products", "governance", "ontology", "kb", "tools"):
+        check("section #view-" + vid, ('id="view-%s"' % vid) in rendered)
+
+    print("== 回滚开关 ==")
+    os.environ["ADMIN_SHELL"] = "off"
+    check("ADMIN_SHELL=off 返回单体", admin_view.dispatch() == src_bytes)
+    check("开关关闭判定", admin_view.shell_enabled() is False)
+    os.environ["ADMIN_SHELL"] = "on"
+    check("ADMIN_SHELL=on 返回组装", admin_view.dispatch() == src_bytes)
+    check("开关开启判定", admin_view.shell_enabled() is True)
+
+    print("\n阶段三静态验证全部通过：%d 项断言" % ok)
+
+
+if __name__ == "__main__":
+    main()

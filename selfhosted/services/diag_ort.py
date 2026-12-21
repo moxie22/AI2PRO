@@ -17,6 +17,23 @@ try:
 except Exception as e:
     print("ORT_FAIL", type(e).__name__, str(e))
 
+# 关键 VC++ 运行库 / UCRT DLL 在三个目录的存在性
+sys32 = r"C:\Windows\System32"
+pyroot = r"C:\Python312"
+capi_chk = r"C:\Python312\Lib\site-packages\onnxruntime\capi"
+key_dlls = ("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll",
+            "concrt140.dll", "ucrtbase.dll", "api-ms-win-core-path-l1-1-0.dll")
+print("KEYDLL:")
+for k in key_dlls:
+    where = []
+    if os.path.exists(os.path.join(sys32, k)):
+        where.append("sys32")
+    if os.path.exists(os.path.join(pyroot, k)):
+        where.append("py312")
+    if os.path.exists(os.path.join(capi_chk, k)):
+        where.append("capi")
+    print("  ", k, ",".join(where) if where else "NONE")
+
 # 解析 onnxruntime_pybind11_state.pyd 的 PE 导入表，逐个标出 DLL 是否可找到
 p = r"C:\Python312\Lib\site-packages\onnxruntime\capi\onnxruntime_pybind11_state.pyd"
 if not os.path.exists(p):
@@ -53,7 +70,10 @@ else:
             oft, ts, fc, nr, ft = struct.unpack_from("<IIIII", d, off)
             if not (oft or nr):
                 break
-            noff = rva2off(oft or nr)
+            # IMAGE_IMPORT_DESCRIPTOR.Name 是第 4 个字段（索引 3），即 nr
+            noff = rva2off(nr)
+            if not noff:
+                break
             name = d[noff:d.index(b"\x00", noff)].decode("ascii", "ignore")
             found = os.path.exists(os.path.join(sys32, name)) or os.path.exists(os.path.join(capi, name))
             print(("OK  " if found else "MISS"), name)

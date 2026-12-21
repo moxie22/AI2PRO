@@ -2,20 +2,21 @@
 # 基础镜像 nanoserver:ltsc2022（mcr 可达，305MB）；servercore 大层在本机反复卡住，不用。
 # Python 运行时从构建上下文 winruntime/ 复制（宿主机 Python312），pip 依赖在容器内从 pypi 安装。
 # 密钥与运行态数据不进镜像，由 compose 环境变量与卷注入。
+# 注意：Windows 容器 Dockerfile 路径一律用正斜杠，避免反斜杠被当作转义或续行符。
 FROM mcr.microsoft.com/windows/nanoserver:ltsc2022
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONIOENCODING=utf-8
 
-WORKDIR C:\app
+WORKDIR C:/app
 
 # Python 运行时（从构建上下文复制；不含密钥与业务数据）
-COPY winruntime/ C:\Python312\
+COPY winruntime/ C:/Python312/
 
 # 依赖单独一层：先 COPY requirements，再 pip 安装，代码变动不重装
 COPY requirements.txt ./
-RUN C:\Python312\python.exe -m pip install --no-cache-dir -r requirements.txt
+RUN C:/Python312/python.exe -m pip install --no-cache-dir -r requirements.txt
 
 COPY db.py migrate.py rag.py products.py ontology_tool.py tools.py server.py ./
 COPY admin_view.py baseline.py ./
@@ -27,4 +28,4 @@ COPY public/admin/ public/admin/
 
 EXPOSE 8000
 
-CMD ["C:\\Python312\\python.exe", "services/gateway.py"]
+CMD ["C:/Python312/python.exe", "services/gateway.py"]

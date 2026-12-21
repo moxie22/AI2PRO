@@ -30,10 +30,10 @@ services:
       REDIS_DB: "${REDIS_DB:-0}"
       REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
     volumes:
-      - ./data:C:\app\data
-      - ./public/hero.mp4:C:\app\public\hero.mp4:ro
-      - ./public/hero-poster.jpg:C:\app\public\hero-poster.jpg:ro
-      - ./public/earth.gif:C:\app\public\earth.gif:ro
+      - ./data:C:/app/data
+      - ./public/hero.mp4:C:/app/public/hero.mp4:ro
+      - ./public/hero-poster.jpg:C:/app/public/hero-poster.jpg:ro
+      - ./public/earth.gif:C:/app/public/earth.gif:ro
     depends_on:
       - chat
       - kb
@@ -58,7 +58,7 @@ services:
       REDIS_DB: "${REDIS_DB:-0}"
       REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
     volumes:
-      - ./data:C:\app\data
+      - ./data:C:/app/data
     restart: unless-stopped
 
   kb:
@@ -77,7 +77,7 @@ services:
       REDIS_DB: "${REDIS_DB:-0}"
       REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
     volumes:
-      - ./data:C:\app\data
+      - ./data:C:/app/data
     restart: unless-stopped
 
   product:
@@ -95,7 +95,7 @@ services:
       REDIS_DB: "${REDIS_DB:-0}"
       REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
     volumes:
-      - ./data:C:\app\data
+      - ./data:C:/app/data
     restart: unless-stopped
 
   admin:
@@ -115,7 +115,7 @@ services:
       REDIS_DB: "${REDIS_DB:-0}"
       REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
     volumes:
-      - ./data:C:\app\data
+      - ./data:C:/app/data
     restart: unless-stopped
 
 # Windows 容器下 MySQL/Redis 仍可用镜像，但默认走外部实例或回退 JSON。

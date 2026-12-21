@@ -8,7 +8,7 @@ services:
       context: .
       dockerfile: Dockerfile.windows
     image: cs-bot:local
-    command: ["python", "services/gateway.py"]
+    command: ["C:/Python312/python.exe", "services/gateway.py"]
     ports:
       - "${PORT:-8000}:8000"
     environment:
@@ -42,7 +42,7 @@ services:
 
   chat:
     image: cs-bot:local
-    command: ["python", "services/chat_service.py"]
+    command: ["C:/Python312/python.exe", "services/chat_service.py"]
     environment:
       SERVICE_BIND: "0.0.0.0"
       ADMIN_TOKEN: "${ADMIN_TOKEN:?ADMIN_TOKEN is required}"
@@ -62,7 +62,7 @@ services:
 
   kb:
     image: cs-bot:local
-    command: ["python", "services/kb_service.py"]
+    command: ["C:/Python312/python.exe", "services/kb_service.py"]
     environment:
       SERVICE_BIND: "0.0.0.0"
       ADMIN_TOKEN: "${ADMIN_TOKEN:?ADMIN_TOKEN is required}"
@@ -81,7 +81,7 @@ services:
 
   product:
     image: cs-bot:local
-    command: ["python", "services/product_service.py"]
+    command: ["C:/Python312/python.exe", "services/product_service.py"]
     environment:
       SERVICE_BIND: "0.0.0.0"
       MYSQL_HOST: "${MYSQL_HOST:-}"
@@ -99,7 +99,7 @@ services:
 
   admin:
     image: cs-bot:local
-    command: ["python", "services/admin_service.py"]
+    command: ["C:/Python312/python.exe", "services/admin_service.py"]
     environment:
       SERVICE_BIND: "0.0.0.0"
       ADMIN_TOKEN: "${ADMIN_TOKEN:?ADMIN_TOKEN is required}"

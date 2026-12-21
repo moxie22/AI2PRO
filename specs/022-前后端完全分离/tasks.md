@@ -34,5 +34,5 @@
 - [x] 客服对话实测（POST /api/chat 200，带观测链路）、数据库读写实测（幂等回写 200，表行数完整）
 - [x] `deploy.py verify` 版本核对通过（含 FRONT 模块）
 - [x] 文档更新（README、部署手册、启动操作指引、协作对接指南、版本基线）
-- [ ] 提交推送 GitHub，核对远端 HEAD
+- [x] 提交推送 GitHub，核对远端 HEAD（a301c99，全新 clone 核对一致）
 - [x] 静态自检脚本 check_separation.py（74 项断言）全部通过

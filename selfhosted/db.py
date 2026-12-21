@@ -148,6 +148,15 @@ DDL = (
         `payload` LONGTEXT NOT NULL,
         KEY `idx_category_code` (`category_code`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS embedding (
+        `ref_type` VARCHAR(16) NOT NULL,
+        `ref_id` VARCHAR(64) NOT NULL,
+        `model_version` VARCHAR(64) NOT NULL,
+        `vector` BLOB NOT NULL,
+        `content_hash` VARCHAR(64) NOT NULL DEFAULT '',
+        PRIMARY KEY (`ref_type`, `ref_id`),
+        KEY `idx_model_version` (`model_version`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
 )
 
 
@@ -319,6 +328,66 @@ def load_ontology():
                     continue
             _cache_set(CACHE_ONTOLOGY, out)
             return out
+    finally:
+        conn.close()
+
+
+# ---------- embedding ----------
+
+def load_embeddings(ref_type, model_version):
+    """读某类某个模型版本的全部向量，返回 {ref_id: (向量bytes, content_hash)}。
+
+    缺参数时返回空字典；调用方据此跳过语义路，不报错。
+    """
+    if not mysql_enabled():
+        return {}
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT `ref_id`, `vector`, `content_hash` FROM embedding "
+                "WHERE `ref_type`=%s AND `model_version`=%s",
+                (ref_type, model_version),
+            )
+            return {str(rid): (bytes(vec), str(ch)) for rid, vec, ch in cur.fetchall()}
+    finally:
+        conn.close()
+
+
+def save_embeddings(ref_type, model_version, rows):
+    """整类覆盖写入向量。rows 为 [(ref_id, 向量bytes, content_hash)]。
+
+    按 ref_type 与 model_version 覆盖，其它类型与其它版本不受影响。
+    """
+    if not mysql_enabled():
+        return 0
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "DELETE FROM embedding WHERE `ref_type`=%s AND `model_version`=%s",
+                (ref_type, model_version),
+            )
+            for ref_id, vec, content_hash in rows:
+                cur.execute(
+                    "INSERT INTO embedding (`ref_type`, `ref_id`, `model_version`, `vector`, `content_hash`) "
+                    "VALUES (%s, %s, %s, %s, %s)",
+                    (str(ref_id), ref_type, model_version, vec, str(content_hash)),
+                )
+        return len(rows)
+    finally:
+        conn.close()
+
+
+def count_embeddings():
+    """返回向量表行数，缺参数返回 0。"""
+    if not mysql_enabled():
+        return 0
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT COUNT(*) FROM embedding")
+            return int(cur.fetchone()[0])
     finally:
         conn.close()
 

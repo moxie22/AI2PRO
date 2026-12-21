@@ -48,6 +48,9 @@ ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN", "change-me")
 DEEPSEEK_KEY = os.environ.get("DEEPSEEK_KEY", "")
 MAX_TOOL_ROUNDS = 5
 
+# 语义检索开关：默认关闭，显式设为 on 才启用。
+SEMANTIC_SEARCH = os.environ.get("SEMANTIC_SEARCH", "off").strip().lower() == "on"
+
 ORCHESTRATION_PROMPT = (
     "你是一名产品咨询客服。只依据知识库资料回答问题，语气友好、简洁。"
     "资料里没有的就说明不确定，不要编造。"

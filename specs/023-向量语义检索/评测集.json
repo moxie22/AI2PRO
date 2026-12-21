@@ -1,0 +1,30 @@
+{
+  "说明": "语义检索评测集。每组 query 为口语化问法，relevant_id 为应命中的条目 id。命中判据：top3 结果包含 relevant_id。",
+  "ref_type": "kb",
+  "top_k": 3,
+  "cases": [
+    {"query": "你们几点关门", "relevant_id": 1},
+    {"query": "门店什么时候打烊", "relevant_id": 1},
+    {"query": "网上能留言吗 有人回吗", "relevant_id": 1},
+    {"query": "拿铁多少钱一杯", "relevant_id": 2},
+    {"query": "自带杯子有优惠吗", "relevant_id": 2},
+    {"query": "环保杯便宜几块", "relevant_id": 2},
+    {"query": "美式卖多少钱", "relevant_id": 3},
+    {"query": "大杯美式要加钱吗", "relevant_id": 3},
+    {"query": "能在网上下单去店里拿吗", "relevant_id": 4},
+    {"query": "取餐码在哪看", "relevant_id": 4},
+    {"query": "自取的放久了会怎样", "relevant_id": 4},
+    {"query": "太远了能送吗", "relevant_id": 5},
+    {"query": "满多少钱免配送费", "relevant_id": 5},
+    {"query": "运费怎么算", "relevant_id": 5},
+    {"query": "消费能攒积分吗", "relevant_id": 6},
+    {"query": "积分够换一杯吗", "relevant_id": 6},
+    {"query": "生日有折扣吗", "relevant_id": 6},
+    {"query": "买错了能退吗", "relevant_id": 7},
+    {"query": "做错了怎么办", "relevant_id": 7},
+    {"query": "没取餐可以取消退款吗", "relevant_id": 7},
+    {"query": "能开发票吗", "relevant_id": 8},
+    {"query": "发票要怎么申请", "relevant_id": 8},
+    {"query": "发票发到哪", "relevant_id": 8}
+  ]
+}

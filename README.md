@@ -23,14 +23,16 @@
 | 部署层 | `selfhosted/Caddyfile`、`setup_caddy.ps1`、`Dockerfile.windows`、`docker-compose.windows.yml`、`deploy.py` | Caddy 对外单入口、容器打包、启动、版本核对与回滚 |
 | 前端层 | `frontend/` | Vue 3 + Vite 独立工程，构建产出 `dist`，Caddy 静态托管 |
 | 服务层 | `selfhosted/services/` | 纯 API 网关加四个独立服务，网关宿主机 8100，只响应 `/api/*` |
-| 数据层 | `selfhosted/db.py`、`migrate.py` | MySQL 权威数据、Redis 缓存、JSON 迁移 |
+| 数据层 | `selfhosted/db.py`、`migrate.py` | MySQL 权威数据、Redis 缓存、JSON 迁移、向量表与语义编码 |
 
 `selfhosted/public/` 与 `admin_view.py` 保留作回滚源，不参与新链路。悬浮客服 `widget.js` 是对外嵌入组件，保持原生单文件形态，作为静态资源交给 Caddy 服务，不进 Vue 构建。
 
 跨层共享的业务模块放在 `selfhosted/` 根目录：
 
 - `tools.py`：8 个外部工具注册表，供对话编排调用。
-- `rag.py`：知识库检索。
+- `rag.py`：知识库检索，字面与语义混合召回，语义不可用时回退字面。
+- `embedding.py`：本地 bge-small-zh-v1.5 ONNX 编码，CPU 推理，512 维。
+- `eval_semantic.py`：语义检索评测，算命中率与检索延迟。
 - `ontology_tool.py`：商品本体检索。
 - `products.py`：商品数据读取。
 - `baseline.py`：模块版本基线，与 `docs/版本基线.md` 一致。

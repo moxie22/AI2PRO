@@ -59,8 +59,11 @@ services:
       REDIS_PORT: "${REDIS_PORT:-6379}"
       REDIS_DB: "${REDIS_DB:-0}"
       REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
+      SEMANTIC_SEARCH: "${SEMANTIC_SEARCH:-off}"
+      EMBEDDING_MODEL_DIR: "${EMBEDDING_MODEL_DIR:-}"
     volumes:
       - ./data:C:/app/data
+      - C:/cs-bot/models:C:/app/models:ro
       - ./services:C:/app/services:ro
     restart: unless-stopped
 
@@ -79,8 +82,11 @@ services:
       REDIS_PORT: "${REDIS_PORT:-6379}"
       REDIS_DB: "${REDIS_DB:-0}"
       REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
+      SEMANTIC_SEARCH: "${SEMANTIC_SEARCH:-off}"
+      EMBEDDING_MODEL_DIR: "${EMBEDDING_MODEL_DIR:-}"
     volumes:
       - ./data:C:/app/data
+      - C:/cs-bot/models:C:/app/models:ro
       - ./services:C:/app/services:ro
     restart: unless-stopped
 

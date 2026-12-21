@@ -115,9 +115,10 @@ def main():
     payload = {m["key"]: m["version"] for m in baseline.payload()["modules"]}
     check("FRONT 模块存在", "front" in payload)
     check("FRONT 版本 FRONT1.0.0.1", payload["front"] == "FRONT1.0.0.1")
-    check("四模块版本未动",
+    # 规格 023 把 FLOW 推进到 1.0.0.5，其余模块保持 022 基线
+    check("基线符合规格 023",
           payload["workspace"] == "WORK1.0.1.6" and payload["service"] == "CHAT1.0.0.7"
-          and payload["product"] == "ITEM1.0.0.5" and payload["orchestration"] == "FLOW1.0.0.4")
+          and payload["product"] == "ITEM1.0.0.5" and payload["orchestration"] == "FLOW1.0.0.5")
 
     print("== 仓库边界 ==")
     gi = (ROOT / ".gitignore").read_text(encoding="utf-8")

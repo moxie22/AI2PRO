@@ -10,8 +10,10 @@
 """
 import json
 import re
+import struct
 from pathlib import Path
 import db
+import embedding
 
 # 英文/数字整词，或单个汉字
 _TOKEN_RE = re.compile(r"[a-z0-9]+|[\u4e00-\u9fff]", re.I)
@@ -64,6 +66,80 @@ def search(query, items, top_k=3, min_score=0.15):
     for s, it in ranked[:top_k]:
         row = dict(it)
         row["score"] = s
+        out.append(row)
+    return out
+
+
+def semantic_search(query, items, top_k=3, ref_type="kb"):
+    """语义检索：问题编码后与向量表做余弦相似度，映射回条目。
+
+    向量表缺失、模型不可用、版本不匹配时返回空列表，不抛异常。
+    """
+    if not embedding.available() or not query.strip():
+        return []
+    vecs = embedding.encode([query])
+    if not vecs or len(vecs[0]) != 512:
+        return []
+    rows = db.load_embeddings(ref_type, embedding.model_version())
+    if not rows:
+        return []
+    import numpy as np
+    q = np.array(vecs[0], dtype=np.float32)
+    by_id = {}
+    for it in items:
+        rid = str(it.get("id", ""))
+        if rid not in by_id:
+            by_id[rid] = it
+    scored = []
+    for rid, (blob, _hash) in rows.items():
+        if rid not in by_id:
+            continue
+        vec = np.array(struct.unpack("<512f", blob[:2048]), dtype=np.float32)
+        sim = float(np.dot(q, vec))
+        row = dict(by_id[rid])
+        row["score"] = round(sim, 4)
+        row["source"] = "semantic"
+        scored.append((sim, row))
+    scored.sort(key=lambda x: -x[0])
+    return [row for _, row in scored[:top_k]]
+
+
+def hybrid_search(query, items, top_k=3, ref_type="kb"):
+    """字面检索与语义检索各取 top_k，用 RRF 融合去重排序。
+
+    语义路不可用时返回字面结果并标注 source，行为与 search 一致。
+    RRF 分数 = 各路 1/(60+排名) 求和，排名从 1 起。
+    """
+    literal = search(query, items, top_k=top_k)
+    for h in literal:
+        h["source"] = "literal"
+    semantic = semantic_search(query, items, top_k=top_k, ref_type=ref_type)
+    if not semantic:
+        return literal
+    literal_ids = {str(h.get("id", i)) for i, h in enumerate(literal, 1)}
+    semantic_ids = {str(h.get("id", i)) for i, h in enumerate(semantic, 1)}
+    rrf = {}
+    detail = {}
+    for rank, h in enumerate(literal, 1):
+        key = str(h.get("id", rank))
+        rrf[key] = rrf.get(key, 0.0) + 1.0 / (60 + rank)
+        detail.setdefault(key, dict(h))
+    for rank, h in enumerate(semantic, 1):
+        key = str(h.get("id", rank))
+        rrf[key] = rrf.get(key, 0.0) + 1.0 / (60 + rank)
+        row = detail.setdefault(key, dict(h))
+        row["semantic_score"] = h.get("score")
+    ranked = sorted(rrf.keys(), key=lambda k: -rrf[k])[:top_k]
+    out = []
+    for key in ranked:
+        row = dict(detail[key])
+        if key in literal_ids and key in semantic_ids:
+            row["source"] = "both"
+        elif key in semantic_ids:
+            row["source"] = "semantic"
+        else:
+            row["source"] = "literal"
+        row["rrf_score"] = round(rrf[key], 6)
         out.append(row)
     return out
 

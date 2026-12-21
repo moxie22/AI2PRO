@@ -8,7 +8,7 @@ import json
 from urllib.parse import urlparse, parse_qs, unquote
 from http.server import ThreadingHTTPServer
 
-from common import ServiceHandler, SERVICE_PORTS, SERVICE_BIND, KB_FILE, ADMIN_TOKEN
+from common import ServiceHandler, SERVICE_PORTS, SERVICE_BIND, KB_FILE, ADMIN_TOKEN, SEMANTIC_SEARCH
 import rag
 import ontology_tool
 
@@ -23,9 +23,13 @@ class Handler(ServiceHandler):
             qs = parse_qs(urlparse(self.path).query)
             query = unquote(qs.get("q", [""])[0])
             items = rag.load(KB_FILE)
-            hits = rag.search(query, items, top_k=3) if query.strip() else []
+            if query.strip() and SEMANTIC_SEARCH:
+                hits = rag.hybrid_search(query, items, top_k=3, ref_type="kb")
+            else:
+                hits = rag.search(query, items, top_k=3) if query.strip() else []
             self._send(200, {"query": query, "hits": hits,
-                             "context": rag.fmt_context(hits)})
+                             "context": rag.fmt_context(hits),
+                             "semantic": bool(SEMANTIC_SEARCH)})
         elif path == "/api/ontology/search":
             qs = parse_qs(urlparse(self.path).query)
             query = unquote(qs.get("q", [""])[0])

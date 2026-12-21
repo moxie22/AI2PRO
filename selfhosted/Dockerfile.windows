@@ -14,11 +14,14 @@ WORKDIR C:/app
 # Python 运行时（从构建上下文复制；不含密钥与业务数据）
 COPY winruntime/ C:/Python312/
 
+# onnxruntime 的原生扩展依赖 VC++ 运行库，nanoserver 不带，从 winruntime 复制到系统目录
+COPY winruntime/msvcp140.dll winruntime/vcruntime140.dll winruntime/vcruntime140_1.dll C:/Windows/System32/
+
 # 依赖单独一层：先 COPY requirements，再 pip 安装，代码变动不重装
 COPY requirements.txt ./
 RUN C:/Python312/python.exe -m pip install --no-cache-dir -r requirements.txt
 
-COPY db.py migrate.py rag.py products.py ontology_tool.py tools.py server.py ./
+COPY db.py migrate.py rag.py embedding.py products.py ontology_tool.py tools.py server.py ./
 COPY admin_view.py baseline.py ./
 COPY services/ services/
 

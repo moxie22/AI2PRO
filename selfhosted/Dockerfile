@@ -14,7 +14,7 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
 # 业务代码与数据访问层
-COPY db.py migrate.py rag.py products.py ontology_tool.py tools.py server.py ./
+COPY db.py migrate.py rag.py embedding.py products.py ontology_tool.py tools.py server.py ./
 COPY admin_view.py baseline.py ./
 COPY services/ services/
 

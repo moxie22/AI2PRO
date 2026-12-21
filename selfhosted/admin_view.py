@@ -21,6 +21,8 @@ VIEW_FILES = [
     "01-overview.html", "02-service.html", "03-products.html",
     "04-governance.html", "05-ontology.html", "06-kb.html", "07-tools.html",
 ]
+# history 路由的合法视图名（/admin/{view}），与前端 app.js 的 VALID_VIEWS 一致
+VIEW_NAMES = ["overview", "service", "products", "governance", "ontology", "kb", "tools"]
 
 _cache = {"sig": None, "body": None}
 

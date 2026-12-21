@@ -74,9 +74,10 @@ def main():
 
     print("== 版本核对逻辑 ==")
     exp = deploy.expected_versions()
-    check("期望版本来自 baseline", exp["workspace"] == "WORK1.0.1.3")
+    work_ver = "WORK" + baseline.BASELINE["workspace"]["version"]
+    check("期望版本来自 baseline", exp["workspace"] == work_ver)
     check("核对一致 → 通过", deploy.compare(exp, dict(exp)) == [])
-    check("核对不一致 → 差异", any("workspace: 线上 WORK1.0.0.0 != 期望 WORK1.0.1.3" in d
+    check("核对不一致 → 差异", any("workspace: 线上 WORK1.0.0.0 != 期望 " + work_ver in d
           for d in deploy.compare(exp, dict(exp, workspace="WORK1.0.0.0"))))
     check("核对缺失 → 差异", any("workspace: 缺失" in d
           for d in deploy.compare(exp, {k: v for k, v in exp.items() if k != "workspace"})))

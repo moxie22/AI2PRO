@@ -134,6 +134,10 @@ class Gateway(BaseHTTPRequestHandler):
                 "views/" + f for f in admin_view.VIEW_FILES}
             if rel in allowed:
                 self._send_file(admin_view.ADMIN_DIR / rel)
+            elif rel in admin_view.VIEW_NAMES:
+                # history 路由：/admin/{view} 是前端视图路径，刷新直达时回退到后台页，
+                # 由 app.js 按 pathname 定位到具体视图；非法路径仍走 404。
+                self._send(200, admin_view.dispatch(), "text/html; charset=utf-8", cache_control="no-store")
             else:
                 self._send(404, {"error": "not found"})
         elif path == "/earth.gif":

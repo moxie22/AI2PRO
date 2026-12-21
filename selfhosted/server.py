@@ -296,6 +296,13 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self._send(200, admin_view.render().decode("utf-8"),
                            ctype="text/html; charset=utf-8")
+        elif path.startswith("/admin/") and path[len("/admin/"):] in admin_view.VIEW_NAMES:
+            # history 路由：/admin/{view} 刷新直达时回退到后台页，由前端按 pathname 定位
+            if (PUBLIC / "admin.html").exists():
+                self._send_file(PUBLIC / "admin.html")
+            else:
+                self._send(200, admin_view.render().decode("utf-8"),
+                           ctype="text/html; charset=utf-8")
         elif path == "/earth.gif":
             self._send_file(PUBLIC / "earth.gif")
         elif path == "/hero.mp4":

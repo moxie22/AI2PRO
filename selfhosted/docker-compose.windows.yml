@@ -31,9 +31,8 @@ services:
       REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
     volumes:
       - ./data:C:/app/data
-      - ./public/hero.mp4:C:/app/public/hero.mp4:ro
-      - ./public/hero-poster.jpg:C:/app/public/hero-poster.jpg:ro
-      - ./public/earth.gif:C:/app/public/earth.gif:ro
+      # Windows 容器不支持单文件 bind mount，整目录挂载；含视频/图片/前端静态资源
+      - ./public:C:/app/public:ro
     depends_on:
       - chat
       - kb

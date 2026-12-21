@@ -1,9 +1,8 @@
 # 客服 Agent Windows 容器镜像（规格 021 阶段四，ECS Windows Server 2022）
-# 基础镜像走 mcr.microsoft.com（本服务器可达）；Docker Hub 在本服务器超时，故不用 python 官方镜像。
-# Python 从 python.org 下载静默安装；密钥与运行态数据不进镜像，由 compose 环境变量与卷注入。
-FROM mcr.microsoft.com/windows/servercore:ltsc2022
-
-SHELL ["powershell", "-NoProfile", "-Command", "$ErrorActionPreference = 'Stop';"]
+# 基础镜像 nanoserver:ltsc2022（mcr 可达，305MB）；servercore 大层在本机反复卡住，不用。
+# Python 运行时从构建上下文 winruntime/ 复制（宿主机 Python312），pip 依赖在容器内从 pypi 安装。
+# 密钥与运行态数据不进镜像，由 compose 环境变量与卷注入。
+FROM mcr.microsoft.com/windows/nanoserver:ltsc2022
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -11,19 +10,12 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR C:\app
 
-# 下载并安装 Python 3.13.1（python.org 在本服务器可达）
-RUN $url = 'https://www.python.org/ftp/python/3.13.1/python-3.13.1-amd64.exe'; \
-    Invoke-WebRequest $url -OutFile C:\python-installer.exe -UseBasicParsing; \
-    Start-Process -FilePath C:\python-installer.exe -ArgumentList '/quiet','InstallAllUsers=1','PrependPath=1','Include_pip=1' -Wait; \
-    Remove-Item C:\python-installer.exe -Force; \
-    $env:Path = [System.Environment]::GetEnvironmentVariable('Path','Machine') + ';' + $env:Path; \
-    python --version
+# Python 运行时（从构建上下文复制；不含密钥与业务数据）
+COPY winruntime/ C:\Python312\
 
-# 依赖单独一层：COPY requirements 后安装，代码变动不重装
+# 依赖单独一层：先 COPY requirements，再 pip 安装，代码变动不重装
 COPY requirements.txt ./
-RUN $env:Path = [System.Environment]::GetEnvironmentVariable('Path','Machine') + ';' + $env:Path; \
-    python -m pip install --no-cache-dir --upgrade pip; \
-    python -m pip install --no-cache-dir -r requirements.txt
+RUN C:\Python312\python.exe -m pip install --no-cache-dir -r requirements.txt
 
 COPY db.py migrate.py rag.py products.py ontology_tool.py tools.py server.py ./
 COPY admin_view.py baseline.py ./
@@ -35,4 +27,4 @@ COPY public/admin/ public/admin/
 
 EXPOSE 8000
 
-CMD ["python", "services/gateway.py"]
+CMD ["C:\\Python312\\python.exe", "services/gateway.py"]

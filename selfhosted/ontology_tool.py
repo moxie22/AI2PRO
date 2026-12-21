@@ -12,6 +12,7 @@
 import json
 import re
 from pathlib import Path
+import db
 
 DATA = Path(__file__).resolve().parent / "data" / "ontology.json"
 
@@ -44,7 +45,9 @@ def _tokens(text):
 
 
 def load():
-    """读取本体知识；文件缺失或损坏返回空列表。"""
+    """读取本体知识：MySQL 优先，缺连接参数时回退文件，损坏返回空列表。"""
+    if db.mysql_enabled():
+        return db.load_ontology()
     if not DATA.exists():
         return []
     try:

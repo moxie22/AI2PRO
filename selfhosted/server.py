@@ -12,6 +12,7 @@ import rag
 import ontology_tool
 import baseline
 import products
+import db
 
 START_TIME = time.time()
 
@@ -46,11 +47,7 @@ DEFAULT_CONFIG = {
 def load_config():
     """读取配置，并用默认值补齐缺失字段（兼容旧配置文件）。"""
     cfg = dict(DEFAULT_CONFIG)
-    if CONFIG_FILE.exists():
-        try:
-            cfg.update(json.loads(CONFIG_FILE.read_text(encoding="utf-8")))
-        except Exception:
-            pass
+    cfg.update(db.load_config())
     if not isinstance(cfg.get("tools_enabled"), list):
         cfg["tools_enabled"] = list(DEFAULT_CONFIG["tools_enabled"])
     # 废弃字段：提示词已收归编排，读取时忽略旧配置里的残留（不改动用户文件）
@@ -60,8 +57,7 @@ def load_config():
 
 
 def save_config(cfg):
-    DATA.mkdir(exist_ok=True)
-    CONFIG_FILE.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+    db.save_config(cfg)
 
 
 def build_status():

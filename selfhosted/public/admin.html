@@ -201,27 +201,10 @@ textarea{resize:vertical;line-height:1.7}
 .ont-detail.open{display:block}
 .ont-syn{font-size:var(--font-size-aux);color:var(--muted);margin-bottom:12px}
 .ont-syn b{color:var(--txt);font-weight:600}
-.ont-table{width:100%;border-collapse:collapse;font-size:var(--font-size-aux)}
-.ont-table th,.ont-table td{padding:7px 9px;border:1px solid var(--line);text-align:left;vertical-align:top}
-.ont-table th{background:var(--bg);color:var(--muted);font-weight:600;white-space:nowrap}
-.ont-table td{color:var(--txt)}
-.ont-vals{color:var(--brand)}
 .ont-excl{margin-top:12px;font-size:var(--font-size-aux);color:var(--muted)}
 .ont-excl b{color:var(--txt)}
 
-/* Ant Design 标准分页 */
-.pager{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:12px;flex:0 0 auto;flex-wrap:wrap}
-.pg-total{font-size:var(--font-size-aux);color:var(--muted);margin-right:auto}
-.pager .pg-item{min-width:32px;height:32px;padding:0 7px;border:1px solid var(--line);background:#fff;border-radius:var(--radius);color:var(--txt);font-size:var(--font-size-body);cursor:pointer;font-family:inherit;line-height:1;transition:.15s}
-.pager .pg-item:hover:not(:disabled):not(.cur){border-color:var(--brand);color:var(--brand)}
-.pager .pg-item.cur{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
-.pager .pg-item:disabled{opacity:.4;cursor:not-allowed}
-.pg-ellipsis{color:var(--dim);padding:0 2px}
-.pager .pg-size{height:32px;padding:0 6px;border:1px solid var(--line);border-radius:var(--radius);font-size:var(--font-size-aux);background:#fff;color:var(--txt);width:auto;font-family:inherit;cursor:pointer}
-.pg-jump{display:flex;align-items:center;gap:5px;font-size:var(--font-size-aux);color:var(--muted);white-space:nowrap}
-.pager .pg-jump-input{width:46px;height:32px;padding:0 6px;border:1px solid var(--line);border-radius:var(--radius);font-size:var(--font-size-aux);text-align:center;background:#fff;color:var(--txt);font-family:var(--font-mono)}
-.pager .pg-jump-go{height:32px;padding:0 10px;border:1px solid var(--line);background:#fff;border-radius:var(--radius);font-size:var(--font-size-aux);color:var(--muted);cursor:pointer;font-family:inherit}
-.pager .pg-jump-go:hover{border-color:var(--brand);color:var(--brand)}
+/* 分页、表格组件统一由 ui.css 的 .ui-pager / .ui-table 承担 */
 
 /* 加载态 */
 .testing{color:var(--muted);font-size:var(--font-size-aux);padding:8px 0}
@@ -241,20 +224,8 @@ textarea{resize:vertical;line-height:1.7}
   .row.c3{grid-template-columns:1fr}
 }
 
-/* 商品库：列表态与详情态 */
+/* 商品库：列表态与详情态（列表表格与分页改用 ui.css 的 ui-table / ui-pager 组件） */
 .prod-list{display:flex;flex-direction:column;gap:12px}
-.prod-table{width:100%;border-collapse:collapse;font-size:var(--font-size-body)}
-.prod-table th,.prod-table td{padding:10px 12px;border-bottom:1px solid var(--line2);text-align:left;vertical-align:middle}
-.prod-table th{font-size:var(--font-size-aux);font-weight:600;color:var(--muted);background:var(--card2);white-space:nowrap}
-.prod-table tbody tr{cursor:pointer;transition:background .15s}
-.prod-table tbody tr:hover{background:var(--card2)}
-.prod-thumb{width:54px;height:42px;object-fit:cover;border-radius:var(--radius-sm);border:1px solid var(--line);background:var(--card2);display:block}
-.prod-name{font-weight:600;color:var(--txt)}
-.prod-id{font-family:var(--font-mono);font-size:var(--font-size-aux);color:var(--dim)}
-.prod-title{color:var(--muted);font-size:var(--font-size-aux);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.prod-tag{display:inline-block;font-size:var(--font-size-aux);padding:2px 8px;border-radius:var(--radius-sm);background:rgba(51,112,255,.1);color:var(--brand)}
-.prod-attrcount{font-family:var(--font-mono);font-size:var(--font-size-aux);color:var(--brand)}
-.prod-empty{padding:44px 12px;text-align:center;color:var(--dim);font-size:var(--font-size-body)}
 
 .prod-detail{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg);padding:20px 22px}
 .prod-detail-head{display:flex;align-items:center;gap:8px;margin-bottom:16px}
@@ -267,10 +238,6 @@ textarea{resize:vertical;line-height:1.7}
 .prod-field .val.mono{font-family:var(--font-mono);font-size:var(--font-size-body)}
 .prod-section{margin-top:20px}
 .prod-section h4{font-size:var(--font-size-body);font-weight:600;color:var(--txt);margin-bottom:10px;display:flex;align-items:center;gap:8px}
-.prod-attr-table{width:100%;border-collapse:collapse;font-size:var(--font-size-body)}
-.prod-attr-table th,.prod-attr-table td{padding:8px 12px;border:1px solid var(--line);text-align:left}
-.prod-attr-table th{background:var(--card2);color:var(--muted);font-weight:600;width:40%}
-.prod-attr-table td{color:var(--txt)}
 @media(max-width:960px){
   .prod-detail-grid{grid-template-columns:1fr}
   .prod-fields{grid-template-columns:1fr}
@@ -399,13 +366,13 @@ textarea{resize:vertical;line-height:1.7}
             <button class="ui-btn ui-btn-default ui-btn-sm" id="prodSearchBtn">搜索</button>
           </div>
           <div class="list-scroll">
-            <table class="prod-table">
+            <table class="ui-table">
               <thead><tr><th>主图</th><th>商品品名</th><th>品牌</th><th>类目</th><th>标题</th><th>动态属性</th></tr></thead>
               <tbody id="prodRows"></tbody>
             </table>
-            <div class="prod-empty" id="prodEmpty" style="display:none">没有匹配的商品。</div>
+            <div class="ui-table-empty" id="prodEmpty" style="display:none">没有匹配的商品。</div>
           </div>
-          <div class="pager" id="prodPager"></div>
+          <div class="ui-pager" id="prodPager"></div>
         </div>
         <div id="prodDetailPane" class="prod-detail" style="display:none"></div>
       </div>
@@ -436,7 +403,7 @@ textarea{resize:vertical;line-height:1.7}
           <div id="ontHead" class="ont-head"><span>品类</span><span>编码</span><span>属性数</span><span>来源</span></div>
           <div class="list-scroll"><div id="ontList"><div class="testing">加载中…</div></div></div>
         </div>
-        <div class="pager" id="ontPager"></div>
+        <div class="ui-pager" id="ontPager"></div>
       </div>
     </section>
 
@@ -461,7 +428,7 @@ textarea{resize:vertical;line-height:1.7}
           <h4>知识条目 <span id="kbTotal" class="ui-count">—</span><span id="kbDirtyInfo" class="ui-filter-count"></span></h4>
           <div class="list-scroll"><div id="kbList"><div class="testing">加载中…</div></div></div>
         </div>
-        <div class="pager" id="kbPager"></div>
+        <div class="ui-pager" id="kbPager"></div>
       </div>
     </section>
 
@@ -475,7 +442,7 @@ textarea{resize:vertical;line-height:1.7}
           <span class="ui-filter-count" id="toolCount">—</span>
         </div>
         <div class="list-scroll"><div class="toolgrid" id="toolGrid"><div class="testing">加载中…</div></div></div>
-        <div class="pager" id="toolPager"></div>
+        <div class="ui-pager" id="toolPager"></div>
       </div>
     </section>
 
@@ -647,19 +614,19 @@ function renderTools(){
   renderPager('toolPager', state.toolPage, pages, filtered.length, state.toolSize, p=>{ state.toolPage=p; renderTools(); }, s=>{ state.toolSize=s; state.toolPage=1; renderTools(); });
 }
 
-// Ant Design 标准分页控件
+// 分页组件（类名见 ui.css 的 .ui-pager）
 function renderPager(id, page, pages, total, size, onPage, onSize){
   const box=$(id); if(!box) return;
   if(total===0){ box.innerHTML=''; return; }
-  let h='<span class="pg-total">共 '+total.toLocaleString()+' 条</span>';
-  h+='<button class="pg-item" data-pg="prev" '+(page<=1?'disabled':'')+' aria-label="上一页">‹</button>';
+  let h='<span class="ui-pager-total">共 '+total.toLocaleString()+' 条</span>';
+  h+='<button class="ui-pager-item" data-pg="prev" '+(page<=1?'disabled':'')+' aria-label="上一页">‹</button>';
   const win=2; let from=Math.max(1,page-win), to=Math.min(pages,page+win);
-  if(from>1){ h+='<button class="pg-item" data-pg="1">1</button>'; if(from>2) h+='<span class="pg-ellipsis">…</span>'; }
-  for(let i=from;i<=to;i++) h+='<button class="pg-item'+(i===page?' cur':'')+'" data-pg="'+i+'"'+(i===page?' aria-current="page"':'')+'>'+i+'</button>';
-  if(to<pages){ if(to<pages-1) h+='<span class="pg-ellipsis">…</span>'; h+='<button class="pg-item" data-pg="'+pages+'">'+pages+'</button>'; }
-  h+='<button class="pg-item" data-pg="next" '+(page>=pages?'disabled':'')+' aria-label="下一页">›</button>';
-  h+='<select class="pg-size" aria-label="每页条数">'+[5,8,10,20,50].map(s=>'<option value="'+s+'"'+(s===size?' selected':'')+'>'+s+' 条/页</option>').join('')+'</select>';
-  h+='<span class="pg-jump">跳至 <input class="pg-jump-input" type="number" min="1" max="'+pages+'" aria-label="跳转页码"> 页 <button class="pg-jump-go">确定</button></span>';
+  if(from>1){ h+='<button class="ui-pager-item" data-pg="1">1</button>'; if(from>2) h+='<span class="ui-pager-ellipsis">…</span>'; }
+  for(let i=from;i<=to;i++) h+='<button class="ui-pager-item'+(i===page?' cur':'')+'" data-pg="'+i+'"'+(i===page?' aria-current="page"':'')+'>'+i+'</button>';
+  if(to<pages){ if(to<pages-1) h+='<span class="ui-pager-ellipsis">…</span>'; h+='<button class="ui-pager-item" data-pg="'+pages+'">'+pages+'</button>'; }
+  h+='<button class="ui-pager-item" data-pg="next" '+(page>=pages?'disabled':'')+' aria-label="下一页">›</button>';
+  h+='<select class="ui-pager-size" aria-label="每页条数">'+[5,8,10,20,50].map(s=>'<option value="'+s+'"'+(s===size?' selected':'')+'>'+s+' 条/页</option>').join('')+'</select>';
+  h+='<span class="ui-pager-jump">跳至 <input class="ui-pager-jump-input" type="number" min="1" max="'+pages+'" aria-label="跳转页码"> 页 <button class="ui-pager-jump-go">确定</button></span>';
   box.innerHTML=h;
   box.querySelectorAll('button[data-pg]').forEach(b=>{
     b.onclick=()=>{
@@ -668,11 +635,11 @@ function renderPager(id, page, pages, total, size, onPage, onSize){
       if(p>=1 && p<=pages) onPage(p);
     };
   });
-  const sel=box.querySelector('.pg-size');
+  const sel=box.querySelector('.ui-pager-size');
   if(sel) sel.onchange=()=>onSize(parseInt(sel.value,10));
-  const inp=box.querySelector('.pg-jump-input');
+  const inp=box.querySelector('.ui-pager-jump-input');
   const go=()=>{ const p=parseInt(inp.value,10); if(p>=1 && p<=pages) onPage(p); else inp.value=''; };
-  const goBtn=box.querySelector('.pg-jump-go'); if(goBtn) goBtn.onclick=go;
+  const goBtn=box.querySelector('.ui-pager-jump-go'); if(goBtn) goBtn.onclick=go;
   if(inp) inp.onkeydown=e=>{ if(e.key==='Enter') go(); };
 }
 
@@ -713,22 +680,22 @@ async function loadProducts(){
   }
   $('prodEmpty').style.display='none';
   p.items.forEach(it=>{
-    const tr=document.createElement('tr');
+    const tr=document.createElement('tr'); tr.className='ui-table-row-click';
     const cImg=document.createElement('td');
-    const im=document.createElement('img'); im.className='prod-thumb'; im.src=it.image||''; im.alt=it.name||''; im.loading='lazy';
+    const im=document.createElement('img'); im.className='ui-table-thumb'; im.src=it.image||''; im.alt=it.name||''; im.loading='lazy';
     im.onerror=()=>{ im.style.visibility='hidden'; };
     cImg.appendChild(im); tr.appendChild(cImg);
     const cName=document.createElement('td');
-    const nm=document.createElement('div'); nm.className='prod-name'; nm.textContent=it.name||'—';
-    const id=document.createElement('div'); id.className='prod-id'; id.textContent=it.id||'';
+    const nm=document.createElement('div'); nm.className='ui-table-main'; nm.textContent=it.name||'—';
+    const id=document.createElement('div'); id.className='ui-table-sub'; id.textContent=it.id||'';
     cName.appendChild(nm); cName.appendChild(id); tr.appendChild(cName);
     const cBrand=document.createElement('td'); cBrand.textContent=it.brand||'—'; tr.appendChild(cBrand);
     const cCat=document.createElement('td');
-    const tag=document.createElement('span'); tag.className='prod-tag'; tag.textContent=it.category||'—';
+    const tag=document.createElement('span'); tag.className='ui-table-tag'; tag.textContent=it.category||'—';
     cCat.appendChild(tag); tr.appendChild(cCat);
-    const cTitle=document.createElement('td'); cTitle.className='prod-title'; cTitle.textContent=it.title||'—'; cTitle.title=it.title||''; tr.appendChild(cTitle);
+    const cTitle=document.createElement('td'); cTitle.className='ui-table-ellipsis'; cTitle.textContent=it.title||'—'; cTitle.title=it.title||''; tr.appendChild(cTitle);
     const cAttr=document.createElement('td');
-    const ac=document.createElement('span'); ac.className='prod-attrcount'; ac.textContent=(it.attrCount||0)+' 项';
+    const ac=document.createElement('span'); ac.className='ui-table-num'; ac.textContent=(it.attrCount||0)+' 项';
     cAttr.appendChild(ac); tr.appendChild(cAttr);
     tr.onclick=()=>openProduct(it.id);
     box.appendChild(tr);
@@ -775,11 +742,11 @@ function renderProductDetail(it){
   const sec=document.createElement('div'); sec.className='prod-section';
   const h4=document.createElement('h4');
   h4.textContent='动态属性';
-  const cnt=document.createElement('span'); cnt.className='prod-tag'; cnt.textContent=(it.attrs||[]).length+' 项';
+  const cnt=document.createElement('span'); cnt.className='ui-table-tag'; cnt.textContent=(it.attrs||[]).length+' 项';
   h4.appendChild(cnt); sec.appendChild(h4);
   const attrs=it.attrs||[];
   if(attrs.length){
-    const tb=document.createElement('table'); tb.className='prod-attr-table';
+    const tb=document.createElement('table'); tb.className='ui-table';
     const thead=document.createElement('thead');
     thead.innerHTML='<tr><th>属性名</th><th>属性值</th></tr>'; tb.appendChild(thead);
     const tbody=document.createElement('tbody');
@@ -791,7 +758,7 @@ function renderProductDetail(it){
     });
     tb.appendChild(tbody); sec.appendChild(tb);
   }else{
-    const em=document.createElement('div'); em.className='prod-empty'; em.style.padding='20px'; em.textContent='该商品无动态属性。';
+    const em=document.createElement('div'); em.className='ui-table-empty'; em.style.padding='20px'; em.textContent='该商品无动态属性。';
     sec.appendChild(em);
   }
   pane.appendChild(sec);
@@ -835,7 +802,7 @@ async function loadOntology(){
     }
     const attrs=it.attrs||[];
     if(attrs.length){
-      const tb=document.createElement('table'); tb.className='ont-table';
+      const tb=document.createElement('table'); tb.className='ui-table';
       const thead=document.createElement('thead');
       thead.innerHTML='<tr><th>属性</th><th>类型</th><th>单位</th><th>可选值 / 示例</th><th>必填</th><th>备注</th></tr>';
       tb.appendChild(thead);
@@ -846,7 +813,7 @@ async function loadOntology(){
         const cells=[a.name||'',a.type||'',a.unit||'',vals.join('、'),a.required?'是':'',a.note||''];
         cells.forEach((c,ci)=>{
           const td=document.createElement('td');
-          if(ci===3 && vals.length) td.className='ont-vals';
+          if(ci===3 && vals.length) td.className='ui-table-accent';
           td.textContent=c; tr.appendChild(td);
         });
         tbody.appendChild(tr);

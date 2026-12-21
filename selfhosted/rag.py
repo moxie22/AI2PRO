@@ -11,6 +11,7 @@
 import json
 import re
 from pathlib import Path
+import db
 
 # 英文/数字整词，或单个汉字
 _TOKEN_RE = re.compile(r"[a-z0-9]+|[\u4e00-\u9fff]", re.I)
@@ -77,15 +78,8 @@ def fmt_context(hits):
     return "\n\n".join(blocks)
 
 
-def load(path):
-    """读取知识库文件；文件缺失或损坏时返回空列表，不让主服务崩掉。"""
-    p = Path(path)
-    if not p.exists():
-        return []
-    try:
-        data = json.loads(p.read_text(encoding="utf-8"))
-    except Exception:
-        return []
+def _normalize(data):
+    """把原始条目规整成统一结构，文件源与数据库源共用。"""
     if not isinstance(data, list):
         return []
     out = []
@@ -104,7 +98,24 @@ def load(path):
     return out
 
 
+def load(path):
+    """读取知识库；MySQL 优先，缺连接参数时回退文件，损坏返回空列表。"""
+    if db.mysql_enabled():
+        return _normalize(db.load_kb())
+    p = Path(path)
+    if not p.exists():
+        return []
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    return _normalize(data)
+
+
 def save(path, items):
+    if db.mysql_enabled():
+        db.save_kb(items)
+        return
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")

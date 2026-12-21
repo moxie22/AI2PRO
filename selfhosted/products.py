@@ -8,6 +8,7 @@
 
 import json
 from pathlib import Path
+import db
 
 BASE = Path(__file__).resolve().parent
 DATA = BASE / "data"
@@ -18,7 +19,9 @@ PAGE_SIZES = (5, 8, 10, 20, 50)
 
 
 def _load_doc():
-    """读取数据文档，优先运行态文件，缺失时回退示例模板。"""
+    """读取数据文档：MySQL 优先，缺连接参数时回退运行态文件、再回退示例模板。"""
+    if db.mysql_enabled():
+        return db.load_products()
     for fp in (LIVE_FILE, EXAMPLE_FILE):
         if fp.exists():
             try:
@@ -27,7 +30,7 @@ def _load_doc():
                     return doc
             except (OSError, ValueError):
                 continue
-    return {"items": []}
+    return {"items": [], "images": {}}
 
 
 def load():
@@ -35,16 +38,19 @@ def load():
     return [_normalize(x) for x in _load_doc()["items"]]
 
 
-_IMAGE_CACHE = {"mtime": None, "images": {}}
+_IMAGE_CACHE = {"mtime": "__init__", "images": {}}
 
 
 def _images():
-    """按文件修改时间缓存图库映射，避免每条商品都重读文件。"""
-    fp = LIVE_FILE if LIVE_FILE.exists() else EXAMPLE_FILE
-    try:
-        mtime = fp.stat().st_mtime
-    except OSError:
-        mtime = None
+    """按数据源版本缓存图库映射，避免每条商品都重读数据源。"""
+    if db.mysql_enabled():
+        mtime = "mysql"
+    else:
+        fp = LIVE_FILE if LIVE_FILE.exists() else EXAMPLE_FILE
+        try:
+            mtime = fp.stat().st_mtime
+        except OSError:
+            mtime = None
     if _IMAGE_CACHE["mtime"] != mtime:
         doc = _load_doc()
         _IMAGE_CACHE["mtime"] = mtime

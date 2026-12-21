@@ -108,11 +108,33 @@
 
 ### 表格
 
-表头使用 `--color-bg` 底色、`--color-text-secondary` 文字、12px 加粗；单元格 `--color-text` 文字、12px、边框 `--color-border-light`。行悬停使用 `--color-bg-hover`。字段中的代码、编号等使用等宽字体。
+表格是全站组件，类名定义在 `ui.css`，页面只引用 `.ui-table` 与内容原子类，不在页面内写表格私有样式。结构为四层：表格根 `.ui-table`、表头单元 `th`、数据行 `tbody tr`、数据单元 `td`。
+
+| 层次 | 类 | 规范 |
+|---|---|---|
+| 表格根 | `.ui-table` | 100% 宽、边框折叠、正文 14px、仅横向分隔线 |
+| 表头单元 | `.ui-table th` | `--color-bg-layout` 底、`--color-text-secondary` 文字、12px 加粗、不换行、下边框 |
+| 数据行 | `.ui-table tbody tr` | 垂直对齐居中、悬停 `--color-bg-hover`；可点击行加 `.ui-table-row-click` 显示手型 |
+| 数据单元 | `.ui-table td` | `--color-text` 文字、垂直居中、下边框 `--color-border-light` |
+
+单元格内容由原子类表达，不写内联样式：
+
+| 类 | 用途 |
+|---|---|
+| `.ui-table-main` | 主字段，加粗正文色 |
+| `.ui-table-sub` | 副字段（编号等），12px 等宽次级色 |
+| `.ui-table-thumb` | 缩略图，54×42、对象裁切、圆角、描边 |
+| `.ui-table-tag` | 分类或状态，主色浅底加主色文字 |
+| `.ui-table-ellipsis` | 单行超长截断，配合 `title` 属性显示全文 |
+| `.ui-table-num` | 数值计数，等宽字体、主色 |
+| `.ui-table-accent` | 强调内容，主色文字（本体可选值列） |
+| `.ui-table-empty` | 无数据占位，居中、次级色 |
+
+新增数据表格沿用这套接口，同类单元格在所有视图保持同一呈现。后台三张数据表（商品库列表、本体属性、商品详情参数）统一由 `.ui-table` 承载，不保留私有表格样式。
 
 ### 分页
 
-分页栏右对齐，页码项 32×32px、圆角 6px、边框 `--color-border`。当前页蓝底白字，悬停边框转主色，禁用态透明度 .4。页号与每页条数选择器保持同一高度，总数信息靠左。
+分页是全站组件，类名定义在 `ui.css`，统一用 `.ui-pager`。分页栏右对齐，页码项 32×32px、圆角 6px、边框 `--color-border`。当前页蓝底白字，悬停边框转主色，禁用态透明度 .4。页号、每页条数选择器、跳页控件保持同一高度，总数信息靠左。页码省略用 `.ui-pager-ellipsis`，每页条数用 `.ui-pager-size`，跳页区用 `.ui-pager-jump`。分页 `renderPager` 为共用函数，所有列表视图的分页容器统一引用 `.ui-pager`。
 
 ### 状态点
 

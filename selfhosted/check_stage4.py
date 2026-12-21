@@ -56,7 +56,9 @@ def main():
         check("服务 " + svc, ("\n  %s:" % svc) in compose)
     for key in ("gateway", "chat", "kb", "product", "admin"):
         check("%s 用统一镜像" % key, "cs-bot:local" in compose)
-    check("gateway 映射端口", "${PORT:-8000}:8000" in compose)
+    # 规格 022：网关宿主机映射退到 8100，对外 8000 交给 Caddy
+    wincompose_early = (BASE / "docker-compose.windows.yml").read_text(encoding="utf-8")
+    check("gateway 映射端口", "8100:8000" in compose and "8100:8000" in wincompose_early)
     check("业务服务监听 0.0.0.0", compose.count('SERVICE_BIND: "0.0.0.0"') == 4)
     check("gateway 按服务名转发", all(("%s_HOST: %s" % (k.upper(), k)) in compose
                                    for k in ("chat", "kb", "product", "admin")))

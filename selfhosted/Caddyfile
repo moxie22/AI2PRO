@@ -1,0 +1,32 @@
+# 规格 022 前后端完全分离：对外单入口 8000。
+# 静态页面走 frontend/dist，/api/* 反代到后端网关宿主机 8100。
+# 路径与拆分前一致：/ 首页，/chat 对话，/admin/{view} 后台七视图（history 回退 index.html）。
+:8000 {
+	root * C:\cs-bot\web\dist
+	encode gzip
+
+	# 后端 API 反代：保留原始路径、方法与请求头
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8100
+	}
+
+	# 悬浮客服静态资源（原生单文件例外）与运行态媒体
+	handle /widget.js {
+		file_server
+	}
+	handle /earth.gif {
+		file_server
+	}
+	handle /hero.mp4 {
+		file_server
+	}
+	handle /hero-poster.jpg {
+		file_server
+	}
+
+	# history 路由回退：非静态请求交给 index.html，由 Vue 路由接管
+	handle {
+		try_files {path} /index.html
+		file_server
+	}
+}

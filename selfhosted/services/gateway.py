@@ -1,9 +1,14 @@
 # -*- coding: utf-8 -*-
-"""统一网关：对外 8000，唯一入口。
+"""统一网关：纯 API 网关，唯一入口。
 
-静态资源（首页/客服/后台/样式/脚本/视频）直接处理，逻辑逐字对齐 server.py；
-/api/* 按路径转发到本地四个业务服务，转发保留 method、body、headers、query。
-调用方只认 8000，对外地址与拆分前完全一致。
+规格 022 前后端完全分离后：
+- 对外 8000 由 Caddy 监听，静态走 frontend/dist，/api/* 反代到本网关新端口 8100。
+- 本网关只响应 /api/*，按路径转发到四个业务服务，不再拼装 HTML、不再服务静态页面。
+- 容器内仍监听 8000（由 compose 的 PORT 环境变量指定），宿主机映射 8100。
+
+回滚：STATIC_FALLBACK=on 时恢复原静态直出（首页/客服/后台），
+配合 Caddy 停用、宿主机映射改回 8000，即回到拆分前的网关直出模式。
+原 admin_view.py 与 public/admin/ 源文件保留作应急回滚，不参与新链路。
 """
 import os
 import json
@@ -16,7 +21,9 @@ from urllib.parse import urlparse
 from common import PUBLIC, SERVICE_PORTS, route_service, service_host
 import admin_view
 
-PORT = int(os.environ.get("PORT", "8000"))
+PORT = int(os.environ.get("PORT", "8100"))
+# 静态回退开关：默认关闭（纯 API）；回滚时置 on 恢复原直出。
+STATIC_FALLBACK = os.environ.get("STATIC_FALLBACK", "off").strip().lower() == "on"
 
 
 class Gateway(BaseHTTPRequestHandler):
@@ -120,26 +127,22 @@ class Gateway(BaseHTTPRequestHandler):
                              "detail": str(e.reason)[:200]})
 
     def _static(self, path):
+        """回滚专用：原静态直出逻辑，默认不参与新链路。"""
         if path in ("/", "/home.html"):
             self._send_file(PUBLIC / "home.html")
         elif path in ("/chat", "/index.html"):
             self._send_file(PUBLIC / "index.html")
         elif path in ("/admin.html", "/admin"):
-            # 021 阶段三：按视图组装返回，与单体 admin.html 逐字节一致；ADMIN_SHELL=off 回滚单体
             self._send(200, admin_view.dispatch(), "text/html; charset=utf-8", cache_control="no-store")
         elif path.startswith("/admin/"):
-            # 拆分的源文件按路径放行，便于协作与调试；白名单防目录穿越
             rel = path[len("/admin/"):]
             allowed = {"shell.html", "style.css", "style-tail.css", "app.js", "app-tail.js"}
             allowed |= {"views/" + f for f in admin_view.VIEW_FILES}
-            # 视图级 js/css 独立放行：协作人改商品中心只碰 views/03-products.*
             allowed |= {"views/" + f for f in admin_view.VIEW_CSS_ORDER}
             allowed |= {"views/" + f for f in admin_view.VIEW_JS_ORDER}
             if rel in allowed:
                 self._send_file(admin_view.ADMIN_DIR / rel)
             elif rel in admin_view.VIEW_NAMES:
-                # history 路由：/admin/{view} 是前端视图路径，刷新直达时回退到后台页，
-                # 由 app.js 按 pathname 定位到具体视图；非法路径仍走 404。
                 self._send(200, admin_view.dispatch(), "text/html; charset=utf-8", cache_control="no-store")
             else:
                 self._send(404, {"error": "not found"})
@@ -154,28 +157,27 @@ class Gateway(BaseHTTPRequestHandler):
         else:
             self._send(404, {"error": "not found"})
 
+    def _dispatch(self, path):
+        service = route_service(path)
+        if service:
+            self._forward(service)
+        elif STATIC_FALLBACK:
+            self._static(path)
+        else:
+            self._send(404, {"error": "not found"})
+
     def do_OPTIONS(self):
         self._send(204, "")
 
     def do_GET(self):
-        path = urlparse(self.path).path
-        service = route_service(path)
-        if service:
-            self._forward(service)
-        else:
-            self._static(path)
+        self._dispatch(urlparse(self.path).path)
 
     def do_POST(self):
-        path = urlparse(self.path).path
-        service = route_service(path)
-        if service:
-            self._forward(service)
-        else:
-            self._send(404, {"error": "not found"})
+        self._dispatch(urlparse(self.path).path)
 
 
 if __name__ == "__main__":
-    print("gateway on 0.0.0.0:%d" % PORT)
+    print("gateway on 0.0.0.0:%d (static_fallback=%s)" % (PORT, STATIC_FALLBACK))
     print("routes -> chat:%d kb:%d product:%d admin:%d" % (
         SERVICE_PORTS["chat"], SERVICE_PORTS["kb"],
         SERVICE_PORTS["product"], SERVICE_PORTS["admin"]))

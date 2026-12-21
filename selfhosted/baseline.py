@@ -13,6 +13,7 @@ BASELINE = {
     "service":   {"name": "客服中心", "prefix": "CHAT", "version": "1.0.0.7"},
     "product":   {"name": "商品中心", "prefix": "ITEM", "version": "1.0.0.5"},
     "orchestration": {"name": "编排中心", "prefix": "FLOW", "version": "1.0.0.4"},
+    "front":     {"name": "前端", "prefix": "FRONT", "version": "1.0.0.1"},
 }
 
 RULE = "四段十进制个位，从最右段起加1，满10归0向左进1，前缀不变。"

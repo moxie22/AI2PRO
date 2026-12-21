@@ -6,8 +6,9 @@
 
 - [项目宪法](docs/项目宪法.md)：所有开发的最高优先级约束，开工前先读。
 - [协作对接指南](docs/协作对接指南.md)：协作接入、分支、提交、合并、验收流程。
-- [模块版本基线](docs/版本基线.md)：四个模块的当前版本号与迭代规则，开工先对齐。
+- [模块版本基线](docs/版本基线.md)：各模块的当前版本号与迭代规则，开工先对齐。
 - [设计规范](docs/design.md)：全站视觉基准、设计令牌、组件基线与接入规范。
+- [前端工程](frontend/)：Vue 3 + Vite 独立前端，本地构建产出 `dist`，与后端各自独立部署。
 - [规格目录](specs/README.md)：每个功能的规格、计划、任务。
 - [部署手册](docs/部署手册.md)：在自有服务器上从零部署与更新。
 - [启动操作指引](docs/启动操作指引.md)：正式启动、本地开发验证、前端改动生效、代码更新、回滚入口。
@@ -19,10 +20,12 @@
 
 | 层 | 目录文件 | 职责 |
 |---|---|---|
-| 部署层 | `selfhosted/Dockerfile.windows`、`docker-compose.windows.yml`、`deploy.py` | 容器打包、启动、版本核对与回滚 |
-| 前端层 | `selfhosted/public/` | 访客页、视频首页与拆分的后台视图 |
-| 服务层 | `selfhosted/services/` | 网关加四个独立服务，统一从 8000 进入 |
+| 部署层 | `selfhosted/Caddyfile`、`setup_caddy.ps1`、`Dockerfile.windows`、`docker-compose.windows.yml`、`deploy.py` | Caddy 对外单入口、容器打包、启动、版本核对与回滚 |
+| 前端层 | `frontend/` | Vue 3 + Vite 独立工程，构建产出 `dist`，Caddy 静态托管 |
+| 服务层 | `selfhosted/services/` | 纯 API 网关加四个独立服务，网关宿主机 8100，只响应 `/api/*` |
 | 数据层 | `selfhosted/db.py`、`migrate.py` | MySQL 权威数据、Redis 缓存、JSON 迁移 |
+
+`selfhosted/public/` 与 `admin_view.py` 保留作回滚源，不参与新链路。悬浮客服 `widget.js` 是对外嵌入组件，保持原生单文件形态，作为静态资源交给 Caddy 服务，不进 Vue 构建。
 
 跨层共享的业务模块放在 `selfhosted/` 根目录：
 
@@ -36,13 +39,16 @@
 
 ## 运行方式
 
-正式运行采用容器化部署，网关对外暴露 8000，四个业务服务只在容器网络内互访：
+对外只有 8000 一个入口，由 Caddy 监听：静态页面走 `frontend/dist`，`/api/*` 反代到后端网关（宿主机 8100）。浏览器与第三方嵌入方看到的地址与拆分前完全一致。四个业务服务只在容器网络内互访。
 
-| 路径 | 用途 |
-|---|---|
-| `/` | 视频首页 |
-| `/chat` | 访客对话页 |
-| `/admin` | 运营后台，视图直达路径为 `/admin/{视图名}` |
+| 路径 | 用途 | 承接方 |
+|---|---|---|
+| `/` | 视频首页 | Caddy 静态 → Vue 首页 |
+| `/chat` | 访客对话页 | Caddy 静态 → Vue 对话页 |
+| `/admin` | 运营后台，视图直达路径为 `/admin/{视图名}` | Caddy 回退 `index.html`，Vue 路由接管 |
+| `/api/*` | 后端接口 | Caddy 反代 → 网关 8100 |
+
+前端改动走本地构建：`cd frontend && npm install && npm run build` 产出 `dist`，把 `dist` 内容更新到服务器 `C:\cs-bot\web\dist` 即生效，Caddy 无需重启。后端改动走 `update_service.py` 单服务重启。两边互不牵连。
 
 ## 数据库连接
 

@@ -22,3 +22,13 @@ system-commandline-sentinel-files/
 selfhosted/winruntime/
 # 后台单体回滚快照：拆分已上线，此文件仅本地/服务器保留作应急回滚，不进仓库
 selfhosted/public/admin.html
+
+# 前端工程：源码进仓库，依赖与构建产物不进仓库（本地 npm install / npm run build 生成）
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+# 本地下载/打包的临时产物（Caddy 二进制、上传包），不进仓库
+frontend/caddy.exe
+frontend/caddy.exe.xz
+frontend/caddy.zip
+frontend/webcore.zip

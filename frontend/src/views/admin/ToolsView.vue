@@ -1,0 +1,92 @@
+<template>
+  <section class="view" id="view-tools">
+    <div class="view-scroll view-col">
+      <div class="ui-crumb"><button class="ui-crumb-link" @click="goto('ontology')">编排中心</button></div>
+      <div class="ui-filter">
+        <input type="text" id="toolSearch" v-model="store.search" placeholder="搜索工具名 / 说明 / 来源">
+        <div class="chips" id="catChips">
+          <button v-for="c in cats" :key="c" class="chip" :class="{ active: store.filterCat === c }" @click="setCat(c)">{{ c }}</button>
+        </div>
+        <span class="ui-filter-count" id="toolCount">共 {{ filtered.length }} 个</span>
+      </div>
+      <div class="list-scroll"><div class="toolgrid" id="toolGrid">
+        <div class="tool" v-for="t in pageTools" :key="t.name" :class="{ off: !t.enabled }">
+          <div class="tool-head">
+            <span class="tool-name">{{ t.name }}</span>
+            <span class="tag">{{ t.category }}</span>
+            <span class="tag src">{{ t.source }}</span>
+            <label class="switch"><input type="checkbox" :checked="!!t.enabled" @change="toggleTool(t, $event)">启用</label>
+          </div>
+          <div class="tool-desc">{{ t.description }}</div>
+          <div class="tool-params">参数：{{ propNames(t).length ? propNames(t).join(', ') : '无' }}</div>
+          <div class="tool-actions">
+            <button class="ui-btn ui-btn-default ui-btn-sm" @click="togglePanel(t.name)">测试接口</button>
+          </div>
+          <div class="testpanel" :class="{ open: openPanel === t.name }">
+            <div class="arg" v-for="k in propNames(t)" :key="k">
+              <label>{{ k }}{{ isRequired(t, k) ? ' *' : '' }}</label>
+              <input type="text" v-model="argValues[t.name + '.' + k]" :placeholder="t.parameters.properties[k].description || ''">
+            </div>
+            <button class="ui-btn ui-btn-primary ui-btn-sm" @click="runTest(t)">运行测试</button>
+            <div class="test-result" v-text="testResults[t.name] || ''"></div>
+          </div>
+        </div>
+      </div></div>
+      <Pager :page="store.toolPage" :pages="toolPages" :total="filtered.length" :size="store.toolSize"
+        @page="onPage" @size="onSize" />
+    </div>
+  </section>
+</template>
+
+<script setup>
+import { computed, reactive, ref } from 'vue'
+import { store, markDirty, showToast } from '../../store'
+import { api } from '../../api'
+import Pager from '../../components/Pager.vue'
+
+const cats = computed(() => ['全部'].concat(Array.from(new Set(store.tools.map(t => t.category)))))
+const filtered = computed(() => {
+  const kw = String(store.search || '').trim().toLowerCase()
+  return store.tools.filter(t => {
+    if (store.filterCat !== '全部' && t.category !== store.filterCat) return false
+    if (kw && !(t.name + ' ' + t.description + ' ' + t.source).toLowerCase().includes(kw)) return false
+    return true
+  })
+})
+const toolPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / store.toolSize)))
+const pageTools = computed(() => {
+  const start = (store.toolPage - 1) * store.toolSize
+  return filtered.value.slice(start, start + store.toolSize)
+})
+
+const openPanel = ref('')
+const argValues = reactive({})
+const testResults = reactive({})
+
+function propNames(t) { return Object.keys((t.parameters && t.parameters.properties) || {}) }
+function isRequired(t, k) { return ((t.parameters && t.parameters.required) || []).includes(k) }
+function setCat(c) { store.filterCat = c; store.toolPage = 1 }
+function onPage(pg) { store.toolPage = pg }
+function onSize(sz) { store.toolSize = sz; store.toolPage = 1 }
+function toggleTool(t, e) { t.enabled = e.target.checked; markDirty() }
+function togglePanel(name) { openPanel.value = openPanel.value === name ? '' : name }
+function goto(view) { window.dispatchEvent(new CustomEvent('cs-goto', { detail: view })) }
+
+async function runTest(t) {
+  if (!store.token.trim()) { showToast('请先在右上角填写管理口令', 'err'); return }
+  const params = {}
+  propNames(t).forEach(k => {
+    const v = String(argValues[t.name + '.' + k] || '').trim()
+    if (!v) return
+    const type = t.parameters.properties[k].type || 'string'
+    params[k] = (type === 'integer' || type === 'number') ? Number(v) : v
+  })
+  testResults[t.name] = '运行中…'
+  try {
+    const res = await api.toolTest(t.name, params, store.token.trim())
+    testResults[t.name] = res.data.ok ? JSON.stringify(res.data.data, null, 2) : ('失败：' + (res.data.error || res.status))
+  } catch (e) {
+    testResults[t.name] = '失败：' + e.message
+  }
+}
+</script>

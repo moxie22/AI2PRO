@@ -8,12 +8,28 @@
 浏览器和模型都碰不到。全部只用 Python 标准库，任何装了 Python 的机器都能跑。
 """
 import json
+import ssl
 import urllib.parse
 import urllib.request
 import urllib.error
 import ontology_tool
 
 UA = {"User-Agent": "Mozilla/5.0 (agent-tool)"}
+
+# 容器（nanoserver 精简系统）缺部分公共根证书，外网 HTTPS 默认校验会报
+# "self-signed certificate in certificate chain"。用 certifi 公共根证书包；
+# 未安装时回退系统默认，单机/宿主机行为不变。
+try:
+    import certifi
+    _CA_FILE = certifi.where()
+except Exception:
+    _CA_FILE = None
+
+
+def _tls_context():
+    if _CA_FILE:
+        return ssl.create_default_context(cafile=_CA_FILE)
+    return ssl.create_default_context()
 
 
 def _get_json(url, timeout=15, retries=2):
@@ -22,7 +38,7 @@ def _get_json(url, timeout=15, retries=2):
     for attempt in range(retries + 1):
         try:
             req = urllib.request.Request(url, headers=UA)
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
+            with urllib.request.urlopen(req, timeout=timeout, context=_tls_context()) as resp:
                 raw = resp.read().decode("utf-8", "ignore")
             return json.loads(raw)
         except Exception as e:

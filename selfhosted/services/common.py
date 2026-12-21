@@ -15,11 +15,28 @@ import os
 import json
 import time
 import datetime
+import ssl
 import urllib.request
 from http.server import BaseHTTPRequestHandler
 
 import tools
 import db
+
+# 容器（nanoserver 精简系统）缺少部分公共根证书，urllib 默认校验外网 HTTPS 会报
+# "self-signed certificate in certificate chain"。统一改用 certifi 公共根证书包建
+# SSL context；certifi 未安装时回退系统默认，单机/宿主机行为不变。
+try:
+    import certifi
+    _CA_FILE = certifi.where()
+except Exception:
+    _CA_FILE = None
+
+
+def tls_context():
+    """外网 HTTPS 调用使用的 SSL context：优先 certifi 根证书包。"""
+    if _CA_FILE:
+        return ssl.create_default_context(cafile=_CA_FILE)
+    return ssl.create_default_context()
 
 BASE = Path(__file__).resolve().parent.parent
 PUBLIC = BASE / "public"
@@ -149,7 +166,7 @@ def call_model(messages, tool_schemas, cfg, timeout=90):
         method="POST",
     )
     started = time.time()
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    with urllib.request.urlopen(req, timeout=timeout, context=tls_context()) as resp:
         result = json.loads(resp.read().decode("utf-8"))
     elapsed_ms = round((time.time() - started) * 1000)
     message = result["choices"][0]["message"]

@@ -1,21 +1,29 @@
 <template>
   <section class="view" id="view-conversations">
     <div class="cv-wrap">
-      <div class="ui-crumb"><button class="ui-crumb-link" @click="goto('service')">客服中心</button><span>/ 对话管理</span></div>
-      <div class="cv-filter">
-        <input v-model="f.start" type="date" title="开始日期">
-        <input v-model="f.end" type="date" title="结束日期">
-        <input v-model="f.visitor_id" placeholder="访客 ID">
-        <input v-model="f.session_id" placeholder="会话 ID">
-        <select v-model="f.scene"><option value="">全部场景</option><option value="chitchat">闲聊</option><option value="query">业务查询</option><option value="clarify">澄清</option></select>
-        <select v-model="f.intent"><option value="">全部意图</option><option value="chitchat">闲聊</option><option value="product_query">商品查询</option><option value="knowledge_query">知识查询</option><option value="clarify">澄清</option></select>
-        <input v-model="f.q" placeholder="关键词">
-        <button class="ui-btn ui-btn-primary ui-btn-sm" @click="load(1)">查询</button>
-        <button class="ui-btn ui-btn-default ui-btn-sm" @click="reset">重置</button>
+      <ActionBar back back-label="返回客服配置" back-view="service"
+        title="对话管理" subtitle="访客会话记录与处理链路" />
+
+      <div class="cv-card cv-filter-card">
+        <div class="cv-card-head"><span class="cv-card-title">筛选条件</span></div>
+        <div class="cv-filter">
+          <input v-model="f.start" type="date" title="开始日期">
+          <input v-model="f.end" type="date" title="结束日期">
+          <input v-model="f.visitor_id" placeholder="访客 ID">
+          <input v-model="f.session_id" placeholder="会话 ID">
+          <select v-model="f.scene"><option value="">全部场景</option><option value="chitchat">闲聊</option><option value="query">业务查询</option><option value="clarify">澄清</option></select>
+          <select v-model="f.intent"><option value="">全部意图</option><option value="chitchat">闲聊</option><option value="product_query">商品查询</option><option value="knowledge_query">知识查询</option><option value="clarify">澄清</option></select>
+          <input v-model="f.q" placeholder="关键词">
+          <button class="ui-btn ui-btn-secondary ui-btn-sm" @click="load(1)">查询</button>
+          <button class="ui-btn ui-btn-other ui-btn-sm" @click="reset">重置</button>
+        </div>
       </div>
 
       <div v-if="data.available === false" class="cv-unavailable">MySQL 不可用，无法读取对话记录。请检查数据库服务。</div>
 
+      <div class="cv-card cv-table-card">
+        <div class="cv-card-head"><span class="cv-card-title">对话记录</span><span class="cv-card-count">共 {{ data.total }} 条</span></div>
+        <div class="cv-table-scroll">
       <table class="ui-table cv-table">
         <thead><tr><th>提问时间</th><th>访客 ID</th><th>会话 ID</th><th>场景</th><th>意图</th><th>用户输入</th><th>回复摘要</th><th>置信度</th><th>耗时</th><th></th></tr></thead>
         <tbody>
@@ -103,9 +111,10 @@
           <tr v-if="!data.items.length"><td colspan="10" class="cv-empty">暂无对话记录</td></tr>
         </tbody>
       </table>
-
-      <Pager :page="data.page" :pages="Math.max(1, data.pages)" :total="data.total" :size="data.size"
-        :sizes="[10, 20, 50]" @page="load" @size="onSize" />
+        </div>
+        <Pager :page="data.page" :pages="Math.max(1, data.pages)" :total="data.total" :size="data.size"
+          :sizes="[10, 20, 50]" @page="load" @size="onSize" />
+      </div>
     </div>
   </section>
 </template>
@@ -114,6 +123,7 @@
 import { reactive, ref, onMounted } from 'vue'
 import { api } from '../../api'
 import Pager from '../../components/Pager.vue'
+import ActionBar from '../../components/dash/ActionBar.vue'
 
 const f = reactive({ start: '', end: '', visitor_id: '', session_id: '', scene: '', intent: '', q: '', page: 1, size: 10 })
 const data = reactive({ available: true, items: [], total: 0, page: 1, size: 10, pages: 0 })
@@ -157,12 +167,19 @@ function confPct(v) { return Math.max(0, Math.min(100, Number(v || 0) * 100)) + 
 function short(v) { return v ? String(v).slice(0, 8) : '—' }
 function fmtTime(v) { return v ? String(v).slice(0, 19) : '—' }
 function pretty(v) { return typeof v === 'string' ? v : JSON.stringify(v, null, 1) }
-function goto(v) { window.dispatchEvent(new CustomEvent('cs-goto', { detail: v })) }
 onMounted(() => load(1))
 </script>
 
 <style scoped>
 .cv-wrap{height:100%;display:flex;flex-direction:column;min-height:0;overflow:auto;padding:0 2px}
+/* 卡片化：筛选区与表格区各自成卡，灰底留白划分区域（与客服配置卡片一致） */
+.cv-card{background:var(--color-bg);border:1px solid var(--color-border);border-radius:var(--radius-lg);
+  box-shadow:var(--shadow-card);margin-bottom:12px;display:flex;flex-direction:column;overflow:hidden}
+.cv-card-head{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--color-border-light)}
+.cv-card-title{font-size:var(--font-size-body);font-weight:600;color:var(--color-text)}
+.cv-card-count{font-size:var(--font-size-aux);color:var(--color-text-tertiary);margin-left:auto}
+.cv-filter-card .cv-filter{margin:0;padding:12px}
+.cv-table-scroll{overflow:auto;max-height:520px}
 .cv-filter{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
 .cv-filter input,.cv-filter select{height:30px;padding:0 8px;border:1px solid var(--color-border);border-radius:var(--radius);font-size:var(--font-size-aux);background:var(--color-bg);color:var(--color-text);flex:0 0 auto;white-space:nowrap}
 .cv-filter input{width:130px}

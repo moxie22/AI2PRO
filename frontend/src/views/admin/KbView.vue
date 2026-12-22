@@ -1,12 +1,11 @@
 <template>
   <section class="view" id="view-kb">
     <div class="view-scroll view-col">
-      <div class="ui-crumb"><button class="ui-crumb-link" @click="goto('ontology')">编排中心</button><span class="ui-tag ui-tag-blue">RAG</span>
-        <div class="ui-actions">
-          <button class="ui-btn ui-btn-default ui-btn-sm" id="kbSaveBtn" @click="saveKB">保存知识库</button>
-          <button class="ui-btn ui-btn-primary ui-btn-sm" id="kbAddBtn" @click="addItem">+ 新增一条</button>
-        </div>
-      </div>
+      <ActionBar back back-label="返回编排中心" back-view="ontology" title="知识库" subtitle="RAG 检索与知识条目维护"
+        :actions="[
+          { key: 'save', label: '保存知识库', kind: 'secondary', icon: '✓' },
+          { key: 'add', label: '新增一条', kind: 'primary', icon: '＋' }
+        ]" @action="a => a === 'save' ? saveKB() : addItem()" />
       <div class="card">
         <h4>检索测试</h4>
         <div class="ui-filter tight">
@@ -48,6 +47,7 @@ import { computed, ref, watch } from 'vue'
 import { store, showToast } from '../../store'
 import { api } from '../../api'
 import Pager from '../../components/Pager.vue'
+import ActionBar from '../../components/dash/ActionBar.vue'
 
 const kb = computed(() => store.kb)
 const kbPage = computed({ get: () => store.kbPage, set: v => { store.kbPage = v } })
@@ -75,7 +75,6 @@ function addItem() {
   markKbDirty()
 }
 function setKbSize(sz) { store.kbSize = Number(sz); store.kbPage = 1 }
-function goto(view) { window.dispatchEvent(new CustomEvent('cs-goto', { detail: view })) }
 
 async function saveKB() {
   if (!store.token.trim()) { showToast('请先在右上角填写管理口令', 'err'); return }

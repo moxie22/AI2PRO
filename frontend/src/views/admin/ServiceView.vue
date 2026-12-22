@@ -1,16 +1,11 @@
 <template>
   <section class="view" id="view-service">
     <div class="sv-wrap" :class="{ 'is-editing': editing }">
-      <div class="sv-toolbar">
-        <button class="ui-btn ui-btn-default ui-btn-sm" @click="goto('conversations')">对话管理</button>
-        <span class="sv-spacer"></span>
-        <template v-if="editing">
-          <span class="sv-editing">编辑中</span>
-          <button class="ui-btn ui-btn-default ui-btn-sm" @click="resetAll">恢复默认布局</button>
-        </template>
-        <button class="sv-hidden-edit" :class="{ active: editing }" @click="toggleEdit"
-                :title="editing ? '完成编辑' : '编辑布局'">⠿</button>
-      </div>
+      <ActionBar back back-label="返回工作台" back-view="overview"
+        title="客服配置" subtitle="意图识别 / 实体抽取 / 路由 / 场景执行"
+        :actions="barActions" @action="onBarAction">
+        <span v-if="editing" class="sv-editing">编辑中</span>
+      </ActionBar>
 
       <div class="sv-canvas" ref="boardEl">
         <template v-if="editing">
@@ -58,23 +53,15 @@
             <label class="sw"><input type="checkbox" v-model="pre.normalize_width" @change="touch">全半角归一化</label>
             <label class="sw"><input type="checkbox" v-model="pre.normalize_space" @change="touch">空白归一化</label>
           </div>
-          <div class="tbl-title">纠错词典 <button class="mini" @click="addRow(pre,'corrections',{from:'',to:''})">＋</button></div>
-          <div class="rows">
-            <div v-for="(r,i) in pre.corrections" :key="i" class="row">
-              <input v-model="r.from" @input="touch" placeholder="错误写法">
-              <span>→</span>
-              <input v-model="r.to" @input="touch" placeholder="正确写法">
-              <button class="mini" @click="delRow(pre.corrections,i)">×</button>
-            </div>
+          <div class="dict-field">
+            <div class="df-head"><span>纠错词典 <em>{{ (pre.corrections||[]).length }} 条</em></span>
+              <button class="mini" title="编辑纠错词典" @click="openDrawer('corrections')">＋</button></div>
+            <div class="df-summary" :title="dictSummary(pre.corrections,'from','to')" @click="openDrawer('corrections')">{{ dictSummary(pre.corrections,'from','to') }}</div>
           </div>
-          <div class="tbl-title">别名映射 <button class="mini" @click="addRow(pre,'aliases',{from:'',to:''})">＋</button></div>
-          <div class="rows">
-            <div v-for="(r,i) in pre.aliases" :key="i" class="row">
-              <input v-model="r.from" @input="touch" placeholder="别名">
-              <span>→</span>
-              <input v-model="r.to" @input="touch" placeholder="标准词">
-              <button class="mini" @click="delRow(pre.aliases,i)">×</button>
-            </div>
+          <div class="dict-field">
+            <div class="df-head"><span>别名映射 <em>{{ (pre.aliases||[]).length }} 条</em></span>
+              <button class="mini" title="编辑别名映射" @click="openDrawer('aliases')">＋</button></div>
+            <div class="df-summary" :title="dictSummary(pre.aliases,'from','to')" @click="openDrawer('aliases')">{{ dictSummary(pre.aliases,'from','to') }}</div>
           </div>
         </ConfigControl>
 
@@ -84,23 +71,15 @@
           @move="e => onPointerDown(e,'ent','move')" @resize="e => onPointerDown(e,'ent','resize')">
           <label class="sw"><input type="checkbox" v-model="ent.enabled" @change="touch">启用业务实体识别</label>
           <label class="full">实体类型（逗号分隔）<input v-model="entTypes" @input="syncEntTypes" placeholder="brand,category,product_id,city,date"></label>
-          <div class="tbl-title">词典条目 <button class="mini" @click="addRow(ent,'dict',{value:'',type:'brand',aliases:[],intent:''})">＋</button></div>
-          <div class="rows">
-            <div v-for="(r,i) in ent.dict" :key="i" class="row wrap">
-              <input v-model="r.value" @input="touch" placeholder="标准值">
-              <input v-model="r.type" @input="touch" placeholder="类型">
-              <input v-model="r.aliasesText" @input="syncAliases(r)" placeholder="别名(逗号分隔)">
-              <input v-model="r.intent" @input="touch" placeholder="关联意图">
-              <button class="mini" @click="delRow(ent.dict,i)">×</button>
-            </div>
+          <div class="dict-field">
+            <div class="df-head"><span>词典条目 <em>{{ (ent.dict||[]).length }} 条</em></span>
+              <button class="mini" title="编辑词典条目" @click="openDrawer('dict')">＋</button></div>
+            <div class="df-summary" :title="dictSummary(ent.dict,'value','type')" @click="openDrawer('dict')">{{ dictSummary(ent.dict,'value','type') }}</div>
           </div>
-          <div class="tbl-title">正则规则 <button class="mini" @click="addRow(ent,'regex',{pattern:'',type:'product_id'})">＋</button></div>
-          <div class="rows">
-            <div v-for="(r,i) in ent.regex" :key="i" class="row">
-              <input v-model="r.pattern" @input="touch" placeholder="正则表达式">
-              <input v-model="r.type" @input="touch" placeholder="类型">
-              <button class="mini" @click="delRow(ent.regex,i)">×</button>
-            </div>
+          <div class="dict-field">
+            <div class="df-head"><span>正则规则 <em>{{ (ent.regex||[]).length }} 条</em></span>
+              <button class="mini" title="编辑正则规则" @click="openDrawer('regex')">＋</button></div>
+            <div class="df-summary" :title="dictSummary(ent.regex,'pattern','type')" @click="openDrawer('regex')">{{ dictSummary(ent.regex,'pattern','type') }}</div>
           </div>
         </ConfigControl>
 
@@ -110,19 +89,10 @@
           @move="e => onPointerDown(e,'intent','move')" @resize="e => onPointerDown(e,'intent','resize')">
           <label class="sw"><input type="checkbox" v-model="clf.enabled" @change="touch">启用意图分类</label>
           <label class="full">置信度阈值 {{ clf.threshold }}<input type="range" min="0" max="1" step="0.05" v-model.number="clf.threshold" @input="touch"></label>
-          <div class="tbl-title">意图列表</div>
-          <div class="rows">
-            <div v-for="(r,i) in clf.intents" :key="i" class="intent-row">
-              <div class="row">
-                <input v-model="r.name" @input="touch" placeholder="意图名">
-                <select v-model="r.scene" @change="touch"><option value="chitchat">闲聊</option><option value="query">业务查询</option><option value="clarify">澄清</option></select>
-                <input type="number" v-model.number="r.priority" @input="touch" title="优先级">
-                <label class="sw"><input type="checkbox" v-model="r.enabled" @change="touch">启用</label>
-                <button class="mini" @click="delRow(clf.intents,i)">×</button>
-              </div>
-              <input class="full" v-model="r.description" @input="touch" placeholder="描述">
-              <input class="full" v-model="examplesText[i]" @input="syncExamples(r,i)" placeholder="示例词（逗号分隔）">
-            </div>
+          <div class="dict-field">
+            <div class="df-head"><span>意图列表 <em>{{ (clf.intents||[]).length }} 个</em></span>
+              <button class="mini" title="编辑意图列表" @click="openDrawer('intents')">＋</button></div>
+            <div class="df-summary" :title="intentSummary" @click="openDrawer('intents')">{{ intentSummary }}</div>
           </div>
         </ConfigControl>
 
@@ -133,30 +103,72 @@
           <label class="sw"><input type="checkbox" v-model="ner.enabled" @change="touch">启用 NER</label>
           <label class="full">实体类型（逗号分隔）<input v-model="nerTypes" @input="syncNerTypes" placeholder="person,organization,location,time,number"></label>
           <label class="full">识别提示词<textarea rows="2" v-model="ner.prompt" @input="touch"></textarea></label>
-          <div class="tbl-title">类型关键词映射 <button class="mini" @click="addRow(ner,'type_map',{type:'',keywords:[]})">＋</button></div>
-          <div class="rows">
-            <div v-for="(r,i) in ner.type_map" :key="i" class="row">
-              <input v-model="r.type" @input="touch" placeholder="类型">
-              <input v-model="r.keywordsText" @input="syncNerKeywords(r)" placeholder="关键词(逗号分隔)">
-              <button class="mini" @click="delRow(ner.type_map,i)">×</button>
-            </div>
+          <div class="dict-field">
+            <div class="df-head"><span>类型关键词映射 <em>{{ (ner.type_map||[]).length }} 条</em></span>
+              <button class="mini" title="编辑类型关键词映射" @click="openDrawer('type_map')">＋</button></div>
+            <div class="df-summary" :title="dictSummary(ner.type_map,'type','keywordsText')" @click="openDrawer('type_map')">{{ dictSummary(ner.type_map,'type','keywordsText') }}</div>
           </div>
         </ConfigControl>
       </div>
     </div>
+
+    <DrawerPanel v-model="drawer.open" :title="drawer.title" :sub="drawer.sub" tip="改动即时生效，记得点顶部「保存配置」。">
+      <template v-if="drawer.key === 'intents'">
+        <div v-for="(r,i) in clf.intents" :key="i" class="dr-row">
+          <div class="dr-row-head"><b>意图 {{ i+1 }}</b><button class="ui-btn ui-btn-danger ui-btn-sm" @click="delRow(clf.intents,i)">删除</button></div>
+          <div class="dr-grid">
+            <label>意图名<input v-model="r.name" @input="touch" placeholder="如 product_query"></label>
+            <label>路由场景<select v-model="r.scene" @change="touch"><option value="chitchat">闲聊</option><option value="query">业务查询</option><option value="clarify">澄清</option></select></label>
+            <label>优先级<input type="number" v-model.number="r.priority" @input="touch"></label>
+            <label class="dr-sw"><input type="checkbox" v-model="r.enabled" @change="touch">启用</label>
+          </div>
+          <label class="dr-full">描述<input v-model="r.description" @input="touch" placeholder="这个意图解决什么"></label>
+          <label class="dr-full">示例词（逗号分隔）<input :value="examplesText[i]" @input="syncExamples(r,i,$event)" placeholder="你好,在吗,谢谢"></label>
+        </div>
+        <button class="ui-btn ui-btn-secondary ui-btn-sm" @click="addIntent">＋ 新增意图</button>
+      </template>
+      <template v-else-if="drawer.rows">
+        <div v-for="(r,i) in drawer.rows" :key="i" class="dr-row">
+          <div class="dr-row-head"><b>{{ drawer.title }} {{ i+1 }}</b><button class="ui-btn ui-btn-danger ui-btn-sm" @click="delRow(drawer.rows,i)">删除</button></div>
+          <div class="dr-grid">
+            <label v-for="f in drawer.fields" :key="f.k">{{ f.label }}
+              <input v-if="!f.options" v-model="r[f.k]" @input="drawerInput(r,f)" :placeholder="f.ph || ''">
+              <select v-else v-model="r[f.k]" @change="touch"><option v-for="op in f.options" :key="op" :value="op">{{ op }}</option></select>
+            </label>
+          </div>
+        </div>
+        <button class="ui-btn ui-btn-secondary ui-btn-sm" @click="addDrawerRow">＋ 新增一行</button>
+      </template>
+    </DrawerPanel>
   </section>
 </template>
 
 <script setup>
 import { computed, reactive, ref, onMounted, watch } from 'vue'
-import { store, markDirty } from '../../store'
+import { store, markDirty, showToast } from '../../store'
 import ConfigControl from '../../components/dash/ConfigControl.vue'
+import ActionBar from '../../components/dash/ActionBar.vue'
+import DrawerPanel from '../../components/dash/DrawerPanel.vue'
 import { useDragResize } from '../../composables/useDragResize'
 
 const cfg = computed(() => store.cfg)
 const editing = ref(false)
 const boardEl = ref(null)
 const sceneLabel = { chitchat: 'A 闲聊', query: 'B 业务查询', clarify: 'C 澄清' }
+
+/* 内置默认值：线上曾把空数组/空对象存进配置，导致场景参数与意图列表显示为空。
+   这里做前端兜底，保证控件始终有可调整的默认值。 */
+const SCENE_DEFAULTS = {
+  chitchat: { temperature: 2.0, max_tokens: 800, prompt: '你在和客户闲聊，语气自然、亲切、拟人，回答简短。' },
+  query: { temperature: 0.3, max_tokens: 800, prompt: '你是一名产品咨询客服，只依据检索到的资料回答，资料外的内容说明不确定。' },
+  clarify: { temperature: 0.3, max_tokens: 400, options_count: 4, max_rounds: 3, prompt: '用户表达不够明确，请用一句话澄清他的需求，并给出可点击的选项。' }
+}
+const INTENT_DEFAULTS = [
+  { name: 'chitchat', scene: 'chitchat', description: '问候、寒暄、感谢、闲聊', examples: ['你好', '在吗', '谢谢', 'hi', '早上好', '你是谁'], priority: 1, enabled: true },
+  { name: 'product_query', scene: 'query', description: '查询商品、品牌、品类、规格、价格', examples: ['商品', '产品', '品牌', '价格', '规格', '型号', '推荐', '多少钱'], priority: 5, enabled: true },
+  { name: 'knowledge_query', scene: 'query', description: '查询业务知识、文档、知识库', examples: ['知识', '文档', '政策', '流程', '怎么', '为什么', '资料'], priority: 4, enabled: true },
+  { name: 'clarify', scene: 'clarify', description: '表达含糊、指代不明、需要澄清', examples: ['那个', '这个怎么样', '帮我查一下', '嗯', '不确定'], priority: 2, enabled: true }
+]
 
 // 默认布局：按用户调整的三列结构固化（左：基础参数+场景参数；中：预处理+实体识别+NER；右：意图分类器整列）
 const defaults = {
@@ -189,9 +201,15 @@ const ent = computed(() => ensure('entity_recognizer'))
 const clf = computed(() => ensure('intent_classifier'))
 const ner = computed(() => ensure('ner'))
 
-// 场景对象兜底
+// 场景对象兜底：缺场景或缺字段时用内置默认值补齐（问题4：场景参数要有默认值）
 watch(scenes, (s) => {
-  ;['chitchat', 'query', 'clarify'].forEach(k => { if (!s[k]) s[k] = {} })
+  ;['chitchat', 'query', 'clarify'].forEach(k => {
+    const d = SCENE_DEFAULTS[k]
+    if (!s[k]) s[k] = { ...d }
+    else Object.keys(d).forEach(f => {
+      if (s[k][f] === undefined || s[k][f] === null || s[k][f] === '') s[k][f] = d[f]
+    })
+  })
 }, { immediate: true, deep: true })
 
 const entTypes = ref('')
@@ -201,8 +219,10 @@ function syncEntTypes() { ent.value.types = entTypes.value.split(',').map(x => x
 function syncNerTypes() { ner.value.types = nerTypes.value.split(',').map(x => x.trim()).filter(Boolean); touch() }
 function syncAliases(r) { r.aliases = String(r.aliasesText || '').split(',').map(x => x.trim()).filter(Boolean); touch() }
 function syncNerKeywords(r) { r.keywords = String(r.keywordsText || '').split(',').map(x => x.trim()).filter(Boolean); touch() }
-function syncExamples(r, i) {
-  r.examples = String(examplesText[i] || '').split(',').map(x => x.trim()).filter(Boolean)
+function syncExamples(r, i, e) {
+  const val = e ? e.target.value : examplesText[i]
+  if (e) examplesText[i] = val
+  r.examples = String(val || '').split(',').map(x => x.trim()).filter(Boolean)
   touch()
 }
 function addRow(obj, key, tpl) {
@@ -217,7 +237,80 @@ function hydrateText() {
   nerTypes.value = (ner.value.types || []).join(',')
   ;(ent.value.dict || []).forEach(r => { r.aliasesText = (r.aliases || []).join(',') })
   ;(ner.value.type_map || []).forEach(r => { r.keywordsText = (r.keywords || []).join(',') })
+  // 意图列表兜底：线上存了空数组时用内置默认补齐
+  if (!Array.isArray(clf.value.intents) || !clf.value.intents.length) {
+    clf.value.intents = JSON.parse(JSON.stringify(INTENT_DEFAULTS))
+  }
   ;(clf.value.intents || []).forEach((r, i) => { examplesText[i] = (r.examples || []).join(',') })
+}
+
+/* ---------- 字典抽屉编辑 ---------- */
+const DRAWER_TITLES = {
+  corrections: '纠错词典', aliases: '别名映射', dict: '词典条目', regex: '正则规则',
+  type_map: '类型关键词映射', intents: '意图列表'
+}
+const drawer = reactive({ open: false, key: '', title: '', sub: '', rows: null, fields: [] })
+function openDrawer(key) {
+  drawer.key = key
+  drawer.title = DRAWER_TITLES[key] || key
+  drawer.sub = '点击条目修改，记得保存配置'
+  if (key === 'intents') { drawer.rows = null; drawer.fields = [] }
+  else if (key === 'corrections' || key === 'aliases') {
+    drawer.rows = key === 'corrections' ? (pre.value.corrections || (pre.value.corrections = [])) : (pre.value.aliases || (pre.value.aliases = []))
+    drawer.fields = [{ k: 'from', label: key === 'corrections' ? '错误写法' : '别名' }, { k: 'to', label: key === 'corrections' ? '正确写法' : '标准词' }]
+  } else if (key === 'dict') {
+    drawer.rows = ent.value.dict || (ent.value.dict = [])
+    drawer.fields = [{ k: 'value', label: '标准值' }, { k: 'type', label: '类型' }, { k: 'aliasesText', label: '别名(逗号分隔)' }, { k: 'intent', label: '关联意图' }]
+  } else if (key === 'regex') {
+    drawer.rows = ent.value.regex || (ent.value.regex = [])
+    drawer.fields = [{ k: 'pattern', label: '正则表达式' }, { k: 'type', label: '类型' }]
+  } else if (key === 'type_map') {
+    drawer.rows = ner.value.type_map || (ner.value.type_map = [])
+    drawer.fields = [{ k: 'type', label: '类型' }, { k: 'keywordsText', label: '关键词(逗号分隔)' }]
+  }
+  drawer.open = true
+}
+function drawerInput(row, f) {
+  if (f.k === 'aliasesText') syncAliases(row)
+  else if (f.k === 'keywordsText') syncNerKeywords(row)
+  else touch()
+}
+function addDrawerRow() {
+  const tpl = { corrections: { from: '', to: '' }, aliases: { from: '', to: '' },
+    dict: { value: '', type: 'brand', aliases: [], aliasesText: '', intent: '' },
+    regex: { pattern: '', type: 'product_id' }, type_map: { type: '', keywords: [], keywordsText: '' } }
+  if (Array.isArray(drawer.rows)) drawer.rows.push(JSON.parse(JSON.stringify(tpl[drawer.key] || {})))
+  touch()
+}
+function addIntent() {
+  if (!Array.isArray(clf.value.intents)) clf.value.intents = []
+  clf.value.intents.push({ name: '', scene: 'query', description: '', examples: [], priority: 3, enabled: true })
+  examplesText[clf.value.intents.length - 1] = ''
+  touch()
+}
+function dictSummary(rows, k1, k2) {
+  const arr = rows || []
+  if (!arr.length) return '未配置，点＋新增'
+  return arr.map(r => [r[k1], r[k2]].filter(Boolean).join('→')).join('  ·  ')
+}
+const intentSummary = computed(() => {
+  const arr = clf.value.intents || []
+  if (!arr.length) return '未配置，点＋新增'
+  return arr.map(r => (r.name || '未命名') + '(' + sceneLabel[r.scene] + ')').join('  ·  ')
+})
+
+/* ---------- 标准按钮栏 ---------- */
+const barActions = computed(() => [
+  { key: 'conversations', label: '对话管理', kind: 'other', icon: '▤' },
+  { key: 'save', label: '保存配置', kind: 'primary', icon: '✓' },
+  { key: 'edit', label: editing.value ? '完成编辑' : '编辑布局', kind: 'secondary', icon: '⠿' },
+  { key: 'reset', label: '恢复默认布局', kind: 'danger-plain', icon: '↺' }
+])
+function onBarAction(key) {
+  if (key === 'conversations') goto('conversations')
+  else if (key === 'save') window.dispatchEvent(new CustomEvent('cs-save-config'))
+  else if (key === 'edit') editing.value = !editing.value
+  else if (key === 'reset') { resetAll(); showToast('已恢复默认布局', 'ok') }
 }
 
 // 旧默认布局坐标（026 初版），用于迁移：用户此前看到的是这份默认，替换为新默认；
@@ -255,13 +348,7 @@ watch(() => store.cfg, () => hydrateText(), { deep: true })
 
 <style scoped>
 .sv-wrap{height:100%;display:flex;flex-direction:column;min-height:0}
-.sv-toolbar{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--color-border-light)}
-.sv-spacer{flex:1}
 .sv-editing{font-size:var(--font-size-aux);color:var(--color-primary)}
-.sv-hidden-edit{width:26px;height:26px;border:1px solid transparent;background:transparent;color:var(--color-text-tertiary);
-  border-radius:var(--radius);cursor:pointer;font-size:14px;opacity:.25;transition:opacity .15s}
-.sv-wrap:hover .sv-hidden-edit,.sv-hidden-edit.active{opacity:1;border-color:var(--color-border)}
-.sv-hidden-edit.active{color:var(--color-primary)}
 .sv-canvas{flex:1;min-height:0;position:relative;overflow:hidden;background:var(--color-bg-layout);border-radius:var(--radius)}
 .snap-line{position:absolute;background:var(--color-primary);opacity:.5;pointer-events:none;z-index:9}
 .snap-v{top:0;bottom:0;width:1px}.snap-h{left:0;right:0;height:1px}
@@ -277,9 +364,27 @@ watch(() => store.cfg, () => hydrateText(), { deep: true })
 .tbl-title{display:flex;align-items:center;gap:6px;margin:7px 0 4px;font-size:var(--font-size-aux);font-weight:600;color:var(--color-text-secondary)}
 .mini{width:20px;height:20px;padding:0;border:1px solid var(--color-border);border-radius:var(--radius-sm);
   background:var(--color-bg);color:var(--color-text-secondary);cursor:pointer;line-height:1}
+.mini:hover{border-color:var(--color-primary);color:var(--color-primary)}
 .rows{display:flex;flex-direction:column;gap:4px}
 .row{display:flex;align-items:center;gap:5px}
 .row.wrap{flex-wrap:wrap}
 .row.wrap input{flex:1 1 40%}
 .intent-row{padding:5px;border:1px solid var(--color-border-light);border-radius:var(--radius-sm)}
+/* 字典一行摘要：点击打开抽屉编辑 */
+.dict-field{margin:7px 0;border:1px solid var(--color-border-light);border-radius:var(--radius-sm);overflow:hidden}
+.df-head{display:flex;align-items:center;justify-content:space-between;padding:4px 7px;background:var(--color-bg-layout);
+  font-size:var(--font-size-aux);font-weight:600;color:var(--color-text-secondary)}
+.df-head em{font-style:normal;font-weight:400;color:var(--color-text-tertiary);margin-left:4px}
+.df-summary{padding:5px 7px;font-size:var(--font-size-aux);color:var(--color-text);cursor:pointer;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.df-summary:hover{color:var(--color-primary);background:var(--color-bg-hover)}
+/* 抽屉内编辑行 */
+.dr-row{padding:10px 12px;margin-bottom:10px;border:1px solid var(--color-border-light);border-radius:var(--radius);background:var(--color-bg)}
+.dr-row-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.dr-row-head b{font-size:var(--font-size-aux);color:var(--color-primary)}
+.dr-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.dr-grid label,.dr-full{display:flex;flex-direction:column;gap:3px;font-size:var(--font-size-aux);color:var(--color-text-secondary)}
+.dr-full{margin-top:8px}
+.dr-sw{flex-direction:row!important;align-items:center;gap:6px!important}
+.dr-sw input{width:auto!important}
 </style>

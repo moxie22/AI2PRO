@@ -2,7 +2,7 @@
   <section class="view" id="view-products">
     <div class="view-scroll view-col">
       <div v-if="!detail" id="prodListPane" class="flex-card">
-        <div class="ui-crumb"><button class="ui-crumb-link" @click="goto('products')">商品中心</button><span class="ui-count" id="prodTotal">{{ totalText }}</span></div>
+        <ActionBar back back-label="返回工作台" back-view="overview" title="商品中心" :subtitle="totalText" />
         <div class="ui-filter">
           <input type="text" id="prodSearch" v-model="kw" placeholder="搜索商品品名 / 品牌 / 类目" @keydown.enter="doSearch">
           <button class="ui-btn ui-btn-default ui-btn-sm" id="prodSearchBtn" @click="doSearch">搜索</button>
@@ -27,7 +27,7 @@
           @page="onPage" @size="onSize" />
       </div>
       <div v-else id="prodDetailPane" class="prod-detail">
-        <div class="ui-crumb"><button class="ui-crumb-link" @click="backToList">商品中心</button></div>
+        <ActionBar back use-emit-back back-label="返回商品列表" title="商品详情" @back="backToList" />
         <div class="prod-detail-head"><h3 class="ui-page-title">{{ detail.name || '—' }}</h3></div>
         <div class="prod-detail-grid">
           <img class="prod-hero" :src="detail.image || ''" :alt="detail.name || ''" @error="hideImg">
@@ -56,6 +56,7 @@ import { computed, ref, watch } from 'vue'
 import { store, showToast } from '../../store'
 import { api } from '../../api'
 import Pager from '../../components/Pager.vue'
+import ActionBar from '../../components/dash/ActionBar.vue'
 
 const p = computed(() => store.prod)
 const items = computed(() => p.value.items || [])
@@ -108,7 +109,6 @@ async function openProduct(id) {
     showToast('详情加载失败：' + e.message, 'err')
   }
 }
-function goto(view) { window.dispatchEvent(new CustomEvent('cs-goto', { detail: view })) }
 
 watch(() => p.value.loaded, (loaded) => { if (!loaded) loadProducts() }, { immediate: true })
 </script>

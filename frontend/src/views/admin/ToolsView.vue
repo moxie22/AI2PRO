@@ -1,7 +1,7 @@
 <template>
   <section class="view" id="view-tools">
     <div class="view-scroll view-col">
-      <div class="ui-crumb"><button class="ui-crumb-link" @click="goto('ontology')">编排中心</button></div>
+      <ActionBar back back-label="返回编排中心" back-view="ontology" title="工具中心" />
       <div class="ui-filter">
         <input type="text" id="toolSearch" v-model="store.search" placeholder="搜索工具名 / 说明 / 来源">
         <div class="chips" id="catChips">
@@ -43,6 +43,7 @@ import { computed, reactive, ref } from 'vue'
 import { store, markDirty, showToast } from '../../store'
 import { api } from '../../api'
 import Pager from '../../components/Pager.vue'
+import ActionBar from '../../components/dash/ActionBar.vue'
 
 const cats = computed(() => ['全部'].concat(Array.from(new Set(store.tools.map(t => t.category)))))
 const filtered = computed(() => {
@@ -70,7 +71,6 @@ function onPage(pg) { store.toolPage = pg }
 function onSize(sz) { store.toolSize = sz; store.toolPage = 1 }
 function toggleTool(t, e) { t.enabled = e.target.checked; markDirty() }
 function togglePanel(name) { openPanel.value = openPanel.value === name ? '' : name }
-function goto(view) { window.dispatchEvent(new CustomEvent('cs-goto', { detail: view })) }
 
 async function runTest(t) {
   if (!store.token.trim()) { showToast('请先在右上角填写管理口令', 'err'); return }

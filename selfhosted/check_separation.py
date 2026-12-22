@@ -128,6 +128,17 @@ def main():
     check("前端源码无 sk- 密钥", "sk-" not in fe_src)
     check("前端源码无 ADMIN_TOKEN 明文", "change-me" not in fe_src)
 
+    print("== 容器代码打包完整性 ==")
+    # 服务代码 import 的根级模块，必须在两个 Dockerfile 的 COPY 清单里都出现，
+    # 否则容器启动即 ModuleNotFoundError（025 visitlog.py 曾漏 COPY 导致 admin/chat 崩溃）。
+    root_modules = {"db", "migrate", "rag", "embedding", "products", "ontology_tool",
+                    "tools", "server", "docparse", "admin_view", "baseline", "visitlog"}
+    for df in ("Dockerfile", "Dockerfile.windows"):
+        text = (BASE / df).read_text(encoding="utf-8")
+        copy_lines = "\n".join(l for l in text.splitlines() if l.strip().startswith("COPY ") and ".py" in l)
+        for mod in sorted(root_modules):
+            check("%s COPY %s.py" % (df, mod), re.search(r"\b%s\.py\b" % mod, copy_lines) is not None)
+
     print("\n规格 022 静态验证全部通过：%d 项断言" % ok)
 
 

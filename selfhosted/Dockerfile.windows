@@ -1,7 +1,8 @@
 # 客服 Agent Windows 容器镜像（规格 021 阶段四，ECS Windows Server 2022）
-# 基础镜像 servercore:ltsc2022：自带完整 UCRT 与 API 集，onnxruntime 可直接加载。
+# 基础镜像 servercore:ltsc2022：自带 UCRT 与 API 集，但不带 VC++ Redistributable。
 # nanoserver 缺 api-ms-win-core-path 等 DLL，onnxruntime 无法导入，已弃用。
 # Python 运行时从构建上下文 winruntime/ 复制（宿主机 Python312），pip 依赖在容器内从 pypi 安装。
+# onnxruntime 的 pyd 只从自身目录找依赖，VC++ 运行库（msvcp140/vcruntime140 等）由 winlibs/ 复制进 capi。
 # 密钥与运行态数据不进镜像，由 compose 环境变量与卷注入。
 # 注意：Windows 容器 Dockerfile 路径一律用正斜杠，避免反斜杠被当作转义或续行符。
 FROM mcr.microsoft.com/windows/servercore:ltsc2022
@@ -18,6 +19,10 @@ COPY winruntime/ C:/Python312/
 # 依赖单独一层：先 COPY requirements，再 pip 安装，代码变动不重装
 COPY requirements.txt ./
 RUN C:/Python312/python.exe -m pip install --no-cache-dir -r requirements.txt
+
+# VC++ 运行库：onnxruntime 的 pyd 只从自身目录找依赖，servercore 不带这些 DLL。
+# 从 winlibs/ 复制进 capi，避免容器重建后 onnxruntime 导入失败。
+COPY winlibs/ C:/Python312/Lib/site-packages/onnxruntime/capi/
 
 COPY db.py migrate.py rag.py embedding.py products.py ontology_tool.py tools.py server.py ./
 COPY docparse.py admin_view.py baseline.py ./

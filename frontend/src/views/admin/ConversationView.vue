@@ -35,19 +35,68 @@
             <tr v-if="openId === row.id" class="cv-detail-row"><td colspan="10">
               <div v-if="detail.loading" class="cv-loading">加载中…</div>
               <div v-else-if="detail.trace" class="chain">
-                <div class="chain-node"><b>① 用户输入</b><div>方式：{{ detail.trace.input.source }}</div><pre>{{ detail.trace.input.raw }}</pre></div>
-                <div class="chain-node"><b>② 预处理</b><pre>{{ pretty(detail.trace.preprocess) }}</pre></div>
-                <div class="chain-node"><b>③ 识别</b><div>意图：{{ detail.trace.recognize.intent }} · 置信度 {{ detail.trace.recognize.confidence }}</div>
-                  <div>业务实体：{{ pretty(detail.trace.recognize.entities) }}</div>
-                  <div>命名实体：{{ pretty(detail.trace.recognize.ner) }}</div></div>
-                <div class="chain-node"><b>④ 路由</b><div>场景：{{ sceneName(detail.trace.route.scene) }}</div><div>理由：{{ detail.trace.route.reason }}</div></div>
-                <div class="chain-node"><b>⑤ 场景执行</b><div>参数：{{ pretty(detail.trace.execution.scene_params) }}</div>
-                  <div>RAG 命中：{{ pretty(detail.trace.execution.rag_hits) }}</div>
-                  <div>工具调用：{{ pretty(detail.trace.execution.tool_calls) }}</div></div>
-                <div class="chain-node"><b>⑥ 回复</b><pre>{{ detail.trace.reply.text }}</pre>
-                  <div v-if="detail.trace.reply.options && detail.trace.reply.options.length">选项：{{ detail.trace.reply.options.map(o => o.label).join(' / ') }}</div>
-                  <div>选中：{{ detail.trace.reply.selected_option || '—' }}</div>
-                  <details class="chain-trace"><summary>链路明细 · {{ detail.trace.reply.total_ms }}ms</summary><pre>{{ pretty(detail.trace.reply.trace) }}</pre></details></div>
+                <div class="chain-node">
+                  <b>① 用户输入</b>
+                  <div class="kv"><span>输入方式</span><em>{{ sourceName(detail.trace.input.source) }}</em></div>
+                  <div class="quote">{{ detail.trace.input.raw }}</div>
+                  <div v-if="detail.trace.input.normalized && detail.trace.input.normalized !== detail.trace.input.raw" class="kv"><span>归一化后</span><em>{{ detail.trace.input.normalized }}</em></div>
+                </div>
+                <div class="chain-node">
+                  <b>② 预处理</b>
+                  <template v-if="(detail.trace.preprocess || []).length">
+                    <div v-for="(r,i) in detail.trace.preprocess" :key="'p'+i" class="kv"><span>纠错规则</span><em>{{ r.from || r.rule }} → {{ r.to || r.replacement }}</em></div>
+                  </template>
+                  <div v-else class="muted">无纠错命中，原文直接进入识别</div>
+                </div>
+                <div class="chain-node">
+                  <b>③ 意图识别</b>
+                  <div class="kv"><span>命中意图</span><em class="hl">{{ intentName(detail.trace.recognize.intent) }}</em></div>
+                  <div class="kv"><span>置信度</span><em>{{ conf(detail.trace.recognize.confidence) }}</em></div>
+                  <div class="bar"><i :style="{ width: confPct(detail.trace.recognize.confidence) }"></i></div>
+                </div>
+                <div class="chain-node">
+                  <b>④ 识别信息点</b>
+                  <div class="sub-title">业务实体</div>
+                  <div v-if="(detail.trace.recognize.entities || []).length" class="tags">
+                    <span v-for="(e,i) in detail.trace.recognize.entities" :key="'e'+i" class="tag">{{ e.type }}: {{ e.value }}</span>
+                  </div>
+                  <div v-else class="muted">未识别到业务实体</div>
+                  <div class="sub-title">通用命名实体（NER）</div>
+                  <div v-if="(detail.trace.recognize.ner || []).length" class="tags">
+                    <span v-for="(n,i) in detail.trace.recognize.ner" :key="'n'+i" class="tag tag-alt">{{ n.type }}: {{ n.value }}</span>
+                  </div>
+                  <div v-else class="muted">未识别到命名实体</div>
+                </div>
+                <div class="chain-node">
+                  <b>⑤ 路由</b>
+                  <div class="kv"><span>路由场景</span><em class="hl">{{ sceneName(detail.trace.route.scene) }}</em></div>
+                  <div class="kv"><span>判定理由</span><em>{{ detail.trace.route.reason || '—' }}</em></div>
+                </div>
+                <div class="chain-node">
+                  <b>⑥ 场景执行</b>
+                  <div class="sub-title">场景参数</div>
+                  <div v-for="(v,k) in (detail.trace.execution.scene_params || {})" :key="k" class="kv"><span>{{ k }}</span><em>{{ v }}</em></div>
+                  <div class="sub-title">RAG / 知识命中</div>
+                  <div v-if="(detail.trace.execution.rag_hits || []).length">
+                    <div v-for="(h,i) in detail.trace.execution.rag_hits" :key="'r'+i" class="hit">{{ h.title || h.question || h.content }} <small>{{ h.source || '' }}</small></div>
+                  </div>
+                  <div v-else class="muted">本轮未检索知识库</div>
+                  <div class="sub-title">工具调用</div>
+                  <div v-if="(detail.trace.execution.tool_calls || []).length">
+                    <div v-for="(t,i) in detail.trace.execution.tool_calls" :key="'t'+i" class="hit">{{ t.name || t.tool }} <small>{{ pretty(t.args || t.arguments || '') }}</small></div>
+                  </div>
+                  <div v-else class="muted">无工具调用</div>
+                </div>
+                <div class="chain-node">
+                  <b>⑦ 回复输出</b>
+                  <div class="quote">{{ detail.trace.reply.text }}</div>
+                  <div v-if="(detail.trace.reply.options || []).length" class="tags">
+                    <span v-for="(o,i) in detail.trace.reply.options" :key="'o'+i" class="tag">{{ o.label }}</span>
+                  </div>
+                  <div class="kv"><span>选中项</span><em>{{ detail.trace.reply.selected_option || '—' }}</em></div>
+                  <div class="kv"><span>耗时</span><em>{{ detail.trace.reply.total_ms }}ms</em></div>
+                  <details class="chain-trace"><summary>模型调用明细</summary><pre>{{ pretty(detail.trace.reply.trace) }}</pre></details>
+                </div>
               </div>
             </td></tr>
           </template>
@@ -56,7 +105,7 @@
       </table>
 
       <div class="cv-pager">
-        <span>共 {{ data.total }} 条 · {{ data.page }}/{{ Math.max(1, data.pages) }} 页</span>
+        <span class="cv-sum">共 {{ data.total }} 条 · {{ data.page }}/{{ Math.max(1, data.pages) }} 页</span>
         <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="data.page <= 1" @click="load(data.page-1)">上一页</button>
         <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="data.page >= data.pages" @click="load(data.page+1)">下一页</button>
         <select v-model.number="f.size" @change="load(1)"><option :value="10">10 条</option><option :value="20">20 条</option><option :value="50">50 条</option></select>
@@ -102,6 +151,11 @@ async function toggle(id) {
   }
 }
 function sceneName(s) { return ({ chitchat: '闲聊', query: '业务查询', clarify: '澄清' })[s] || s || '—' }
+const INTENT_NAMES = { chitchat: '闲聊', product_query: '商品查询', knowledge_query: '知识查询', clarify: '澄清' }
+function intentName(s) { return INTENT_NAMES[s] || s || '—' }
+function sourceName(s) { return ({ text: '文本输入', voice: '语音输入' })[s] || s || '—' }
+function conf(v) { return v == null ? '—' : Number(v).toFixed(2) }
+function confPct(v) { return Math.max(0, Math.min(100, Number(v || 0) * 100)) + '%' }
 function short(v) { return v ? String(v).slice(0, 8) : '—' }
 function fmtTime(v) { return v ? String(v).slice(0, 19) : '—' }
 function pretty(v) { return typeof v === 'string' ? v : JSON.stringify(v, null, 1) }
@@ -111,9 +165,11 @@ onMounted(() => load(1))
 
 <style scoped>
 .cv-wrap{height:100%;display:flex;flex-direction:column;min-height:0;overflow:auto;padding:0 2px}
-.cv-filter{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
-.cv-filter input,.cv-filter select{height:30px;padding:0 8px;border:1px solid var(--color-border);border-radius:var(--radius);font-size:var(--font-size-aux);background:var(--color-bg);color:var(--color-text)}
+.cv-filter{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
+.cv-filter input,.cv-filter select{height:30px;padding:0 8px;border:1px solid var(--color-border);border-radius:var(--radius);font-size:var(--font-size-aux);background:var(--color-bg);color:var(--color-text);flex:0 0 auto;white-space:nowrap}
 .cv-filter input{width:130px}
+.cv-filter input[type=date]{width:140px}
+.cv-filter select{min-width:110px;max-width:140px}
 .cv-unavailable{padding:12px;background:rgba(227,77,89,.08);color:var(--color-danger);border-radius:var(--radius);margin-bottom:8px}
 .cv-table{width:100%;font-size:var(--font-size-aux)}
 .cv-table td,.cv-table th{padding:7px 8px;text-align:left;white-space:nowrap}
@@ -121,18 +177,33 @@ onMounted(() => load(1))
 .cv-row:hover{background:var(--color-bg-hover)}
 .mono{font-family:var(--font-mono);color:var(--color-text-secondary)}
 .ellip{max-width:180px;overflow:hidden;text-overflow:ellipsis}
-.tag{display:inline-block;padding:2px 7px;border-radius:var(--radius-pill);background:var(--color-primary-bg);color:var(--color-primary)}
-.mini{padding:2px 8px;border:1px solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-bg);cursor:pointer;font-size:var(--font-size-aux)}
+.tag{display:inline-block;padding:2px 7px;border-radius:var(--radius-pill);background:var(--color-primary-bg);color:var(--color-primary);white-space:nowrap}
+.tag-alt{background:var(--color-bg-layout);color:var(--color-text-secondary)}
+.mini{padding:2px 8px;border:1px solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-bg);cursor:pointer;font-size:var(--font-size-aux);white-space:nowrap}
 .cv-detail-row td{white-space:normal;background:var(--color-bg-layout)}
-.chain{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;padding:8px}
-.chain-node{padding:8px 10px;border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-bg)}
-.chain-node b{display:block;font-size:var(--font-size-aux);color:var(--color-primary);margin-bottom:5px}
-.chain-node div{font-size:var(--font-size-aux);color:var(--color-text-secondary);margin-top:3px}
+.chain{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;padding:8px}
+.chain-node{padding:9px 11px;border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-bg);min-width:0}
+.chain-node b{display:block;font-size:var(--font-size-aux);color:var(--color-primary);margin-bottom:6px}
+.kv{display:flex;align-items:baseline;gap:8px;font-size:var(--font-size-aux);margin-top:4px;min-width:0}
+.kv>span{flex:0 0 68px;color:var(--color-text-tertiary)}
+.kv>em{font-style:normal;color:var(--color-text);word-break:break-word}
+.kv em.hl{color:var(--color-primary);font-weight:600}
+.quote{margin-top:5px;padding:7px 9px;background:var(--color-bg-layout);border-left:3px solid var(--color-primary);border-radius:0 var(--radius-sm) var(--radius-sm) 0;font-size:var(--font-size-aux);color:var(--color-text);white-space:pre-wrap;word-break:break-word}
+.muted{font-size:var(--font-size-aux);color:var(--color-text-tertiary);margin-top:4px}
+.sub-title{font-size:11px;color:var(--color-text-tertiary);margin:7px 0 3px;padding-bottom:2px;border-bottom:1px dashed var(--color-border-light)}
+.tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:3px}
+.bar{height:5px;border-radius:3px;background:var(--color-bg-layout);margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--color-primary);border-radius:3px}
+.hit{font-size:var(--font-size-aux);color:var(--color-text);padding:4px 0;border-bottom:1px solid var(--color-border-light);word-break:break-word}
+.hit small{color:var(--color-text-tertiary);margin-left:6px}
 .chain-node pre{margin:4px 0 0;padding:6px;background:var(--color-bg-layout);border-radius:var(--radius-sm);font-size:11px;white-space:pre-wrap;word-break:break-word;max-height:120px;overflow:auto;color:var(--color-text-secondary)}
-.chain-trace{margin-top:5px}
+.chain-trace{margin-top:6px}
 .chain-trace summary{cursor:pointer;font-size:var(--font-size-aux);color:var(--color-text-tertiary)}
 .cv-empty{text-align:center;color:var(--color-text-tertiary);padding:24px}
-.cv-pager{display:flex;align-items:center;gap:8px;padding:10px 0;font-size:var(--font-size-aux);color:var(--color-text-secondary)}
-.cv-pager select{height:30px;padding:0 6px;border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-bg)}
-.cv-loading,.cv-pager span{margin-right:auto}
+.cv-pager{display:flex;align-items:center;gap:8px;padding:10px 0;font-size:var(--font-size-aux);color:var(--color-text-secondary);flex-wrap:wrap}
+.cv-pager>*{flex:0 0 auto;white-space:nowrap}
+.cv-pager .ui-btn{padding:5px 12px;line-height:1.4}
+.cv-pager select{height:30px;padding:0 6px;border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-bg);color:var(--color-text)}
+.cv-pager .cv-sum{margin-right:auto}
+.cv-loading{margin-right:auto}
 </style>

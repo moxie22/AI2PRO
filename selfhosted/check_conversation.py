@@ -104,12 +104,18 @@ def main():
     drag = (src / "composables" / "useDragResize.js").read_text(encoding="utf-8")
     check("布局键独立于工作台", "service-config" in svv and "dash:layout:" in drag)
     cv = (src / "views" / "admin" / "ConversationView.vue").read_text(encoding="utf-8")
-    for node in ("① 用户输入", "② 预处理", "③ 识别", "④ 路由", "⑤ 场景执行", "⑥ 回复"):
+    for node in ("① 用户输入", "② 预处理", "③ 意图识别", "④ 识别信息点",
+                 "⑤ 路由", "⑥ 场景执行", "⑦ 回复输出"):
         check("详情节点 " + node, node in cv)
-    chat = (src / "views" / "ChatView.vue").read_text(encoding="utf-8")
-    check("整页语音按钮", "toggleVoice" in chat and "SpeechRecognition" in chat)
-    check("整页选项卡", "chooseOption" in chat)
-    check("整页访客标识", "visitor_id: visitorId" in chat)
+    check("详情意图中文名", "intentName" in cv and "商品查询" in cv)
+    check("详情识别信息点", "实体" in cv and "NER" in cv and "置信度" in cv)
+    check("详情分页不换行", "cv-pager>*" in cv and "white-space:nowrap" in cv)
+    # 026r：客服会话统一走悬浮组件，独立 /chat 页关闭；后台与首页均挂载
+    adm = (src / "views" / "AdminView.vue").read_text(encoding="utf-8")
+    check("后台挂载悬浮客服", "mountWidget" in adm)
+    router = (src / "router.js").read_text(encoding="utf-8")
+    check("关闭独立 chat 页", "path: '/chat', redirect: '/'" in router)
+    check("首页挂载悬浮客服", "mountWidget" in (src / "views" / "HomeView.vue").read_text(encoding="utf-8"))
     wj = read("public/widget.js")
     check("悬浮组件语音", "toggleVoice" in wj and "webkitSpeechRecognition" in wj)
     check("悬浮组件选项卡", "cw-options" in wj and "data.route && data.route.options" in wj)
@@ -122,11 +128,12 @@ def main():
     check("CHAT 版本两处一致",
           payload["service"] == "CHAT1.0.0.8" and "CHAT1.0.0.8" in (ROOT / "docs" / "版本基线.md").read_text(encoding="utf-8"))
     for rel in ("views/admin/ServiceView.vue", "views/admin/ConversationView.vue",
-                "views/ChatView.vue", "components/dash/ConfigControl.vue"):
+                "views/AdminView.vue", "components/dash/ConfigControl.vue"):
         text = (src / rel).read_text(encoding="utf-8")
         tpl = text.split("<script")[0]
         check("根模板存在 " + rel, tpl.strip().startswith("<template>") and "</template>" in tpl)
         check("脚本闭合 " + rel, "<script setup>" in text and "</script>" in text)
+    check("独立 chat 页已关闭", not (src / "views" / "ChatView.vue").exists())
 
     print("\n规格 026 静态自检全部通过：%d 项断言" % ok)
 

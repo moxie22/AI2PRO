@@ -1,14 +1,14 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from './views/HomeView.vue'
-import ChatView from './views/ChatView.vue'
 import AdminView from './views/AdminView.vue'
 
-// 对外路径零改动：/ 首页，/chat 对话，/admin 入口，/admin/{view} 七个后台视图。
+// 客服会话统一由悬浮组件承载（首页与后台均挂载），不再保留独立 /chat 页面。
+// /chat 与 /index.html 重定向到首页，保持旧链接可达。
 const routes = [
   { path: '/', name: 'home', component: HomeView },
   { path: '/home.html', redirect: '/' },
-  { path: '/chat', name: 'chat', component: ChatView },
-  { path: '/index.html', redirect: '/chat' },
+  { path: '/chat', redirect: '/' },
+  { path: '/index.html', redirect: '/' },
   { path: '/admin', redirect: '/admin/overview' },
   { path: '/admin.html', redirect: '/admin/overview' },
   {

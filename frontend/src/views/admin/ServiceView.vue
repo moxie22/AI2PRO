@@ -158,13 +158,14 @@ const editing = ref(false)
 const boardEl = ref(null)
 const sceneLabel = { chitchat: 'A 闲聊', query: 'B 业务查询', clarify: 'C 澄清' }
 
+// 默认布局：按用户调整的三列结构固化（左：基础参数+场景参数；中：预处理+实体识别+NER；右：意图分类器整列）
 const defaults = {
-  basic:  { x: 0,  y: 0,  w: 34, h: 34 },
-  scenes: { x: 34, y: 0,  w: 33, h: 48 },
-  pre:    { x: 67, y: 0,  w: 33, h: 48 },
-  ent:    { x: 0,  y: 34, w: 34, h: 66 },
-  intent: { x: 34, y: 48, w: 33, h: 52 },
-  ner:    { x: 67, y: 48, w: 33, h: 52 }
+  basic:  { x: 0,    y: 0,  w: 32, h: 26 },
+  scenes: { x: 0,    y: 26, w: 32, h: 74 },
+  pre:    { x: 32.5, y: 0,  w: 32, h: 26 },
+  ent:    { x: 32.5, y: 26, w: 32, h: 38 },
+  ner:    { x: 32.5, y: 64, w: 32, h: 36 },
+  intent: { x: 65,   y: 0,  w: 35, h: 100 }
 }
 const minSize = { w: 18, h: 16 }
 const { layout, dragging, snap, setBoard, loadLayout, resetLayout, shouldSuppressClick, onPointerDown: doPointer } =
@@ -219,8 +220,33 @@ function hydrateText() {
   ;(clf.value.intents || []).forEach((r, i) => { examplesText[i] = (r.examples || []).join(',') })
 }
 
+// 旧默认布局坐标（026 初版），用于迁移：用户此前看到的是这份默认，替换为新默认；
+// 用户真实拖拽过的自定义布局不在此列，予以保留。
+const OLD_DEFAULTS = {
+  basic:  { x: 0,  y: 0,  w: 34, h: 34 },
+  scenes: { x: 34, y: 0,  w: 33, h: 48 },
+  pre:    { x: 67, y: 0,  w: 33, h: 48 },
+  ent:    { x: 0,  y: 34, w: 34, h: 66 },
+  intent: { x: 34, y: 48, w: 33, h: 52 },
+  ner:    { x: 67, y: 48, w: 33, h: 52 }
+}
+function migrateOldLayout() {
+  try {
+    const key = 'dash:layout:service-config'
+    const raw = localStorage.getItem(key)
+    if (!raw) return
+    const saved = JSON.parse(raw)
+    const ids = Object.keys(OLD_DEFAULTS)
+    // 每一项都与旧默认完全一致 → 判定为从未自定义，清掉让新默认生效
+    const isOldDefault = ids.every(id => saved[id] &&
+      ['x', 'y', 'w', 'h'].every(k => Math.abs(saved[id][k] - OLD_DEFAULTS[id][k]) < 0.01))
+    if (isOldDefault) localStorage.removeItem(key)
+  } catch (e) {}
+}
+
 onMounted(() => {
   setBoard(boardEl.value)
+  migrateOldLayout()
   loadLayout(defaults)
   hydrateText()
 })

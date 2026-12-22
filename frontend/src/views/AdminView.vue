@@ -40,6 +40,7 @@ import { computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { store, VIEW_MODULE, VALID_VIEWS, restoreToken, persistToken, loadAll, showToast, markClean } from '../store'
 import { api } from '../api'
+import { mountWidget } from '../widget'
 import OverviewView from './admin/OverviewView.vue'
 import ServiceView from './admin/ServiceView.vue'
 import ConversationView from './admin/ConversationView.vue'
@@ -115,6 +116,7 @@ onMounted(() => {
   restoreToken()
   store.currentView = currentView.value
   loadAll()
+  mountWidget()
   window.addEventListener('cs-goto', onGoto)
 })
 onUnmounted(() => { window.removeEventListener('cs-goto', onGoto) })

@@ -3,7 +3,7 @@
 
 - 前端工程：源码骨架、7 视图组件、ui.css 令牌、设计令牌不丢
 - 构建产物 dist：index.html 引用、模块分块、widget/媒体静态资源
-- 路由边界：对外路径零改动（/ /chat /admin/{view} /api/*）
+- 路由边界：/ 首页、/chat 重定向首页（客服统一走悬浮组件）、/admin/{view}、/api/*
 - 后端纯 API：网关默认不服务静态，回滚开关保留
 - Caddy：8000 单入口，/api 反代 8100，history 回退
 - 版本基线：FRONT 模块 FRONT1.0.0.1
@@ -41,8 +41,9 @@ def main():
     check("构建脚本 build", '"build": "vite build"' in pkg)
 
     print("== 视图组件 ==")
-    for v in ("HomeView", "ChatView", "AdminView"):
+    for v in ("HomeView", "AdminView"):
         check("页面组件 " + v, (SRC / "views" / (v + ".vue")).exists())
+    check("独立 chat 页已关闭", not (SRC / "views" / "ChatView.vue").exists())
     for v in ("OverviewView", "ServiceView", "ConversationView", "ProductsView", "GovernanceView",
               "OntologyView", "KbView", "ToolsView"):
         check("后台视图 " + v, (SRC / "views" / "admin" / (v + ".vue")).exists())
@@ -62,11 +63,11 @@ def main():
     router = (SRC / "router.js").read_text(encoding="utf-8")
     check("history 模式", "createWebHistory" in router)
     check("首页路径 /", "path: '/'" in router)
-    check("对话路径 /chat", "path: '/chat'" in router)
+    check("对话路径 /chat 重定向首页", "path: '/chat', redirect: '/'" in router)
     check("后台入口 /admin", "path: '/admin'" in router)
     check("后台视图 /admin/:view", "path: '/admin/:view'" in router)
     check("首页视频别名回退", "'/home.html', redirect: '/'" in router)
-    check("对话页别名回退", "'/index.html', redirect: '/chat'" in router)
+    check("首页别名回退", "'/index.html', redirect: '/'" in router)
 
     print("== API 边界 ==")
     api = (SRC / "api.js").read_text(encoding="utf-8")

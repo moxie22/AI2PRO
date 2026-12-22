@@ -70,7 +70,7 @@ watch(() => props.pos, () => requestAnimationFrame(measure), { deep: true })
   border-bottom:1px solid var(--color-border-light);user-select:none}
 .cc-head.cc-movable{cursor:grab}
 .cfg-ctrl.dragging .cc-head{cursor:grabbing}
-.cc-grip{color:var(--color-text-tertiary);font-size:12px;line-height:1}
+.cc-grip{color:var(--color-text-tertiary);font-size:var(--font-size-aux);line-height:1}
 .cc-title{font-size:var(--font-size-aux);font-weight:600;color:var(--color-text);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cc-sub{font-size:var(--font-size-aux);color:var(--color-text-tertiary);margin-left:auto;white-space:nowrap}

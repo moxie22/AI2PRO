@@ -33,6 +33,12 @@
   --font-size-section: 16px;
   --font-size-page: 18px;
   --font-size-metric: 26px;
+  /* 补充档位：覆盖图表轴/辅助/次级/引导/次指标，保证全站字号有唯一出处 */
+  --font-size-axis: 9px;
+  --font-size-caption: 11px;
+  --font-size-sm: 13px;
+  --font-size-lead: 20px;
+  --font-size-metric-sm: 24px;
 
   /* 统一页面内边距（按钮栏/内容区对齐基准） */
   --page-pad-x: 20px;

@@ -66,7 +66,7 @@ function onBack() {
   box-shadow:var(--shadow-card);margin-bottom:12px}
 .ab-back{color:var(--color-text-secondary);border-color:var(--color-border);background:var(--color-bg)}
 .ab-back:hover{color:var(--color-primary);border-color:var(--color-primary)}
-.ab-arrow{font-size:18px;line-height:0;margin-right:2px}
+.ab-arrow{font-size:var(--font-size-page);line-height:0;margin-right:2px}
 .ab-clock{display:flex;align-items:baseline;gap:14px;min-width:0}
 .ab-datetime{font-family:var(--font-mono);font-size:var(--font-size-body);color:var(--color-text);font-weight:600;white-space:nowrap}
 .ab-welcome{font-size:var(--font-size-aux);color:var(--color-text-secondary);white-space:nowrap}
@@ -74,5 +74,5 @@ function onBack() {
 .ab-title-main{font-size:var(--font-size-body);font-weight:600;color:var(--color-text)}
 .ab-title-sub{font-size:var(--font-size-aux);color:var(--color-text-tertiary)}
 .ab-spacer{flex:1}
-.ab-ico{font-size:13px;line-height:1}
+.ab-ico{font-size:var(--font-size-sm);line-height:1}
 </style>

@@ -320,7 +320,7 @@
           <div v-else class="gt-empty">该批次尚未执行，暂无结果。</div>
 
           <div v-if="detail.logs && detail.logs.length" style="margin-top:12px">
-            <div class="gt-title" style="font-size:13px;margin-bottom:4px">执行日志</div>
+            <div class="gt-title" style="font-size:var(--font-size-sm);margin-bottom:4px">执行日志</div>
             <div class="gt-log">
               <div v-for="(l, i) in detail.logs" :key="i">· {{ l.at }}　{{ l.text }}</div>
             </div>

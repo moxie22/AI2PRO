@@ -172,7 +172,16 @@ def main():
     check("字体族走规范变量", "--font-family:" in ui and "font-family:var(--font-family)" in ui.replace(" ", ""))
     # ui.css 中除 :root 定义行外，不应再有裸 px 字号
     body_css = "\n".join(ln for ln in ui.splitlines() if not _re.match(r"\s*--font-size-", ln))
-    check("ui.css 无硬编码字号", not _re.search(r"font-size://s*//d+px", body_css))
+    check("ui.css 无硬编码字号", not _re.search(r"font-size:[ ]*[0-9]+px", body_css))
+    # 全站 .vue 不得再有硬编码字号（用不含反斜杠的正则，避免转义丢失）
+    hard = []
+    for vf in list((src / "views").rglob("*.vue")) + list((src / "components").rglob("*.vue")):
+        txt = vf.read_text(encoding="utf-8")
+        if _re.search(r"font-size:[ ]*[0-9]+px", txt):
+            hard.append(str(vf.relative_to(src)))
+    check("全站页面无硬编码字号", not hard)
+    if hard:
+        print("   遗留硬编码字号文件:", hard)
     check("统一页面内边距变量",
           all(("--page-pad-" + k + ":") in ui for k in ("x", "top", "bottom")))
     ac = (src / "styles" / "admin.css").read_text(encoding="utf-8")

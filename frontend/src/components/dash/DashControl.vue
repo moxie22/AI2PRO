@@ -188,7 +188,7 @@ watch(() => props.pos, () => requestAnimationFrame(measure), { deep: true })
 .dc-fields{display:flex;align-items:center;gap:6px;min-width:0}
 .dc-fields.dc-movable{cursor:grab}
 .dash-ctrl.dragging .dc-fields{cursor:grabbing}
-.dc-grip{color:var(--color-text-tertiary);font-size:12px;line-height:1}
+.dc-grip{color:var(--color-text-tertiary);font-size:var(--font-size-aux);line-height:1}
 .dc-title{font-size:var(--font-size-aux);font-weight:600;color:var(--color-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dc-sub{font-size:var(--font-size-aux);color:var(--color-text-tertiary);white-space:nowrap}
 .dc-body{flex:1;min-height:0;min-width:0;padding:8px 10px;display:flex;align-items:center;justify-content:center}
@@ -210,8 +210,8 @@ watch(() => props.pos, () => requestAnimationFrame(measure), { deep: true })
 /* 折线 */
 .c-line{width:100%;height:100%;display:flex;align-items:stretch;justify-content:center}
 .c-line svg{width:100%;height:100%;overflow:visible}
-.c-axis{font-size:9px;fill:var(--color-text-secondary)}
-.c-axis-dim{font-size:8px;fill:var(--color-text-tertiary)}
+.c-axis{font-size:var(--font-size-axis);fill:var(--color-text-secondary)}
+.c-axis-dim{font-size:var(--font-size-axis);fill:var(--color-text-tertiary)}
 
 /* 环形 */
 .c-ring{width:100%;height:100%;display:flex;align-items:center;justify-content:center}
@@ -257,18 +257,18 @@ watch(() => props.pos, () => requestAnimationFrame(measure), { deep: true })
 .ca-goto:hover{border-color:var(--color-primary-hover)}
 .ca-ico{color:var(--color-primary);font-size:var(--font-size-section);line-height:1}
 .ca-label{font-size:var(--font-size-aux);color:var(--color-text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.ca-cell b{font-family:var(--font-mono);font-size:18px;color:var(--color-text)}
+.ca-cell b{font-family:var(--font-mono);font-size:var(--font-size-page);color:var(--color-text)}
 
 /* 尺寸自适应档位 */
-.sz-xs .cm-val{font-size:18px}
+.sz-xs .cm-val{font-size:var(--font-size-page)}
 .sz-xs .dc-head{height:24px;padding:0 7px}
 .sz-xs .dc-body{padding:4px 6px}
 .sz-xs .cs-orb{height:54px;width:54px}
 .sz-xs .cs-core b{font-size:var(--font-size-body)}
-.sz-xs .ca-cell b{font-size:14px}
+.sz-xs .ca-cell b{font-size:var(--font-size-body)}
 .sz-xs .cb-name{width:42px;flex-basis:42px}
-.sz-sm .cm-val{font-size:22px}
+.sz-sm .cm-val{font-size:var(--font-size-metric-sm)}
 .sz-sm .cs-orb{height:64px;width:64px}
-.sz-lg .cm-val{font-size:32px}
-.sz-lg .ca-cell b{font-size:22px}
+.sz-lg .cm-val{font-size:var(--font-size-metric)}
+.sz-lg .ca-cell b{font-size:var(--font-size-metric-sm)}
 </style>

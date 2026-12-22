@@ -40,7 +40,7 @@ function close() { emit('update:modelValue', false) }
 .dr-head b{font-size:var(--font-size-body);color:var(--color-text)}
 .dr-sub{font-size:var(--font-size-aux);color:var(--color-text-tertiary)}
 .dr-close{margin-left:auto;width:28px;height:28px;border:0;background:transparent;color:var(--color-text-tertiary);
-  font-size:22px;line-height:1;cursor:pointer;border-radius:var(--radius)}
+  font-size:var(--font-size-metric-sm);line-height:1;cursor:pointer;border-radius:var(--radius)}
 .dr-close:hover{background:var(--color-bg-hover);color:var(--color-text)}
 .dr-body{flex:1;min-height:0;overflow:auto;padding:16px}
 .dr-body :deep(.f-grid label),.dr-body :deep(.full){font-size:var(--font-size-aux);color:var(--color-text-secondary)}

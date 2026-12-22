@@ -1,0 +1,22 @@
+{
+  "说明": "文档检索评测集。每组 query 为只存在于文档中的问法，relevant_id 为应命中的文档切片 id（格式 文件哈希:切片序号）。命中判据：top3 结果包含 relevant_id。评测前需先上传《售后服务手册.docx》并完成解析。",
+  "ref_type": "doc",
+  "top_k": 3,
+  "target": 0.8,
+  "doc_file": "售后服务手册.docx",
+  "doc_hash": "a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef",
+  "cases": [
+    {"query": "售后保修期多久", "relevant_id": "a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef:0"},
+    {"query": "产品在保修期内坏了怎么处理", "relevant_id": "a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef:0"},
+    {"query": "保修需要什么凭证", "relevant_id": "a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef:0"},
+    {"query": "七天无理由退货怎么申请", "relevant_id": "a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef:1"},
+    {"query": "拆封了还能退吗", "relevant_id": "a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef:1"},
+    {"query": "退货运费谁承担", "relevant_id": "a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef:1"},
+    {"query": "换货要多久寄出", "relevant_id": "a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef:2"},
+    {"query": "上门取件怎么预约", "relevant_id": "a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef:2"},
+    {"query": "维修一般几天能好", "relevant_id": "a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef:3"},
+    {"query": "官方客服电话是多少", "relevant_id": "a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef:4"},
+    {"query": "客服工作时间几点到几点", "relevant_id": "a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef:4"},
+    {"query": "发票怎么开", "relevant_id": "a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef:3"}
+  ]
+}

@@ -7,9 +7,11 @@
 import json
 import os
 import sys
+import hashlib
 from pathlib import Path
 
 import db
+import embedding
 
 BASE = Path(__file__).resolve().parent
 DATA = BASE / "data"
@@ -81,6 +83,81 @@ def migrate_ontology(cur):
     return len(items)
 
 
+def _content_hash(text):
+    return hashlib.md5(text.encode("utf-8")).hexdigest()
+
+
+def _pack(vec):
+    """把 512 维 float32 向量打包成 BLOB，2048 字节。"""
+    import struct
+    return struct.pack("<%df" % len(vec), *vec)
+
+
+def _kb_text(item):
+    return (str(item.get("title", "")) + "\n" + str(item.get("content", ""))).strip()
+
+
+def _product_text(item):
+    parts = [str(item.get("name", "")), str(item.get("brand", "")),
+             str(item.get("category", "")), str(item.get("title", ""))]
+    attrs = item.get("attrs", [])
+    if isinstance(attrs, list):
+        for a in attrs:
+            if isinstance(a, dict):
+                parts.append(str(a.get("name", "")))
+                vals = a.get("values", [])
+                if isinstance(vals, list):
+                    parts.extend(str(v) for v in vals[:8])
+    return " ".join(p for p in parts if p).strip()
+
+
+def _ontology_text(item):
+    if isinstance(item, dict):
+        return json.dumps(item, ensure_ascii=False)[:2000]
+    return str(item)[:2000]
+
+
+def migrate_embeddings(ref_type, items, text_fn, id_fn):
+    """把一类数据编码成向量写入 embedding 表，返回写入条数。
+
+    模型不可用时跳过，不报错；向量维度固定 512，维度不符的条目丢弃。
+    """
+    if not embedding.available():
+        print("  %s: 模型不可用，跳过向量化" % ref_type)
+        return 0
+    version = embedding.model_version()
+    rows = []
+    for i, it in enumerate(items):
+        text = text_fn(it)
+        if not text:
+            continue
+        vecs = embedding.encode([text])
+        if not vecs or len(vecs[0]) != 512:
+            continue
+        rows.append((str(id_fn(it, i)), _pack(vecs[0]), _content_hash(text)))
+    n = db.save_embeddings(ref_type, version, rows)
+    print("  %s: 编码 %d 条" % (ref_type, n))
+    return n
+
+
+def migrate_all_embeddings():
+    """三类数据全量编码：知识库、商品、本体。"""
+    if not db.mysql_enabled():
+        print("错误：MYSQL_* 未配齐，跳过向量化。")
+        return
+    if not embedding.available():
+        print("错误：embedding 模型不可用，跳过向量化。")
+        return
+    print("向量化开始，模型版本:", embedding.model_version())
+    kb = db.load_kb()
+    products = db.load_products()["items"]
+    ontology = db.load_ontology()
+    migrate_embeddings("kb", kb, _kb_text, lambda it, i: it.get("id", i + 1))
+    migrate_embeddings("product", products, _product_text, lambda it, i: it.get("id", i))
+    migrate_embeddings("ontology", ontology, _ontology_text, lambda it, i: it.get("id", i + 1))
+    print("向量化完成，表内总行数:", db.count_embeddings())
+
+
 def main():
     if not db.mysql_enabled():
         print("错误：MYSQL_* 环境变量未配齐，拒绝执行迁移。")
@@ -108,4 +185,11 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) > 1 and sys.argv[1] == "embed":
+        if not db.mysql_enabled():
+            print("错误：MYSQL_* 环境变量未配齐，拒绝执行向量化。")
+            sys.exit(1)
+        db.init_db()
+        migrate_all_embeddings()
+    else:
+        main()

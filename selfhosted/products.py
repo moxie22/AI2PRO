@@ -59,14 +59,16 @@ def _images():
 
 
 def _image_url(key):
-    """把商品 image 字段展开为可直接显示的 data URL。
+    """把商品 image 字段展开为可直接显示的 URL。
 
     数据文件里 image 存图库 key（类目名），真实图片放在顶层 images 映射，
-    只存一份避免重复；key 已是 data URL 或 http 链接时原样返回，兼容旧数据。
+    只存一份避免重复。规格 024 后新增图片走文件服务，值为 /api/file/download?id=...
+    这类以 / 开头的链接；存量 data URL 与 http 链接原样返回，两种来源并存。
     """
     key = str(key or "").strip()
     if not key:
         return ""
+    # data: 存量图库、http(s) 外链、/ 文件服务 URL 均原样返回，只读兼容不迁移。
     if key.startswith(("data:", "http://", "https://", "/")):
         return key
     return str(_images().get(key, ""))
@@ -185,6 +187,10 @@ def _self_test():
     assert dp["found"] and dp["item"]["image"].startswith("data:image/jpeg;base64,"), "详情主图未展开"
     # 同类目共用一张图，符合同款多 SKU 逻辑
     assert len({p2["items"][i]["image"] for i in range(len(p2["items"]))}) >= 1
+    # 规格 024：文件服务 URL 与存量 data URL 两种来源并存，均原样返回
+    assert _image_url("/api/file/download?id=12") == "/api/file/download?id=12"
+    assert _image_url("data:image/png;base64,AA") == "data:image/png;base64,AA"
+    assert _image_url("https://cdn.example.com/a.png") == "https://cdn.example.com/a.png"
 
 
 if __name__ == "__main__":

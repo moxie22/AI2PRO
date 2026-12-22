@@ -10,8 +10,10 @@
 """
 import json
 import re
+import struct
 from pathlib import Path
 import db
+import embedding
 
 # 英文/数字整词，或单个汉字
 _TOKEN_RE = re.compile(r"[a-z0-9]+|[\u4e00-\u9fff]", re.I)
@@ -68,12 +70,142 @@ def search(query, items, top_k=3, min_score=0.15):
     return out
 
 
+def semantic_search(query, items, top_k=3, ref_type="kb"):
+    """语义检索：问题编码后与向量表做余弦相似度，映射回条目。
+
+    向量表缺失、模型不可用、版本不匹配时返回空列表，不抛异常。
+    """
+    if not embedding.available() or not query.strip():
+        return []
+    vecs = embedding.encode([query])
+    if not vecs or len(vecs[0]) != 512:
+        return []
+    rows = db.load_embeddings(ref_type, embedding.model_version())
+    if not rows:
+        return []
+    import numpy as np
+    q = np.array(vecs[0], dtype=np.float32)
+    by_id = {}
+    for it in items:
+        rid = str(it.get("id", ""))
+        if rid not in by_id:
+            by_id[rid] = it
+    scored = []
+    for rid, (blob, _hash) in rows.items():
+        if rid not in by_id:
+            continue
+        vec = np.array(struct.unpack("<512f", blob[:2048]), dtype=np.float32)
+        sim = float(np.dot(q, vec))
+        row = dict(by_id[rid])
+        row["score"] = round(sim, 4)
+        row["source"] = "semantic"
+        scored.append((sim, row))
+    scored.sort(key=lambda x: -x[0])
+    return [row for _, row in scored[:top_k]]
+
+
+def hybrid_search(query, items, top_k=3, ref_type="kb"):
+    """字面检索与语义检索各取 top_k，用 RRF 融合去重排序。
+
+    语义路不可用时返回字面结果并标注 source，行为与 search 一致。
+    RRF 分数 = 各路 1/(60+排名) 求和，排名从 1 起。
+    """
+    literal = search(query, items, top_k=top_k)
+    for h in literal:
+        h["source"] = "literal"
+    semantic = semantic_search(query, items, top_k=top_k, ref_type=ref_type)
+    if not semantic:
+        return literal
+    literal_ids = {str(h.get("id", i)) for i, h in enumerate(literal, 1)}
+    semantic_ids = {str(h.get("id", i)) for i, h in enumerate(semantic, 1)}
+    rrf = {}
+    detail = {}
+    for rank, h in enumerate(literal, 1):
+        key = str(h.get("id", rank))
+        rrf[key] = rrf.get(key, 0.0) + 1.0 / (60 + rank)
+        detail.setdefault(key, dict(h))
+    for rank, h in enumerate(semantic, 1):
+        key = str(h.get("id", rank))
+        rrf[key] = rrf.get(key, 0.0) + 1.0 / (60 + rank)
+        row = detail.setdefault(key, dict(h))
+        row["semantic_score"] = h.get("score")
+    ranked = sorted(rrf.keys(), key=lambda k: -rrf[k])[:top_k]
+    out = []
+    for key in ranked:
+        row = dict(detail[key])
+        if key in literal_ids and key in semantic_ids:
+            row["source"] = "both"
+        elif key in semantic_ids:
+            row["source"] = "semantic"
+        else:
+            row["source"] = "literal"
+        row["rrf_score"] = round(rrf[key], 6)
+        out.append(row)
+    return out
+
+
+def doc_items():
+    """读取已解析文档切片作为检索条目，复用 db.load_doc_items。"""
+    return db.load_doc_items()
+
+
+def doc_hybrid_search(query, top_k=3):
+    """文档路检索：字面 + 语义混合召回，复用与知识库相同的 RRF 融合。
+
+    文档未解析、模型不可用、版本不匹配时自动降级为字面检索或返回空。
+    """
+    items = doc_items()
+    if not items:
+        return []
+    return hybrid_search(query, items, top_k=top_k, ref_type="doc")
+
+
+def all_search(query, kb_items, top_k=3, doc_enabled=False):
+    """知识库与文档两路检索合并，按 RRF 分数统一排序取 top_k。
+
+    doc_enabled 为 False 或文档无命中时，结果与 023 的知识库检索一致。
+    两路同分时用来源标注区分，命中文档带文件名与切片序号供前端标注出处。
+    """
+    kb_hits = hybrid_search(query, kb_items, top_k=top_k, ref_type="kb")
+    if not doc_enabled:
+        return kb_hits
+    doc_hits = doc_hybrid_search(query, top_k=top_k)
+    if not doc_hits:
+        return kb_hits
+    # 统一 id 命名空间，避免知识库与文档 id 撞车。
+    for h in kb_hits:
+        h["_key"] = "kb:" + str(h.get("id", ""))
+    for h in doc_hits:
+        h["_key"] = "doc:" + str(h.get("id", ""))
+    merged = {}
+    for h in kb_hits + doc_hits:
+        key = h["_key"]
+        rrf = h.get("rrf_score")
+        if rrf is None:
+            rrf = 1.0 / (60 + 1)
+        merged.setdefault(key, []).append((rrf, h))
+    out = []
+    for key, group in merged.items():
+        best_rrf, row = max(group, key=lambda x: x[0])
+        row = dict(row)
+        row["rrf_score"] = round(best_rrf, 6)
+        row.pop("_key", None)
+        if row.get("source") == "doc":
+            row["source"] = "doc"
+        out.append(row)
+    out.sort(key=lambda x: -x.get("rrf_score", 0))
+    return out[:top_k]
+
+
 def fmt_context(hits):
-    """把命中条目拼成给模型看的上下文。"""
+    """把命中条目拼成给模型看的上下文。文档命中带文件名与切片序号。"""
     blocks = []
     for i, h in enumerate(hits, 1):
         title = str(h.get("title", "")).strip() or ("知识 " + str(h.get("id", i)))
         content = str(h.get("content", "")).strip()
+        if h.get("source") == "doc":
+            title = "文档《%s》第%s段" % (h.get("file_name", title),
+                                     h.get("chunk_index", i))
         blocks.append("[%d] %s\n%s" % (i, title, content))
     return "\n\n".join(blocks)
 

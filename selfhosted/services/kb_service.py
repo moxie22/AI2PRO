@@ -8,7 +8,7 @@ import json
 from urllib.parse import urlparse, parse_qs, unquote
 from http.server import ThreadingHTTPServer
 
-from common import ServiceHandler, SERVICE_PORTS, SERVICE_BIND, KB_FILE, ADMIN_TOKEN
+from common import ServiceHandler, SERVICE_PORTS, SERVICE_BIND, KB_FILE, ADMIN_TOKEN, SEMANTIC_SEARCH, FILE_SERVICE
 import rag
 import ontology_tool
 
@@ -23,9 +23,21 @@ class Handler(ServiceHandler):
             qs = parse_qs(urlparse(self.path).query)
             query = unquote(qs.get("q", [""])[0])
             items = rag.load(KB_FILE)
-            hits = rag.search(query, items, top_k=3) if query.strip() else []
+            doc_enabled = bool(SEMANTIC_SEARCH and FILE_SERVICE)
+            if query.strip() and SEMANTIC_SEARCH:
+                hits = rag.all_search(query, items, top_k=3, doc_enabled=doc_enabled)
+            else:
+                hits = rag.search(query, items, top_k=3) if query.strip() else []
             self._send(200, {"query": query, "hits": hits,
-                             "context": rag.fmt_context(hits)})
+                             "context": rag.fmt_context(hits),
+                             "semantic": bool(SEMANTIC_SEARCH), "doc": doc_enabled})
+        elif path == "/api/doc/search":
+            qs = parse_qs(urlparse(self.path).query)
+            query = unquote(qs.get("q", [""])[0])
+            hits = rag.doc_hybrid_search(query, top_k=3) if query.strip() else []
+            self._send(200, {"query": query, "hits": hits,
+                             "context": rag.fmt_context(hits),
+                             "enabled": bool(FILE_SERVICE)})
         elif path == "/api/ontology/search":
             qs = parse_qs(urlparse(self.path).query)
             query = unquote(qs.get("q", [""])[0])

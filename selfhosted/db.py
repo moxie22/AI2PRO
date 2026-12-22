@@ -148,6 +148,38 @@ DDL = (
         `payload` LONGTEXT NOT NULL,
         KEY `idx_category_code` (`category_code`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS embedding (
+        `ref_type` VARCHAR(16) NOT NULL,
+        `ref_id` VARCHAR(64) NOT NULL,
+        `model_version` VARCHAR(64) NOT NULL,
+        `vector` BLOB NOT NULL,
+        `content_hash` VARCHAR(64) NOT NULL DEFAULT '',
+        PRIMARY KEY (`ref_type`, `ref_id`),
+        KEY `idx_model_version` (`model_version`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS `file` (
+        `id` INT AUTO_INCREMENT PRIMARY KEY,
+        `biz_type` VARCHAR(16) NOT NULL DEFAULT '',
+        `original_name` VARCHAR(255) NOT NULL DEFAULT '',
+        `rel_path` VARCHAR(512) NOT NULL DEFAULT '',
+        `mime` VARCHAR(128) NOT NULL DEFAULT '',
+        `size` BIGINT NOT NULL DEFAULT 0,
+        `content_hash` VARCHAR(64) NOT NULL DEFAULT '',
+        `ref_id` VARCHAR(64) NOT NULL DEFAULT '',
+        `parse_status` VARCHAR(16) NOT NULL DEFAULT 'none',
+        `created_at` VARCHAR(32) NOT NULL DEFAULT '',
+        UNIQUE KEY `uk_content_hash` (`content_hash`),
+        KEY `idx_biz_ref` (`biz_type`, `ref_id`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS `file_chunk` (
+        `id` INT AUTO_INCREMENT PRIMARY KEY,
+        `file_id` INT NOT NULL,
+        `chunk_index` INT NOT NULL,
+        `text` TEXT NOT NULL,
+        `content_hash` VARCHAR(64) NOT NULL DEFAULT '',
+        UNIQUE KEY `uk_file_chunk` (`file_id`, `chunk_index`),
+        KEY `idx_file_id` (`file_id`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
 )
 
 
@@ -318,6 +350,301 @@ def load_ontology():
                 except Exception:
                     continue
             _cache_set(CACHE_ONTOLOGY, out)
+            return out
+    finally:
+        conn.close()
+
+
+# ---------- embedding ----------
+
+def load_embeddings(ref_type, model_version):
+    """读某类某个模型版本的全部向量，返回 {ref_id: (向量bytes, content_hash)}。
+
+    缺参数时返回空字典；调用方据此跳过语义路，不报错。
+    """
+    if not mysql_enabled():
+        return {}
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT `ref_id`, `vector`, `content_hash` FROM embedding "
+                "WHERE `ref_type`=%s AND `model_version`=%s",
+                (ref_type, model_version),
+            )
+            return {str(rid): (bytes(vec), str(ch)) for rid, vec, ch in cur.fetchall()}
+    finally:
+        conn.close()
+
+
+def save_embeddings(ref_type, model_version, rows):
+    """整类覆盖写入向量。rows 为 [(ref_id, 向量bytes, content_hash)]。
+
+    按 ref_type 与 model_version 覆盖，其它类型与其它版本不受影响。
+    """
+    if not mysql_enabled():
+        return 0
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "DELETE FROM embedding WHERE `ref_type`=%s AND `model_version`=%s",
+                (ref_type, model_version),
+            )
+            for ref_id, vec, content_hash in rows:
+                cur.execute(
+                    "INSERT INTO embedding (`ref_type`, `ref_id`, `model_version`, `vector`, `content_hash`) "
+                    "VALUES (%s, %s, %s, %s, %s)",
+                    (str(ref_id), ref_type, model_version, vec, str(content_hash)),
+                )
+        return len(rows)
+    finally:
+        conn.close()
+
+
+def count_embeddings():
+    """返回向量表行数，缺参数返回 0。"""
+    if not mysql_enabled():
+        return 0
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT COUNT(*) FROM embedding")
+            return int(cur.fetchone()[0])
+    finally:
+        conn.close()
+
+
+def upsert_embeddings(ref_type, model_version, rows):
+    """按 ref_id 增量写入向量，已存在的覆盖、不存在的插入，不删除其他行。
+
+    文档切片按文件逐个编码，不能用整类覆盖的 save_embeddings；本函数供
+    后台解析任务逐文件写向量。rows 为 [(ref_id, 向量bytes, content_hash)]。
+    """
+    if not mysql_enabled():
+        return 0
+    if not rows:
+        return 0
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            for ref_id, vec, content_hash in rows:
+                cur.execute(
+                    "INSERT INTO embedding (`ref_type`, `ref_id`, `model_version`, `vector`, `content_hash`) "
+                    "VALUES (%s, %s, %s, %s, %s) "
+                    "ON DUPLICATE KEY UPDATE `vector`=VALUES(`vector`), "
+                    "`content_hash`=VALUES(`content_hash`), `model_version`=VALUES(`model_version`)",
+                    (str(ref_id), ref_type, model_version, vec, str(content_hash)),
+                )
+        return len(rows)
+    finally:
+        conn.close()
+
+
+# ---------- file（规格 024）----------
+
+def insert_file(row):
+    """写入一条文件元数据。content_hash 唯一，重复时返回 None 不报错。
+
+    row 含 biz_type / original_name / rel_path / mime / size / content_hash /
+    ref_id / parse_status / created_at。返回自增 id，重复返回 None。
+    """
+    if not mysql_enabled():
+        return None
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO `file` (`biz_type`, `original_name`, `rel_path`, `mime`, `size`, "
+                "`content_hash`, `ref_id`, `parse_status`, `created_at`) "
+                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) "
+                "ON DUPLICATE KEY UPDATE `id`=`id`",
+                (row.get("biz_type", ""), row.get("original_name", ""),
+                 row.get("rel_path", ""), row.get("mime", ""), int(row.get("size", 0)),
+                 row.get("content_hash", ""), row.get("ref_id", ""),
+                 row.get("parse_status", "none"), row.get("created_at", "")),
+            )
+            cur.execute("SELECT `id` FROM `file` WHERE `content_hash`=%s",
+                        (row.get("content_hash", ""),))
+            found = cur.fetchone()
+            return int(found[0]) if found else None
+    finally:
+        conn.close()
+
+
+def get_file_by_hash(content_hash):
+    """按内容哈希查文件元数据，不存在返回 None。"""
+    if not mysql_enabled():
+        return None
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT `id`, `biz_type`, `original_name`, `rel_path`, `mime`, `size`, "
+                "`content_hash`, `ref_id`, `parse_status`, `created_at` "
+                "FROM `file` WHERE `content_hash`=%s", (content_hash,))
+            r = cur.fetchone()
+            if not r:
+                return None
+            return {"id": int(r[0]), "biz_type": r[1], "original_name": r[2],
+                    "rel_path": r[3], "mime": r[4], "size": int(r[5]),
+                    "content_hash": r[6], "ref_id": r[7],
+                    "parse_status": r[8], "created_at": r[9]}
+    finally:
+        conn.close()
+
+
+def get_file_by_id(file_id):
+    """按 id 查文件元数据，不存在返回 None。"""
+    if not mysql_enabled():
+        return None
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT `id`, `biz_type`, `original_name`, `rel_path`, `mime`, `size`, "
+                "`content_hash`, `ref_id`, `parse_status`, `created_at` "
+                "FROM `file` WHERE `id`=%s", (file_id,))
+            r = cur.fetchone()
+            if not r:
+                return None
+            return {"id": int(r[0]), "biz_type": r[1], "original_name": r[2],
+                    "rel_path": r[3], "mime": r[4], "size": int(r[5]),
+                    "content_hash": r[6], "ref_id": r[7],
+                    "parse_status": r[8], "created_at": r[9]}
+    finally:
+        conn.close()
+
+
+def list_files(biz_type="", ref_id=""):
+    """列举文件元数据，可按业务类型与关联 ID 过滤，最新在前。"""
+    if not mysql_enabled():
+        return []
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            where, args = [], []
+            if biz_type:
+                where.append("`biz_type`=%s")
+                args.append(biz_type)
+            if ref_id:
+                where.append("`ref_id`=%s")
+                args.append(ref_id)
+            sql = ("SELECT `id`, `biz_type`, `original_name`, `rel_path`, `mime`, `size`, "
+                   "`content_hash`, `ref_id`, `parse_status`, `created_at` FROM `file`")
+            if where:
+                sql += " WHERE " + " AND ".join(where)
+            sql += " ORDER BY `id` DESC LIMIT 200"
+            cur.execute(sql, tuple(args))
+            out = []
+            for r in cur.fetchall():
+                out.append({"id": int(r[0]), "biz_type": r[1], "original_name": r[2],
+                            "rel_path": r[3], "mime": r[4], "size": int(r[5]),
+                            "content_hash": r[6], "ref_id": r[7],
+                            "parse_status": r[8], "created_at": r[9]})
+            return out
+    finally:
+        conn.close()
+
+
+def pending_docs():
+    """返回待解析的文档元数据（biz_type=doc 且 parse_status=pending）。"""
+    if not mysql_enabled():
+        return []
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT `id`, `original_name`, `rel_path`, `content_hash`, `ref_id` "
+                "FROM `file` WHERE `biz_type`='doc' AND `parse_status`='pending' "
+                "ORDER BY `id` LIMIT 20")
+            return [{"id": int(r[0]), "original_name": r[1], "rel_path": r[2],
+                     "content_hash": r[3], "ref_id": r[4]} for r in cur.fetchall()]
+    finally:
+        conn.close()
+
+
+def set_parse_status(file_id, status):
+    """更新文档解析状态：pending / done / failed / none。"""
+    if not mysql_enabled():
+        return
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("UPDATE `file` SET `parse_status`=%s WHERE `id`=%s",
+                        (status, file_id))
+    finally:
+        conn.close()
+
+
+def delete_file(file_id):
+    """删除一条文件元数据及其切片与向量，返回是否删除成功。"""
+    if not mysql_enabled():
+        return False
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT `content_hash` FROM `file` WHERE `id`=%s", (file_id,))
+            r = cur.fetchone()
+            if not r:
+                return False
+            content_hash = r[0]
+            cur.execute("DELETE FROM `file_chunk` WHERE `file_id`=%s", (file_id,))
+            cur.execute("DELETE FROM embedding WHERE `ref_type`='doc' "
+                        "AND `ref_id` LIKE %s", (content_hash + ":%",))
+            cur.execute("DELETE FROM `file` WHERE `id`=%s", (file_id,))
+            return True
+    finally:
+        conn.close()
+
+
+# ---------- file_chunk（规格 024）----------
+
+def save_chunks(file_id, chunks):
+    """整文件覆盖写入切片。chunks 为 [(chunk_index, text, content_hash)]。"""
+    if not mysql_enabled():
+        return 0
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM `file_chunk` WHERE `file_id`=%s", (file_id,))
+            for idx, text, ch in chunks:
+                cur.execute(
+                    "INSERT INTO `file_chunk` (`file_id`, `chunk_index`, `text`, `content_hash`) "
+                    "VALUES (%s,%s,%s,%s)", (file_id, idx, text, ch))
+        return len(chunks)
+    finally:
+        conn.close()
+
+
+def load_doc_items():
+    """读取全部已解析文档切片，组装成检索条目列表。
+
+    每条含 id（文件哈希:切片序号）、title（文件名）、content（切片文本）、
+    file_name、chunk_index、source=doc。供 rag 的 doc 路检索使用。
+    缺参数、解析失败文件均自动跳过，返回空列表。
+    """
+    if not mysql_enabled():
+        return []
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT f.id, f.content_hash, f.original_name, c.chunk_index, c.text "
+                "FROM `file` f JOIN `file_chunk` c ON f.id=c.file_id "
+                "WHERE f.`biz_type`='doc' AND f.`parse_status`='done' "
+                "ORDER BY f.id, c.chunk_index")
+            out = []
+            for fid, ch, name, idx, text in cur.fetchall():
+                out.append({
+                    "id": "%s:%d" % (ch, idx),
+                    "title": name,
+                    "content": text,
+                    "file_name": name,
+                    "chunk_index": int(idx),
+                    "file_id": int(fid),
+                    "source": "doc",
+                })
             return out
     finally:
         conn.close()

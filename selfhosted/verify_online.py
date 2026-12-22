@@ -34,6 +34,8 @@ def main():
     global BASE
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default=BASE)
+    ap.add_argument("--semantic", action="store_true", help="语义检索开启时额外校验")
+    ap.add_argument("--file", action="store_true", help="文件服务开启时额外校验")
     args = ap.parse_args()
     BASE = args.base.rstrip("/")
 
@@ -96,14 +98,50 @@ def main():
         except Exception as e:
             check("API " + path, False, str(e)[:120])
 
-    print("== 版本含 FRONT ==")
+    print("== 版本基线 ==")
     try:
         st, body, _ = get("/api/baseline")
         data = json.loads(body.decode("utf-8"))
         mods = {m["key"]: m["version"] for m in data.get("modules", [])}
-        check("FRONT 模块 FRONT1.0.0.1", mods.get("front") == "FRONT1.0.0.1", str(mods))
+        check("FRONT 模块 FRONT1.0.0.3", mods.get("front") == "FRONT1.0.0.3", str(mods))
+        check("FLOW 模块 FLOW1.0.0.6", mods.get("orchestration") == "FLOW1.0.0.6", str(mods))
+        check("ITEM 模块 ITEM1.0.0.7", mods.get("product") == "ITEM1.0.0.7", str(mods))
     except Exception as e:
-        check("FRONT 版本断言", False, str(e)[:120])
+        check("版本基线断言", False, str(e)[:120])
+
+    if args.semantic:
+        print("== 语义检索（规格 023）==")
+        try:
+            st, body, _ = get("/api/kb/search?q=" + quote("你们几点关门"))
+            data = json.loads(body.decode("utf-8"))
+            check("语义开关已开启", data.get("semantic") is True, str(data.get("semantic")))
+            hits = data.get("hits", [])
+            check("口语问法有命中", len(hits) > 0, "hits=%d" % len(hits))
+            check("命中带来源标注", all(h.get("source") for h in hits),
+                  str([h.get("source") for h in hits]))
+        except Exception as e:
+            check("语义检索断言", False, str(e)[:120])
+
+    if args.file:
+        print("== 文件服务（规格 024）==")
+        try:
+            st, body, _ = get("/api/file/status")
+            data = json.loads(body.decode("utf-8"))
+            check("文件服务已开启", st == 200 and data.get("ok") is True, "status=%d" % st)
+        except Exception as e:
+            check("文件服务断言", False, str(e)[:120])
+        try:
+            st, body, _ = get("/api/file/list?biz_type=doc")
+            data = json.loads(body.decode("utf-8"))
+            check("文件列表接口可达", st == 200 and "items" in data, "status=%d" % st)
+        except Exception as e:
+            check("文件列表断言", False, str(e)[:120])
+        try:
+            st, body, _ = get("/api/doc/search?q=" + quote("测试"))
+            data = json.loads(body.decode("utf-8"))
+            check("文档检索接口可达", st == 200 and "hits" in data, "status=%d" % st)
+        except Exception as e:
+            check("文档检索断言", False, str(e)[:120])
 
     print("\n线上验收：%d 通过，%d 失败" % (ok, fail))
     return 0 if fail == 0 else 1

@@ -11,7 +11,7 @@ import urllib.error
 
 from common import (
     KB_FILE, DEEPSEEK_KEY, MAX_TOOL_ROUNDS, ORCHESTRATION_PROMPT,
-    load_config, call_model,
+    SEMANTIC_SEARCH, FILE_SERVICE, load_config, call_model,
 )
 import tools
 import rag
@@ -37,7 +37,16 @@ def handle_chat(data, send):
             last_user = str(m.get("content", ""))
             break
     kb_items = rag.load(KB_FILE)
-    hits = rag.search(last_user, kb_items, top_k=3) if last_user.strip() else []
+    semantic_used = False
+    doc_enabled = bool(FILE_SERVICE and SEMANTIC_SEARCH)
+    if last_user.strip():
+        if SEMANTIC_SEARCH:
+            hits = rag.all_search(last_user, kb_items, top_k=3, doc_enabled=doc_enabled)
+            semantic_used = any(h.get("source") in ("semantic", "both") for h in hits)
+        else:
+            hits = rag.search(last_user, kb_items, top_k=3)
+    else:
+        hits = []
     if hits:
         system = (ORCHESTRATION_PROMPT
                   + "\n\n以下是从知识库检索到的资料，请优先依据这些内容回答；"
@@ -47,6 +56,8 @@ def handle_chat(data, send):
     else:
         system = ORCHESTRATION_PROMPT
         kb_source = "无"
+    if SEMANTIC_SEARCH and not semantic_used:
+        kb_source = "literal(fallback)"
     if schemas:
         system += ("\n\n【可用工具】你可以调用工具查询实时信息（天气、坐标、汇率、翻译、"
                    "IP、时间、节假日），以及商品知识（品类、规格、品类区别）。"
@@ -67,7 +78,10 @@ def handle_chat(data, send):
 
     calls_log = []
     collected_cards = []
-    kb_log = [{"id": h.get("id"), "title": h.get("title"), "score": h.get("score")}
+    kb_log = [{"id": h.get("id"), "title": h.get("title"), "score": h.get("score"),
+               "source": h.get("source"), "semantic_score": h.get("semantic_score"),
+               "rrf_score": h.get("rrf_score"), "file_name": h.get("file_name"),
+               "chunk_index": h.get("chunk_index")}
               for h in hits]
     trace_rounds = []
     usage_total = {"prompt": 0, "completion": 0, "total": 0}

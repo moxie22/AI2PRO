@@ -15,6 +15,7 @@ services:
       KB_HOST: kb
       PRODUCT_HOST: product
       ADMIN_HOST: admin
+      FILE_HOST: file
       ADMIN_SHELL: "${ADMIN_SHELL:-on}"
       ADMIN_TOKEN: "${ADMIN_TOKEN:?ADMIN_TOKEN is required}"
       DEEPSEEK_KEY: "${DEEPSEEK_KEY:?DEEPSEEK_KEY is required}"
@@ -38,6 +39,7 @@ services:
       - kb
       - product
       - admin
+      - file
     restart: unless-stopped
 
   chat:
@@ -56,8 +58,11 @@ services:
       REDIS_PORT: "${REDIS_PORT:-6379}"
       REDIS_DB: "${REDIS_DB:-0}"
       REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
+      SEMANTIC_SEARCH: "${SEMANTIC_SEARCH:-off}"
+      EMBEDDING_MODEL_DIR: "${EMBEDDING_MODEL_DIR:-}"
     volumes:
       - ./data:/app/data
+      - /app/models:/app/models:ro
       - ./services:/app/services:ro
     restart: unless-stopped
 
@@ -76,8 +81,11 @@ services:
       REDIS_PORT: "${REDIS_PORT:-6379}"
       REDIS_DB: "${REDIS_DB:-0}"
       REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
+      SEMANTIC_SEARCH: "${SEMANTIC_SEARCH:-off}"
+      EMBEDDING_MODEL_DIR: "${EMBEDDING_MODEL_DIR:-}"
     volumes:
       - ./data:/app/data
+      - /app/models:/app/models:ro
       - ./services:/app/services:ro
     restart: unless-stopped
 
@@ -118,6 +126,32 @@ services:
       REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
     volumes:
       - ./data:/app/data
+      - ./services:/app/services:ro
+    restart: unless-stopped
+
+  file:
+    image: cs-bot:local
+    command: ["python", "services/file_service.py"]
+    environment:
+      SERVICE_BIND: "0.0.0.0"
+      ADMIN_TOKEN: "${ADMIN_TOKEN:?ADMIN_TOKEN is required}"
+      MYSQL_HOST: "${MYSQL_HOST:-}"
+      MYSQL_PORT: "${MYSQL_PORT:-3306}"
+      MYSQL_USER: "${MYSQL_USER:-}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:-}"
+      MYSQL_DB: "${MYSQL_DB:-}"
+      REDIS_HOST: "${REDIS_HOST:-}"
+      REDIS_PORT: "${REDIS_PORT:-6379}"
+      REDIS_DB: "${REDIS_DB:-0}"
+      REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
+      FILE_SERVICE: "${FILE_SERVICE:-off}"
+      FILE_DIR: "/app/files"
+      DOC_SCAN_INTERVAL: "${DOC_SCAN_INTERVAL:-5}"
+      EMBEDDING_MODEL_DIR: "/app/models"
+    volumes:
+      - ./data:/app/data
+      - /app/files:/app/files
+      - /app/models:/app/models:ro
       - ./services:/app/services:ro
     restart: unless-stopped
 

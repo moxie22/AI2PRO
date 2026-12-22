@@ -184,6 +184,18 @@ def main():
         check("页面内边距统一 " + rel,
               sel in t and "padding:var(--page-pad-top) var(--page-pad-x) var(--page-pad-bottom)" in t)
 
+    print("== 026r5 页面底色统一 ==")
+    ac = (src / "styles" / "admin.css").read_text(encoding="utf-8")
+    check("body底色走规范灰底", "background:var(--color-bg-layout)" in ac and "body{" in ac)
+    check("body非白底", "body{font-family:var(--font-family);background:var(--bg)" not in ac)
+    # 三页内容区不得显式白底（继承 body 灰底）
+    for rel, sel in (("views/admin/OverviewView.vue", ".dash-screen"),
+                     ("views/admin/ConversationView.vue", ".cv-wrap"),
+                     ("views/admin/ServiceView.vue", ".sv-wrap")):
+        t=(src/rel).read_text(encoding="utf-8")
+        line=[l for l in t.splitlines() if sel in l and "{" in l]
+        check("内容区不显式白底 "+rel, all("background:var(--color-bg)" not in l and "#fff" not in l.lower() for l in line))
+
     print("== 版本与标签 ==")
     payload = {m["key"]: m["version"] for m in baseline.payload()["modules"]}
     check("CHAT 版本两处一致",

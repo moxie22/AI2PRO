@@ -286,7 +286,11 @@ def list_conversations(params=None):
                 " ORDER BY `id` DESC LIMIT %s OFFSET %s",
                 tuple(args) + (size, (page - 1) * size))
             cols = [d[0] for d in cur.description]
-            out["items"] = [dict(zip(cols, row)) for row in cur.fetchall()]
+            out["items"] = [
+                {k: (v.strftime("%Y-%m-%d %H:%M:%S") if hasattr(v, "strftime") else v)
+                 for k, v in zip(cols, row)}
+                for row in cur.fetchall()
+            ]
     except Exception:
         pass
     finally:

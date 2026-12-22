@@ -138,8 +138,10 @@ def handle_chat(data, send):
                        "明确说明本体只有品类共性、具体商品以商品页为准，但仍要把查到的品类规格列出来，"
                        "不要只回一句没有资料。没有的信息不要编造。")
     if "query_products" in enabled:
-        system += ("\n\n【商品卡片】命中的具体商品会以商品卡片展示主图、标题、编码等信息，"
-                   "回答正文只做归纳与选购建议，不要逐条重复罗列卡片里已有的商品标题和编码。")
+        system += ("\n\n【商品卡片】命中的具体商品会以商品卡片展示主图、标题、编码、品牌、类目等信息。"
+                   "回答正文禁止复述商品编码、商品标题、品牌、类目或规格名称，也不要写'信息如下'后逐条列字段；"
+                   "只用一句话说明已找到商品并请见下方卡片，其余篇幅只补充卡片之外的归纳或选购建议。"
+                   "没有卡片外的新信息时，就只回这一句话。")
     if attachments:
         names = "、".join(a["name"] or "未命名文件" for a in attachments)
         system += ("\n\n【用户附件】用户本轮附带了 %d 个文件：%s。"
@@ -249,11 +251,11 @@ def handle_chat(data, send):
                 result = tools.execute(name, params)
                 tool_ms = round((time.time() - tool_started) * 1000)
                 if isinstance(result, dict) and result.get("ok"):
-                    data = result.get("data") or {}
-                    card = data.get("card")
-                    if isinstance(card, dict) and card.get("type"):
+                    data = result.get("data") if isinstance(result.get("data"), dict) else {}
+                    card = data.get("card") or result.get("card")
+                    if isinstance(card, dict) and card.get("type") and len(collected_cards) < 4:
                         collected_cards.append(card)
-                    for c in (data.get("cards") or []):
+                    for c in (data.get("cards") or result.get("cards") or []):
                         if isinstance(c, dict) and c.get("type") and len(collected_cards) < 4:
                             collected_cards.append(c)
                 calls_log.append({"name": name, "params": params, "result": result})

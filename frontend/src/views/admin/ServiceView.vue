@@ -1,5 +1,5 @@
 <template>
-  <section class="view" id="view-service">
+  <section class="view active" id="view-service">
     <div class="view-scroll">
       <div class="ui-crumb"><button class="ui-crumb-link" @click="goto('service')">客服中心</button></div>
       <div class="ui-form c2">

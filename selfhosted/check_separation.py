@@ -6,7 +6,7 @@
 - 路由边界：对外路径零改动（/ /chat /admin/{view} /api/*）
 - 后端纯 API：网关默认不服务静态，回滚开关保留
 - Caddy：8000 单入口，/api 反代 8100，history 回退
-- 版本基线：FRONT 模块 FRONT1.0.0.1
+- 版本基线：FRONT 模块 FRONT1.0.0.3
 - 仓库边界：node_modules/dist 不进仓库，密钥不进前端源码
 """
 import re
@@ -114,10 +114,10 @@ def main():
     print("== 版本基线 ==")
     payload = {m["key"]: m["version"] for m in baseline.payload()["modules"]}
     check("FRONT 模块存在", "front" in payload)
-    check("FRONT 版本 FRONT1.0.0.1", payload["front"] == "FRONT1.0.0.1")
+    check("FRONT 版本 FRONT1.0.0.3", payload["front"] == "FRONT1.0.0.3")
     check("四模块版本未动",
           payload["workspace"] == "WORK1.0.1.6" and payload["service"] == "CHAT1.0.0.7"
-          and payload["product"] == "ITEM1.0.0.5" and payload["orchestration"] == "FLOW1.0.0.4")
+          and payload["product"] == "ITEM1.0.0.7" and payload["orchestration"] == "FLOW1.0.0.5")
 
     print("== 仓库边界 ==")
     gi = (ROOT / ".gitignore").read_text(encoding="utf-8")

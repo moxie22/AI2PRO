@@ -1,5 +1,5 @@
 <template>
-  <section class="view" id="view-tools">
+  <section class="view active" id="view-tools">
     <div class="view-scroll view-col">
       <div class="ui-crumb"><button class="ui-crumb-link" @click="goto('ontology')">编排中心</button></div>
       <div class="ui-filter">

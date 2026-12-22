@@ -1,5 +1,5 @@
 <template>
-  <section class="view" id="view-kb">
+  <section class="view active" id="view-kb">
     <div class="view-scroll view-col">
       <div class="ui-crumb"><button class="ui-crumb-link" @click="goto('ontology')">编排中心</button><span class="ui-tag ui-tag-blue">RAG</span>
         <div class="ui-actions">

@@ -27,9 +27,9 @@ onMounted(() => { mountWidget() })
 </script>
 
 <style scoped>
+.home-page { position: fixed; inset: 0; background: #000; overflow: hidden; }
 .home-page :deep(*) { box-sizing: border-box; }
-:global(html), :global(body) { height: 100%; margin: 0; overflow: hidden; background: #000; }
-#hero { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+#hero { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 #mute-btn {
   position: fixed; top: 20px; right: 20px; z-index: 20;
   width: 40px; height: 40px; padding: 0;

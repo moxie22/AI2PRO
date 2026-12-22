@@ -63,7 +63,10 @@ const comps = {
   governance: GovernanceView, ontology: OntologyView, kb: KbView, tools: ToolsView
 }
 
-const currentView = computed(() => VALID_VIEWS.includes(route.params.view) ? route.params.view : 'overview')
+const currentView = computed(() => {
+  if (route.name === 'product-detail') return 'products'
+  return VALID_VIEWS.includes(route.params.view) ? route.params.view : 'overview'
+})
 const activeComponent = computed(() => comps[currentView.value])
 const openModule = computed(() => VIEW_MODULE[currentView.value] || 'workspace')
 const versionCode = computed(() => {

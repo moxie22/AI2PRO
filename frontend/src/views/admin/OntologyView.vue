@@ -1,5 +1,5 @@
 <template>
-  <section class="view" id="view-ontology">
+  <section class="view active" id="view-ontology">
     <div class="view-scroll view-col">
       <div class="ui-crumb"><button class="ui-crumb-link" @click="goto('ontology')">编排中心</button><span class="ui-count" id="ontTotal">{{ totalText }}</span></div>
       <div class="card flex-card">

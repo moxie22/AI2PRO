@@ -11,6 +11,8 @@ const routes = [
   { path: '/index.html', redirect: '/chat' },
   { path: '/admin', redirect: '/admin/overview' },
   { path: '/admin.html', redirect: '/admin/overview' },
+  // 商品详情独立路由，必须在通用 /admin/:view/:extra 之前
+  { path: '/admin/products/:id', name: 'product-detail', component: AdminView, props: true },
   {
     path: '/admin/:view',
     name: 'admin',

@@ -4,6 +4,9 @@ __pycache__/
 selfhosted/data/config.json
 selfhosted/data/kb.json
 selfhosted/data/ontology.json
+selfhosted/data/products.json
+selfhosted/data/governance_tasks.json
+selfhosted/data/governance_reviews.json
 selfhosted/data/ontology_extract.log
 selfhosted/start.bat
 selfhosted_deploy.zip

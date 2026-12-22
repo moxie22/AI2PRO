@@ -19,7 +19,7 @@ export const api = {
   tools: () => getJson('/api/tools'),
   status: () => getJson('/api/status'),
   baseline: () => getJson('/api/baseline'),
-  chat: (messages) => postJson('/api/chat', { messages }, ''),
+  chat: (messages, extra) => postJson('/api/chat', Object.assign({ messages }, extra || {}), ''),
   toolTest: (name, params, token) => postJson('/api/tool/test', { name, params }, token),
   kb: () => getJson('/api/kb'),
   kbSearch: (q) => getJson('/api/kb/search?q=' + encodeURIComponent(q)),
@@ -29,5 +29,7 @@ export const api = {
   ontologySearch: (q) => getJson('/api/ontology/search?q=' + encodeURIComponent(q)),
   products: (page, size, q) =>
     getJson('/api/products?page=' + page + '&size=' + size + '&q=' + encodeURIComponent(q)),
-  productDetail: (id) => getJson('/api/products/detail?id=' + encodeURIComponent(id))
+  productDetail: (id) => getJson('/api/products/detail?id=' + encodeURIComponent(id)),
+  conversations: (qs) => getJson('/api/conversations' + (qs ? '?' + qs : '')),
+  conversationDetail: (id) => getJson('/api/conversations/detail?id=' + encodeURIComponent(id))
 }

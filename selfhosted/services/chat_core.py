@@ -16,6 +16,7 @@ from common import (
 import tools
 import rag
 import visitlog
+import intent_router
 
 
 def handle_chat(data, send):
@@ -33,35 +34,59 @@ def handle_chat(data, send):
         return
 
     enabled = set(cfg.get("tools_enabled", []))
-    schemas = tools.schemas(enabled)
 
     last_user = ""
     for m in reversed(messages):
         if isinstance(m, dict) and m.get("role") == "user":
             last_user = str(m.get("content", ""))
             break
+    input_source = str(data.get("input_source", "text") or "text")
+    selected_option = str(data.get("selected_option", "") or "")
+
+    # ---- ① 预处理 → ② 识别 → ③ 路由 ----
+    pre = intent_router.preprocess(last_user, cfg)
+    normalized = pre["normalized"]
+    rec = intent_router.recognize(normalized, cfg)
+    decision = intent_router.route(rec["intent"], rec["confidence"],
+                                   rec["entities"], rec["ner"], cfg)
+    scene = decision["scene"]
+    scene_cfg = ((cfg.get("scenes") or {}).get(
+        "chitchat" if scene == "chitchat" else "clarify" if scene == "clarify" else "query") or {})
+    scene_hit = dict(cfg)
+    scene_hit["temperature"] = scene_cfg.get("temperature", cfg.get("temperature", 0.3))
+    scene_hit["max_tokens"] = scene_cfg.get("max_tokens", cfg.get("max_tokens", 800))
+    scene_prompt = str(scene_cfg.get("prompt") or ORCHESTRATION_PROMPT)
+
+    # 闲聊/澄清不检索知识库、不传工具；业务查询沿用原检索与工具链路
     kb_items = rag.load(KB_FILE)
     semantic_used = False
     doc_enabled = bool(FILE_SERVICE and SEMANTIC_SEARCH)
-    if last_user.strip():
+    if scene == "query" and normalized.strip():
         if SEMANTIC_SEARCH:
-            hits = rag.all_search(last_user, kb_items, top_k=3, doc_enabled=doc_enabled)
+            hits = rag.all_search(normalized, kb_items, top_k=3, doc_enabled=doc_enabled)
             semantic_used = any(h.get("source") in ("semantic", "both") for h in hits)
         else:
-            hits = rag.search(last_user, kb_items, top_k=3)
+            hits = rag.search(normalized, kb_items, top_k=3)
     else:
         hits = []
     if hits:
-        system = (ORCHESTRATION_PROMPT
+        system = (scene_prompt
                   + "\n\n以下是从知识库检索到的资料，请优先依据这些内容回答；"
                   "资料没有覆盖的部分就说明不确定，不要编造：\n"
                   + rag.fmt_context(hits))
         kb_source = "知识库"
     else:
-        system = ORCHESTRATION_PROMPT
+        system = scene_prompt
         kb_source = "无"
     if SEMANTIC_SEARCH and not semantic_used:
         kb_source = "literal(fallback)"
+    if scene == "clarify":
+        options = intent_router.clarify_options(rec["intent"], cfg, rec["matched"])
+        system += ("\n\n请在回答末尾给出 %d 个可点击的推荐选项，每项一行，"
+                   "格式为「选项：标签」，用中文回答：" % len(options))
+    else:
+        options = []
+    schemas = tools.schemas(enabled) if scene == "query" else []
     if schemas:
         system += ("\n\n【可用工具】你可以调用工具查询实时信息（天气、坐标、汇率、翻译、"
                    "IP、时间、节假日），以及商品知识（品类、规格、品类区别）。"
@@ -101,12 +126,28 @@ def handle_chat(data, send):
                      {"prompt": None, "completion": None, "total": None,
                       "note": "接口未提供 token 用量"},
         }
-        # 落库只服务统计看板，失败静默忽略，不影响应答
+        final_options = options if scene == "clarify" else []
+        # 落库只服务统计看板与对话管理，失败静默忽略，不影响应答
         visitlog.log_chat(session_id, visitor_id, last_user, bool(hits),
-                          kb_source, total_ms, calls_log)
+                          kb_source, total_ms, calls_log, scene=scene, intent=rec["intent"])
+        visitlog.log_trace(
+            session_id=session_id, visitor_id=visitor_id,
+            raw_input=last_user, normalized_input=normalized, input_source=input_source,
+            intent=rec["intent"], intent_confidence=rec["confidence"],
+            entities=rec["entities"], ner=rec["ner"],
+            route_scene=scene, route_reason=decision["reason"],
+            scene_params=scene_cfg, rag_hits=kb_log, tool_calls=calls_log,
+            reply=reply, options=final_options, selected_option=selected_option,
+            trace=trace, total_ms=total_ms, preprocessor_rules=pre["rules"], cfg=cfg)
+        route_body = {
+            "scene": scene, "intent": rec["intent"], "confidence": rec["confidence"],
+            "entities": rec["entities"], "ner": rec["ner"],
+            "reason": decision["reason"], "options": final_options,
+            "selected_option": selected_option,
+        }
         body = {"reply": reply, "tool_calls": calls_log,
                 "kb_source": kb_source, "kb_hits": kb_log, "trace": trace,
-                "cards": collected_cards}
+                "cards": collected_cards, "route": route_body}
         send(status, body)
 
     try:
@@ -116,7 +157,7 @@ def handle_chat(data, send):
                 {"role": m.get("role", ""), "content": m.get("content", "")}
                 for m in full
             ]
-            assistant, usage, model_ms = call_model(full, schemas, cfg)
+            assistant, usage, model_ms = call_model(full, schemas, scene_hit)
             tool_calls = assistant.get("tool_calls") or []
 
             if usage.get("total") is not None:

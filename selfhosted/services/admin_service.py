@@ -12,7 +12,7 @@ from http.server import ThreadingHTTPServer
 
 from common import (
     ServiceHandler, SERVICE_PORTS, SERVICE_BIND, ADMIN_TOKEN, CONFIG_FILE, KB_FILE,
-    DEFAULT_CONFIG, DEEPSEEK_KEY, load_config, save_config,
+    DEFAULT_CONFIG, DEEPSEEK_KEY, load_config, save_config, merge_defaults,
 )
 import tools
 import rag
@@ -21,6 +21,42 @@ import baseline
 import visitlog
 
 START_TIME = time.time()
+
+
+def _clamp(value, lo, hi, default):
+    try:
+        return max(lo, min(hi, float(value)))
+    except Exception:
+        return default
+
+
+def validate_config(data):
+    """按 spec 对新增字段做范围校验，返回清洗后的配置。"""
+    cfg = merge_defaults(data)
+    cfg["bot_name"] = str(cfg.get("bot_name", "") or "")
+    cfg["welcome"] = str(cfg.get("welcome", "") or "")
+    cfg["model"] = str(cfg.get("model", "") or "")
+    cfg["temperature"] = _clamp(cfg.get("temperature"), 0, 2, 0.3)
+    cfg["max_tokens"] = int(_clamp(cfg.get("max_tokens"), 1, 4000, 800))
+    scenes = cfg.get("scenes") or {}
+    for key in ("chitchat", "query", "clarify"):
+        s = scenes.get(key) or {}
+        s["temperature"] = _clamp(s.get("temperature"), 0, 2, 0.3)
+        s["max_tokens"] = int(_clamp(s.get("max_tokens"), 1, 4000, 800))
+        scenes[key] = s
+    clarify = scenes.get("clarify") or {}
+    clarify["options_count"] = int(_clamp(clarify.get("options_count"), 2, 5, 4))
+    clarify["max_rounds"] = int(_clamp(clarify.get("max_rounds"), 1, 5, 3))
+    scenes["clarify"] = clarify
+    cfg["scenes"] = scenes
+    clf = cfg.get("intent_classifier") or {}
+    clf["threshold"] = _clamp(clf.get("threshold"), 0, 1, 0.35)
+    cfg["intent_classifier"] = clf
+    retention = cfg.get("conversation_retention") or {}
+    retention["max_rows"] = int(_clamp(retention.get("max_rows"), 1, 1000000, 10000))
+    retention["max_days"] = int(_clamp(retention.get("max_days"), 1, 3650, 90))
+    cfg["conversation_retention"] = retention
+    return cfg
 
 
 def build_status():
@@ -70,13 +106,23 @@ def build_status():
 
 class Handler(ServiceHandler):
     def do_GET(self):
-        path = urlparse(self.path).path
+        parsed = urlparse(self.path)
+        path = parsed.path
         if path == "/api/config":
             self._send(200, load_config())
         elif path == "/api/status":
             self._send(200, build_status())
         elif path == "/api/baseline":
             self._send(200, baseline.payload())
+        elif path == "/api/conversations":
+            from urllib.parse import parse_qs
+            qs = {k: v[0] for k, v in parse_qs(parsed.query).items()}
+            self._send(200, visitlog.list_conversations(qs))
+        elif path == "/api/conversations/detail":
+            from urllib.parse import parse_qs
+            qs = parse_qs(parsed.query)
+            tid = qs.get("id", [""])[0]
+            self._send(200, visitlog.conversation_detail(tid))
         else:
             self._send(404, {"error": "not found", "service": "admin"})
 
@@ -93,10 +139,7 @@ class Handler(ServiceHandler):
             if self.headers.get("X-Admin-Token") != ADMIN_TOKEN:
                 self._send(401, {"error": "unauthorized"})
                 return
-            cfg = load_config()
-            for key in DEFAULT_CONFIG:
-                if key in data:
-                    cfg[key] = data[key]
+            cfg = validate_config(data)
             save_config(cfg)
             self._send(200, {"ok": True, "config": cfg})
             return

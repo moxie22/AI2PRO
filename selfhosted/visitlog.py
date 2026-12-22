@@ -82,7 +82,8 @@ def ensure_session(visitor_id, entry=""):
                 pass
 
 
-def log_chat(session_id, visitor_id, question, hit, hit_source, total_ms, tool_calls):
+def log_chat(session_id, visitor_id, question, hit, hit_source, total_ms, tool_calls,
+             scene="", intent=""):
     """写一条对话日志。失败静默忽略，不影响应答。"""
     if not db.mysql_enabled():
         return
@@ -99,11 +100,11 @@ def log_chat(session_id, visitor_id, question, hit, hit_source, total_ms, tool_c
         with conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO chat_log (`session_id`, `visitor_id`, `asked_at`, `question`, "
-                "`hit`, `hit_source`, `total_ms`, `tool_calls`, `created_at`) "
-                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                "`hit`, `hit_source`, `total_ms`, `tool_calls`, `scene`, `intent`, `created_at`) "
+                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                 (session_id, visitor_id, now, (question or "")[:4000],
                  1 if hit else 0, (hit_source or "")[:32], int(total_ms or 0),
-                 tools_json, now))
+                 tools_json, (scene or "")[:24], (intent or "")[:48], now))
     except Exception:
         pass
     finally:
@@ -114,6 +115,101 @@ def log_chat(session_id, visitor_id, question, hit, hit_source, total_ms, tool_c
                 pass
 
 
+def _json(value, default="[]"):
+    try:
+        return json.dumps(value, ensure_ascii=False)
+    except Exception:
+        return default
+
+
+def _retention(cfg):
+    r = (cfg or {}).get("conversation_retention") or {}
+    try:
+        max_rows = max(1, int(r.get("max_rows", 10000)))
+    except Exception:
+        max_rows = 10000
+    try:
+        max_days = max(1, int(r.get("max_days", 90)))
+    except Exception:
+        max_days = 90
+    return max_rows, max_days
+
+
+def cleanup_traces(cfg):
+    """按条数与天数清理最旧的 chat_trace。失败静默忽略。"""
+    if not db.mysql_enabled():
+        return
+    max_rows, max_days = _retention(cfg)
+    conn = None
+    try:
+        conn = db._connect()
+        with conn.cursor() as cur:
+            cur.execute(
+                "DELETE FROM chat_trace WHERE `created_at`<DATE_SUB(NOW(), INTERVAL %s DAY)",
+                (max_days,))
+            cur.execute(
+                "DELETE FROM chat_trace WHERE `id` NOT IN "
+                "(SELECT `id` FROM (SELECT `id` FROM chat_trace "
+                "ORDER BY `id` DESC LIMIT %s) t)", (max_rows,))
+    except Exception:
+        pass
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+
+def log_trace(session_id, visitor_id, raw_input, normalized_input, input_source,
+              intent, intent_confidence, entities, ner, route_scene, route_reason,
+              scene_params, rag_hits, tool_calls, reply, options, selected_option,
+              trace, total_ms, preprocessor_rules=None, cfg=None):
+    """写一条完整链路记录。写入前按留存策略清理，失败静默不影响应答。"""
+    if not db.mysql_enabled():
+        return
+    cleanup_traces(cfg)
+    now = _now()
+    conn = None
+    try:
+        conn = db._connect()
+        with conn.cursor() as cur:
+            turn = _scalar(cur, "SELECT COUNT(*) FROM chat_trace WHERE `session_id`=%s",
+                           (session_id or "",)) or 0
+            cur.execute(
+                "INSERT INTO chat_trace ("
+                "`session_id`, `visitor_id`, `turn_index`, `raw_input`, `normalized_input`, "
+                "`input_source`, `intent`, `intent_confidence`, `entities_json`, `ner_json`, "
+                "`route_scene`, `route_reason`, `scene_params_json`, `rag_hits_json`, "
+                "`tool_calls_json`, `reply`, `options_json`, `selected_option`, "
+                "`trace_json`, `total_ms`, `created_at`) "
+                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                (session_id or "", (visitor_id or PLACEHOLDER_VISITOR)[:64], turn,
+                 (raw_input or "")[:4000], (normalized_input or "")[:4000],
+                 (input_source or "text")[:16], (intent or "")[:48],
+                 float(intent_confidence or 0),
+                 _json(_chain(entities, preprocessor_rules)),
+                 _json(ner or []),
+                 (route_scene or "")[:24], (route_reason or "")[:255],
+                 _json(scene_params or {}, "{}"), _json(rag_hits or []),
+                 _json(tool_calls or []), (reply or "")[:8000],
+                 _json(options or []), (selected_option or "")[:255],
+                 _json(trace or {}, "{}"), int(total_ms or 0), now))
+    except Exception:
+        pass
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+
+def _chain(entities, preprocessor_rules=None):
+    """链路详情的识别节点：把预处理明细并入实体结果外层，由前端展开显示。"""
+    return {"entities": entities or [], "preprocessor": preprocessor_rules or []}
+
+
 def _scalar(cur, sql, args=()):
     try:
         cur.execute(sql, args)
@@ -121,6 +217,141 @@ def _scalar(cur, sql, args=()):
         return r[0] if r else None
     except Exception:
         return None
+
+
+def _mysql_available():
+    """MySQL 是否可用：参数齐全且能连上。用于对话管理页降级提示。"""
+    if not db.mysql_enabled():
+        return False
+    conn = None
+    try:
+        conn = db._connect()
+        return True
+    except Exception:
+        return False
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+
+def list_conversations(params=None):
+    """对话链路列表：筛选 + 分页。不要求口令。MySQL 不可用时返回 available=False。"""
+    out = {"available": _mysql_available(), "items": [], "total": 0,
+           "page": 1, "size": 10, "pages": 0}
+    if not out["available"]:
+        return out
+    params = params or {}
+    try:
+        page = max(1, int(params.get("page", 1)))
+        size = max(1, min(50, int(params.get("size", 10))))
+    except Exception:
+        page, size = 1, 10
+    out["page"], out["size"] = page, size
+    where = []
+    args = []
+    for key, col in (("visitor_id", "visitor_id"), ("session_id", "session_id"),
+                     ("scene", "route_scene"), ("intent", "intent")):
+        val = str(params.get(key, "") or "").strip()
+        if val:
+            where.append("`%s`=%%s" % col)
+            args.append(val)
+    if str(params.get("start", "") or "").strip():
+        where.append("`created_at`>=%s")
+        args.append(str(params["start"])[:32])
+    if str(params.get("end", "") or "").strip():
+        where.append("`created_at`<=%s")
+        args.append(str(params["end"])[:32])
+    q = str(params.get("q", "") or "").strip()
+    if q:
+        where.append("(`raw_input` LIKE %s OR `normalized_input` LIKE %s OR `reply` LIKE %s)")
+        args.extend(["%" + q + "%"] * 3)
+    clause = (" WHERE " + " AND ".join(where)) if where else ""
+    conn = None
+    try:
+        conn = db._connect()
+        with conn.cursor() as cur:
+            total = _scalar(cur, "SELECT COUNT(*) FROM chat_trace" + clause, tuple(args))
+            out["total"] = int(total or 0)
+            out["pages"] = (out["total"] + size - 1) // size
+            cur.execute(
+                "SELECT `id`, `session_id`, `visitor_id`, `turn_index`, `raw_input`, "
+                "`reply`, `intent`, `intent_confidence`, `route_scene`, `input_source`, "
+                "`total_ms`, `created_at` FROM chat_trace" + clause +
+                " ORDER BY `id` DESC LIMIT %s OFFSET %s",
+                tuple(args) + (size, (page - 1) * size))
+            cols = [d[0] for d in cur.description]
+            out["items"] = [dict(zip(cols, row)) for row in cur.fetchall()]
+    except Exception:
+        pass
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+    return out
+
+
+def conversation_detail(trace_id):
+    """单轮链路详情：按 spec 六节点组织。不要求口令。"""
+    out = {"available": _mysql_available(), "found": False, "trace": None}
+    if not out["available"]:
+        return out
+    conn = None
+    try:
+        conn = db._connect()
+        with conn.cursor() as cur:
+            cur.execute("SELECT * FROM chat_trace WHERE `id`=%s", (trace_id,))
+            row = cur.fetchone()
+            if not row:
+                return out
+            cols = [d[0] for d in cur.description]
+            r = dict(zip(cols, row))
+            try:
+                entities = json.loads(r.get("entities_json") or "[]")
+            except Exception:
+                entities = []
+            try:
+                pre = entities.get("preprocessor", []) if isinstance(entities, dict) else []
+                ents = entities.get("entities", []) if isinstance(entities, dict) else entities
+            except Exception:
+                pre, ents = [], []
+            def load(key, default):
+                try:
+                    return json.loads(r.get(key) or json.dumps(default))
+                except Exception:
+                    return default
+            out["trace"] = {
+                "id": r.get("id"),
+                "session_id": r.get("session_id"), "visitor_id": r.get("visitor_id"),
+                "turn_index": r.get("turn_index"), "created_at": str(r.get("created_at") or ""),
+                "input": {"raw": r.get("raw_input") or "", "normalized": r.get("normalized_input") or "",
+                          "source": r.get("input_source") or "text"},
+                "preprocess": pre,
+                "recognize": {"intent": r.get("intent") or "",
+                              "confidence": r.get("intent_confidence"),
+                              "entities": ents, "ner": load("ner_json", [])},
+                "route": {"scene": r.get("route_scene") or "", "reason": r.get("route_reason") or ""},
+                "execution": {"scene_params": load("scene_params_json", {}),
+                              "rag_hits": load("rag_hits_json", []),
+                              "tool_calls": load("tool_calls_json", [])},
+                "reply": {"text": r.get("reply") or "", "options": load("options_json", []),
+                          "selected_option": r.get("selected_option") or "",
+                          "total_ms": r.get("total_ms"), "trace": load("trace_json", {})},
+            }
+            out["found"] = True
+    except Exception:
+        pass
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+    return out
 
 
 def dashboard_stats(status=None):
@@ -180,12 +411,22 @@ def dashboard_stats(status=None):
                 pass
 
             # ---- 客服中心看板 ----
+            # 命中率分母按 026 口径收窄：仅商品查询与业务知识查询；
+            # 历史行 scene/intent 为空时按旧口径计入分母（视为业务查询）。
+            denom = ("(`intent` IN ('product_query','knowledge_query')) "
+                     "OR (`scene`='' AND `intent`='')")
             tot = _scalar(cur, "SELECT COUNT(*) FROM chat_log WHERE DATE(`asked_at`)=CURDATE()")
             hits = _scalar(cur, "SELECT COUNT(*) FROM chat_log WHERE DATE(`asked_at`)=CURDATE() AND `hit`=1")
             out["service"]["today_rounds"] = tot
             out["service"]["total_rounds"] = _scalar(cur, "SELECT COUNT(*) FROM chat_log")
-            out["service"]["hit_rate"] = round(hits / tot * 100, 1) if tot else 0
-            out["service"]["miss_rate"] = round((tot - hits) / tot * 100, 1) if tot else 0
+            d_tot = _scalar(cur, "SELECT COUNT(*) FROM chat_log WHERE DATE(`asked_at`)=CURDATE() "
+                                 "AND (" + denom + ")")
+            d_hit = _scalar(cur, "SELECT COUNT(*) FROM chat_log WHERE DATE(`asked_at`)=CURDATE() "
+                                 "AND `hit`=1 AND (" + denom + ")")
+            d_tot = int(d_tot or 0)
+            d_hit = int(d_hit or 0)
+            out["service"]["hit_rate"] = round(d_hit / d_tot * 100, 1) if d_tot else 0
+            out["service"]["miss_rate"] = round((d_tot - d_hit) / d_tot * 100, 1) if d_tot else 0
             avg = _scalar(cur, "SELECT AVG(`total_ms`) FROM chat_log WHERE DATE(`asked_at`)=CURDATE()")
             out["service"]["avg_ms"] = round(avg) if avg is not None else 0
             try:

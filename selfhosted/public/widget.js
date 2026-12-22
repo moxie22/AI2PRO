@@ -67,6 +67,13 @@
       '.cw-send{border:0;background:var(--color-primary,#3370ff);color:#fff;border-radius:6px;padding:0 16px;font-size:13.5px;cursor:pointer;font-weight:500}',
       '.cw-send:hover{background:var(--color-primary-hover,#4e83fd)}',
       '.cw-send:disabled{opacity:.55;cursor:not-allowed}',
+      '.cw-mic{border:1px solid var(--color-border,#dee0e3);background:#fff;color:var(--color-text-secondary,#646a73);border-radius:6px;width:36px;flex:0 0 36px;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}',
+      '.cw-mic svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}',
+      '.cw-mic.on{color:var(--color-danger,#f54a45);border-color:var(--color-danger,#f54a45)}',
+      '.cw-mic:disabled{opacity:.4;cursor:not-allowed}',
+      '.cw-options{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}',
+      '.cw-opt{padding:5px 10px;border:1px solid var(--color-primary,#3370ff);border-radius:var(--radius-pill,999px);background:var(--color-primary-bg,rgba(51,112,255,.08));color:var(--color-primary,#3370ff);font-size:12.5px;cursor:pointer}',
+      '.cw-opt:hover{background:var(--color-primary,#3370ff);color:#fff}',
       '.cw-fab{width:52px;height:52px;border-radius:50%;background:rgba(0,0,0,.38);border:1px solid rgba(255,255,255,.55);cursor:pointer;box-shadow:0 6px 16px -8px rgba(0,0,0,.32);display:flex;align-items:center;justify-content:center;position:relative;color:#fff;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);transition:background .18s,transform .18s}',
       '.cw-fab:hover{background:rgba(0,0,0,.55)}',
       '.cw-fab:active{transform:scale(.94)}',
@@ -275,7 +282,8 @@
     retry: '<path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/>',
     flow: '<rect x="2" y="3" width="7" height="5" rx="1"/><rect x="15" y="3" width="7" height="5" rx="1"/><rect x="15" y="16" width="7" height="5" rx="1"/><path d="M5.5 8v7a4 4 0 0 0 4 4H15M9 3h6"/>',
     result: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6"/>',
-    binding: '<path d="M9 12H5a4 4 0 0 1 0-8h4M15 20h4a4 4 0 0 0 0-8h-4M8 16h8"/>'
+    binding: '<path d="M9 12H5a4 4 0 0 1 0-8h4M15 20h4a4 4 0 0 0 0-8h-4M8 16h8"/>',
+    mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/>'
   };
 
   function icon(name) {
@@ -468,17 +476,19 @@
     return row;
   }
 
-  function runChat(slice) {
+  function runChat(slice, selectedOption, inputSource) {
     if (busy) return;
     busy = true;
     var btn = document.getElementById('cw-send');
     btn.disabled = true;
     var msgs = document.getElementById('cw-msgs');
     var pending = waitBubble(msgs);
+    var body = { messages: slice, visitor_id: visitorId(), entry: entryName(),
+      input_source: inputSource || 'text', selected_option: selectedOption || '' };
     fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: slice, visitor_id: visitorId(), entry: entryName() })
+      body: JSON.stringify(body)
     }).then(function (r) { return r.json(); }).then(function (data) {
       pending.remove();
       if (data.error) {
@@ -498,6 +508,28 @@
         var tr = renderTrace(data.trace);
         if (tr) { row.classList.add('with-trace'); row.appendChild(tr); }
         (data.cards || []).forEach(function (c) { row.appendChild(renderCard(c)); });
+        var opts = (data.route && data.route.options) || [];
+        if (opts.length) {
+          var box = document.createElement('div');
+          box.className = 'cw-options';
+          opts.forEach(function (o) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'cw-opt';
+            b.textContent = o.label || o.value || '';
+            b.addEventListener('click', function () {
+              if (busy) return;
+              var val = o.value || o.label || '';
+              var input = document.getElementById('cw-input');
+              input.value = '';
+              addMsg('user', val);
+              history.push({ role: 'user', content: val });
+              runChat(history.slice(), val);
+            });
+            box.appendChild(b);
+          });
+          row.appendChild(box);
+        }
         msgs.scrollTop = msgs.scrollHeight;
       });
       history.push({ role: 'assistant', content: reply });
@@ -512,7 +544,9 @@
     });
   }
 
-  function send() {
+  var voiceState = { rec: null, supported: false };
+
+  function send(source) {
     if (busy) return;
     var input = document.getElementById('cw-input');
     var text = input.value.trim();
@@ -520,7 +554,39 @@
     input.value = '';
     addMsg('user', text);
     history.push({ role: 'user', content: text });
-    runChat(history.slice());
+    runChat(history.slice(), '', source || 'text');
+  }
+
+  function toggleVoice() {
+    var btn = document.getElementById('cw-mic');
+    if (!btn || !voiceState.supported) return;
+    if (voiceState.rec) {
+      voiceState.rec.stop();
+      voiceState.rec = null;
+      btn.classList.remove('on');
+      return;
+    }
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return;
+    var rec = new SR();
+    rec.lang = 'zh-CN';
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    var input = document.getElementById('cw-input');
+    rec.onresult = function (e) {
+      var text = e.results[0][0].transcript || '';
+      input.value = text;
+      input.focus();
+    };
+    rec.onerror = function () { btn.classList.remove('on'); voiceState.rec = null; };
+    rec.onend = function () { btn.classList.remove('on'); voiceState.rec = null; };
+    try {
+      rec.start();
+      voiceState.rec = rec;
+      btn.classList.add('on');
+    } catch (e) {
+      btn.classList.remove('on');
+    }
   }
 
   function toggle() {
@@ -569,6 +635,7 @@
         '<div class="cw-msgs" id="cw-msgs"></div>' +
         '<div class="cw-foot">' +
           '<input class="cw-input" id="cw-input" placeholder="输入你的问题" aria-label="输入消息">' +
+          '<button class="cw-mic" id="cw-mic" title="语音输入" aria-label="语音输入" disabled>' + icon('mic') + '</button>' +
           '<button class="cw-send" id="cw-send">发送</button>' +
         '</div>' +
         '<div class="cw-rz n" data-rz="n"></div>' +
@@ -599,10 +666,18 @@
 
     document.getElementById('cw-fab').addEventListener('click', toggle);
     document.getElementById('cw-close').addEventListener('click', toggle);
-    document.getElementById('cw-send').addEventListener('click', send);
+    document.getElementById('cw-send').addEventListener('click', function () { send('text'); });
     document.getElementById('cw-input').addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') send();
+      if (e.key === 'Enter') send('text');
     });
+    var mic = document.getElementById('cw-mic');
+    voiceState.supported = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+    if (voiceState.supported) {
+      mic.disabled = false;
+      mic.addEventListener('click', toggleVoice);
+    } else {
+      mic.title = '浏览器不支持语音输入';
+    }
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
         var panel = document.getElementById('cw-panel');

@@ -200,11 +200,48 @@ DDL = (
         `hit_source` VARCHAR(32) NOT NULL DEFAULT '',
         `total_ms` INT NOT NULL DEFAULT 0,
         `tool_calls` TEXT NOT NULL,
+        `scene` VARCHAR(24) NOT NULL DEFAULT '',
+        `intent` VARCHAR(48) NOT NULL DEFAULT '',
         `created_at` DATETIME NOT NULL,
         KEY `idx_session` (`session_id`),
         KEY `idx_asked_at` (`asked_at`),
-        KEY `idx_hit` (`hit`)
+        KEY `idx_hit` (`hit`),
+        KEY `idx_log_scene_intent` (`scene`, `intent`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS chat_trace (
+        `id` INT AUTO_INCREMENT PRIMARY KEY,
+        `session_id` VARCHAR(64) NOT NULL DEFAULT '',
+        `visitor_id` VARCHAR(64) NOT NULL DEFAULT '',
+        `turn_index` INT NOT NULL DEFAULT 0,
+        `raw_input` TEXT NOT NULL,
+        `normalized_input` TEXT NOT NULL,
+        `input_source` VARCHAR(16) NOT NULL DEFAULT 'text',
+        `intent` VARCHAR(48) NOT NULL DEFAULT '',
+        `intent_confidence` FLOAT NOT NULL DEFAULT 0,
+        `entities_json` TEXT NOT NULL,
+        `ner_json` TEXT NOT NULL,
+        `route_scene` VARCHAR(24) NOT NULL DEFAULT '',
+        `route_reason` VARCHAR(255) NOT NULL DEFAULT '',
+        `scene_params_json` TEXT NOT NULL,
+        `rag_hits_json` TEXT NOT NULL,
+        `tool_calls_json` TEXT NOT NULL,
+        `reply` TEXT NOT NULL,
+        `options_json` TEXT NOT NULL,
+        `selected_option` VARCHAR(255) NOT NULL DEFAULT '',
+        `trace_json` LONGTEXT NOT NULL,
+        `total_ms` INT NOT NULL DEFAULT 0,
+        `created_at` DATETIME NOT NULL,
+        KEY `idx_trace_session` (`session_id`, `turn_index`),
+        KEY `idx_trace_visitor` (`visitor_id`),
+        KEY `idx_trace_created` (`created_at`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+)
+
+# 规格 026：旧库已有的 chat_log 没有 scene/intent，init_db 里幂等补列。
+_MIGRATIONS = (
+    "ALTER TABLE chat_log ADD COLUMN `scene` VARCHAR(24) NOT NULL DEFAULT ''",
+    "ALTER TABLE chat_log ADD COLUMN `intent` VARCHAR(48) NOT NULL DEFAULT ''",
+    "ALTER TABLE chat_log ADD INDEX `idx_log_scene_intent` (`scene`, `intent`)",
 )
 
 
@@ -217,6 +254,12 @@ def init_db():
         with conn.cursor() as cur:
             for sql in DDL:
                 cur.execute(sql)
+            # 旧库补列/补索引：重复列或重复索引会报 1060/1061，静默忽略即可幂等。
+            for sql in _MIGRATIONS:
+                try:
+                    cur.execute(sql)
+                except Exception:
+                    pass
     finally:
         conn.close()
     return True

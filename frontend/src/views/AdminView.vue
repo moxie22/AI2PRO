@@ -42,6 +42,7 @@ import { store, VIEW_MODULE, VALID_VIEWS, restoreToken, persistToken, loadAll, s
 import { api } from '../api'
 import OverviewView from './admin/OverviewView.vue'
 import ServiceView from './admin/ServiceView.vue'
+import ConversationView from './admin/ConversationView.vue'
 import ProductsView from './admin/ProductsView.vue'
 import GovernanceView from './admin/GovernanceView.vue'
 import OntologyView from './admin/OntologyView.vue'
@@ -53,13 +54,13 @@ const router = useRouter()
 
 const modules = [
   { key: 'workspace', label: '工作台', icon: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>', items: [{ view: 'overview', title: '工作台驾驶舱' }] },
-  { key: 'service', label: '客服中心', icon: '<svg viewBox="0 0 24 24"><path d="M4 5h16v12H8l-4 4V5z"/><path d="M8 10h8M8 13h5"/></svg>', items: [{ view: 'service', title: '客服配置' }] },
+  { key: 'service', label: '客服中心', icon: '<svg viewBox="0 0 24 24"><path d="M4 5h16v12H8l-4 4V5z"/><path d="M8 10h8M8 13h5"/></svg>', items: [{ view: 'service', title: '客服配置' }, { view: 'conversations', title: '对话管理' }] },
   { key: 'product', label: '商品中心', icon: '<svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/></svg>', items: [{ view: 'products', title: '商品库' }, { view: 'governance', title: '商品治理' }] },
   { key: 'orchestration', label: '编排中心', icon: '<svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5M3 16l9 5 9-5"/></svg>', items: [{ view: 'ontology', title: '本体标准' }, { view: 'kb', title: '知识库' }, { view: 'tools', title: '工具中心' }] }
 ]
 
 const comps = {
-  overview: OverviewView, service: ServiceView, products: ProductsView,
+  overview: OverviewView, service: ServiceView, conversations: ConversationView, products: ProductsView,
   governance: GovernanceView, ontology: OntologyView, kb: KbView, tools: ToolsView
 }
 
@@ -86,8 +87,7 @@ async function reloadAll() { await loadAll() }
 
 async function saveConfig() {
   if (!store.token.trim()) { showToast('请先在右上角填写管理口令', 'err'); return }
-  const cfg = {}
-  ;['bot_name', 'welcome', 'model', 'temperature', 'max_tokens'].forEach(f => { cfg[f] = store.cfg[f] })
+  const cfg = JSON.parse(JSON.stringify(store.cfg || {}))
   cfg.temperature = parseFloat(cfg.temperature)
   cfg.max_tokens = parseInt(cfg.max_tokens)
   cfg.tools_enabled = store.tools.filter(t => t.enabled).map(t => t.name)

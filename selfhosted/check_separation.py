@@ -43,7 +43,7 @@ def main():
     print("== 视图组件 ==")
     for v in ("HomeView", "ChatView", "AdminView"):
         check("页面组件 " + v, (SRC / "views" / (v + ".vue")).exists())
-    for v in ("OverviewView", "ServiceView", "ProductsView", "GovernanceView",
+    for v in ("OverviewView", "ServiceView", "ConversationView", "ProductsView", "GovernanceView",
               "OntologyView", "KbView", "ToolsView"):
         check("后台视图 " + v, (SRC / "views" / "admin" / (v + ".vue")).exists())
     check("分页公共组件", (SRC / "components" / "Pager.vue").exists())
@@ -73,7 +73,7 @@ def main():
     for p in ("/api/config", "/api/tools", "/api/status", "/api/baseline",
               "/api/chat", "/api/tool/test", "/api/kb", "/api/kb/search",
               "/api/ontology/list", "/api/ontology/search", "/api/products",
-              "/api/products/detail"):
+              "/api/products/detail", "/api/conversations", "/api/conversations/detail"):
         check("接口路径 " + p, ("'" + p) in api or ('"' + p) in api)
     check("token 头 X-Admin-Token", "X-Admin-Token" in api)
 
@@ -115,9 +115,9 @@ def main():
     payload = {m["key"]: m["version"] for m in baseline.payload()["modules"]}
     check("FRONT 模块存在", "front" in payload)
     check("FRONT 版本 FRONT1.0.0.1", payload["front"] == "FRONT1.0.0.1")
-    # 规格 024 把 FLOW/ITEM 推进到 1.0.0.6，规格 025 把 WORK 推进到 1.0.1.7
-    check("基线符合规格 025",
-          payload["workspace"] == "WORK1.0.1.7" and payload["service"] == "CHAT1.0.0.7"
+    # 规格 024 把 FLOW/ITEM 推进到 1.0.0.6，025 把 WORK 推进到 1.0.1.7，026 把 CHAT 推进到 1.0.0.8
+    check("基线符合规格 026",
+          payload["workspace"] == "WORK1.0.1.7" and payload["service"] == "CHAT1.0.0.8"
           and payload["product"] == "ITEM1.0.0.6" and payload["orchestration"] == "FLOW1.0.0.6")
 
     print("== 仓库边界 ==")

@@ -15,6 +15,7 @@ from common import (
 )
 import tools
 import rag
+import visitlog
 
 
 def handle_chat(data, send):
@@ -24,6 +25,9 @@ def handle_chat(data, send):
         return
     cfg = load_config()
     messages = data.get("messages", [])
+    visitor_id = str(data.get("visitor_id", "") or "")
+    entry = str(data.get("entry", "") or "")
+    session_id = visitlog.ensure_session(visitor_id, entry)
     if not isinstance(messages, list) or not messages:
         send(400, {"error": "messages required"})
         return
@@ -89,13 +93,17 @@ def handle_chat(data, send):
     req_started = time.time()
 
     def finish(reply, status=200):
+        total_ms = round((time.time() - req_started) * 1000)
         trace = {
-            "total_ms": round((time.time() - req_started) * 1000),
+            "total_ms": total_ms,
             "rounds": trace_rounds,
             "usage": usage_total if usage_known else
                      {"prompt": None, "completion": None, "total": None,
                       "note": "接口未提供 token 用量"},
         }
+        # 落库只服务统计看板，失败静默忽略，不影响应答
+        visitlog.log_chat(session_id, visitor_id, last_user, bool(hits),
+                          kb_source, total_ms, calls_log)
         body = {"reply": reply, "tool_calls": calls_log,
                 "kb_source": kb_source, "kb_hits": kb_log, "trace": trace,
                 "cards": collected_cards}

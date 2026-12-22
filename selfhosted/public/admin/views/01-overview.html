@@ -2,35 +2,103 @@
     <section class="view active" id="view-overview">
       <div class="dash">
         <div class="dash-head"><span class="live-clock" id="liveClock">—</span></div>
-        <div class="grid kpis dash-kpis">
-          <div class="card kpi" data-goto="overview">
-            <div class="klab">服务状态</div>
-            <div class="kv ok" id="kpiService">—</div>
-          </div>
-          <div class="card kpi" data-goto="tools">
-            <div class="klab">已启用工具</div>
-            <div class="kv" id="kpiTools">—</div>
-          </div>
-          <div class="card kpi" data-goto="service">
-            <div class="klab">配置完成度</div>
-            <div class="kv" id="kpiConfig">—</div>
-          </div>
-          <div class="card kpi" data-goto="overview">
-            <div class="klab">运行时长</div>
-            <div class="kv" id="kpiUptime">—</div>
+
+        <!-- 系统用户看板 -->
+        <div class="card dash-card bd-users">
+          <h4>系统用户看板</h4>
+          <div class="bd-grid">
+            <div class="bd-metrics">
+              <div class="bd-metric"><span class="bd-label">今日访客</span><span class="bd-num" id="dbTodayVisitors">—</span></div>
+              <div class="bd-metric"><span class="bd-label">累计访客</span><span class="bd-num" id="dbTotalVisitors">—</span></div>
+              <div class="bd-metric"><span class="bd-label">今日会话</span><span class="bd-num" id="dbTodaySessions">—</span></div>
+              <div class="bd-metric"><span class="bd-label">进行中</span><span class="bd-num" id="dbActiveSessions">—</span></div>
+            </div>
+            <div class="bd-chart">
+              <div class="bd-label">活跃趋势 · 近 7 日</div>
+              <div id="dbTrend" class="bd-trend"></div>
+            </div>
+            <div class="bd-entries">
+              <div class="bd-label">入口分布</div>
+              <div id="dbEntries" class="bd-entry-list"></div>
+            </div>
           </div>
         </div>
 
-        <div class="dash-body">
-          <div class="card dash-card">
-            <h4>配置检查清单 <span class="check-sum" id="checkSum">—</span></h4>
-            <div class="dash-scroll" id="checkList"></div>
+        <!-- 客服中心看板 -->
+        <div class="card dash-card bd-service">
+          <h4>客服中心看板</h4>
+          <div class="bd-grid">
+            <div class="bd-metrics">
+              <div class="bd-metric"><span class="bd-label">今日对话</span><span class="bd-num" id="dbTodayRounds">—</span></div>
+              <div class="bd-metric"><span class="bd-label">累计对话</span><span class="bd-num" id="dbTotalRounds">—</span></div>
+            </div>
+            <div class="bd-gauge">
+              <div class="bd-label">知识命中率 <span class="bd-target">目标 ≥ 90%</span></div>
+              <div class="bd-num" id="dbHitRate">—</div>
+              <div class="bd-track"><div class="bd-fill" id="dbHitBar"></div></div>
+            </div>
+            <div class="bd-gauge">
+              <div class="bd-label">应答耗时 <span class="bd-target">目标 ≤ 1 分钟</span></div>
+              <div class="bd-num" id="dbAvgMs">—</div>
+              <div class="bd-track"><div class="bd-fill" id="dbMsBar"></div></div>
+            </div>
+            <div class="bd-tools">
+              <div class="bd-label">工具调用 <span class="bd-num-inline" id="dbToolTotal">—</span></div>
+              <div id="dbToolBars" class="bd-entry-list"></div>
+            </div>
+            <div class="bd-metric"><span class="bd-label">未命中占比</span><span class="bd-num" id="dbMissRate">—</span></div>
           </div>
-          <div class="card dash-card">
-            <h4>工具分类分布 <span class="check-sum" id="catSum">—</span></h4>
-            <div class="dash-scroll" id="catBars"></div>
+        </div>
+
+        <!-- 商品中心看板 -->
+        <div class="card dash-card bd-products">
+          <h4>商品中心看板</h4>
+          <div class="bd-grid">
+            <div class="bd-metrics">
+              <div class="bd-metric"><span class="bd-label">商品总数</span><span class="bd-num" id="dbProdTotal">—</span></div>
+              <div class="bd-metric"><span class="bd-label">品牌数</span><span class="bd-num" id="dbProdBrands">—</span></div>
+              <div class="bd-metric"><span class="bd-label">类目数</span><span class="bd-num" id="dbProdCats">—</span></div>
+            </div>
+            <div class="bd-gauge">
+              <div class="bd-label">图片覆盖</div>
+              <div class="bd-num" id="dbImageRate">—</div>
+              <div class="bd-track"><div class="bd-fill" id="dbImageBar"></div></div>
+            </div>
+            <div class="bd-gauge">
+              <div class="bd-label">向量覆盖</div>
+              <div class="bd-num" id="dbVectorRate">—</div>
+              <div class="bd-track"><div class="bd-fill" id="dbVectorBar"></div></div>
+            </div>
+            <div class="bd-metric"><span class="bd-label">本体条目</span><span class="bd-num" id="dbOntology">—</span></div>
+          </div>
+        </div>
+
+        <!-- 编排中心看板 -->
+        <div class="card dash-card bd-orch">
+          <h4>编排中心看板</h4>
+          <div class="bd-grid">
+            <div class="bd-metric bd-goto" data-goto="overview"><span class="bd-label">服务状态</span><span class="bd-num" id="dbStatus">—</span></div>
+            <div class="bd-gauge bd-goto" data-goto="tools">
+              <div class="bd-label">工具配置</div>
+              <div class="bd-num" id="dbTools">—</div>
+              <div class="bd-track"><div class="bd-fill" id="dbToolsBar"></div></div>
+            </div>
+            <div class="bd-gauge bd-goto" data-goto="service">
+              <div class="bd-label">配置就绪</div>
+              <div class="bd-num" id="dbConfig">—</div>
+              <div class="bd-track"><div class="bd-fill" id="dbConfigBar"></div></div>
+            </div>
+            <div class="bd-metrics">
+              <div class="bd-metric"><span class="bd-label">知识条目</span><span class="bd-num" id="dbKbCount">—</span></div>
+              <div class="bd-metric"><span class="bd-label">文档数</span><span class="bd-num" id="dbDocCount">—</span></div>
+              <div class="bd-metric"><span class="bd-label">已解析</span><span class="bd-num" id="dbDocParsed">—</span></div>
+            </div>
+            <div class="bd-sys">
+              <span class="bd-label">运行时长 <b id="dbUptime">—</b></span>
+              <span class="bd-label">模型 <span class="bd-dot" id="dbModelDot"></span><span id="dbModelText">—</span></span>
+              <span class="bd-label">更新 <span id="dbUpdated">—</span></span>
+            </div>
           </div>
         </div>
       </div>
     </section>
-

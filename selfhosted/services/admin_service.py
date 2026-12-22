@@ -18,6 +18,7 @@ import tools
 import rag
 import ontology_tool
 import baseline
+import visitlog
 
 START_TIME = time.time()
 
@@ -44,7 +45,7 @@ def build_status():
     if CONFIG_FILE.exists():
         updated = datetime.datetime.fromtimestamp(
             CONFIG_FILE.stat().st_mtime).strftime("%Y-%m-%d %H:%M:%S")
-    return {
+    status = {
         "ok": True,
         "now": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "uptime": int(time.time() - START_TIME),
@@ -63,6 +64,8 @@ def build_status():
             "by_category": by_cat,
         },
     }
+    status["dashboard"] = visitlog.dashboard_stats(status)
+    return status
 
 
 class Handler(ServiceHandler):

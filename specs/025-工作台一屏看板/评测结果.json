@@ -1,0 +1,87 @@
+{
+  "total": 16,
+  "passed": 16,
+  "failed": 0,
+  "cases": [
+    {
+      "name": "间隔 20 分钟归为同一会话",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "间隔 30 分钟整归为同一会话",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "间隔 35 分钟新建会话",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "无历史时间新建会话",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "脏时间值新建会话",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "命中率 92/100=92%",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "命中率 0 分母=0%",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "未命中占比 8/100=8%",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "应答耗时 (10+12+14)/3=12 秒",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "图片覆盖 870/1000=87%",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "向量覆盖 920/1000=92%",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "配置就绪 4/4=100%",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "命中率目标 90%：92 达标",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "命中率目标 90%：85 未达标",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "耗时目标 1 分钟：12 秒达标",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "耗时目标 1 分钟：72 秒未达标",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}

@@ -7,11 +7,33 @@
   var STYLE_ID = 'cw-style';
   var ROOT_ID = 'chat-widget-root';
   var SIZE_KEY = 'cw_panel_size';
+  var VISITOR_KEY = 'cw_visitor_id';
   var MIN_W = 300, MIN_H = 360;
   var history = [];
   var busy = false;
   var botName = '客服';
   var welcome = '你好，有什么可以帮你？';
+
+  function visitorId() {
+    try {
+      var id = window.localStorage.getItem(VISITOR_KEY);
+      if (id) return id;
+      id = (window.crypto && window.crypto.randomUUID)
+        ? window.crypto.randomUUID()
+        : ('v-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10));
+      window.localStorage.setItem(VISITOR_KEY, id);
+      return id;
+    } catch (e) {
+      return 'v-anon-' + Math.random().toString(36).slice(2, 10);
+    }
+  }
+
+  function entryName() {
+    var p = (window.location.pathname || '').toLowerCase();
+    if (p.indexOf('home') !== -1) return '首页';
+    if (p.indexOf('index') !== -1 || p === '/' || p === '') return '客服页';
+    return '其他';
+  }
 
   function css() {
     return [
@@ -456,7 +478,7 @@
     fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: slice })
+      body: JSON.stringify({ messages: slice, visitor_id: visitorId(), entry: entryName() })
     }).then(function (r) { return r.json(); }).then(function (data) {
       pending.remove();
       if (data.error) {

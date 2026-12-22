@@ -50,7 +50,7 @@ function renderVersion(){
 function tick(){
   const d=new Date();
   $('liveClock').textContent=d.toLocaleTimeString('zh-CN',{hour12:false});
-  if(state.status && state.status.ok) $('kpiUptime').textContent=fmtUptime(uptimeBase+Math.floor((Date.now()-uptimeAt)/1000));
+  if(state.status && state.status.ok){ const el=$('dbUptime'); if(el) el.textContent=fmtUptime(uptimeBase+Math.floor((Date.now()-uptimeAt)/1000)); }
 }
 setInterval(tick,1000); tick();
 

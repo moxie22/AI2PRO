@@ -115,9 +115,9 @@ def main():
     payload = {m["key"]: m["version"] for m in baseline.payload()["modules"]}
     check("FRONT 模块存在", "front" in payload)
     check("FRONT 版本 FRONT1.0.0.1", payload["front"] == "FRONT1.0.0.1")
-    # 规格 024 把 FLOW 推进到 1.0.0.6、ITEM 推进到 1.0.0.6，其余模块保持基线
-    check("基线符合规格 024",
-          payload["workspace"] == "WORK1.0.1.6" and payload["service"] == "CHAT1.0.0.7"
+    # 规格 024 把 FLOW/ITEM 推进到 1.0.0.6，规格 025 把 WORK 推进到 1.0.1.7
+    check("基线符合规格 025",
+          payload["workspace"] == "WORK1.0.1.7" and payload["service"] == "CHAT1.0.0.7"
           and payload["product"] == "ITEM1.0.0.6" and payload["orchestration"] == "FLOW1.0.0.6")
 
     print("== 仓库边界 ==")

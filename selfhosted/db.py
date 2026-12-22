@@ -180,6 +180,31 @@ DDL = (
         UNIQUE KEY `uk_file_chunk` (`file_id`, `chunk_index`),
         KEY `idx_file_id` (`file_id`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS visitor_session (
+        `session_id` VARCHAR(64) NOT NULL PRIMARY KEY,
+        `visitor_id` VARCHAR(64) NOT NULL DEFAULT '',
+        `entry` VARCHAR(32) NOT NULL DEFAULT '',
+        `started_at` DATETIME NOT NULL,
+        `last_active_at` DATETIME NOT NULL,
+        `request_count` INT NOT NULL DEFAULT 0,
+        KEY `idx_visitor_started` (`visitor_id`, `started_at`),
+        KEY `idx_last_active` (`last_active_at`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS chat_log (
+        `id` INT AUTO_INCREMENT PRIMARY KEY,
+        `session_id` VARCHAR(64) NOT NULL DEFAULT '',
+        `visitor_id` VARCHAR(64) NOT NULL DEFAULT '',
+        `asked_at` DATETIME NOT NULL,
+        `question` TEXT NOT NULL,
+        `hit` TINYINT(1) NOT NULL DEFAULT 0,
+        `hit_source` VARCHAR(32) NOT NULL DEFAULT '',
+        `total_ms` INT NOT NULL DEFAULT 0,
+        `tool_calls` TEXT NOT NULL,
+        `created_at` DATETIME NOT NULL,
+        KEY `idx_session` (`session_id`),
+        KEY `idx_asked_at` (`asked_at`),
+        KEY `idx_hit` (`hit`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
 )
 
 

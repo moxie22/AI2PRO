@@ -4,7 +4,7 @@
       <ActionBar back back-label="返回客服配置" back-view="service" title="对话管理" />
 
       <div class="cv-card cv-filter-card">
-        <div class="cv-card-head"><span class="cv-card-title">筛选条件</span></div>
+        <div class="cv-card-head"><h4 class="cv-card-title">筛选条件</h4></div>
         <div class="cv-filter">
           <input v-model="f.start" type="date" title="开始日期">
           <input v-model="f.end" type="date" title="结束日期">
@@ -21,7 +21,7 @@
       <div v-if="data.available === false" class="cv-unavailable">MySQL 不可用，无法读取对话记录。请检查数据库服务。</div>
 
       <div class="cv-card cv-table-card">
-        <div class="cv-card-head"><span class="cv-card-title">对话记录</span><span class="cv-card-count">共 {{ data.total }} 条</span></div>
+        <div class="cv-card-head"><h4 class="cv-card-title">对话记录</h4><span class="cv-card-count">共 {{ data.total }} 条</span></div>
         <div class="cv-table-scroll">
       <table class="ui-table cv-table">
         <thead><tr><th>提问时间</th><th>访客 ID</th><th>会话 ID</th><th>场景</th><th>意图</th><th>用户输入</th><th>回复摘要</th><th>置信度</th><th>耗时</th><th></th></tr></thead>
@@ -175,7 +175,7 @@ onMounted(() => load(1))
 .cv-card{background:var(--color-bg);border:1px solid var(--color-border);border-radius:var(--radius-lg);
   box-shadow:var(--shadow-card);margin-bottom:12px;display:flex;flex-direction:column;overflow:hidden}
 .cv-card-head{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--color-border-light)}
-.cv-card-title{font-size:var(--font-size-body);font-weight:600;color:var(--color-text)}
+.cv-card-title{font-size:var(--font-size-aux);font-weight:600;color:var(--color-text);margin:0;line-height:1.4}
 .cv-card-count{font-size:var(--font-size-aux);color:var(--color-text-tertiary);margin-left:auto}
 .cv-filter-card .cv-filter{margin:0;padding:12px}
 .cv-table-scroll{overflow:auto;max-height:520px}

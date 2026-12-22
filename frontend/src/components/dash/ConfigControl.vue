@@ -3,7 +3,7 @@
        @pointerdown.self="startMove">
     <div class="cc-head" :class="{ 'cc-movable': editing }" @pointerdown.stop="startMove">
       <span v-if="editing" class="cc-grip" aria-hidden="true">⠿</span>
-      <span class="cc-title">{{ title }}</span>
+      <h4 class="cc-title">{{ title }}</h4>
       <span v-if="sub" class="cc-sub">{{ sub }}</span>
     </div>
     <div class="cc-body" ref="bodyEl">
@@ -72,7 +72,7 @@ watch(() => props.pos, () => requestAnimationFrame(measure), { deep: true })
 .cfg-ctrl.dragging .cc-head{cursor:grabbing}
 .cc-grip{color:var(--color-text-tertiary);font-size:var(--font-size-aux);line-height:1}
 .cc-title{font-size:var(--font-size-aux);font-weight:600;color:var(--color-text);
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  margin:0;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cc-sub{font-size:var(--font-size-aux);color:var(--color-text-tertiary);margin-left:auto;white-space:nowrap}
 .cc-body{flex:1;min-height:0;min-width:0;padding:8px 10px;overflow:auto}
 .cc-body[data-size="sm"]{padding:5px 7px}

@@ -6,7 +6,7 @@
     <div class="dc-head">
       <span class="dc-fields" :class="{ 'dc-movable': editing }" @pointerdown.stop="startMove">
         <span v-if="editing" class="dc-grip" aria-hidden="true">⠿</span>
-        <span class="dc-title">{{ title }}</span>
+        <h4 class="dc-title">{{ title }}</h4>
       </span>
       <span v-if="sub" class="dc-sub">{{ sub }}</span>
     </div>
@@ -15,7 +15,7 @@
       <!-- 指标：数字 + 标签 -->
       <div v-if="type === 'metric'" class="c-metric">
         <div class="cm-val" :class="tone">{{ value }}</div>
-        <div class="cm-label">{{ label }}</div>
+        <div v-if="label" class="cm-label">{{ label }}</div>
         <div v-if="target" class="cm-target">{{ target }}</div>
       </div>
 
@@ -64,7 +64,7 @@
       <!-- 状态球 -->
       <div v-else-if="type === 'status'" class="c-status">
         <div class="cs-orb" :class="on ? 'on' : 'off'">
-          <div class="cs-core"><b>{{ on ? '在线' : '待命' }}</b><span>{{ label }}</span></div>
+          <div class="cs-core"><b>{{ on ? '在线' : '待命' }}</b><span v-if="label">{{ label }}</span></div>
         </div>
         <div class="cs-meta">
           <div class="cs-row" v-for="r in rows" :key="r.label" :class="{ 'csr-goto': r.goto }" @click.stop="onCellClick(r.goto)">
@@ -94,6 +94,7 @@
 
 <script setup>
 import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
+import { LAYOUT_BASE, CTRL_GAP } from '../../composables/useDragResize'
 
 const props = defineProps({
   type: { type: String, required: true },       // metric | line | ring | bar | status | assets
@@ -125,12 +126,15 @@ const C = 2 * Math.PI * 36
 const gid = 'g' + Math.random().toString(36).slice(2, 8)
 
 // 控件四周各留 GAP，相邻控件之间形成 2*GAP 的间距；边缘也不贴画布
-const GAP = 6
+// 纵向位置/高度按固定基准换算成 px，与看板容器高度解耦：调整看板高度时控件不变形。
+// 横向仍用百分比，跟随看板宽度（同排两列此消彼长）。
 const posStyle = computed(() => {
   const p = props.pos
   return {
-    left: `calc(${p.x}% + ${GAP}px)`, top: `calc(${p.y}% + ${GAP}px)`,
-    width: `calc(${p.w}% - ${GAP * 2}px)`, height: `calc(${p.h}% - ${GAP * 2}px)`
+    left: `calc(${p.x}% + ${CTRL_GAP}px)`,
+    top: `${p.y / 100 * LAYOUT_BASE.h + CTRL_GAP}px`,
+    width: `calc(${p.w}% - ${CTRL_GAP * 2}px)`,
+    height: `${p.h / 100 * LAYOUT_BASE.h - CTRL_GAP * 2}px`
   }
 })
 const offset = computed(() => props.percent == null ? C : C * (1 - Math.max(0, Math.min(100, props.percent)) / 100))
@@ -189,7 +193,8 @@ watch(() => props.pos, () => requestAnimationFrame(measure), { deep: true })
 .dc-fields.dc-movable{cursor:grab}
 .dash-ctrl.dragging .dc-fields{cursor:grabbing}
 .dc-grip{color:var(--color-text-tertiary);font-size:var(--font-size-aux);line-height:1}
-.dc-title{font-size:var(--font-size-aux);font-weight:600;color:var(--color-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dc-title{font-size:var(--font-size-aux);font-weight:600;color:var(--color-text);
+  margin:0;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dc-sub{font-size:var(--font-size-aux);color:var(--color-text-tertiary);white-space:nowrap}
 .dc-body{flex:1;min-height:0;min-width:0;padding:8px 10px;display:flex;align-items:center;justify-content:center}
 .dc-resize{position:absolute;right:0;bottom:0;width:16px;height:16px;display:flex;align-items:flex-end;justify-content:flex-end;

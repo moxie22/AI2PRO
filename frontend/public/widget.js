@@ -7,18 +7,24 @@
   var STYLE_ID = 'cw-style';
   var ROOT_ID = 'chat-widget-root';
   var SIZE_KEY = 'cw_panel_size';
+  var POS_KEY = 'cw_widget_pos';
   var MIN_W = 300, MIN_H = 360;
   var history = [];
   var busy = false;
+  var suppressClick = false;
   var botName = '客服';
   var welcome = '你好，有什么可以帮你？';
 
   function css() {
     return [
       '#' + ROOT_ID + ' *{box-sizing:border-box;font-family:var(--ant-font,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Arial,sans-serif)}',
-      '#' + ROOT_ID + '{position:fixed;right:24px;bottom:24px;z-index:1000;display:flex;flex-direction:column;align-items:flex-end;gap:14px}',
+      '#' + ROOT_ID + '{position:fixed;right:24px;bottom:24px;z-index:1000;display:flex;flex-direction:column;align-items:flex-end;gap:14px;will-change:transform}',
+      '#' + ROOT_ID + '.cw-flip-x{align-items:flex-start}',
+      '#' + ROOT_ID + '.cw-flip-y{flex-direction:column-reverse}',
       '.cw-panel{--cw-h:520px;width:360px;height:520px;max-width:calc(100vw - 32px);max-height:calc(100vh - 96px);background:#fff;border:1px solid var(--color-border-light,#eff0f1);border-radius:10px;overflow:hidden;box-shadow:0 8px 24px -8px rgba(0,0,0,.10);display:flex;flex-direction:column;position:relative;transform-origin:bottom right;transition:opacity .18s,transform .18s}',
       '.cw-panel.hidden{opacity:0;transform:scale(.92) translateY(10px);pointer-events:none;position:absolute;bottom:60px;right:0}',
+      '#' + ROOT_ID + '.cw-flip-x .cw-panel.hidden{right:auto;left:0}',
+      '#' + ROOT_ID + '.cw-flip-y .cw-panel.hidden{bottom:auto;top:60px}',
       '.cw-rz{position:absolute;z-index:5;touch-action:none}',
       '.cw-rz.n{top:0;left:14px;right:14px;height:7px;cursor:ns-resize}',
       '.cw-rz.s{bottom:0;left:14px;right:14px;height:7px;cursor:ns-resize}',
@@ -45,7 +51,8 @@
       '.cw-send{border:0;background:var(--color-primary,#3370ff);color:#fff;border-radius:6px;padding:0 16px;font-size:13.5px;cursor:pointer;font-weight:500}',
       '.cw-send:hover{background:var(--color-primary-hover,#4e83fd)}',
       '.cw-send:disabled{opacity:.55;cursor:not-allowed}',
-      '.cw-fab{width:52px;height:52px;border-radius:50%;background:rgba(0,0,0,.38);border:1px solid rgba(255,255,255,.55);cursor:pointer;box-shadow:0 6px 16px -8px rgba(0,0,0,.32);display:flex;align-items:center;justify-content:center;position:relative;color:#fff;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);transition:background .18s,transform .18s}',
+      '.cw-fab{width:52px;height:52px;border-radius:50%;background:rgba(0,0,0,.38);border:1px solid rgba(255,255,255,.55);cursor:grab;touch-action:none;box-shadow:0 6px 16px -8px rgba(0,0,0,.32);display:flex;align-items:center;justify-content:center;position:relative;color:#fff;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);transition:background .18s,transform .18s}',
+      '.cw-fab.cw-dragging{cursor:grabbing}',
       '.cw-fab:hover{background:rgba(0,0,0,.55)}',
       '.cw-fab:active{transform:scale(.94)}',
       '.cw-fab svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}',
@@ -78,6 +85,12 @@
       '@keyframes cwBlink{0%,60%,100%{opacity:.3}30%{opacity:1}}',
       '.cw-caret{display:inline-block;width:2px;height:1.05em;vertical-align:-2px;margin-left:2px;background:var(--color-primary,#3370ff);animation:cwCaret .8s steps(1) infinite}',
       '@keyframes cwCaret{0%,50%{opacity:1}51%,100%{opacity:0}}',
+      '.cw-options{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px;max-width:82%}',
+      '.cw-option{border:1px solid var(--color-primary,#3370ff);background:var(--color-bg,#fff);color:var(--color-primary,#3370ff);border-radius:14px;padding:7px 13px;font-size:13px;line-height:1.4;cursor:pointer;max-width:100%;text-align:left;transition:background .15s,color .15s,border-color .15s}',
+      '.cw-option:hover{background:var(--color-primary,#3370ff);color:#fff}',
+      '.cw-option:active{transform:scale(.97)}',
+      '.cw-option:disabled{opacity:.5;cursor:default;border-color:var(--color-border,#dee0e3);color:var(--color-text-tertiary,#8f959e)}',
+      '.cw-option:disabled:hover{background:var(--color-bg,#fff);color:var(--color-text-tertiary,#8f959e)}',
       '.cw-actions{display:flex;gap:2px;margin-top:6px;align-self:flex-start}',
       '.cw-act{border:0;background:transparent;cursor:pointer;padding:5px;border-radius:5px;color:var(--color-text-tertiary,#8f959e);line-height:1;display:inline-flex;align-items:center;justify-content:center}',
       '.cw-act:hover{background:var(--color-bg-hover,rgba(31,35,41,.06));color:var(--color-text-secondary,#646a73)}',
@@ -193,6 +206,50 @@
     try { window.localStorage.setItem(SIZE_KEY, JSON.stringify({ w: Math.round(w), h: Math.round(h) })); } catch (e) {}
   }
 
+  function loadPos() {
+    try {
+      var raw = window.localStorage.getItem(POS_KEY);
+      if (!raw) return { x: 0, y: 0 };
+      var p = JSON.parse(raw);
+      if (p && typeof p.x === 'number' && typeof p.y === 'number') return p;
+    } catch (e) {}
+    return { x: 0, y: 0 };
+  }
+
+  function savePos() {
+    try { window.localStorage.setItem(POS_KEY, JSON.stringify({ x: Math.round(pos.x), y: Math.round(pos.y) })); } catch (e) {}
+  }
+
+  var pos = loadPos();
+
+  function updateFlip(root) {
+    var fab = document.getElementById('cw-fab');
+    var panel = document.getElementById('cw-panel');
+    if (!fab || !panel) return;
+    var fr = fab.getBoundingClientRect();
+    var pw = parseFloat(panel.style.width) || 360;
+    var ph = parseFloat(panel.style.height) || 520;
+    root.classList.toggle('cw-flip-x', fr.right - pw < 8);
+    root.classList.toggle('cw-flip-y', fr.top - ph - 14 < 8);
+  }
+
+  function applyPos(root) {
+    root.style.transform = 'translate3d(' + pos.x + 'px,' + pos.y + 'px,0)';
+    updateFlip(root);
+  }
+
+  function clampPos(root) {
+    var fab = document.getElementById('cw-fab');
+    if (!fab) return;
+    var fr = fab.getBoundingClientRect();
+    var left = Math.min(Math.max(fr.left, 8), window.innerWidth - fr.width - 8);
+    var top = Math.min(Math.max(fr.top, 8), window.innerHeight - fr.height - 8);
+    pos.x += left - fr.left;
+    pos.y += top - fr.top;
+    root.style.transform = 'translate3d(' + pos.x + 'px,' + pos.y + 'px,0)';
+    updateFlip(root);
+  }
+
   function clampSize(panel, w, h) {
     var maxW = Math.max(MIN_W, window.innerWidth - 32);
     var maxH = Math.max(MIN_H, window.innerHeight - 96);
@@ -240,10 +297,52 @@
       var finalW = panel.getBoundingClientRect().width;
       var finalH = panel.getBoundingClientRect().height;
       saveSize(finalW, finalH);
+      var root = document.getElementById(ROOT_ID);
+      if (root) updateFlip(root);
     }
     handle.addEventListener('pointermove', onMove);
     handle.addEventListener('pointerup', onEnd);
     handle.addEventListener('pointercancel', onEnd);
+  }
+
+  function startDrag(e) {
+    if (e.button != null && e.button !== 0) return;
+    var fab = e.currentTarget;
+    var root = document.getElementById(ROOT_ID);
+    if (!root) return;
+    e.preventDefault();
+    var sx = e.clientX, sy = e.clientY;
+    var ox = pos.x, oy = pos.y;
+    var fr = fab.getBoundingClientRect();
+    var moved = false;
+    fab.classList.add('cw-dragging');
+    try { fab.setPointerCapture(e.pointerId); } catch (err) {}
+
+    function onMove(ev) {
+      var dx = ev.clientX - sx, dy = ev.clientY - sy;
+      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
+      var left = Math.min(Math.max(fr.left + dx, 8), window.innerWidth - fr.width - 8);
+      var top = Math.min(Math.max(fr.top + dy, 8), window.innerHeight - fr.height - 8);
+      pos.x = ox + (left - fr.left);
+      pos.y = oy + (top - fr.top);
+      root.style.transform = 'translate3d(' + pos.x + 'px,' + pos.y + 'px,0)';
+      updateFlip(root);
+    }
+    function onEnd(ev) {
+      fab.classList.remove('cw-dragging');
+      try { fab.releasePointerCapture(ev.pointerId); } catch (err) {}
+      fab.removeEventListener('pointermove', onMove);
+      fab.removeEventListener('pointerup', onEnd);
+      fab.removeEventListener('pointercancel', onEnd);
+      if (moved) {
+        suppressClick = true;
+        setTimeout(function () { suppressClick = false; }, 120);
+        savePos();
+      }
+    }
+    fab.addEventListener('pointermove', onMove);
+    fab.addEventListener('pointerup', onEnd);
+    fab.addEventListener('pointercancel', onEnd);
   }
 
   var ICON_PATHS = {
@@ -340,6 +439,40 @@
     }
     wrap.appendChild(hd); wrap.appendChild(bd);
     return wrap;
+  }
+
+  // 剥离回复文本末尾的「选项：标签」行（逐项一行），选项改由按钮呈现
+  function stripOptionLines(text) {
+    var lines = String(text || '').split('\n');
+    while (lines.length) {
+      var t = lines[lines.length - 1].trim();
+      if (/^选项\s*[:：]/.test(t)) lines.pop();
+      else break;
+    }
+    return lines.join('\n').replace(/\n+$/, '');
+  }
+
+  // 结构化选项渲染为可点击按钮，点击即作为用户消息发送
+  function appendOptions(row, options, slice) {
+    if (!options.length) return;
+    var wrap = document.createElement('div');
+    wrap.className = 'cw-options';
+    options.forEach(function (opt) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'cw-option';
+      b.textContent = opt.label || opt.value || '';
+      b.addEventListener('click', function () {
+        if (busy || !b.textContent.trim()) return;
+        Array.prototype.forEach.call(wrap.querySelectorAll('.cw-option'), function (x) { x.disabled = true; });
+        var text = b.textContent;
+        addMsg('user', text);
+        history.push({ role: 'user', content: text });
+        runChat(history.slice());
+      });
+      wrap.appendChild(b);
+    });
+    row.appendChild(wrap);
   }
 
   function appendActions(row, text, slice) {
@@ -465,13 +598,17 @@
         return;
       }
       var reply = data.reply || '';
+      // 选项由后端以结构化数据下发，回复文本末尾的「选项：xx」行只作兜底展示，这里剥离避免重复
+      var options = (data.route && data.route.options) || [];
+      var cleanReply = stripOptionLines(reply);
       var row = document.createElement('div');
       row.className = 'cw-row bot';
       var bub = document.createElement('div');
       bub.className = 'cw-bubble';
       row.appendChild(bub);
       msgs.appendChild(row);
-      typeText(bub, reply, function () {
+      typeText(bub, cleanReply, function () {
+        appendOptions(row, options, slice);
         appendActions(row, reply, slice);
         var tr = renderTrace(data.trace);
         if (tr) { row.classList.add('with-trace'); row.appendChild(tr); }
@@ -504,6 +641,8 @@
   function toggle() {
     var panel = document.getElementById('cw-panel');
     var hidden = panel.classList.toggle('hidden');
+    var root = document.getElementById(ROOT_ID);
+    if (root) updateFlip(root);
     if (!hidden) {
       var badge = document.getElementById('cw-badge');
       if (badge) badge.classList.remove('show');
@@ -558,11 +697,12 @@
         '<div class="cw-rz sw" data-rz="sw"></div>' +
         '<div class="cw-rz se" data-rz="se"></div>' +
       '</section>' +
-      '<button class="cw-fab" id="cw-fab" title="联系客服" aria-label="联系客服">' +
+      '<button class="cw-fab" id="cw-fab" title="按住拖动，点击联系客服" aria-label="按住拖动，点击联系客服">' +
         '<svg viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5 8 8 0 0 1-3.4-.8L4 20l1.6-4.6a7.5 7.5 0 1 1 14.4-3.9z"/><circle cx="9" cy="11.5" r=".7" fill="currentColor" stroke="none"/><circle cx="12.5" cy="11.5" r=".7" fill="currentColor" stroke="none"/><circle cx="16" cy="11.5" r=".7" fill="currentColor" stroke="none"/></svg>' +
         '<span class="cw-badge" id="cw-badge"></span>' +
       '</button>';
     document.body.appendChild(root);
+    applyPos(root);
 
     var panel = document.getElementById('cw-panel');
     var saved = loadSize();
@@ -573,9 +713,15 @@
     window.addEventListener('resize', function () {
       var r = panel.getBoundingClientRect();
       applySize(panel, r.width, r.height);
+      clampPos(root);
     });
 
-    document.getElementById('cw-fab').addEventListener('click', toggle);
+    var fab = document.getElementById('cw-fab');
+    fab.addEventListener('pointerdown', startDrag);
+    fab.addEventListener('click', function () {
+      if (suppressClick) return;
+      toggle();
+    });
     document.getElementById('cw-close').addEventListener('click', toggle);
     document.getElementById('cw-send').addEventListener('click', send);
     document.getElementById('cw-input').addEventListener('keydown', function (e) {

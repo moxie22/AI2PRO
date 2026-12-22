@@ -2,6 +2,11 @@ import { reactive, ref, onBeforeUnmount } from 'vue'
 
 // 控件四周留白（与 DashControl 定位层一致），吸附换算需扣掉它
 export const CTRL_GAP = 6
+// 控件布局的固定画布基准（px）：控件位置/尺寸始终按此基准换算，
+// 与看板容器实际宽高解耦——调整看板高度不会让控件跟着变形。
+export const LAYOUT_BASE = { w: 420, h: 336 }
+const BASE_W = LAYOUT_BASE.w
+const BASE_H = LAYOUT_BASE.h
 const SNAP_PX = 6        // 吸附阈值：像素级对齐
 const GRID_PX = 8        // 无智能目标时兜底的最小网格
 
@@ -61,7 +66,8 @@ export function useDragResize(storageKey) {
     const SPACING = CTRL_GAP * 2   // 相邻控件之间保持的间距（px）
     // 收集其他控件的视觉边/中线（px，相对画布，已扣 GAP）
     function edges(currentId) {
-      const W = box.width, H = box.height
+      // 纵向吸附基准为固定值，与渲染层一致；横向为画布实际宽度
+      const W = box.width, H = BASE_H
       const others = { left: [], right: [], center: [], top: [], bottom: [], middle: [] }
       Object.keys(layout).forEach(other => {
         if (other === currentId) return
@@ -135,8 +141,9 @@ export function useDragResize(storageKey) {
     }
 
     const move = (ev) => {
+      // 横向按画布实际宽度、纵向按固定基准换算，与渲染层保持一致
       const dxPct = (ev.clientX - origin.x) / box.width * 100
-      const dyPct = (ev.clientY - origin.y) / box.height * 100
+      const dyPct = (ev.clientY - origin.y) / BASE_H * 100
       if (Math.abs(ev.clientX - origin.x) > 3 || Math.abs(ev.clientY - origin.y) > 3) moved = true
       const e = edges(id)
       snap.v = []; snap.h = []

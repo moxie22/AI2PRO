@@ -6,6 +6,7 @@
 - load_config / call_model / tools / rag / kb 路径由 common 与本模块提供
 """
 import json
+import re
 import time
 import urllib.error
 
@@ -17,6 +18,27 @@ import tools
 import rag
 import visitlog
 import intent_router
+
+
+def extract_options(text):
+    """从模型回复末尾解析「选项：标签」行，返回 (去掉选项行的正文, [{label,value}])。
+    模型生成的选项更贴合当前语境，优先于配置示例库。"""
+    lines = str(text or "").split("\n")
+    opts = []
+    cut = len(lines)
+    while cut > 0:
+        m = re.match(r"^\s*选项\s*[:：]\s*(.+?)\s*$", lines[cut - 1])
+        if not m or not m.group(1):
+            break
+        label = m.group(1).strip()
+        if label not in [o["label"] for o in opts]:
+            opts.append({"label": label, "value": label})
+        cut -= 1
+    if not opts:
+        return str(text or ""), []
+    opts.reverse()
+    body = "\n".join(lines[:cut]).rstrip()
+    return body, opts
 
 
 def handle_chat(data, send):
@@ -126,7 +148,17 @@ def handle_chat(data, send):
                      {"prompt": None, "completion": None, "total": None,
                       "note": "接口未提供 token 用量"},
         }
-        final_options = options if scene == "clarify" else []
+        # 澄清场景：优先用模型在回复末尾生成的「选项：xx」，更贴合当前语境；
+        # 解析不到再回退到配置示例库。选项行从回复正文中剥离，前端改以按钮呈现。
+        if scene == "clarify":
+            clean_reply, parsed = extract_options(reply)
+            if parsed:
+                reply = clean_reply
+                final_options = parsed
+            else:
+                final_options = options
+        else:
+            final_options = []
         # 落库只服务统计看板与对话管理，失败静默忽略，不影响应答
         visitlog.log_chat(session_id, visitor_id, last_user, bool(hits),
                           kb_source, total_ms, calls_log, scene=scene, intent=rec["intent"])

@@ -88,7 +88,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import DashControl from '../../components/dash/DashControl.vue'
 import ActionBar from '../../components/dash/ActionBar.vue'
-import { useDragResize } from '../../composables/useDragResize'
+import { useDragResize, LAYOUT_BASE } from '../../composables/useDragResize'
 import { store, fmtUptime, showToast } from '../../store'
 
 const s = computed(() => store.status || {})
@@ -190,11 +190,16 @@ function loadBoardSizes() {
 }
 function saveBoardSizes() { try { localStorage.setItem(BOARD_STORE, JSON.stringify(boardSizes)) } catch (e) {} }
 // flex 容器有 16px gap，两列各占 50% 需各扣 8px，否则 100%+gap 溢出被挤成单列
-function boardStyle(key) { return { width: `calc(${boardSizes[key].w}% - 8px)`, height: boardSizes[key].h + 'px', minWidth: 0 } }
-// 看板最小高度 = 内部控件最底边界百分比 × 当前高度，确保缩放看板不裁切控件
+// 控件按固定基准 LAYOUT_BASE.h 渲染，与看板高度无关；看板最小高度 = 控件最低边界(px) + 标题/内边距外壳。
+// 这样缩小看板只裁掉空白，不会压缩/裁切控件。
+const BOARD_CHROME = 72  // 标题栏 + 上下 padding（约 37 + 26）
 function minBoardHeight(key) {
   const maxBottom = Math.max(...Object.values(pos[key]).map(c => c.y + c.h))
-  return Math.max(200, Math.ceil(boardSizes[key].h * maxBottom / 100))
+  return Math.max(160, Math.ceil(LAYOUT_BASE.h * maxBottom / 100) + BOARD_CHROME)
+}
+function boardStyle(key) {
+  return { width: `calc(${boardSizes[key].w}% - 8px)`,
+    height: Math.max(boardSizes[key].h, minBoardHeight(key)) + 'px', minWidth: 0 }
 }
 function onBoardPointer(e, key, mode) {
   if (!editing.value || e.button !== 0) return
@@ -269,10 +274,10 @@ const toolItems = computed(() => {
 })
 
 const usersControls = computed(() => [
-  { id: 'u1', min: minSize, props: { type: 'metric', title: '今日访客', label: '今日访客', value: dv(u.value.today_visitors) } },
-  { id: 'u2', min: minSize, props: { type: 'metric', title: '累计访客', label: '累计访客', value: dv(u.value.total_visitors) } },
-  { id: 'u3', min: minSize, props: { type: 'metric', title: '今日会话', label: '今日会话', value: dv(u.value.today_sessions) } },
-  { id: 'u4', min: minSize, props: { type: 'metric', title: '进行中', label: '进行中', value: dv(u.value.active_sessions), tone: 'warn' } },
+  { id: 'u1', min: minSize, props: { type: 'metric', title: '今日访客', value: dv(u.value.today_visitors) } },
+  { id: 'u2', min: minSize, props: { type: 'metric', title: '累计访客', value: dv(u.value.total_visitors) } },
+  { id: 'u3', min: minSize, props: { type: 'metric', title: '今日会话', value: dv(u.value.today_sessions) } },
+  { id: 'u4', min: minSize, props: { type: 'metric', title: '进行中', value: dv(u.value.active_sessions), tone: 'warn' } },
   { id: 'u5', min: minSize, props: { type: 'line', title: '活跃趋势', sub: '近 7 日', points: trendPts.value } },
   { id: 'u6', min: minSize, props: { type: 'bar', title: '入口分布', items: entryItems.value } }
 ])
@@ -285,9 +290,9 @@ const msText = computed(() => {
 })
 const msPct = computed(() => sv.value.avg_ms == null ? 0 : Math.max(0, Math.min(100, sv.value.avg_ms / 60000 * 100)))
 const serviceControls = computed(() => [
-  { id: 'v1', min: minSize, props: { type: 'metric', title: '今日对话', label: '今日对话', value: dv(sv.value.today_rounds) } },
-  { id: 'v2', min: minSize, props: { type: 'metric', title: '累计对话', label: '累计对话', value: dv(sv.value.total_rounds) } },
-  { id: 'v3', min: minSize, props: { type: 'metric', title: '未命中占比', label: '未命中占比', value: dpct(sv.value.miss_rate), tone: 'warn' } },
+  { id: 'v1', min: minSize, props: { type: 'metric', title: '今日对话', value: dv(sv.value.today_rounds) } },
+  { id: 'v2', min: minSize, props: { type: 'metric', title: '累计对话', value: dv(sv.value.total_rounds) } },
+  { id: 'v3', min: minSize, props: { type: 'metric', title: '未命中占比', value: dpct(sv.value.miss_rate), tone: 'warn' } },
   { id: 'v4', min: minSize, props: { type: 'ring', title: '知识命中率', sub: '目标 ≥ 90%', percent: sv.value.hit_rate, display: dpct(sv.value.hit_rate), grade: hitGrade.value,
       stroke: hitGrade.value === 'ok' ? 'var(--color-success)' : hitGrade.value === 'err' ? 'var(--color-danger)' : 'var(--color-primary)' } },
   { id: 'v5', min: minSize, props: { type: 'ring', title: '应答耗时', sub: '目标 ≤ 1 分钟', percent: msPct.value, display: msText.value, grade: msGrade.value,
@@ -296,10 +301,10 @@ const serviceControls = computed(() => [
 ])
 
 const productsControls = computed(() => [
-  { id: 'g1', min: minSize, props: { type: 'metric', title: '商品总数', label: '商品总数', value: dv(p.value.total), goto: 'products' } },
-  { id: 'g2', min: minSize, props: { type: 'metric', title: '品牌数', label: '品牌数', value: dv(p.value.brands), goto: 'products' } },
-  { id: 'g3', min: minSize, props: { type: 'metric', title: '类目数', label: '类目数', value: dv(p.value.categories), goto: 'products' } },
-  { id: 'g4', min: minSize, props: { type: 'metric', title: '本体条目', label: '本体条目', value: dv(p.value.ontology_count), goto: 'ontology' } },
+  { id: 'g1', min: minSize, props: { type: 'metric', title: '商品总数', value: dv(p.value.total), goto: 'products' } },
+  { id: 'g2', min: minSize, props: { type: 'metric', title: '品牌数', value: dv(p.value.brands), goto: 'products' } },
+  { id: 'g3', min: minSize, props: { type: 'metric', title: '类目数', value: dv(p.value.categories), goto: 'products' } },
+  { id: 'g4', min: minSize, props: { type: 'metric', title: '本体条目', value: dv(p.value.ontology_count), goto: 'ontology' } },
   { id: 'g5', min: minSize, props: { type: 'ring', title: '图片覆盖率', percent: p.value.image_rate, display: dpct(p.value.image_rate), stroke: 'var(--color-primary)', goto: 'products' } },
   { id: 'g6', min: minSize, props: { type: 'ring', title: '向量覆盖率', percent: p.value.vector_rate, display: dpct(p.value.vector_rate), grade: 'ok', stroke: 'var(--color-success)', goto: 'products' } }
 ])
@@ -309,7 +314,7 @@ const toolsText = computed(() => (o.value.tools_enabled == null || o.value.tools
 const configText = computed(() => (o.value.config_done == null || o.value.config_total == null) ? '—' : (o.value.config_done + '/' + o.value.config_total))
 const uptimeText = computed(() => s.value.ok ? fmtUptime(s.value.uptime || 0) : '—')
 const orchControls = computed(() => [
-  { id: 'o1', min: minSize, props: { type: 'status', title: '服务状态', on: on.value, label: '服务状态', rows: [
+  { id: 'o1', min: minSize, props: { type: 'status', title: '服务状态', on: on.value, rows: [
       { label: '工具配置', value: toolsText.value, goto: 'tools' },
       { label: '配置就绪', value: configText.value, goto: 'service' },
       { label: '模型就绪', value: on.value ? '就绪' : '未就绪', tone: on.value ? 'ok' : 'err' }
@@ -319,7 +324,7 @@ const orchControls = computed(() => [
       { ico: '▧', name: '文档总数', value: dv(o.value.doc_count), goto: 'kb' },
       { ico: '✓', name: '已解析', value: dv(o.value.doc_parsed), goto: 'kb' }
     ] } },
-  { id: 'o3', min: minSize, props: { type: 'metric', title: '运行时长', label: '运行时长', value: uptimeText.value } }
+  { id: 'o3', min: minSize, props: { type: 'metric', title: '运行时长', value: uptimeText.value } }
 ])
 
 function goto(view) { window.dispatchEvent(new CustomEvent('cs-goto', { detail: view })) }
@@ -350,12 +355,12 @@ onMounted(() => {
   position:relative;transition:border-color .15s}
 .board-card.board-editing{border-style:dashed;border-color:var(--color-primary)}
 .board-title{flex:0 0 auto;display:flex;align-items:center;gap:8px;margin:0 0 10px;padding-bottom:10px;
-  border-bottom:1px solid var(--color-border-light);font-size:var(--font-size-body);font-weight:600;color:var(--color-text)}
+  border-bottom:1px solid var(--color-border-light);font-size:var(--font-size-aux);font-weight:600;color:var(--color-text);line-height:1.4}
 .board-title.bt-movable{cursor:grab}
 .board-title.bt-movable:active{cursor:grabbing}
-.board-grip{margin-left:auto;color:var(--color-text-tertiary);font-size:var(--font-size-body);line-height:1}
-.bt-ico{color:var(--color-primary);font-size:var(--font-size-section);line-height:1}
-.board-canvas{position:relative;width:100%;flex:1;min-height:200px}
+.board-grip{margin-left:auto;color:var(--color-text-tertiary);font-size:var(--font-size-aux);line-height:1}
+.bt-ico{color:var(--color-primary);font-size:var(--font-size-aux);line-height:1}
+.board-canvas{position:relative;width:100%;flex:1;min-height:0}
 .board-resize{position:absolute;right:0;bottom:0;width:18px;height:18px;display:flex;align-items:flex-end;
   justify-content:flex-end;padding:3px;color:var(--color-text-tertiary);cursor:nwse-resize;z-index:12}
 .board-resize:hover{color:var(--color-primary)}

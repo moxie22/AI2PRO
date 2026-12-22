@@ -34,6 +34,11 @@
   --font-size-page: 18px;
   --font-size-metric: 26px;
 
+  /* 统一页面内边距（按钮栏/内容区对齐基准） */
+  --page-pad-x: 20px;
+  --page-pad-top: 12px;
+  --page-pad-bottom: 18px;
+
   /* 圆角 */
   --radius-sm: 4px;
   --radius: 6px;
@@ -93,7 +98,7 @@
 /* 按钮 */
 .ui-btn {
   font-family: var(--font-family);
-  font-size: 14px;
+  font-size: var(--font-size-body);
   line-height: 1.5714;
   padding: 6px 16px;
   border: 1px solid transparent;
@@ -123,13 +128,13 @@
 /* 危险描边按钮：危险操作但非首选，用于恢复默认等 */
 .ui-btn-danger-plain { background: var(--color-bg); border-color: var(--color-danger); color: var(--color-danger); }
 .ui-btn-danger-plain:hover { background: var(--color-danger); color: #fff; }
-.ui-btn-sm { padding: 4px 10px; font-size: 12px; }
+.ui-btn-sm { padding: 4px 10px; font-size: var(--font-size-aux); }
 .ui-btn:disabled { opacity: .55; cursor: not-allowed; }
 
 /* 输入框 */
 .ui-input {
   font-family: var(--font-family);
-  font-size: 14px;
+  font-size: var(--font-size-body);
   padding: 6px 11px;
   color: var(--color-text);
   background: var(--color-bg);
@@ -151,7 +156,7 @@
   box-shadow: var(--shadow-card);
 }
 .ui-card-title {
-  font-size: 13px;
+  font-size: var(--font-size-body);
   font-weight: 600;
   color: var(--color-text);
   margin-bottom: 12px;
@@ -164,7 +169,7 @@
 .ui-tag {
   display: inline-flex;
   align-items: center;
-  font-size: 12px;
+  font-size: var(--font-size-aux);
   padding: 2px 8px;
   border-radius: var(--radius-sm);
   white-space: nowrap;
@@ -243,7 +248,7 @@
 /* 消息气泡 */
 .ui-bubble {
   max-width: 78%; padding: 10px 14px;
-  border-radius: 10px; font-size: 14px; line-height: 1.65;
+  border-radius: 10px; font-size: var(--font-size-body); line-height: 1.65;
   white-space: pre-wrap; word-break: break-word;
   background: var(--color-bg); border: 1px solid var(--color-border-light);
   border-top-left-radius: var(--radius-sm);
@@ -292,12 +297,12 @@
 @media(max-width:960px){ .ui-form.c2 { grid-template-columns: 1fr; } }
 
 /* 兼容旧类名 */
-.ant-btn { font-family: var(--font-family); border-radius: var(--radius); font-size: 14px; line-height: 1.5714; padding: 6px 16px; border: 1px solid transparent; cursor: pointer; transition: all .2s; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.ant-btn { font-family: var(--font-family); border-radius: var(--radius); font-size: var(--font-size-body); line-height: 1.5714; padding: 6px 16px; border: 1px solid transparent; cursor: pointer; transition: all .2s; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .ant-btn-primary { background: var(--color-primary); color: #fff; }
 .ant-btn-primary:hover { background: var(--color-primary-hover); }
 .ant-btn-default { background: var(--color-bg); border-color: var(--color-border); color: var(--color-text); box-shadow: 0 2px 0 rgba(31,35,41,.02); }
 .ant-btn-default:hover { border-color: var(--color-primary); color: var(--color-primary); }
 .ant-btn:disabled { opacity: .55; cursor: not-allowed; }
-.ant-input { font-family: var(--font-family); border: 1px solid var(--color-border); border-radius: var(--radius); font-size: 14px; padding: 6px 11px; outline: none; transition: all .2s; color: var(--color-text); background: var(--color-bg); }
+.ant-input { font-family: var(--font-family); border: 1px solid var(--color-border); border-radius: var(--radius); font-size: var(--font-size-body); padding: 6px 11px; outline: none; transition: all .2s; color: var(--color-text); background: var(--color-bg); }
 .ant-input::placeholder { color: var(--color-text-tertiary); }
 .ant-input:focus { border-color: var(--color-primary); box-shadow: 0 0 0 2px var(--color-primary-bg); }

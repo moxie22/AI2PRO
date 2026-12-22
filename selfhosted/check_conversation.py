@@ -165,6 +165,25 @@ def main():
         check("无面包屑 " + rel, "ui-crumb" not in text)
         check("标准返回按钮 " + rel, "ActionBar" in text and "back" in text)
 
+    print("== 026r4 字体规范与按钮栏位置 ==")
+    import re as _re
+    check("字号五档变量齐全",
+          all(("--font-size-" + k + ":") in ui for k in ("aux", "body", "section", "page", "metric")))
+    check("字体族走规范变量", "--font-family:" in ui and "font-family:var(--font-family)" in ui.replace(" ", ""))
+    # ui.css 中除 :root 定义行外，不应再有裸 px 字号
+    body_css = "\n".join(ln for ln in ui.splitlines() if not _re.match(r"\s*--font-size-", ln))
+    check("ui.css 无硬编码字号", not _re.search(r"font-size://s*//d+px", body_css))
+    check("统一页面内边距变量",
+          all(("--page-pad-" + k + ":") in ui for k in ("x", "top", "bottom")))
+    ac = (src / "styles" / "admin.css").read_text(encoding="utf-8")
+    check("view-scroll 用统一内边距", "padding:var(--page-pad-top) var(--page-pad-x) var(--page-pad-bottom)" in ac)
+    for rel, sel in (("views/admin/OverviewView.vue", ".dash-screen"),
+                     ("views/admin/ConversationView.vue", ".cv-wrap"),
+                     ("views/admin/ServiceView.vue", ".sv-wrap")):
+        t = (src / rel).read_text(encoding="utf-8")
+        check("页面内边距统一 " + rel,
+              sel in t and "padding:var(--page-pad-top) var(--page-pad-x) var(--page-pad-bottom)" in t)
+
     print("== 版本与标签 ==")
     payload = {m["key"]: m["version"] for m in baseline.payload()["modules"]}
     check("CHAT 版本两处一致",

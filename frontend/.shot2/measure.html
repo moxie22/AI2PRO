@@ -1,0 +1,14 @@
+<script>
+const pages=['overview','service','conversations','kb'];
+async function run(){
+  for(const p of pages){
+    const w=window.open('http://127.0.0.1:8099/admin/'+p,'_blank');
+    await new Promise(r=>setTimeout(r,800));
+    const el=w.document.querySelector('.action-bar');
+    const r=el.getBoundingClientRect();
+    document.title+=p+':'+Math.round(r.left)+','+Math.round(r.top)+';';
+    w.close();
+  }
+}
+run();
+</script>

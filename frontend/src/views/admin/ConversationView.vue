@@ -170,7 +170,7 @@ onMounted(() => load(1))
 </script>
 
 <style scoped>
-.cv-wrap{height:100%;display:flex;flex-direction:column;min-height:0;overflow:auto;padding:0 2px}
+.cv-wrap{height:100%;display:flex;flex-direction:column;min-height:0;overflow:auto;padding:var(--page-pad-top) var(--page-pad-x) var(--page-pad-bottom)}
 /* 卡片化：筛选区与表格区各自成卡，灰底留白划分区域（与客服配置卡片一致） */
 .cv-card{background:var(--color-bg);border:1px solid var(--color-border);border-radius:var(--radius-lg);
   box-shadow:var(--shadow-card);margin-bottom:12px;display:flex;flex-direction:column;overflow:hidden}

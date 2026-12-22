@@ -330,7 +330,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.dash-screen{flex:1;min-height:0;padding:12px 20px 18px;overflow-y:auto;background:var(--color-bg-layout);color:var(--color-text)}
+.dash-screen{flex:1;min-height:0;padding:var(--page-pad-top) var(--page-pad-x) var(--page-pad-bottom);overflow-y:auto;background:var(--color-bg-layout);color:var(--color-text)}
 /* 编辑入口：默认隐藏，鼠标移入顶部工具区或编辑态时显现 */
 .board-toolbar{flex:0 0 auto;display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-bottom:10px;min-height:26px}
 .board-toolbar > *{opacity:0;pointer-events:none;transition:opacity .18s ease}
@@ -353,7 +353,7 @@ onMounted(() => {
   border-bottom:1px solid var(--color-border-light);font-size:var(--font-size-body);font-weight:600;color:var(--color-text)}
 .board-title.bt-movable{cursor:grab}
 .board-title.bt-movable:active{cursor:grabbing}
-.board-grip{margin-left:auto;color:var(--color-text-tertiary);font-size:14px;line-height:1}
+.board-grip{margin-left:auto;color:var(--color-text-tertiary);font-size:var(--font-size-body);line-height:1}
 .bt-ico{color:var(--color-primary);font-size:var(--font-size-section);line-height:1}
 .board-canvas{position:relative;width:100%;flex:1;min-height:200px}
 .board-resize{position:absolute;right:0;bottom:0;width:18px;height:18px;display:flex;align-items:flex-end;

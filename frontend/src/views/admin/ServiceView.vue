@@ -350,7 +350,7 @@ watch(() => store.cfg, () => hydrateText(), { deep: true })
 </script>
 
 <style scoped>
-.sv-wrap{height:100%;display:flex;flex-direction:column;min-height:0}
+.sv-wrap{height:100%;display:flex;flex-direction:column;min-height:0;padding:var(--page-pad-top) var(--page-pad-x) var(--page-pad-bottom)}
 .sv-editing{font-size:var(--font-size-aux);color:var(--color-primary)}
 .sv-canvas{flex:1;min-height:0;position:relative;overflow:hidden;background:var(--color-bg-layout);border-radius:var(--radius)}
 .snap-line{position:absolute;background:var(--color-primary);opacity:.5;pointer-events:none;z-index:9}

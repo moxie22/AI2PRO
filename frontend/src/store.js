@@ -31,10 +31,10 @@ export const store = reactive({
 export const FIELDS = ['bot_name', 'welcome', 'model', 'temperature', 'max_tokens']
 // 视图 → 版本模块 key
 export const VIEW_MODULE = {
-  overview: 'workspace', service: 'service', products: 'product',
+  overview: 'workspace', service: 'service', conversations: 'service', products: 'product',
   governance: 'product', ontology: 'orchestration', kb: 'orchestration', tools: 'orchestration'
 }
-export const VALID_VIEWS = ['overview', 'service', 'products', 'governance', 'ontology', 'kb', 'tools']
+export const VALID_VIEWS = ['overview', 'service', 'conversations', 'products', 'governance', 'ontology', 'kb', 'tools']
 
 let toastTimer = null
 export function showToast(msg, type) {

@@ -1,0 +1,25 @@
+{
+  "total": 18,
+  "passed": 18,
+  "failed": 0,
+  "cases": [
+    {"name": "全半角归一化", "pass": true, "detail": ""},
+    {"name": "空白归一化", "pass": true, "detail": ""},
+    {"name": "纠错词典命中", "pass": true, "detail": ""},
+    {"name": "路由 你好啊→闲聊", "pass": true, "detail": ""},
+    {"name": "路由 商品推荐→业务查询", "pass": true, "detail": ""},
+    {"name": "路由 知识库政策→业务查询", "pass": true, "detail": ""},
+    {"name": "路由 那个怎么样→澄清", "pass": true, "detail": ""},
+    {"name": "路由 帮我查一下→澄清", "pass": true, "detail": ""},
+    {"name": "高阈值触发澄清", "pass": true, "detail": ""},
+    {"name": "澄清选项数 2-5", "pass": true, "detail": ""},
+    {"name": "选项含 label/value", "pass": true, "detail": ""},
+    {"name": "选项数按配置", "pass": true, "detail": ""},
+    {"name": "命中率分母排除闲聊/澄清", "pass": true, "detail": ""},
+    {"name": "命中率 2/3=66.7%", "pass": true, "detail": ""},
+    {"name": "历史空场景计入分母", "pass": true, "detail": ""},
+    {"name": "留存默认 10000 条", "pass": true, "detail": ""},
+    {"name": "留存默认 90 天", "pass": true, "detail": ""},
+    {"name": "无 MySQL 时清理静默", "pass": true, "detail": ""}
+  ]
+}

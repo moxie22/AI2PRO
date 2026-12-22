@@ -70,6 +70,49 @@ DEFAULT_CONFIG = {
     "max_tokens": 800,
     "model": "deepseek-chat",
     "tools_enabled": [t["name"] for t in tools.TOOLS],
+    "scenes": {
+        "chitchat": {"temperature": 2.0, "max_tokens": 800,
+                     "prompt": "你在和客户闲聊，语气自然、亲切、拟人，回答简短。"},
+        "query": {"temperature": 0.3, "max_tokens": 800,
+                  "prompt": "你是一名产品咨询客服，只依据检索到的资料回答，资料外的内容说明不确定。"},
+        "clarify": {"temperature": 0.3, "max_tokens": 400, "options_count": 4, "max_rounds": 3,
+                    "prompt": "用户表达不够明确，请用一句话澄清他的需求，并给出可点击的选项。"},
+    },
+    "preprocessor": {
+        "enabled": True,
+        "corrections": [],
+        "aliases": [],
+        "normalize_width": True,
+        "normalize_space": True,
+    },
+    "entity_recognizer": {
+        "enabled": True,
+        "types": ["brand", "category", "product_id", "city", "date"],
+        "dict": [],
+        "regex": [],
+    },
+    "intent_classifier": {
+        "enabled": True,
+        "threshold": 0.35,
+        "intents": [
+            {"name": "chitchat", "scene": "chitchat", "description": "问候、寒暄、感谢、闲聊",
+             "examples": ["你好", "在吗", "谢谢", "hi", "早上好", "你是谁"], "priority": 1, "enabled": True},
+            {"name": "product_query", "scene": "query", "description": "查询商品、品牌、品类、规格、价格",
+             "examples": ["商品", "产品", "品牌", "价格", "规格", "型号", "推荐", "多少钱"], "priority": 5, "enabled": True},
+            {"name": "knowledge_query", "scene": "query", "description": "查询业务知识、文档、知识库",
+             "examples": ["知识", "文档", "政策", "流程", "怎么", "为什么", "资料"], "priority": 4, "enabled": True},
+            {"name": "clarify", "scene": "clarify", "description": "表达含糊、指代不明、需要澄清",
+             "examples": ["那个", "这个怎么样", "帮我查一下", "嗯", "不确定"], "priority": 2, "enabled": True},
+        ],
+    },
+    "ner": {
+        "enabled": True,
+        "types": ["person", "organization", "location", "time", "number"],
+        "prompt": "识别文本中的人名、机构、地名、时间、数字等通用命名实体。",
+        "type_map": [],
+    },
+    "voice": {"enabled": True, "language": "zh-CN"},
+    "conversation_retention": {"max_rows": 10000, "max_days": 90},
 }
 
 # 服务端口：四个业务服务由网关对外暴露。
@@ -106,6 +149,8 @@ API_ROUTES = (
     ("/api/config", "admin"),
     ("/api/status", "admin"),
     ("/api/baseline", "admin"),
+    ("/api/conversations/detail", "admin"),
+    ("/api/conversations", "admin"),
 )
 
 
@@ -117,10 +162,38 @@ def route_service(path):
     return None
 
 
+def merge_defaults(saved):
+    """把已保存配置按 DEFAULT_CONFIG 逐层补齐；内嵌对象缺字段时用默认值填。"""
+    out = {}
+    for key, default in DEFAULT_CONFIG.items():
+        value = saved.get(key) if isinstance(saved, dict) else None
+        if isinstance(default, dict):
+            merged = dict(default)
+            if isinstance(value, dict):
+                # 第一层子键：场景对象再补一层，其余按整体替换但缺字段补默认
+                for sub_key, sub_default in default.items():
+                    if isinstance(sub_default, dict) and isinstance(value.get(sub_key), dict):
+                        inner = dict(sub_default)
+                        inner.update(value[sub_key])
+                        merged[sub_key] = inner
+                    elif value.get(sub_key) is not None:
+                        merged[sub_key] = value[sub_key]
+            out[key] = merged
+        elif value is not None:
+            out[key] = value
+        else:
+            out[key] = default
+    # 保留默认表之外的未知键（例如历史遗留字段），由调用方按需清理
+    if isinstance(saved, dict):
+        for key, value in saved.items():
+            if key not in out:
+                out[key] = value
+    return out
+
+
 def load_config():
     """读取配置并用默认值补齐缺失字段，行为与 server.py 保持一致。"""
-    cfg = dict(DEFAULT_CONFIG)
-    cfg.update(db.load_config())
+    cfg = merge_defaults(db.load_config())
     if not isinstance(cfg.get("tools_enabled"), list):
         cfg["tools_enabled"] = list(DEFAULT_CONFIG["tools_enabled"])
     cfg.pop("system_prompt", None)

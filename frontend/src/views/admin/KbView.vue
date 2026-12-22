@@ -36,14 +36,8 @@
         </div></div>
       </div>
       <div id="kbPagerWrap">
-        <div class="ui-pager" v-if="kb.length">
-          <button class="ui-pager-item" :disabled="kbPage <= 1" @click="kbPage > 1 && (kbPage--)">‹</button>
-          <span class="ui-filter-count">第 {{ kbPage }} / {{ kbPages }} 页</span>
-          <button class="ui-pager-item" :disabled="kbPage >= kbPages" @click="kbPage < kbPages && (kbPage++)">›</button>
-          <select class="ui-pager-size" :value="kbSize" @change="setKbSize($event)">
-            <option v-for="s in [5,8,10,20,50]" :key="s" :value="s">{{ s }} 条/页</option>
-          </select>
-        </div>
+        <Pager :page="kbPage" :pages="kbPages" :total="kb.length" :size="kbSize"
+          @page="v => kbPage = v" @size="setKbSize" />
       </div>
     </div>
   </section>
@@ -53,6 +47,7 @@
 import { computed, ref, watch } from 'vue'
 import { store, showToast } from '../../store'
 import { api } from '../../api'
+import Pager from '../../components/Pager.vue'
 
 const kb = computed(() => store.kb)
 const kbPage = computed({ get: () => store.kbPage, set: v => { store.kbPage = v } })
@@ -79,7 +74,7 @@ function addItem() {
   kbPage.value = Math.ceil(kb.value.length / kbSize.value)
   markKbDirty()
 }
-function setKbSize(e) { store.kbSize = Number(e.target.value); store.kbPage = 1 }
+function setKbSize(sz) { store.kbSize = Number(sz); store.kbPage = 1 }
 function goto(view) { window.dispatchEvent(new CustomEvent('cs-goto', { detail: view })) }
 
 async function saveKB() {

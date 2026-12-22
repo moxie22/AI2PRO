@@ -1,25 +1,11 @@
-/* 工作台驾驶舱：一屏布局 */
-.dash{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding:16px 24px 18px;overflow:hidden}
-.dash-head{display:flex;align-items:center;justify-content:flex-end;flex:0 0 auto}
-.dash-kpis{flex:0 0 auto}
-.dash-body{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr;gap:12px}
-.dash-card{display:flex;flex-direction:column;min-height:0;padding:14px 16px}
-.dash-card h4{flex:0 0 auto;margin-bottom:10px}
-.dash-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden}
+/* 工作台驾驶舱：四看板一屏（规格 025） */
 
-/* 卡片 */
+/* 通用卡片组件（其他视图共用，保留） */
 .grid{display:grid;gap:14px}
 .kpis{grid-template-columns:repeat(4,1fr)}
 .cols-2{grid-template-columns:1fr 1fr}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg);padding:16px 18px}
 .card h4{font-size:var(--font-size-body);font-weight:600;color:var(--txt);margin-bottom:12px;display:flex;align-items:center;justify-content:space-between}
-.kpi{cursor:pointer;transition:.15s;position:relative;overflow:hidden}
-.kpi:hover{border-color:var(--color-primary-hover);transform:translateY(-1px)}
-.kpi .klab{font-size:var(--font-size-aux);color:var(--muted)}
-.kpi .kv{font-family:var(--font-mono);font-size:var(--font-size-metric);font-weight:700;margin:8px 0 0;letter-spacing:-.5px}
-.kpi .kv.ok{color:var(--ok)}.kpi .kv.err{color:var(--err)}
-
-/* 检查清单 / 分类条 */
 .check-sum{font-size:var(--font-size-aux);color:var(--dim);font-family:var(--font-mono)}
 .check-row{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line2);font-size:var(--font-size-body)}
 .check-row:last-child{border-bottom:0}
@@ -36,3 +22,63 @@
 .cat-num{width:38px;text-align:right;font-family:var(--font-mono);color:var(--muted)}
 .cat-pct{width:38px;text-align:right;font-family:var(--font-mono);color:var(--brand)}
 
+/* 四看板一屏：2×2 网格，等高，块内可滚动 */
+.dash{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr 1fr;gap:12px;padding:16px 24px 18px;overflow:hidden}
+.dash-head{grid-column:1 / -1;grid-row:1;display:flex;align-items:center;justify-content:flex-end;flex:0 0 auto}
+.bd-users{grid-column:1;grid-row:2}
+.bd-service{grid-column:2;grid-row:2}
+.bd-products{grid-column:1;grid-row:3}
+.bd-orch{grid-column:2;grid-row:3}
+.dash-card{display:flex;flex-direction:column;min-height:0;padding:14px 16px;overflow:hidden}
+.dash-card h4{flex:0 0 auto;margin-bottom:10px;font-size:var(--font-size-body);font-weight:600;color:var(--txt)}
+
+/* 块内布局 */
+.bd-grid{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding-right:2px}
+.bd-metrics{display:flex;gap:0;flex-wrap:wrap}
+.bd-metric{display:flex;flex-direction:column;gap:4px;flex:1;min-width:88px;padding-right:14px;margin-right:14px;border-right:1px solid var(--line2)}
+.bd-metric:last-child{border-right:0;margin-right:0;padding-right:0}
+.bd-label{font-size:var(--font-size-aux);color:var(--muted)}
+.bd-num{font-family:var(--font-mono);font-size:var(--font-size-metric);font-weight:700;color:var(--txt);letter-spacing:-.5px}
+.bd-num-inline{font-family:var(--font-mono);font-weight:700;color:var(--txt);margin-left:6px}
+.bd-target{font-size:var(--font-size-aux);color:var(--dim);margin-left:6px}
+
+/* 进度条 */
+.bd-gauge{display:flex;flex-direction:column;gap:5px}
+.bd-track{height:6px;background:var(--line2);border-radius:4px;overflow:hidden}
+.bd-fill{height:100%;width:0;background:var(--brand);border-radius:4px;transition:width .25s}
+.bd-fill.ok{background:var(--ok)}
+.bd-fill.err{background:var(--err)}
+.bd-num.ok{color:var(--ok)}
+.bd-num.err{color:var(--err)}
+
+/* 折线图 */
+.bd-chart{display:flex;flex-direction:column;gap:6px}
+.bd-trend{width:100%;min-height:78px;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:var(--font-size-aux)}
+.bd-trend svg{width:100%;height:82px;overflow:visible}
+
+/* 入口 / 工具 条形列表 */
+.bd-entries{display:flex;flex-direction:column;gap:5px}
+.bd-entry-list{display:flex;flex-direction:column;gap:5px;margin-top:5px}
+.bd-entry{display:flex;align-items:center;gap:8px;font-size:var(--font-size-aux)}
+.bd-entry-name{width:64px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bd-entry-track{flex:1;height:6px;background:var(--line2);border-radius:4px;overflow:hidden}
+.bd-entry-fill{height:100%;background:var(--brand);border-radius:4px}
+.bd-entry-num{width:34px;text-align:right;font-family:var(--font-mono);color:var(--muted)}
+.bd-entry-pct{width:40px;text-align:right;font-family:var(--font-mono);color:var(--brand)}
+
+/* 系统状态 */
+.bd-sys{display:flex;gap:18px;flex-wrap:wrap;align-items:center}
+.bd-sys b{font-family:var(--font-mono);color:var(--txt);font-weight:600}
+.bd-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--dim);margin-right:4px}
+.bd-dot.ok{background:var(--ok)}
+.bd-dot.err{background:var(--err)}
+
+/* 点击跳转 */
+.bd-goto{cursor:pointer;transition:.15s}
+.bd-goto:hover{opacity:.75}
+
+/* 窄屏：单列纵向，解除一屏高度限制 */
+@media(max-width:1100px){
+  .dash{display:flex;flex-direction:column;overflow-y:auto}
+  .dash-card{min-height:260px}
+}

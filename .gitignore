@@ -36,3 +36,7 @@ frontend/caddy.exe
 frontend/caddy.exe.xz
 frontend/caddy.zip
 frontend/webcore.zip
+# 本地预览专用（mock 数据 + 独立 vite 配置），不进生产仓库
+frontend/mock_api.py
+frontend/vite.preview.config.js
+frontend/serve_dist.py

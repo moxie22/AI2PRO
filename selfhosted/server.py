@@ -1,4 +1,5 @@
 import os
+import sys
 import json
 import time
 import datetime
@@ -7,6 +8,11 @@ import urllib.error
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlparse
+
+# 回滚入口复用 services 层配置，避免默认配置两处维护（规格 026）
+sys.path.insert(0, str(Path(__file__).resolve().parent / "services"))
+from common import DEFAULT_CONFIG, merge_defaults
+
 import tools
 import rag
 import ontology_tool
@@ -14,6 +20,7 @@ import baseline
 import products
 import db
 import admin_view
+import visitlog
 
 START_TIME = time.time()
 
@@ -35,20 +42,12 @@ ORCHESTRATION_PROMPT = (
     "资料里没有的就说明不确定，不要编造。"
 )
 
-DEFAULT_CONFIG = {
-    "bot_name": "产品咨询客服",
-    "welcome": "你好，有什么可以帮你？",
-    "temperature": 0.3,
-    "max_tokens": 800,
-    "model": "deepseek-chat",
-    "tools_enabled": [t["name"] for t in tools.TOOLS],
-}
+# DEFAULT_CONFIG 由 services.common 导入（规格 026 统一默认配置）
 
 
 def load_config():
     """读取配置，并用默认值补齐缺失字段（兼容旧配置文件）。"""
-    cfg = dict(DEFAULT_CONFIG)
-    cfg.update(db.load_config())
+    cfg = merge_defaults(db.load_config())
     if not isinstance(cfg.get("tools_enabled"), list):
         cfg["tools_enabled"] = list(DEFAULT_CONFIG["tools_enabled"])
     # 废弃字段：提示词已收归编排，读取时忽略旧配置里的残留（不改动用户文件）
@@ -85,7 +84,7 @@ def build_status():
     if CONFIG_FILE.exists():
         updated = datetime.datetime.fromtimestamp(
             CONFIG_FILE.stat().st_mtime).strftime("%Y-%m-%d %H:%M:%S")
-    return {
+    status = {
         "ok": True,
         "now": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "uptime": int(time.time() - START_TIME),
@@ -110,6 +109,8 @@ def build_status():
             "by_category": by_cat,
         },
     }
+    status["dashboard"] = visitlog.dashboard_stats(status)
+    return status
 
 
 def call_model(messages, tool_schemas, cfg, timeout=90):
@@ -227,13 +228,22 @@ class Handler(BaseHTTPRequestHandler):
         self._send(204, "")
 
     def do_GET(self):
-        path = urlparse(self.path).path
+        parsed = urlparse(self.path)
+        path = parsed.path
         if path == "/api/config":
             self._send(200, load_config())
         elif path == "/api/status":
             self._send(200, build_status())
         elif path == "/api/baseline":
             self._send(200, baseline.payload())
+        elif path == "/api/conversations":
+            from urllib.parse import parse_qs
+            qs = {k: v[0] for k, v in parse_qs(parsed.query).items()}
+            self._send(200, visitlog.list_conversations(qs))
+        elif path == "/api/conversations/detail":
+            from urllib.parse import parse_qs
+            qs = parse_qs(parsed.query)
+            self._send(200, visitlog.conversation_detail(qs.get("id", [""])[0]))
         elif path == "/api/tools":
             cfg = load_config()
             enabled = set(cfg.get("tools_enabled", []))
@@ -328,10 +338,23 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get("X-Admin-Token") != ADMIN_TOKEN:
                 self._send(401, {"error": "unauthorized"})
                 return
-            cfg = load_config()
-            for key in DEFAULT_CONFIG:
-                if key in data:
-                    cfg[key] = data[key]
+            cfg = merge_defaults(data)
+            # 范围校验（与 admin_service.validate_config 保持一致）
+            def clamp(v, lo, hi, fb):
+                try: return max(lo, min(hi, float(v)))
+                except Exception: return fb
+            cfg["temperature"] = clamp(cfg.get("temperature"), 0, 2, 0.3)
+            cfg["max_tokens"] = int(clamp(cfg.get("max_tokens"), 1, 4000, 800))
+            for k in ("chitchat", "query", "clarify"):
+                s = (cfg.get("scenes") or {}).get(k) or {}
+                s["temperature"] = clamp(s.get("temperature"), 0, 2, 0.3)
+                s["max_tokens"] = int(clamp(s.get("max_tokens"), 1, 4000, 800))
+                cfg["scenes"][k] = s
+            c = cfg["scenes"]["clarify"]
+            c["options_count"] = int(clamp(c.get("options_count"), 2, 5, 4))
+            c["max_rounds"] = int(clamp(c.get("max_rounds"), 1, 5, 3))
+            cfg["intent_classifier"]["threshold"] = clamp(
+                cfg["intent_classifier"].get("threshold"), 0, 1, 0.35)
             save_config(cfg)
             self._send(200, {"ok": True, "config": cfg})
             return
@@ -361,154 +384,9 @@ class Handler(BaseHTTPRequestHandler):
         self._send(404, {"error": "not found"})
 
     def _handle_chat(self, data):
-        if not DEEPSEEK_KEY:
-            self._send(500, {"error": "server DEEPSEEK_KEY not set"})
-            return
-        cfg = load_config()
-        messages = data.get("messages", [])
-        if not isinstance(messages, list) or not messages:
-            self._send(400, {"error": "messages required"})
-            return
-
-        enabled = set(cfg.get("tools_enabled", []))
-        schemas = tools.schemas(enabled)
-
-        # 从用户最后一句话检索知识库：命中就把相关条目喂给模型，
-        # 没命中则退回原来的整段产品资料，兼容旧配置。
-        last_user = ""
-        for m in reversed(messages):
-            if isinstance(m, dict) and m.get("role") == "user":
-                last_user = str(m.get("content", ""))
-                break
-        kb_items = rag.load(KB_FILE)
-        hits = rag.search(last_user, kb_items, top_k=3) if last_user.strip() else []
-        if hits:
-            system = (ORCHESTRATION_PROMPT
-                      + "\n\n以下是从知识库检索到的资料，请优先依据这些内容回答；"
-                      "资料没有覆盖的部分就说明不确定，不要编造：\n"
-                      + rag.fmt_context(hits))
-            kb_source = "知识库"
-        else:
-            system = ORCHESTRATION_PROMPT
-            kb_source = "无"
-        if schemas:
-            system += ("\n\n【可用工具】你可以调用工具查询实时信息（天气、坐标、汇率、翻译、"
-                       "IP、时间、节假日），以及商品知识（品类、规格、品类区别）。"
-                       "遇到这类问题请调用工具，不要凭记忆回答；产品知识相关问题仍按上面的资料回答。"
-                       "\n\n【业务能力】用户要求生成流程图、列出任务步骤时调用 build_flow；"
-                       "要求查看任务结果、方案配置时调用 get_task_result；"
-                       "要求添加外部数据、绑定数据源时调用 bind_external_data。"
-                       "这三类工具返回的是示例数据，回答时要说明这一点，不要当成真实执行结果。")
-            if "query_ontology" in enabled:
-                system += ("\n\n【商品品类问题】只要客户提到某个商品品类，就必须先调用 query_ontology，"
-                           "不管他问的是品类介绍、有哪些规格、相近品类区别，还是问这个品类的型号、价格、"
-                           "推荐、怎么选购——涉及具体商品也要先查，不能因为本体没有具体商品就跳过调用。"
-                           "它返回的是品类共性规格，不是具体商品参数和价格。回答时按'这个品类通常有 X/Y/Z "
-                           "等规格，你需要哪一种？'的方式给出规格并反问客户；客户问具体型号、价格、推荐时，"
-                           "明确说明本体只有品类共性、具体商品以商品页为准，但仍要把查到的品类规格列出来，"
-                           "不要只回一句没有资料。没有的信息不要编造。")
-        full = [{"role": "system", "content": system}] + list(messages)
-
-        calls_log = []
-        collected_cards = []
-        kb_log = [{"id": h.get("id"), "title": h.get("title"), "score": h.get("score")}
-                  for h in hits]
-        trace_rounds = []
-        usage_total = {"prompt": 0, "completion": 0, "total": 0}
-        usage_known = False
-        req_started = time.time()
-
-        def finish(reply, status=200):
-            trace = {
-                "total_ms": round((time.time() - req_started) * 1000),
-                "rounds": trace_rounds,
-                "usage": usage_total if usage_known else
-                         {"prompt": None, "completion": None, "total": None,
-                          "note": "接口未提供 token 用量"},
-            }
-            body = {"reply": reply, "tool_calls": calls_log,
-                    "kb_source": kb_source, "kb_hits": kb_log, "trace": trace,
-                    "cards": collected_cards}
-            self._send(status, body)
-
-        try:
-            for round_i in range(MAX_TOOL_ROUNDS):
-                round_started = time.time()
-                # 输入快照：仅记录角色与内容，工具参数另在工具调用里记录
-                input_snapshot = [
-                    {"role": m.get("role", ""),
-                     "content": m.get("content", "")}
-                    for m in full
-                ]
-                assistant, usage, model_ms = call_model(full, schemas, cfg)
-                tool_calls = assistant.get("tool_calls") or []
-
-                if usage.get("total") is not None:
-                    usage_known = True
-                    for k in ("prompt", "completion", "total"):
-                        usage_total[k] = (usage_total[k] or 0) + (usage[k] or 0)
-
-                tool_logs = []
-                if not tool_calls:
-                    reply = assistant.get("content") or ""
-                    trace_rounds.append({
-                        "round": round_i + 1,
-                        "input": input_snapshot,
-                        "output": reply,
-                        "tool_calls": [],
-                        "model_ms": model_ms,
-                        "round_ms": round((time.time() - round_started) * 1000),
-                    })
-                    finish(reply)
-                    return
-
-                # 把 assistant 的工具调用意图放进对话历史
-                full.append({
-                    "role": "assistant",
-                    "content": assistant.get("content") or "",
-                    "tool_calls": tool_calls,
-                })
-                # 逐个执行工具，把结果作为 tool 消息回灌
-                for tc in tool_calls:
-                    fn = tc.get("function", {})
-                    name = fn.get("name", "")
-                    try:
-                        params = json.loads(fn.get("arguments") or "{}")
-                    except Exception:
-                        params = {}
-                    tool_started = time.time()
-                    result = tools.execute(name, params)
-                    tool_ms = round((time.time() - tool_started) * 1000)
-                    if isinstance(result, dict) and result.get("ok"):
-                        card = (result.get("data") or {}).get("card")
-                        if isinstance(card, dict) and card.get("type"):
-                            collected_cards.append(card)
-                    calls_log.append({"name": name, "params": params, "result": result})
-                    tool_logs.append({"name": name, "params": params,
-                                      "result": result, "ms": tool_ms})
-                    print("  [tool round %d] %s %s -> %s" % (
-                        round_i + 1, name, json.dumps(params, ensure_ascii=False),
-                        "OK" if result.get("ok") else result.get("error")))
-                    full.append({
-                        "role": "tool",
-                        "tool_call_id": tc.get("id", ""),
-                        "content": json.dumps(result, ensure_ascii=False),
-                    })
-                trace_rounds.append({
-                    "round": round_i + 1,
-                    "input": input_snapshot,
-                    "output": assistant.get("content") or "",
-                    "tool_calls": tool_logs,
-                    "model_ms": model_ms,
-                    "round_ms": round((time.time() - round_started) * 1000),
-                })
-            # 达到轮次上限仍未收敛
-            finish("抱歉，这个问题调用工具次数过多，请换个说法再试。")
-        except urllib.error.HTTPError as e:
-            detail = e.read().decode("utf-8", "ignore")[:300]
-            self._send(502, {"error": "model api error " + str(e.code), "detail": detail})
-        except Exception as e:
-            self._send(502, {"error": "model api failed", "detail": str(e)[:300]})
+        # 规格 026：回滚入口委托统一的 chat_core，保持单一链路实现
+        from chat_core import handle_chat
+        handle_chat(data, self._send)
 
 
 if __name__ == "__main__":

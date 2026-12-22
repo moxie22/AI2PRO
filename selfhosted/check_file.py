@@ -94,8 +94,8 @@ def main():
 
     print("== 版本 ==")
     base = read("baseline.py")
-    check("FLOW 推进 1.0.0.6", '"prefix": "FLOW", "version": "1.0.0.6"' in base)
-    check("ITEM 推进 1.0.0.7", '"prefix": "ITEM", "version": "1.0.0.7"' in base)
+    check("FLOW 推进 1.0.0.7", '"prefix": "FLOW", "version": "1.0.0.7"' in base)
+    check("ITEM 推进 1.0.0.9", '"prefix": "ITEM", "version": "1.0.0.9"' in base)
     vdoc = (ROOT / "docs" / "版本基线.md").read_text(encoding="utf-8")
     check("版本基线一致", "FLOW1.0.0.7" in vdoc and "ITEM1.0.0.9" in vdoc)
 

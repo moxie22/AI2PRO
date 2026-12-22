@@ -1,47 +1,69 @@
 <template>
-  <section class="view active" id="view-overview">
-    <div class="dash">
-      <div class="dash-head"><span class="live-clock" id="liveClock">{{ clock }}</span></div>
-      <div class="grid kpis dash-kpis">
-        <div class="card kpi" @click="goto('overview')">
-          <div class="klab">服务状态</div>
-          <div class="kv" :class="serviceOn ? 'ok' : 'err'" id="kpiService">{{ serviceOn ? '在线' : '待命' }}</div>
-        </div>
-        <div class="card kpi" @click="goto('tools')">
-          <div class="klab">已启用工具</div>
-          <div class="kv" id="kpiTools">{{ toolsText }}</div>
-        </div>
-        <div class="card kpi" @click="goto('service')">
-          <div class="klab">配置完成度</div>
-          <div class="kv" id="kpiConfig">{{ configText }}</div>
-        </div>
-        <div class="card kpi" @click="goto('overview')">
-          <div class="klab">运行时长</div>
-          <div class="kv" id="kpiUptime">{{ uptimeText }}</div>
+  <section id="view-overview" class="view active dash-screen">
+    <div class="board-toolbar" :class="{ 'is-editing': editing }">
+      <span v-if="editing" class="bt-editing">编辑中</span>
+      <button v-if="editing" class="bt-reset" @click="resetAll">恢复默认布局</button>
+      <button class="bt-edit" :class="{ active: editing }" @click="toggleEdit">{{ editing ? '完成编辑' : '编辑布局' }}</button>
+    </div>
+
+    <div class="board">
+      <!-- 系统用户看板 -->
+      <div class="board-card">
+        <h4 class="board-title"><span class="bt-ico">◈</span>系统用户看板</h4>
+        <div class="board-canvas" :ref="el => setBoard('users', el)">
+          <template v-if="editing"><span v-for="(x,i) in boards.users.snap.v" :key="'v'+i" class="snap-line snap-v" :style="{ left: x + 'px' }"></span><span v-for="(y,i) in boards.users.snap.h" :key="'h'+i" class="snap-line snap-h" :style="{ top: y + 'px' }"></span></template>
+          <DashControl v-for="c in usersControls" :key="c.id" v-bind="c.props" :pos="pos.users[c.id]"
+            :dragging="dragging === 'users:' + c.id"
+            :editing="editing"
+            :suppress-click="shouldSuppressClick"
+            @move="e => onPointerDown(e, 'users', c.id, 'move', c.min)"
+            @resize="e => onPointerDown(e, 'users', c.id, 'resize', c.min)"
+            @navigate="goto" />
         </div>
       </div>
-      <div class="dash-body">
-        <div class="card dash-card">
-          <h4>配置检查清单 <span class="check-sum" id="checkSum">{{ checkSum }}</span></h4>
-          <div class="dash-scroll" id="checkList">
-            <div class="check-row" v-for="(v, k) in checks" :key="k">
-              <span class="ci" :class="v ? 'ok' : 'warn'">{{ v ? '✓' : '!' }}</span>
-              <span>{{ k }}</span>
-              <span class="check-state" :class="v ? 'ok' : 'warn'">{{ v ? '已配置' : '待补充' }}</span>
-            </div>
-          </div>
+
+      <!-- 客服中心看板 -->
+      <div class="board-card">
+        <h4 class="board-title"><span class="bt-ico">✦</span>客服中心看板</h4>
+        <div class="board-canvas" :ref="el => setBoard('service', el)">
+          <template v-if="editing"><span v-for="(x,i) in boards.service.snap.v" :key="'v'+i" class="snap-line snap-v" :style="{ left: x + 'px' }"></span><span v-for="(y,i) in boards.service.snap.h" :key="'h'+i" class="snap-line snap-h" :style="{ top: y + 'px' }"></span></template>
+          <DashControl v-for="c in serviceControls" :key="c.id" v-bind="c.props" :pos="pos.service[c.id]"
+            :dragging="dragging === 'service:' + c.id"
+            :editing="editing"
+            :suppress-click="shouldSuppressClick"
+            @move="e => onPointerDown(e, 'service', c.id, 'move', c.min)"
+            @resize="e => onPointerDown(e, 'service', c.id, 'resize', c.min)"
+            @navigate="goto" />
         </div>
-        <div class="card dash-card">
-          <h4>工具分类分布 <span class="check-sum" id="catSum">{{ catSum }}</span></h4>
-          <div class="dash-scroll" id="catBars">
-            <div class="cat-row" v-for="(v, cat) in byCategory" :key="cat">
-              <span class="cat-name">{{ cat }}</span>
-              <div class="cat-track"><div class="cat-fill" :style="{ width: pctFill(v.total) + '%' }">
-                <span class="cat-enfill" :style="{ width: pctEnabled(v) + '%' }"></span></div></div>
-              <span class="cat-num">{{ v.enabled }}/{{ v.total }}</span>
-              <span class="cat-pct">{{ pctEnabled(v) }}%</span>
-            </div>
-          </div>
+      </div>
+
+      <!-- 商品中心看板 -->
+      <div class="board-card">
+        <h4 class="board-title"><span class="bt-ico">▦</span>商品中心看板</h4>
+        <div class="board-canvas" :ref="el => setBoard('products', el)">
+          <template v-if="editing"><span v-for="(x,i) in boards.products.snap.v" :key="'v'+i" class="snap-line snap-v" :style="{ left: x + 'px' }"></span><span v-for="(y,i) in boards.products.snap.h" :key="'h'+i" class="snap-line snap-h" :style="{ top: y + 'px' }"></span></template>
+          <DashControl v-for="c in productsControls" :key="c.id" v-bind="c.props" :pos="pos.products[c.id]"
+            :dragging="dragging === 'products:' + c.id"
+            :editing="editing"
+            :suppress-click="shouldSuppressClick"
+            @move="e => onPointerDown(e, 'products', c.id, 'move', c.min)"
+            @resize="e => onPointerDown(e, 'products', c.id, 'resize', c.min)"
+            @navigate="goto" />
+        </div>
+      </div>
+
+      <!-- 编排中心看板 -->
+      <div class="board-card">
+        <h4 class="board-title"><span class="bt-ico">◇</span>编排中心看板</h4>
+        <div class="board-canvas" :ref="el => setBoard('orch', el)">
+          <template v-if="editing"><span v-for="(x,i) in boards.orch.snap.v" :key="'v'+i" class="snap-line snap-v" :style="{ left: x + 'px' }"></span><span v-for="(y,i) in boards.orch.snap.h" :key="'h'+i" class="snap-line snap-h" :style="{ top: y + 'px' }"></span></template>
+          <DashControl v-for="c in orchControls" :key="c.id" v-bind="c.props" :pos="pos.orch[c.id]"
+            :dragging="dragging === 'orch:' + c.id"
+            :editing="editing"
+            :suppress-click="shouldSuppressClick"
+            @move="e => onPointerDown(e, 'orch', c.id, 'move', c.min)"
+            @resize="e => onPointerDown(e, 'orch', c.id, 'resize', c.min)"
+            @navigate="goto" />
         </div>
       </div>
     </div>
@@ -49,46 +71,201 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
+import DashControl from '../../components/dash/DashControl.vue'
+import { useDragResize } from '../../composables/useDragResize'
 import { store, fmtUptime } from '../../store'
 
 const s = computed(() => store.status || {})
-const serviceOn = computed(() => !!(s.value.ok && s.value.key_ready))
-const toolsText = computed(() => s.value.tools ? s.value.tools.enabled + '/' + s.value.tools.total : '—')
-const configText = computed(() => s.value.config ? s.value.config.done + '/' + s.value.config.total : '—')
-const checks = computed(() => (s.value.config && s.value.config.checks) || {})
-const checkSum = computed(() => s.value.config ? s.value.config.done + ' / ' + s.value.config.total + ' 项就绪' : '—')
-const byCategory = computed(() => (s.value.tools && s.value.tools.by_category) || {})
-const catSum = computed(() => s.value.tools ? '启用 ' + s.value.tools.enabled + ' / ' + s.value.tools.total : '—')
-const maxTotal = computed(() => Math.max(1, ...Object.values(byCategory.value).map(x => x.total)))
+const d = computed(() => s.value.dashboard || {})
+const u = computed(() => d.value.users || {})
+const sv = computed(() => d.value.service || {})
+const p = computed(() => d.value.products || {})
+const o = computed(() => d.value.orchestration || {})
 
-function pctFill(total) { return (total / maxTotal.value * 100) }
-function pctEnabled(v) { return v.total ? Math.round(v.enabled / v.total * 100) : 0 }
+const C = 2 * Math.PI * 36
+const entryColors = ['#3370ff', '#00a870', '#ff8800', '#e34d59', '#8e56ff']
+function dv(v) { return (v === null || v === undefined || v === '') ? '—' : v }
+function dpct(v) { return (v === null || v === undefined) ? '—' : (v + '%') }
+function sharePct(count, total) { return total ? Math.round((count || 0) / total * 100) : 0 }
+function pctOfMax(count, list) { return (count || 0) / Math.max(1, ...(list || []).map(x => x.count || 0)) * 100 }
 
-const clock = ref('—')
-const uptimeText = ref('—')
-let uptimeBase = 0
-let uptimeAt = 0
-let timer = null
-
-function tick() {
-  clock.value = new Date().toLocaleTimeString('zh-CN', { hour12: false })
-  if (s.value.ok) uptimeText.value = fmtUptime(uptimeBase + Math.floor((Date.now() - uptimeAt) / 1000))
-}
-function refreshUptime() {
-  if (s.value.ok) {
-    uptimeBase = s.value.uptime || 0
-    uptimeAt = Date.now()
-    uptimeText.value = fmtUptime(uptimeBase)
+/* ---------- 默认布局（百分比坐标） ---------- */
+const defaults = {
+  users: {
+    u1: { x: 0,  y: 0,  w: 25, h: 24 },
+    u2: { x: 25, y: 0,  w: 25, h: 24 },
+    u3: { x: 50, y: 0,  w: 25, h: 24 },
+    u4: { x: 75, y: 0,  w: 25, h: 24 },
+    u5: { x: 0,  y: 26, w: 100, h: 42 },
+    u6: { x: 0,  y: 70, w: 100, h: 30 }
+  },
+  service: {
+    v1: { x: 0,  y: 0,  w: 33.3, h: 24 },
+    v2: { x: 33.3, y: 0, w: 33.3, h: 24 },
+    v3: { x: 66.6, y: 0, w: 33.4, h: 24 },
+    v4: { x: 0,  y: 26, w: 50, h: 40 },
+    v5: { x: 50, y: 26, w: 50, h: 40 },
+    v6: { x: 0,  y: 68, w: 100, h: 32 }
+  },
+  products: {
+    g1: { x: 0,  y: 0,  w: 25, h: 26 },
+    g2: { x: 25, y: 0,  w: 25, h: 26 },
+    g3: { x: 50, y: 0,  w: 25, h: 26 },
+    g4: { x: 75, y: 0,  w: 25, h: 26 },
+    g5: { x: 0,  y: 28, w: 50, h: 52 },
+    g6: { x: 50, y: 28, w: 50, h: 52 }
+  },
+  orch: {
+    o1: { x: 0, y: 0,  w: 100, h: 46 },
+    o2: { x: 0, y: 48, w: 100, h: 32 },
+    o3: { x: 0, y: 82, w: 100, h: 18 }
   }
 }
+const minSize = { w: 12, h: 12 }
+
+/* 四套布局实例，共用同一套拖拽逻辑 */
+const boards = {
+  users: useDragResize('users'),
+  service: useDragResize('service'),
+  products: useDragResize('products'),
+  orch: useDragResize('orch')
+}
+const pos = reactive({ users: boards.users.layout, service: boards.service.layout, products: boards.products.layout, orch: boards.orch.layout })
+Object.keys(boards).forEach(k => boards[k].loadLayout(defaults[k]))
+
+const dragging = computed(() => {
+  for (const k of Object.keys(boards)) {
+    if (boards[k].dragging.value) return k + ':' + boards[k].dragging.value
+  }
+  return null
+})
+const suppressFns = Object.fromEntries(Object.keys(boards).map(k => [k, boards[k].shouldSuppressClick]))
+function shouldSuppressClick() { return Object.values(suppressFns).some(fn => fn()) }
+
+const editing = ref(false)
+function toggleEdit() { editing.value = !editing.value }
+function setBoard(key, el) { if (el) boards[key].setBoard(el) }
+function onPointerDown(e, key, id, mode, min) {
+  if (!editing.value) return
+  boards[key].onPointerDown(e, id, mode, min || minSize)
+}
+function resetAll() {
+  Object.keys(boards).forEach(k => boards[k].resetLayout(defaults[k]))
+}
+
+/* ---------- 数据 → 控件 ---------- */
+const trendPts = computed(() => {
+  const pts = u.value.trend_7d || []
+  if (!pts.length) return []
+  const W = 320, H = 84, PAD = 8
+  const vals = pts.map(x => Number(x.count) || 0)
+  const mx = Math.max(1, ...vals)
+  const n = pts.length
+  return vals.map((v, i) => ({
+    x: (PAD + (W - 2 * PAD) * (n === 1 ? 0.5 : i / (n - 1))).toFixed(1),
+    y: (PAD + (H - 2 * PAD) * (1 - v / mx)).toFixed(1),
+    v, date: pts[i].date
+  }))
+})
+const entryItems = computed(() => (u.value.entries || []).map((it, i) => ({
+  name: it.entry, value: it.count,
+  pct: sharePct(it.count, u.value.total_visitors), color: entryColors[i % entryColors.length]
+})))
+const toolItems = computed(() => {
+  const tc = sv.value.tool_calls || {}
+  const entries = Object.entries(tc.by_tool || {}).map(([k, v]) => ({ k, v }))
+  return entries.map(x => ({ name: x.k, value: x.v, pct: pctOfMax(x.v, entries.map(e => ({ count: e.v }))) }))
+})
+
+const usersControls = computed(() => [
+  { id: 'u1', min: minSize, props: { type: 'metric', title: '今日访客', label: '今日访客', value: dv(u.value.today_visitors) } },
+  { id: 'u2', min: minSize, props: { type: 'metric', title: '累计访客', label: '累计访客', value: dv(u.value.total_visitors) } },
+  { id: 'u3', min: minSize, props: { type: 'metric', title: '今日会话', label: '今日会话', value: dv(u.value.today_sessions) } },
+  { id: 'u4', min: minSize, props: { type: 'metric', title: '进行中', label: '进行中', value: dv(u.value.active_sessions), tone: 'warn' } },
+  { id: 'u5', min: minSize, props: { type: 'line', title: '活跃趋势', sub: '近 7 日', points: trendPts.value } },
+  { id: 'u6', min: minSize, props: { type: 'bar', title: '入口分布', items: entryItems.value } }
+])
+
+const hitGrade = computed(() => sv.value.hit_rate == null ? '' : (sv.value.hit_rate >= 90 ? 'ok' : 'err'))
+const msGrade = computed(() => sv.value.avg_ms == null ? '' : (sv.value.avg_ms <= 60000 ? 'ok' : 'err'))
+const msText = computed(() => {
+  const ms = sv.value.avg_ms
+  return ms == null ? '—' : (ms >= 60000 ? (ms / 60000).toFixed(1) + ' 分钟' : (ms / 1000).toFixed(1) + ' 秒')
+})
+const msPct = computed(() => sv.value.avg_ms == null ? 0 : Math.max(0, Math.min(100, sv.value.avg_ms / 60000 * 100)))
+const serviceControls = computed(() => [
+  { id: 'v1', min: minSize, props: { type: 'metric', title: '今日对话', label: '今日对话', value: dv(sv.value.today_rounds) } },
+  { id: 'v2', min: minSize, props: { type: 'metric', title: '累计对话', label: '累计对话', value: dv(sv.value.total_rounds) } },
+  { id: 'v3', min: minSize, props: { type: 'metric', title: '未命中占比', label: '未命中占比', value: dpct(sv.value.miss_rate), tone: 'warn' } },
+  { id: 'v4', min: minSize, props: { type: 'ring', title: '知识命中率', sub: '目标 ≥ 90%', percent: sv.value.hit_rate, display: dpct(sv.value.hit_rate), grade: hitGrade.value,
+      stroke: hitGrade.value === 'ok' ? 'var(--color-success)' : hitGrade.value === 'err' ? 'var(--color-danger)' : 'var(--color-primary)' } },
+  { id: 'v5', min: minSize, props: { type: 'ring', title: '应答耗时', sub: '目标 ≤ 1 分钟', percent: msPct.value, display: msText.value, grade: msGrade.value,
+      stroke: msGrade.value === 'ok' ? 'var(--color-success)' : msGrade.value === 'err' ? 'var(--color-danger)' : 'var(--color-primary)' } },
+  { id: 'v6', min: minSize, props: { type: 'bar', title: '工具调用', sub: '共 ' + dv((sv.value.tool_calls || {}).total) + ' 次', items: toolItems.value } }
+])
+
+const productsControls = computed(() => [
+  { id: 'g1', min: minSize, props: { type: 'metric', title: '商品总数', label: '商品总数', value: dv(p.value.total), goto: 'products' } },
+  { id: 'g2', min: minSize, props: { type: 'metric', title: '品牌数', label: '品牌数', value: dv(p.value.brands), goto: 'products' } },
+  { id: 'g3', min: minSize, props: { type: 'metric', title: '类目数', label: '类目数', value: dv(p.value.categories), goto: 'products' } },
+  { id: 'g4', min: minSize, props: { type: 'metric', title: '本体条目', label: '本体条目', value: dv(p.value.ontology_count), goto: 'ontology' } },
+  { id: 'g5', min: minSize, props: { type: 'ring', title: '图片覆盖率', percent: p.value.image_rate, display: dpct(p.value.image_rate), stroke: 'var(--color-primary)', goto: 'products' } },
+  { id: 'g6', min: minSize, props: { type: 'ring', title: '向量覆盖率', percent: p.value.vector_rate, display: dpct(p.value.vector_rate), grade: 'ok', stroke: 'var(--color-success)', goto: 'products' } }
+])
+
+const on = computed(() => !!(s.value.ok && s.value.key_ready))
+const toolsText = computed(() => (o.value.tools_enabled == null || o.value.tools_total == null) ? '—' : (o.value.tools_enabled + '/' + o.value.tools_total))
+const configText = computed(() => (o.value.config_done == null || o.value.config_total == null) ? '—' : (o.value.config_done + '/' + o.value.config_total))
+const uptimeText = computed(() => s.value.ok ? fmtUptime(s.value.uptime || 0) : '—')
+const orchControls = computed(() => [
+  { id: 'o1', min: minSize, props: { type: 'status', title: '服务状态', on: on.value, label: '服务状态', rows: [
+      { label: '工具配置', value: toolsText.value, goto: 'tools' },
+      { label: '配置就绪', value: configText.value, goto: 'service' },
+      { label: '模型就绪', value: on.value ? '就绪' : '未就绪', tone: on.value ? 'ok' : 'err' }
+    ] } },
+  { id: 'o2', min: minSize, props: { type: 'assets', title: '知识资产', items: [
+      { ico: '▤', name: '知识条目', value: dv(o.value.kb_count), goto: 'kb' },
+      { ico: '▧', name: '文档总数', value: dv(o.value.doc_count), goto: 'kb' },
+      { ico: '✓', name: '已解析', value: dv(o.value.doc_parsed), goto: 'kb' }
+    ] } },
+  { id: 'o3', min: minSize, props: { type: 'metric', title: '运行时长', label: '运行时长', value: uptimeText.value } }
+])
 
 function goto(view) { window.dispatchEvent(new CustomEvent('cs-goto', { detail: view })) }
-
 onMounted(() => {
-  refreshUptime()
-  timer = setInterval(tick, 1000)
-  tick()
+  // 画布在模板 ref 回调中已注入
 })
-onUnmounted(() => { clearInterval(timer) })
 </script>
+
+<style scoped>
+.dash-screen{flex:1;min-height:0;padding:12px 20px 18px;overflow-y:auto;background:var(--color-bg-layout);color:var(--color-text)}
+/* 编辑入口：默认隐藏，鼠标移入顶部工具区或编辑态时显现 */
+.board-toolbar{flex:0 0 auto;display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-bottom:10px;min-height:26px}
+.board-toolbar > *{opacity:0;pointer-events:none;transition:opacity .18s ease}
+.board-toolbar:hover > *,.board-toolbar.is-editing > *{opacity:1;pointer-events:auto}
+.bt-editing{font-size:var(--font-size-aux);color:var(--color-primary);margin-right:auto}
+.bt-reset,.bt-edit{font-size:var(--font-size-aux);background:var(--color-bg);border:1px solid var(--color-border);
+  border-radius:var(--radius);padding:4px 12px;cursor:pointer}
+.bt-reset{color:var(--color-text-secondary)}
+.bt-reset:hover{border-color:var(--color-primary-hover)}
+.bt-edit{color:var(--color-primary)}
+.bt-edit:hover{border-color:var(--color-primary-hover)}
+.bt-edit.active{background:var(--color-primary);color:#fff;border-color:var(--color-primary)}
+
+.board{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.board-card{display:flex;flex-direction:column;min-width:0;background:var(--color-bg);
+  border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-card);padding:12px 14px 14px}
+.board-title{flex:0 0 auto;display:flex;align-items:center;gap:8px;margin:0 0 10px;padding-bottom:10px;
+  border-bottom:1px solid var(--color-border-light);font-size:var(--font-size-body);font-weight:600;color:var(--color-text)}
+.bt-ico{color:var(--color-primary);font-size:var(--font-size-section);line-height:1}
+.board-canvas{position:relative;width:100%;height:400px}
+/* 编辑态吸附参考线 */
+.snap-line{position:absolute;pointer-events:none;z-index:8;background:var(--color-primary)}
+.snap-v{top:0;bottom:0;width:1px;opacity:.7}
+.snap-h{left:0;right:0;height:1px;opacity:.7}
+
+@media(max-width:1100px){
+  .board{grid-template-columns:1fr}
+}
+</style>

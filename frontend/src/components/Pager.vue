@@ -14,7 +14,7 @@
     </template>
     <button class="ui-pager-item" :disabled="page >= pages" aria-label="下一页" @click="go('next')">›</button>
     <select class="ui-pager-size" aria-label="每页条数" :value="size" @change="onSize($event)">
-      <option v-for="s in [5,8,10,20,50]" :key="s" :value="s">{{ s }} 条/页</option>
+      <option v-for="s in normalizedSizes" :key="s" :value="s">{{ s }} 条/页</option>
     </select>
     <span class="ui-pager-jump">跳至 <input class="ui-pager-jump-input" type="number" min="1" :max="pages"
       aria-label="跳转页码" v-model="jumpVal" @keydown.enter="doJump"> 页
@@ -29,10 +29,12 @@ const props = defineProps({
   page: { type: Number, required: true },
   pages: { type: Number, required: true },
   total: { type: Number, required: true },
-  size: { type: Number, required: true }
+  size: { type: Number, required: true },
+  sizes: { type: Array, default: () => [5, 8, 10, 20, 50] }
 })
 const emit = defineEmits(['page', 'size'])
 
+const normalizedSizes = computed(() => props.sizes.includes(props.size) ? props.sizes : [...props.sizes, props.size].sort((a, b) => a - b))
 const win = 2
 const from = computed(() => Math.max(1, props.page - win))
 const to = computed(() => Math.min(props.pages, props.page + win))

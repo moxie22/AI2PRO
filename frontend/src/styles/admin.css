@@ -49,8 +49,7 @@ body{font-family:var(--font-family);background:var(--bg);color:var(--txt);font-s
 .dirty{display:none;width:6px;height:6px;border-radius:50%;background:var(--warn);margin-left:4px;vertical-align:middle}
 
 /* 一屏视图骨架 */
-.view{flex:1;min-height:0;display:none;overflow:hidden}
-.view.active{display:flex;flex-direction:column}
+.view{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
 .view-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:18px 24px 22px}
 .view-col{display:flex;flex-direction:column}
 /* 页面构件：后台适配（类名见 ui.css 页面构件章节） */
@@ -68,14 +67,7 @@ body{font-family:var(--font-family);background:var(--bg);color:var(--txt);font-s
 .flex-card{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
 .list-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden}
 
-/* 工作台驾驶舱：一屏布局 */
-.dash{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding:16px 24px 18px;overflow:hidden}
-.dash-head{display:flex;align-items:center;justify-content:flex-end;flex:0 0 auto}
-.dash-kpis{flex:0 0 auto}
-.dash-body{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr;gap:12px}
-.dash-card{display:flex;flex-direction:column;min-height:0;padding:14px 16px}
-.dash-card h4{flex:0 0 auto;margin-bottom:10px}
-.dash-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden}
+/* 工作台驾驶舱样式已迁入 OverviewView.vue 的 scoped style（规格 025 大屏改版） */
 
 /* 卡片 */
 .grid{display:grid;gap:14px}

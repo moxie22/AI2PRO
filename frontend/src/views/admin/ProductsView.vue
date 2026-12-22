@@ -2,51 +2,185 @@
   <section class="view active" id="view-products">
     <!-- 商品详情页 -->
     <div v-if="routeId" class="view-scroll view-col">
-      <ActionBar use-emit-back back-label="返回商品列表" title="商品详情" :subtitle="detail ? (detail.name || detail.id) : routeId" @back="backToList" />
+      <ActionBar use-emit-back back-label="返回商品列表" title="商品详情" @back="backToList" />
 
       <div v-if="detailLoading" class="ui-table-empty">加载中…</div>
       <div v-else-if="detailError" class="ui-table-empty">{{ detailError }}</div>
-      <div v-else-if="detail" class="prod-detail">
-        <div class="prod-detail-head">
-          <h3 class="ui-page-title">{{ detail.name || '—' }}</h3>
-          <span class="ui-tag ui-tag-gray">{{ detail.id }}</span>
-        </div>
-        <div class="prod-detail-grid">
-          <img class="prod-hero" :src="detail.image || ''" :alt="detail.name || ''" @error="hideImg">
-          <div class="prod-fields">
-            <div class="prod-field" v-for="f in detailFields" :key="f.lab">
-              <div class="lab">{{ f.lab }}</div>
-              <div class="val" :class="{ mono: f.mono }">{{ f.val || '—' }}</div>
+      <div v-else-if="detail" class="pd-wrap">
+        <!-- 商品概览 -->
+        <section class="pd-panel pd-head">
+          <div class="pd-thumb">
+            <img v-if="detail.image" :src="detail.image" :alt="detail.name || ''" @error="hideImg">
+            <div v-else class="pd-thumb-empty">暂无图片</div>
+          </div>
+          <div class="pd-head-main">
+            <h2 class="pd-title">{{ detail.name || '—' }}</h2>
+            <div class="pd-meta">
+              <span class="pd-meta-item">
+                <span class="pd-meta-label">系统SKU</span>
+                <span class="pd-meta-val mono">{{ detail.id || '—' }}</span>
+                <button v-if="detail.id" type="button" class="pd-copy" title="复制系统SKU" @click="copyText(detail.id)">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                </button>
+              </span>
+              <span class="pd-meta-sep"></span>
+              <span class="pd-meta-item"><span class="pd-meta-label">品牌</span><span class="pd-meta-val pd-ellipsis" :title="detail.brand || ''">{{ detail.brand || '—' }}</span></span>
+              <span class="pd-meta-sep"></span>
+              <span class="pd-meta-item"><span class="pd-meta-label">原类目</span><span class="pd-meta-val pd-ellipsis" :title="detail.category || ''">{{ detail.category || '—' }}</span></span>
+              <span class="pd-meta-sep"></span>
+              <span class="pd-meta-item"><span class="pd-meta-label">来源</span><span class="pd-meta-val pd-ellipsis" :title="detail.source || ''">{{ detail.source || '—' }}</span></span>
             </div>
           </div>
-        </div>
-
-        <div class="prod-section">
-          <h4>
-            本体类目
-            <span v-if="detail.categoryCode" class="ui-tag ui-tag-blue">{{ detail.categoryCode }}</span>
-            <span v-else class="ui-tag ui-tag-gray">未挂载</span>
-          </h4>
-          <div v-if="detail.categoryPath" class="prod-path">{{ detail.categoryPath }}</div>
-          <div v-else class="prod-tip">该商品尚未挂到本体标准类目，可到「商品治理」生成类目推荐并回填属性。</div>
-          <div v-if="detail.missingRequired && detail.missingRequired.length" class="prod-miss">
-            缺少必填属性：{{ detail.missingRequired.join('、') }}
+          <div class="pd-head-side">
+            <span class="pd-status" :class="govStatus.tone">{{ govStatus.label }}</span>
+            <button type="button" class="ui-btn ui-btn-primary pd-btn" @click="goGovernance">去商品治理</button>
           </div>
-        </div>
+        </section>
 
-        <div class="prod-section">
-          <h4>动态属性 <span class="ui-table-tag">{{ (detail.attrs || []).length }} 项</span></h4>
-          <table v-if="(detail.attrs || []).length" class="ui-table">
-            <thead><tr><th>属性名</th><th>属性值</th><th>来源</th></tr></thead>
-            <tbody>
-              <tr v-for="(a, i) in detail.attrs" :key="i">
-                <td>{{ a.name }}</td>
-                <td>{{ a.value || '—' }}</td>
-                <td><span class="ui-tag" :class="sourceClass(a.source)">{{ sourceLabel(a.source) }}</span></td>
-              </tr>
-            </tbody>
-          </table>
-          <div v-else class="ui-table-empty" style="padding:20px">该商品暂无动态属性。</div>
+        <!-- 分区页签 -->
+        <nav class="pd-tabs" aria-label="详情分区导航">
+          <button v-for="t in detailTabs" :key="t.key" type="button" :class="{ active: activeTab === t.key }"
+            @click="scrollToSection(t.key)">{{ t.label }}</button>
+        </nav>
+
+        <div class="pd-layout">
+          <div class="pd-main-col">
+            <!-- 基本信息 -->
+            <section id="pd-sec-basic" class="pd-panel pd-section">
+              <div class="pd-panel-head"><h3>基本信息</h3></div>
+              <div class="pd-panel-body pd-panel-body-flush">
+                <table class="pd-desc">
+                  <colgroup><col style="width:108px"><col><col style="width:108px"><col></colgroup>
+                  <tbody>
+                    <tr><th>商品名称</th><td colspan="3">{{ detail.name || '—' }}</td></tr>
+                    <tr><th>品牌</th><td>{{ detail.brand || '—' }}</td><th>更新时间</th><td class="mono">{{ detail.updatedAt || '—' }}</td></tr>
+                    <tr><th>标题</th><td colspan="3">{{ detail.title || '—' }}</td></tr>
+                    <tr><th>原类目</th><td colspan="3">{{ detail.category || '—' }}</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <!-- 编码与来源 -->
+            <section id="pd-sec-source" class="pd-panel pd-section">
+              <div class="pd-panel-head"><h3>编码与来源</h3></div>
+              <div class="pd-panel-body pd-panel-body-flush">
+                <table class="pd-desc">
+                  <colgroup><col style="width:108px"><col><col style="width:108px"><col></colgroup>
+                  <tbody>
+                    <tr>
+                      <th>系统SKU</th>
+                      <td><div class="pd-code"><span class="mono">{{ detail.id || '—' }}</span><button v-if="detail.id" type="button" class="pd-copy" title="复制" @click="copyText(detail.id)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div></td>
+                      <th>系统SPU</th>
+                      <td><div class="pd-code"><span class="mono">{{ detail.systemSpu || '—' }}</span><button v-if="detail.systemSpu" type="button" class="pd-copy" title="复制" @click="copyText(detail.systemSpu)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div></td>
+                    </tr>
+                    <tr>
+                      <th>商品ID</th>
+                      <td colspan="3"><div class="pd-code"><span class="mono">{{ detail.sourceProductId || '—' }}</span><button v-if="detail.sourceProductId" type="button" class="pd-copy" title="复制" @click="copyText(detail.sourceProductId)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div></td>
+                    </tr>
+                    <tr>
+                      <th>商品来源</th><td>{{ detail.source || '—' }}</td>
+                      <th>供应商</th><td>{{ detail.supplier || '—' }}</td>
+                    </tr>
+                    <tr>
+                      <th>供应商SKU</th>
+                      <td colspan="3"><div class="pd-code"><span class="mono">{{ detail.supplierSku || '—' }}</span><button v-if="detail.supplierSku" type="button" class="pd-copy" title="复制" @click="copyText(detail.supplierSku)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div></td>
+                    </tr>
+                    <tr>
+                      <th>上游SPU</th>
+                      <td><div class="pd-code"><span class="mono">{{ detail.upstreamSpu || '—' }}</span><button v-if="detail.upstreamSpu" type="button" class="pd-copy" title="复制" @click="copyText(detail.upstreamSpu)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div></td>
+                      <th>上游SKU</th>
+                      <td><div class="pd-code"><span class="mono">{{ detail.upstreamSku || '—' }}</span><button v-if="detail.upstreamSku" type="button" class="pd-copy" title="复制" @click="copyText(detail.upstreamSku)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <!-- 动态属性 -->
+            <section id="pd-sec-attrs" class="pd-panel pd-section">
+              <div class="pd-panel-head">
+                <h3>动态属性 <span class="pd-count">（{{ (detail.attrs || []).length }} 项）</span></h3>
+              </div>
+              <div class="pd-panel-body pd-panel-body-flush">
+                <table v-if="(detail.attrs || []).length" class="pd-attr-table">
+                  <colgroup><col style="width:26%"><col><col style="width:20%"></colgroup>
+                  <thead><tr><th>属性名</th><th>属性值</th><th>来源</th></tr></thead>
+                  <tbody>
+                    <tr v-for="(a, i) in detail.attrs" :key="i">
+                      <td class="pd-attr-name">{{ a.name }}</td>
+                      <td>{{ a.value || '—' }}</td>
+                      <td><span class="pd-source"><span class="pd-source-dot" :class="a.source || 'existing'"></span>{{ sourceLabel(a.source) }}</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div v-else class="ui-table-empty" style="padding:24px">该商品暂无动态属性。</div>
+              </div>
+            </section>
+          </div>
+
+          <aside class="pd-side-col">
+            <!-- 类目与治理 -->
+            <section id="pd-sec-governance" class="pd-panel pd-section">
+              <div class="pd-panel-head"><h3>类目与治理</h3></div>
+              <div class="pd-panel-body">
+                <div class="pd-alert" :class="govStatus.tone">
+                  <span class="pd-alert-icon">!</span>
+                  <div>
+                    <div class="pd-alert-title">{{ govStatus.label }}</div>
+                    <div class="pd-alert-desc">{{ govStatus.desc }}</div>
+                  </div>
+                </div>
+                <div class="pd-side-row">
+                  <div class="pd-side-k">原类目</div>
+                  <div class="pd-side-v">{{ detail.category || '—' }}</div>
+                </div>
+                <div class="pd-side-row">
+                  <div class="pd-side-k">本体类目</div>
+                  <div class="pd-side-v">
+                    <template v-if="detail.categoryCode || detail.categoryName || detail.categoryPath">
+                      <div>{{ detail.categoryName || detail.categoryPath || detail.categoryCode }}</div>
+                      <div v-if="detail.categoryPath" class="pd-ontology-path">{{ detail.categoryPath }}</div>
+                    </template>
+                    <span v-else class="pd-empty">未挂载</span>
+                  </div>
+                </div>
+                <div class="pd-side-row">
+                  <div class="pd-side-k">缺失必填属性</div>
+                  <div class="pd-side-v">
+                    <div v-if="detail.missingRequired && detail.missingRequired.length" class="pd-missing-wrap">
+                      <span v-for="m in detail.missingRequired" :key="m" class="pd-missing-item">{{ m }}</span>
+                    </div>
+                    <span v-else class="pd-empty">—</span>
+                  </div>
+                </div>
+                <div class="pd-side-row">
+                  <div class="pd-side-k">标准标题</div>
+                  <div class="pd-side-v">{{ detail.stdTitle || '—' }}</div>
+                </div>
+                <div class="pd-side-row">
+                  <div class="pd-side-k">标题状态</div>
+                  <div class="pd-side-v">{{ detail.titleStatus || '—' }}</div>
+                </div>
+                <button type="button" class="ui-btn ui-btn-other pd-btn pd-go-btn" @click="goGovernance">前往商品治理</button>
+              </div>
+            </section>
+
+            <!-- 时间信息 -->
+            <section id="pd-sec-time" class="pd-panel pd-section">
+              <div class="pd-panel-head"><h3>时间信息</h3></div>
+              <div class="pd-panel-body pd-time-body">
+                <div class="pd-side-row">
+                  <div class="pd-side-k">创建时间</div>
+                  <div class="pd-side-v mono">{{ detail.createdAt || '—' }}</div>
+                </div>
+                <div class="pd-side-row">
+                  <div class="pd-side-k">更新时间</div>
+                  <div class="pd-side-v mono">{{ detail.updatedAt || '—' }}</div>
+                </div>
+              </div>
+            </section>
+          </aside>
         </div>
       </div>
       <div v-else class="ui-table-empty">商品不存在或已删除。</div>
@@ -121,6 +255,7 @@ import { api } from '../../api'
 import Pager from '../../components/Pager.vue'
 import ProductImportModal from '../../components/ProductImportModal.vue'
 import ActionBar from '../../components/dash/ActionBar.vue'
+import { showToast } from '../../store'
 
 const route = useRoute()
 const router = useRouter()
@@ -174,27 +309,60 @@ function onImported() {
 const detail = ref(null)
 const detailLoading = ref(false)
 const detailError = ref('')
-const detailFields = computed(() => {
+const activeTab = ref('basic')
+const detailTabs = [
+  { key: 'basic', label: '基本信息' },
+  { key: 'source', label: '编码与来源' },
+  { key: 'attrs', label: '动态属性' },
+  { key: 'governance', label: '类目与治理' },
+  { key: 'time', label: '时间信息' }
+]
+const govStatus = computed(() => {
   const it = detail.value || {}
-  return [
-    { lab: '商品编码', val: it.id, mono: true },
-    { lab: '商品品名', val: it.name },
-    { lab: '品牌', val: it.brand },
-    { lab: '标题', val: it.title },
-    { lab: '原类目', val: it.category },
-    { lab: '本体类目', val: it.categoryName ? it.categoryName + (it.categoryCode ? '（' + it.categoryCode + '）' : '') : '' },
-    { lab: '更新时间', val: it.updatedAt, mono: true }
-  ]
+  if (!it.categoryCode) {
+    return {
+      tone: 'warn', label: '未挂本体类目',
+      desc: '该商品尚未挂到本体标准类目，可到「商品治理」生成类目推荐并回填属性。'
+    }
+  }
+  if (it.missingRequired && it.missingRequired.length) {
+    return { tone: 'danger', label: '待补必填属性', desc: '已挂本体类目，但仍有必填属性未补齐。' }
+  }
+  return { tone: 'success', label: '已治理', desc: '已挂本体类目且必填属性完整。' }
 })
-const SOURCE_LABELS = { existing: '已有', rule: '规则提取', llm: '模型提取', import: 'Excel导入', manual: '人工' }
+
+const SOURCE_LABELS = { existing: '已有', rule: '规则提取', llm: '模型提取', import: 'Excel 导入', manual: '人工' }
 function sourceLabel(s) { return SOURCE_LABELS[s] || s || '—' }
-function sourceClass(s) {
-  if (s === 'llm') return 'src-llm'
-  if (s === 'rule') return 'src-rule'
-  if (s === 'import') return 'src-import'
-  return 'ui-tag-gray'
-}
 function hideImg(e) { e.target.style.visibility = 'hidden' }
+
+function scrollToSection(key) {
+  activeTab.value = key
+  const el = document.getElementById('pd-sec-' + key)
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea')
+  ta.value = text
+  ta.style.position = 'fixed'
+  ta.style.opacity = '0'
+  document.body.appendChild(ta)
+  ta.select()
+  try { document.execCommand('copy') } catch (e) { /* noop */ }
+  document.body.removeChild(ta)
+}
+
+async function copyText(text) {
+  const val = String(text || '').trim()
+  if (!val) return
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(val)
+    else fallbackCopy(val)
+  } catch (e) {
+    fallbackCopy(val)
+  }
+  showToast('已复制', 'ok')
+}
 
 let detailReq = 0
 async function loadDetail(id) {
@@ -202,6 +370,7 @@ async function loadDetail(id) {
   detailLoading.value = true
   detailError.value = ''
   detail.value = null
+  activeTab.value = 'basic'
   try {
     const d = await api.productDetail(id)
     if (seq !== detailReq) return
@@ -227,10 +396,163 @@ watch(routeId, (id) => {
 <style scoped>
 .flex-card { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 .prod-select { width: 150px; height: 34px; padding: 0 10px; }
-.prod-path { font-size: var(--font-size-body); color: var(--txt); }
-.prod-tip { font-size: var(--font-size-aux); color: var(--muted); }
-.prod-miss { margin-top: 8px; font-size: var(--font-size-aux); color: var(--err); }
-.src-llm { background: rgba(124,77,255,.12); color: #7c4dff; }
-.src-rule { background: rgba(46,161,33,.12); color: var(--ok); }
-.src-import { background: rgba(255,136,0,.12); color: var(--warn); }
+.mono { font-family: var(--font-mono); }
+
+/* ===== 商品详情 ===== */
+.pd-wrap { display: flex; flex-direction: column; gap: 12px; padding-bottom: 8px; }
+.pd-panel {
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+.pd-head { display: flex; align-items: center; gap: 16px; padding: 16px 20px; }
+.pd-thumb {
+  width: 80px; height: 80px; flex: 0 0 80px;
+  border: 1px solid var(--color-border-light); border-radius: var(--radius);
+  overflow: hidden; background: var(--color-bg-layout);
+  display: flex; align-items: center; justify-content: center;
+}
+.pd-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pd-thumb-empty { font-size: var(--font-size-aux); color: var(--color-text-tertiary); }
+.pd-head-main { min-width: 0; flex: 1; }
+.pd-title { margin: 0 0 8px; font-size: var(--font-size-page); font-weight: 600; line-height: 1.45; color: var(--color-text); }
+.pd-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; font-size: var(--font-size-sm); color: var(--color-text-tertiary); }
+.pd-meta-item { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; }
+.pd-meta-label { color: var(--color-text-tertiary); white-space: nowrap; }
+.pd-meta-val { color: var(--color-text); }
+.pd-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px; }
+.pd-meta-sep { width: 1px; height: 12px; background: var(--color-border); }
+.pd-copy {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; flex: 0 0 20px; padding: 0; border: 0;
+  border-radius: var(--radius-sm); background: transparent;
+  color: var(--color-text-tertiary); cursor: pointer;
+}
+.pd-copy:hover { background: var(--color-primary-bg); color: var(--color-primary); }
+.pd-copy svg { width: 13px; height: 13px; }
+.pd-head-side { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+.pd-status {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 8px; border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm); line-height: 1.5; white-space: nowrap;
+}
+.pd-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.pd-status.warn { color: var(--color-warning); background: rgba(255, 136, 0, .10); }
+.pd-status.danger { color: var(--color-danger); background: rgba(245, 74, 69, .10); }
+.pd-status.success { color: var(--color-success); background: rgba(46, 161, 33, .10); }
+.pd-btn { font-size: var(--font-size-sm); padding: 4px 12px; }
+.pd-btn-block { width: 100%; }
+
+.pd-tabs {
+  display: flex; align-items: center; gap: 0;
+  background: var(--color-bg); border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg); padding: 0 8px;
+  box-shadow: var(--shadow-card);
+}
+.pd-tabs button {
+  border: 0; background: transparent; height: 42px; padding: 0 14px;
+  font-size: var(--font-size-body); color: var(--color-text-secondary);
+  cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.pd-tabs button:hover { color: var(--color-primary); }
+.pd-tabs button.active { color: var(--color-primary); font-weight: 500; border-bottom-color: var(--color-primary); }
+
+.pd-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; align-items: start; }
+.pd-main-col, .pd-side-col { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.pd-section { scroll-margin-top: 12px; }
+.pd-panel-head { padding: 12px 16px; border-bottom: 1px solid var(--color-border-light); }
+.pd-panel-head h3 { margin: 0; font-size: var(--font-size-section); font-weight: 600; color: var(--color-text); line-height: 1.5; }
+.pd-count { font-size: var(--font-size-sm); font-weight: 400; color: var(--color-text-tertiary); }
+.pd-panel-body { padding: 14px 16px; }
+.pd-panel-body-flush { padding: 0; }
+.pd-time-body { padding-top: 8px; padding-bottom: 8px; }
+
+.pd-desc { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.pd-desc th, .pd-desc td {
+  border-bottom: 1px solid var(--color-border-light);
+  border-right: 1px solid var(--color-border-light);
+  padding: 9px 12px; text-align: left; vertical-align: middle;
+  font-size: var(--font-size-body); line-height: 1.5; word-break: break-word;
+}
+.pd-desc th {
+  background: rgba(31, 35, 41, .025);
+  color: var(--color-text-secondary);
+  font-weight: 400; font-size: var(--font-size-sm);
+}
+.pd-desc td { color: var(--color-text); }
+.pd-desc tr:last-child th, .pd-desc tr:last-child td { border-bottom: 0; }
+.pd-desc th:last-child, .pd-desc td:last-child { border-right: 0; }
+.pd-desc .mono { font-size: var(--font-size-sm); }
+.pd-code { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.pd-code .mono { overflow-wrap: anywhere; }
+
+.pd-attr-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.pd-attr-table th {
+  text-align: left; font-size: var(--font-size-sm); font-weight: 500;
+  color: var(--color-text-secondary); background: rgba(31, 35, 41, .025);
+  padding: 10px 14px; border-bottom: 1px solid var(--color-border-light);
+}
+.pd-attr-table td {
+  padding: 11px 14px; font-size: var(--font-size-body);
+  border-bottom: 1px solid var(--color-border-light); vertical-align: top; word-break: break-word;
+}
+.pd-attr-table tr:last-child td { border-bottom: 0; }
+.pd-attr-name { font-weight: 500; }
+.pd-source { display: inline-flex; align-items: center; gap: 6px; font-size: var(--font-size-sm); color: var(--color-text-secondary); }
+.pd-source-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-text-tertiary); flex: 0 0 6px; }
+.pd-source-dot.import { background: var(--color-warning); }
+.pd-source-dot.rule { background: var(--color-success); }
+.pd-source-dot.llm { background: #7c4dff; }
+.pd-source-dot.manual { background: var(--color-primary); }
+
+.pd-alert {
+  display: flex; gap: 10px; padding: 10px 12px;
+  border-radius: var(--radius); background: rgba(255, 136, 0, .08);
+  border: 1px solid rgba(255, 136, 0, .22); margin-bottom: 12px;
+}
+.pd-alert.danger { background: rgba(245, 74, 69, .07); border-color: rgba(245, 74, 69, .22); }
+.pd-alert.success { background: rgba(46, 161, 33, .07); border-color: rgba(46, 161, 33, .22); }
+.pd-alert-icon {
+  width: 18px; height: 18px; flex: 0 0 18px; border-radius: 50%;
+  background: rgba(255, 136, 0, .22); color: var(--color-warning);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: var(--font-size-aux); font-weight: 600; margin-top: 1px;
+}
+.pd-alert.danger .pd-alert-icon { background: rgba(245, 74, 69, .18); color: var(--color-danger); }
+.pd-alert.success .pd-alert-icon { background: rgba(46, 161, 33, .18); color: var(--color-success); }
+.pd-alert-title { font-size: var(--font-size-body); font-weight: 500; color: var(--color-text); line-height: 1.4; }
+.pd-alert-desc { font-size: var(--font-size-sm); color: var(--color-text-secondary); line-height: 1.55; margin-top: 2px; }
+.pd-side-row {
+  display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 8px;
+  padding: 8px 0; border-bottom: 1px solid var(--color-border-light);
+  font-size: var(--font-size-sm); line-height: 1.55;
+}
+.pd-side-row:last-of-type { border-bottom: 0; }
+.pd-side-k { color: var(--color-text-secondary); }
+.pd-side-v { color: var(--color-text); word-break: break-word; }
+.pd-ontology-path { color: var(--color-text-secondary); margin-top: 2px; font-size: var(--font-size-aux); }
+.pd-empty { color: var(--color-text-tertiary); }
+.pd-missing-wrap { display: flex; flex-wrap: wrap; gap: 4px; }
+.pd-missing-item { color: var(--color-danger); background: rgba(245, 74, 69, .10); padding: 1px 6px; border-radius: var(--radius-sm); font-size: var(--font-size-sm); }
+.pd-go-btn { width: 100%; margin-top: 12px; }
+
+@media (max-width: 1100px) {
+  .pd-layout { grid-template-columns: minmax(0, 1fr) 290px; }
+  .pd-ellipsis { max-width: 220px; }
+}
+@media (max-width: 900px) {
+  .pd-layout { grid-template-columns: minmax(0, 1fr); }
+  .pd-side-col { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
+}
+@media (max-width: 720px) {
+  .pd-head { flex-wrap: wrap; align-items: flex-start; padding: 14px; }
+  .pd-head-side { width: 100%; }
+  .pd-meta-sep { display: none; }
+  .pd-ellipsis { max-width: 200px; }
+  .pd-side-col { display: flex; }
+  .pd-tabs { overflow-x: auto; }
+  .pd-tabs button { white-space: nowrap; padding: 0 11px; }
+  .pd-desc { table-layout: auto; }
+}
 </style>

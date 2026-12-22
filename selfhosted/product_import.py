@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""商品导入解析与校验（规格 027）。
+"""商品导入解析与校验（规格 027 / 029）。
 
 职责：
-- 严格读取第一张工作表（固定 7 列表头，支持图片别名）
+- 严格读取第一张工作表（6 个基础固定列 + 7 个来源保留列，支持图片与字段别名）
 - 行级字段、属性、图片校验
 - Excel 嵌入图片锚点识别与匹配结果
 - 构建预检响应 / 确认导入的落库 payload
@@ -27,10 +27,22 @@ MAX_IMAGE_SIZE = 5 * 1024 * 1024
 MAX_ROWS = 5000
 
 BASE_HEADERS = ["商品编码", "商品名称", "品牌", "类目", "标题", "商品图片"]
+SOURCE_HEADERS = ["系统SPU", "商品ID", "商品来源", "供应商", "供应商SKU", "上游SPU", "上游SKU"]
+# 导入列名 → (DB 字段, 最大长度)
+SOURCE_FIELD_SPECS = {
+    "系统SPU": ("system_spu", 64),
+    "商品ID": ("source_product_id", 64),
+    "商品来源": ("source", 64),
+    "供应商": ("supplier", 255),
+    "供应商SKU": ("supplier_sku", 128),
+    "上游SPU": ("upstream_spu", 128),
+    "上游SKU": ("upstream_sku", 128),
+}
 LEGACY_ATTR_HEADER = "属性"
-CANONICAL_HEADERS = BASE_HEADERS + [LEGACY_ATTR_HEADER]
+CANONICAL_HEADERS = BASE_HEADERS + SOURCE_HEADERS + [LEGACY_ATTR_HEADER]
 HEADER_ALIASES = {
     "商品编码": "商品编码",
+    "系统SKU": "商品编码",
     "商品名称": "商品名称",
     "品牌": "品牌",
     "类目": "类目",
@@ -40,6 +52,14 @@ HEADER_ALIASES = {
     "主图": "商品图片",
     "图片": "商品图片",
     "属性": LEGACY_ATTR_HEADER,
+    "系统SPU": "系统SPU",
+    "商品ID": "商品ID",
+    "商品来源": "商品来源",
+    "供应商": "供应商",
+    "供应商SKU": "供应商SKU",
+    "供应商SKU编码": "供应商SKU",
+    "上游SPU": "上游SPU",
+    "上游SKU": "上游SKU",
 }
 IMAGE_EXT_BY_MIME = {
     "image/jpeg": ".jpg",
@@ -571,8 +591,11 @@ def parse_workbook(content, filename, existing_map, old_image_keys, file_checker
         for r in range(2, raw_max_row + 1):
             vals = {}
             row_has_value = False
-            for canon in BASE_HEADERS:
-                c = field_col[canon]
+            for canon in BASE_HEADERS + SOURCE_HEADERS:
+                c = field_col.get(canon)
+                if not c:
+                    vals[canon] = ""
+                    continue
                 txt = _cell_text(ws.cell(row=r, column=c).value)
                 vals[canon] = txt
                 if txt:
@@ -636,6 +659,14 @@ def parse_workbook(content, filename, existing_map, old_image_keys, file_checker
                 add_err("类目", "类目长度不能超过 255")
             if len(title) > 1000:
                 add_err("标题", "标题长度不能超过 1000")
+
+            # 来源保留列（选填，不进入动态属性）
+            source_fields = {}
+            for source_header, (db_key, max_len) in SOURCE_FIELD_SPECS.items():
+                value = vals.get(source_header, "")
+                if len(value) > max_len:
+                    add_err(source_header, "%s长度不能超过 %d" % (source_header, max_len))
+                source_fields[db_key] = value
 
             existing = existing_map.get(code) if code else None
             if code and not existing and not name:
@@ -737,7 +768,8 @@ def parse_workbook(content, filename, existing_map, old_image_keys, file_checker
 
             # 更新商品：至少要有一个非空可更新字段
             if code and existing and not errors:
-                has_update = bool(name or brand or category or title or final_attrs or image_provided)
+                has_update = bool(name or brand or category or title or final_attrs or image_provided
+                                  or any(source_fields.values()))
                 if not has_update:
                     add_err("商品编码", "无有效更新内容（至少填写一个可更新字段）")
 
@@ -748,6 +780,7 @@ def parse_workbook(content, filename, existing_map, old_image_keys, file_checker
                 "brand": brand,
                 "category": category,
                 "title": title,
+                "source_fields": source_fields,
                 "attrs_mode": attrs_mode,
                 "attrs": final_attrs,
                 "attrs_text": attrs_text_display,
@@ -1048,6 +1081,7 @@ def apply_bindings_and_upload(parsed, existing_map, bindings, upload_image=None)
             image_provided = bool(row.get("image_provided"))
             image_file_id = row.get("image_file_id") if img_kind == "file" else None
             image_url = row.get("image_url") if img_kind in ("url", "key") else ""
+            src = row.get("source_fields") or {}
             items.append({
                 "row_no": row["row_no"],
                 "product_id": row["code"],
@@ -1055,6 +1089,13 @@ def apply_bindings_and_upload(parsed, existing_map, bindings, upload_image=None)
                 "name": row["name"],
                 "category": row["category"],
                 "title": row["title"],
+                "system_spu": src.get("system_spu", ""),
+                "source_product_id": src.get("source_product_id", ""),
+                "source": src.get("source", ""),
+                "supplier": src.get("supplier", ""),
+                "supplier_sku": src.get("supplier_sku", ""),
+                "upstream_spu": src.get("upstream_spu", ""),
+                "upstream_sku": src.get("upstream_sku", ""),
                 "image_provided": image_provided,
                 "image_file_id": int(image_file_id) if image_file_id else None,
                 "image_url": image_url or "",

@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>商品详情 · 商品中台原型</title>
+<style>
+  :root {
+    --bg-page: #F5F6F7;
+    --card: #FFFFFF;
+    --primary: #3370ff;
+    --primary-hover: #245bdb;
+    --primary-soft: #EEF4FF;
+    --text: #1F2329;
+    --text-secondary: #4E5969;
+    --text-muted: #86909C;
+    --border: #E5E6EB;
+    --border-light: #F0F1F5;
+    --fill: #FAFAFB;
+    --success: #2EA121;
+    --warning: #D46B08;
+    --warning-bg: #FFF7E8;
+    --danger: #F54A45;
+    --danger-bg: #FEEDED;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg-page);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font-family: inherit; }
+  .mono { font-family: var(--mono); }
+  .empty { color: var(--text-muted); }
+
+  /* ===== 顶栏 ===== */
+  .topbar {
+    height: 56px;
+    background: #fff;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 40;
+  }
+  .topbar-inner {
+    max-width: 1240px;
+    height: 100%;
+    margin: 0 auto;
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; white-space: nowrap; }
+  .brand-logo {
+    width: 24px; height: 24px; border-radius: 4px; background: var(--primary);
+    color: #fff; font-size: 13px; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .crumbs { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); white-space: nowrap; }
+  .crumbs .sep { color: #C9CDD4; }
+  .crumbs .current { color: var(--text-secondary); }
+  .top-right { margin-left: auto; font-size: 13px; color: var(--text-secondary); }
+
+  /* ===== 页面 ===== */
+  .page { max-width: 1240px; margin: 0 auto; padding: 18px 24px 48px; }
+  .page-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+  .head-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .back-link {
+    display: inline-flex; align-items: center; gap: 4px;
+    border: 0; background: transparent; padding: 0;
+    font-size: 14px; color: var(--text-secondary); cursor: pointer; white-space: nowrap;
+  }
+  .back-link:hover { color: var(--primary); }
+  .back-link svg { width: 15px; height: 15px; }
+  .head-left h1 { margin: 0; font-size: 18px; font-weight: 600; padding-left: 12px; border-left: 1px solid var(--border); line-height: 20px; }
+  .sample-switch { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); white-space: nowrap; }
+  .sample-switch .switch-label { color: var(--text-muted); }
+  .switch-btn {
+    border: 0; background: transparent; padding: 0; font-size: 13px;
+    color: var(--text-secondary); cursor: pointer;
+  }
+  .switch-btn:hover { color: var(--primary); }
+  .switch-btn.active { color: var(--primary); font-weight: 500; }
+  .switch-sep { color: #C9CDD4; }
+
+  /* ===== 面板 ===== */
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 16px;
+  }
+  .panel:last-child { margin-bottom: 0; }
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 14px 20px; border-bottom: 1px solid var(--border-light);
+  }
+  .panel-head h3 { margin: 0; font-size: 15px; font-weight: 600; }
+  .panel-body { padding: 20px; }
+
+  /* ===== 商品头 ===== */
+  .product-head {
+    padding: 18px 20px;
+    display: flex; align-items: center; gap: 16px;
+  }
+  .head-thumb {
+    width: 80px; height: 80px; flex: 0 0 80px;
+    border: 1px solid var(--border-light); border-radius: 6px;
+    background: var(--fill); overflow: hidden;
+  }
+  .head-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .head-thumb img[hidden] { display: none; }
+  .head-main { min-width: 0; flex: 1; }
+  .head-main h2 { margin: 0 0 8px; font-size: 17px; font-weight: 600; line-height: 1.45; }
+  .head-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--text-muted); }
+  .meta-item { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; }
+  .meta-item b { font-weight: 400; color: var(--text); }
+  .meta-item .meta-val { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 360px; }
+  .meta-sep { width: 1px; height: 12px; background: var(--border); }
+  .head-side { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; }
+  .status-tag {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 8px; border-radius: 4px; font-size: 13px; line-height: 1.5; white-space: nowrap;
+  }
+  .status-tag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .status-tag.warning { background: var(--warning-bg); color: var(--warning); }
+  .status-tag.danger { background: var(--danger-bg); color: var(--danger); }
+  .status-tag.success { background: #EDF8EC; color: var(--success); }
+
+  /* ===== 按钮 ===== */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    height: 34px; padding: 0 14px; border-radius: 6px; border: 1px solid transparent;
+    font-size: 13px; font-weight: 400; cursor: pointer; white-space: nowrap;
+  }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-default { background: #fff; color: var(--text-secondary); border-color: var(--border); }
+  .btn-default:hover { color: var(--primary); border-color: #A8C3FF; }
+  .btn-block { width: 100%; }
+  .copy-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 20px; height: 20px; padding: 0; border: 0; border-radius: 3px;
+    background: transparent; color: #A9AEB8; cursor: pointer;
+  }
+  .copy-btn:hover { background: var(--primary-soft); color: var(--primary); }
+  .copy-btn svg { width: 13px; height: 13px; }
+
+  /* ===== 页签 ===== */
+  .tabs {
+    display: flex; align-items: center; gap: 0;
+    background: #fff; border: 1px solid var(--border); border-radius: 8px;
+    padding: 0 8px; margin-bottom: 16px;
+    position: sticky; top: 56px; z-index: 30;
+  }
+  .tabs a {
+    display: inline-flex; align-items: center; height: 44px; padding: 0 14px;
+    color: var(--text-secondary); font-size: 14px; text-decoration: none;
+    border-bottom: 2px solid transparent; margin-bottom: -1px;
+  }
+  .tabs a:hover { color: var(--primary); }
+  .tabs a.active { color: var(--primary); font-weight: 500; border-bottom-color: var(--primary); }
+
+  /* ===== 主体布局 ===== */
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+  .main-col, .side-col { min-width: 0; }
+  .section { scroll-margin-top: 118px; }
+
+  /* ===== 描述表 ===== */
+  .desc-grid {
+    display: grid;
+    grid-template-columns: 108px minmax(0, 1fr) 108px minmax(0, 1fr);
+    gap: 1px;
+    background: var(--border-light);
+    border: 1px solid var(--border-light);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .desc-label, .desc-value {
+    background: #fff;
+    padding: 10px 12px;
+    min-height: 42px;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+  .desc-label { background: #FAFAFB; color: var(--text-secondary); font-size: 13px; }
+  .desc-value { color: var(--text); font-size: 14px; line-height: 1.6; word-break: break-word; }
+  .desc-value.span3 { grid-column: span 3; }
+  .desc-value .mono { font-size: 13px; }
+  .desc-value .copy-btn { margin-left: 4px; flex: 0 0 20px; }
+  .desc-value .val-text { min-width: 0; overflow-wrap: anywhere; }
+
+  /* ===== 动态属性表 ===== */
+  .attr-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .attr-table th {
+    text-align: left; font-size: 13px; font-weight: 500; color: var(--text-secondary);
+    background: #FAFAFB; padding: 10px 14px; border-bottom: 1px solid var(--border-light);
+  }
+  .attr-table td {
+    padding: 11px 14px; font-size: 14px; border-bottom: 1px solid var(--border-light);
+    vertical-align: top; word-break: break-word;
+  }
+  .attr-table tr:last-child td { border-bottom: 0; }
+  .attr-name { font-weight: 500; }
+  .source-text { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-secondary); }
+  .source-dot { width: 6px; height: 6px; border-radius: 50%; background: #86909C; flex: 0 0 6px; }
+  .source-dot.import { background: #FF8800; }
+  .source-dot.rule { background: var(--success); }
+  .source-dot.llm { background: #7C4DFF; }
+  .source-dot.manual { background: var(--primary); }
+  .table-empty { padding: 28px 14px; text-align: center; color: var(--text-muted); font-size: 14px; }
+
+  /* ===== 治理信息 ===== */
+  .gov-alert {
+    display: flex; gap: 10px; padding: 12px;
+    background: var(--warning-bg); border: 1px solid #FFE3C2; border-radius: 6px;
+    margin-bottom: 14px;
+  }
+  .gov-alert-icon {
+    width: 18px; height: 18px; flex: 0 0 18px; border-radius: 50%;
+    background: #FFD8A8; color: var(--warning);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 600; margin-top: 1px;
+  }
+  .gov-alert-title { font-size: 14px; font-weight: 500; color: #9C5700; line-height: 1.4; }
+  .gov-alert-desc { font-size: 13px; color: #AD6A12; line-height: 1.55; margin-top: 3px; }
+  .side-row {
+    display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px;
+    padding: 9px 0; border-bottom: 1px solid var(--border-light);
+    font-size: 13px; line-height: 1.55;
+  }
+  .side-row:last-of-type { border-bottom: 0; }
+  .side-row .k { color: var(--text-secondary); }
+  .side-row .v { color: var(--text); word-break: break-word; }
+  .side-row .v.mono { font-size: 13px; }
+  .missing-wrap { display: flex; flex-wrap: wrap; gap: 4px; }
+  .missing-item { color: var(--danger); background: var(--danger-bg); padding: 1px 6px; border-radius: 3px; font-size: 13px; }
+  .gov-actions { margin-top: 14px; }
+
+  /* ===== 提示 ===== */
+  .toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 8px);
+    background: rgba(31, 35, 41, 0.9); color: #fff; padding: 8px 14px;
+    border-radius: 6px; font-size: 13px; opacity: 0; pointer-events: none;
+    transition: all .18s; z-index: 100; max-width: calc(100vw - 32px);
+    box-shadow: 0 4px 12px rgba(0,0,0,.15);
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (max-width: 960px) {
+    .layout { grid-template-columns: 1fr; }
+    .side-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+    .side-col .panel { margin-bottom: 0; }
+    .product-head { align-items: flex-start; flex-wrap: wrap; }
+    .head-side { width: 100%; justify-content: flex-start; padding-left: 96px; }
+  }
+  @media (max-width: 720px) {
+    .topbar-inner { padding: 0 14px; }
+    .crumbs { display: none; }
+    .page { padding: 14px 12px 40px; }
+    .page-head { align-items: flex-start; flex-direction: column; gap: 8px; }
+    .product-head { padding: 14px; gap: 12px; }
+    .head-thumb { width: 64px; height: 64px; flex-basis: 64px; }
+    .head-side { padding-left: 0; }
+    .head-meta { gap: 5px 12px; }
+    .meta-sep { display: none; }
+    .meta-item .meta-val { max-width: 220px; }
+    .panel-body { padding: 14px; }
+    .desc-grid { grid-template-columns: 92px minmax(0, 1fr); }
+    .desc-value.span3 { grid-column: span 1; }
+    .desc-label:nth-of-type(even) { display: none; }
+    .desc-value { padding: 10px; }
+    .side-col { grid-template-columns: 1fr; }
+    .tabs { overflow-x: auto; top: 56px; }
+    .tabs a { padding: 0 11px; white-space: nowrap; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand"><span class="brand-logo">A</span><span>AI2PRO 商品中台</span></div>
+    <div class="crumbs">
+      <span>管理后台</span><span class="sep">/</span><span>商品中心</span><span class="sep">/</span><span class="current">商品详情</span>
+    </div>
+    <div class="top-right">运营端</div>
+  </div>
+</header>
+
+<main class="page">
+  <div class="page-head">
+    <div class="head-left">
+      <button class="back-link" id="backBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        返回商品列表
+      </button>
+      <h1>商品详情</h1>
+    </div>
+    <div class="sample-switch">
+      <span class="switch-label">示例：</span>
+      <button class="switch-btn active" type="button" data-sample="imported">导入商品</button>
+      <span class="switch-sep">|</span>
+      <button class="switch-btn" type="button" data-sample="legacy">历史测试商品</button>
+    </div>
+  </div>
+
+  <!-- ===== 商品概览头 ===== -->
+  <section class="panel product-head">
+    <div class="head-thumb">
+      <img id="imgImported" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/W8C2bUCG8ota4dx428YcFxlhn1g" alt="西部数据移动硬盘">
+      <img id="imgLegacy" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/BOsObC5eaoIXM9xOyXlc3oSMn9d" alt="OPPO 至尊版" hidden>
+    </div>
+    <div class="head-main">
+      <h2 id="heroName"></h2>
+      <div class="head-meta">
+        <span class="meta-item"><span>系统SKU</span><b class="mono" id="heroSku"></b><button class="copy-btn" id="copyHeroSku" data-copy="" type="button" title="复制系统SKU"></button></span>
+        <span class="meta-sep"></span>
+        <span class="meta-item"><span>品牌</span><b class="meta-val" id="heroBrand"></b></span>
+        <span class="meta-sep"></span>
+        <span class="meta-item"><span>原类目</span><b class="meta-val" id="heroCategory"></b></span>
+        <span class="meta-sep"></span>
+        <span class="meta-item"><span>来源</span><b id="heroOrigin"></b></span>
+      </div>
+    </div>
+    <div class="head-side">
+      <span class="status-tag warning" id="heroGovTag">未挂本体类目</span>
+      <button class="btn btn-primary" id="goGovernBtn" type="button">去商品治理</button>
+    </div>
+  </section>
+
+  <!-- ===== 页签导航 ===== -->
+  <nav class="tabs" aria-label="详情分区导航">
+    <a href="#sec-basic" class="active">基本信息</a>
+    <a href="#sec-source">编码与来源</a>
+    <a href="#sec-attrs">动态属性</a>
+    <a href="#sec-governance">类目与治理</a>
+    <a href="#sec-time">时间信息</a>
+  </nav>
+
+  <div class="layout">
+    <div class="main-col">
+      <!-- 基本信息 -->
+      <section class="panel section" id="sec-basic">
+        <div class="panel-head"><h3>基本信息</h3></div>
+        <div class="panel-body">
+          <div class="desc-grid">
+            <div class="desc-label">商品名称</div>
+            <div class="desc-value span3" id="bName"></div>
+            <div class="desc-label">品牌</div>
+            <div class="desc-value" id="bBrand"></div>
+            <div class="desc-label">更新时间</div>
+            <div class="desc-value" id="bUpdated"></div>
+            <div class="desc-label">标题</div>
+            <div class="desc-value span3" id="bTitle"></div>
+            <div class="desc-label">原类目</div>
+            <div class="desc-value span3" id="bCategory"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 编码与来源 -->
+      <section class="panel section" id="sec-source">
+        <div class="panel-head"><h3>编码与来源</h3></div>
+        <div class="panel-body">
+          <div class="desc-grid">
+            <div class="desc-label">系统SKU</div>
+            <div class="desc-value" id="sSku"></div>
+            <div class="desc-label">系统SPU</div>
+            <div class="desc-value" id="sSpu"></div>
+
+            <div class="desc-label">商品ID</div>
+            <div class="desc-value span3" id="sProductId"></div>
+
+            <div class="desc-label">商品来源</div>
+            <div class="desc-value" id="sSource"></div>
+            <div class="desc-label">供应商</div>
+            <div class="desc-value" id="sSupplier"></div>
+
+            <div class="desc-label">供应商SKU</div>
+            <div class="desc-value span3" id="sSupplierSku"></div>
+
+            <div class="desc-label">上游SPU</div>
+            <div class="desc-value" id="sUpstreamSpu"></div>
+            <div class="desc-label">上游SKU</div>
+            <div class="desc-value" id="sUpstreamSku"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 动态属性 -->
+      <section class="panel section" id="sec-attrs">
+        <div class="panel-head"><h3>动态属性 <span class="empty" id="attrsCount" style="font-weight:400"></span></h3></div>
+        <div class="panel-body" style="padding:0">
+          <table class="attr-table">
+            <colgroup>
+              <col style="width:26%">
+              <col>
+              <col style="width:20%">
+            </colgroup>
+            <thead>
+              <tr><th>属性名</th><th>属性值</th><th>来源</th></tr>
+            </thead>
+            <tbody id="attrsBody"></tbody>
+          </table>
+          <div class="table-empty" id="attrsEmpty" hidden>该商品暂无动态属性。</div>
+        </div>
+      </section>
+    </div>
+
+    <aside class="side-col">
+      <!-- 类目与治理 -->
+      <section class="panel section" id="sec-governance">
+        <div class="panel-head"><h3>类目与治理</h3></div>
+        <div class="panel-body">
+          <div class="gov-alert">
+            <span class="gov-alert-icon">!</span>
+            <div>
+              <div class="gov-alert-title" id="govStatusTitle">未挂本体类目</div>
+              <div class="gov-alert-desc" id="govStatusDesc">该商品尚未挂到本体标准类目，可到「商品治理」生成类目推荐并回填属性。</div>
+            </div>
+          </div>
+          <div class="side-row">
+            <div class="k">原类目</div>
+            <div class="v" id="gCategory"></div>
+          </div>
+          <div class="side-row">
+            <div class="k">本体类目</div>
+            <div class="v" id="gOntology"></div>
+          </div>
+          <div class="side-row">
+            <div class="k">缺失必填属性</div>
+            <div class="v" id="gMissing"></div>
+          </div>
+          <div class="side-row">
+            <div class="k">标准标题</div>
+            <div class="v" id="gStdTitle"></div>
+          </div>
+          <div class="side-row">
+            <div class="k">标题状态</div>
+            <div class="v" id="gTitleStatus"></div>
+          </div>
+          <div class="gov-actions">
+            <button class="btn btn-default btn-block" id="goGovernBtn2" type="button">前往商品治理</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 时间信息 -->
+      <section class="panel section" id="sec-time">
+        <div class="panel-head"><h3>时间信息</h3></div>
+        <div class="panel-body" style="padding-top:12px;padding-bottom:12px">
+          <div class="side-row">
+            <div class="k">创建时间</div>
+            <div class="v mono" id="tCreated"></div>
+          </div>
+          <div class="side-row">
+            <div class="k">更新时间</div>
+            <div class="v mono" id="tUpdated"></div>
+          </div>
+        </div>
+      </section>
+    </aside>
+  </div>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+  const SAMPLES = {
+    imported: {
+      id: 'a7096d51',
+      spu: 'a14201da',
+      productId: 'a7096d51-19b3-4e7c-8dcb-c9fe3c82aa3c',
+      source: '本地商品',
+      supplier: '保利物业-本地综合供应商',
+      supplierSku: 'a7096d51-19b3-4e7c-8dcb-c9fe3c82aa3c',
+      upstreamSpu: '',
+      upstreamSku: '',
+      name: '西部数据（WD）移动硬盘USB3.0 SE系列 2.5英寸 机械硬盘 笔记本电脑外接 外置存储办公 大容量家庭存储',
+      brand: '西部数据（WD）',
+      title: '西部数据（WD）移动硬盘USB3.0 SE系列 2.5英寸 机械硬盘 笔记本电脑外接 外置存储办公 大容量家庭存储',
+      category: '办公设备 > 电脑及电脑配件 > 电脑配件 > 其他电脑配件',
+      categoryCode: '',
+      categoryName: '',
+      categoryPath: '',
+      govStatus: 'unbound',
+      govLabel: '未挂本体类目',
+      originLabel: 'Excel 导入',
+      createdAt: '2026-12-22 16:49:42',
+      updatedAt: '2026-12-22 16:49:42',
+      stdTitle: '',
+      titleStatus: '',
+      missingRequired: [],
+      attrs: [
+        { name: '规格名称', value: '2TB', source: 'import' },
+        { name: '品牌', value: '西部数据（WD）', source: 'import' }
+      ]
+    },
+    legacy: {
+      id: 'SKU1001',
+      spu: '',
+      productId: '',
+      source: '',
+      supplier: '',
+      supplierSku: '',
+      upstreamSpu: '',
+      upstreamSku: '',
+      name: 'OPPO 至尊版',
+      brand: 'OPPO',
+      title: 'OPPO 至尊版 · 轻巧便携 随身携带',
+      category: '手机通讯',
+      categoryCode: '',
+      categoryName: '',
+      categoryPath: '',
+      govStatus: 'unbound',
+      govLabel: '未挂本体类目',
+      originLabel: '历史测试数据',
+      createdAt: '',
+      updatedAt: '',
+      stdTitle: '',
+      titleStatus: '',
+      missingRequired: [],
+      attrs: [
+        { name: '屏幕尺寸', value: '6.8英寸', source: 'import' },
+        { name: '运行内存', value: '16GB', source: 'import' },
+        { name: '存储容量', value: '128GB', source: 'import' },
+        { name: '后置摄像头', value: '6400万像素', source: 'import' },
+        { name: '电池容量', value: '5000mAh', source: 'import' },
+        { name: '品牌', value: 'OPPO', source: 'import' }
+      ]
+    }
+  };
+
+  const COPY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+  const SOURCE_LABELS = { import: 'Excel 导入', rule: '规则提取', llm: '模型提取', manual: '人工', existing: '已有' };
+
+  function esc(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function fillValue(el, value, mono, withCopy) {
+    if (!el) return;
+    el.innerHTML = '';
+    if (value === undefined || value === null || String(value).trim() === '') {
+      el.innerHTML = '<span class="empty">—</span>';
+      return;
+    }
+    const span = document.createElement('span');
+    span.className = 'val-text' + (mono ? ' mono' : '');
+    span.textContent = value;
+    el.appendChild(span);
+    if (withCopy) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'copy-btn';
+      btn.title = '复制';
+      btn.dataset.copy = value;
+      btn.innerHTML = COPY_ICON;
+      el.appendChild(btn);
+    }
+  }
+
+  function renderAttrs(attrs) {
+    const body = document.getElementById('attrsBody');
+    const empty = document.getElementById('attrsEmpty');
+    document.getElementById('attrsCount').textContent = '（' + attrs.length + ' 项）';
+    if (!attrs.length) {
+      body.innerHTML = '';
+      empty.hidden = false;
+      return;
+    }
+    empty.hidden = true;
+    body.innerHTML = attrs.map(function (a) {
+      const src = a.source || 'existing';
+      const label = SOURCE_LABELS[src] || src || '—';
+      return '<tr>'
+        + '<td class="attr-name">' + esc(a.name) + '</td>'
+        + '<td>' + esc(a.value || '—') + '</td>'
+        + '<td><span class="source-text"><span class="source-dot ' + esc(src) + '"></span>' + esc(label) + '</span></td>'
+        + '</tr>';
+    }).join('');
+  }
+
+  function render(sampleKey) {
+    const s = SAMPLES[sampleKey];
+    document.querySelectorAll('.switch-btn').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.sample === sampleKey);
+    });
+
+    document.getElementById('imgImported').hidden = sampleKey !== 'imported';
+    document.getElementById('imgLegacy').hidden = sampleKey !== 'legacy';
+
+    document.getElementById('heroName').textContent = s.name || '—';
+    document.getElementById('heroSku').textContent = s.id || '—';
+    document.getElementById('copyHeroSku').dataset.copy = s.id || '';
+    document.getElementById('copyHeroSku').style.display = s.id ? 'inline-flex' : 'none';
+    document.getElementById('heroBrand').textContent = s.brand || '—';
+    document.getElementById('heroCategory').textContent = s.category || '—';
+    document.getElementById('heroOrigin').textContent = s.originLabel || '—';
+    document.getElementById('heroGovTag').textContent = s.govLabel || '未挂本体类目';
+    document.getElementById('heroGovTag').className = 'status-tag ' + (s.govStatus === 'unbound' ? 'warning' : s.govStatus === 'partial' ? 'danger' : 'success');
+
+    fillValue(document.getElementById('bName'), s.name, false, false);
+    fillValue(document.getElementById('bBrand'), s.brand, false, false);
+    fillValue(document.getElementById('bTitle'), s.title, false, false);
+    fillValue(document.getElementById('bCategory'), s.category, false, false);
+    fillValue(document.getElementById('bUpdated'), s.updatedAt, true, false);
+
+    fillValue(document.getElementById('sSku'), s.id, true, true);
+    fillValue(document.getElementById('sSpu'), s.spu, true, true);
+    fillValue(document.getElementById('sProductId'), s.productId, true, true);
+    fillValue(document.getElementById('sSource'), s.source, false, false);
+    fillValue(document.getElementById('sSupplier'), s.supplier, false, false);
+    fillValue(document.getElementById('sSupplierSku'), s.supplierSku, true, true);
+    fillValue(document.getElementById('sUpstreamSpu'), s.upstreamSpu, true, true);
+    fillValue(document.getElementById('sUpstreamSku'), s.upstreamSku, true, true);
+
+    renderAttrs(s.attrs || []);
+
+    const isUnbound = !s.categoryCode;
+    document.getElementById('govStatusTitle').textContent = isUnbound ? '未挂本体类目' : (s.missingRequired && s.missingRequired.length ? '待补必填属性' : '已治理');
+    document.getElementById('govStatusDesc').textContent = isUnbound
+      ? '该商品尚未挂到本体标准类目，可到「商品治理」生成类目推荐并回填属性。'
+      : (s.missingRequired && s.missingRequired.length ? '已挂本体类目，但仍有必填属性未补齐。' : '已挂本体类目且必填属性完整。');
+    fillValue(document.getElementById('gCategory'), s.category, false, false);
+
+    const gOntology = document.getElementById('gOntology');
+    if (s.categoryCode || s.categoryName || s.categoryPath) {
+      gOntology.textContent = s.categoryName || s.categoryPath || s.categoryCode;
+    } else {
+      gOntology.innerHTML = '<span class="empty">未挂载</span>';
+    }
+
+    const gMissing = document.getElementById('gMissing');
+    if (s.missingRequired && s.missingRequired.length) {
+      gMissing.innerHTML = '<div class="missing-wrap">' + s.missingRequired.map(function (m) {
+        return '<span class="missing-item">' + esc(m) + '</span>';
+      }).join('') + '</div>';
+    } else {
+      gMissing.innerHTML = '<span class="empty">—</span>';
+    }
+
+    fillValue(document.getElementById('gStdTitle'), s.stdTitle, false, false);
+    fillValue(document.getElementById('gTitleStatus'), s.titleStatus, false, false);
+    fillValue(document.getElementById('tCreated'), s.createdAt, true, false);
+    fillValue(document.getElementById('tUpdated'), s.updatedAt, true, false);
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 1800);
+  }
+
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (err) {}
+    document.body.removeChild(ta);
+  }
+
+  document.querySelectorAll('.switch-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () { render(btn.dataset.sample); });
+  });
+
+  document.addEventListener('click', function (e) {
+    const copyBtn = e.target.closest('.copy-btn');
+    if (copyBtn) {
+      const text = copyBtn.dataset.copy || '';
+      if (!text) return;
+      const done = function () { showToast('已复制：' + text); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(function () { fallbackCopy(text); done(); });
+      } else {
+        fallbackCopy(text); done();
+      }
+      return;
+    }
+    if (e.target.closest('#backBtn')) {
+      showToast('原型演示：返回商品列表');
+      return;
+    }
+    if (e.target.closest('#goGovernBtn') || e.target.closest('#goGovernBtn2')) {
+      showToast('原型演示：将跳转到「商品治理」页');
+      return;
+    }
+    const tab = e.target.closest('.tabs a');
+    if (tab) {
+      document.querySelectorAll('.tabs a').forEach(function (a) { a.classList.remove('active'); });
+      tab.classList.add('active');
+    }
+  });
+
+  const sectionIds = ['sec-basic', 'sec-source', 'sec-attrs', 'sec-governance', 'sec-time'];
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        document.querySelectorAll('.tabs a').forEach(function (a) {
+          a.classList.toggle('active', a.getAttribute('href') === '#' + entry.target.id);
+        });
+      });
+    }, { rootMargin: '-125px 0px -55% 0px', threshold: 0.01 });
+    sectionIds.forEach(function (id) {
+      const sec = document.getElementById(id);
+      if (sec) io.observe(sec);
+    });
+  }
+
+  render('imported');
+</script>
+</body>
+</html>

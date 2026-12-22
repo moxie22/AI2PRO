@@ -134,6 +134,13 @@ def _normalize(raw):
         "stdTitle": str(raw.get("stdTitle", "")).strip(),
         "titleStatus": str(raw.get("titleStatus", "")).strip(),
         "titleVersion": _to_int(raw.get("titleVersion"), 0),
+        "systemSpu": str(raw.get("systemSpu", "")).strip(),
+        "sourceProductId": str(raw.get("sourceProductId", "")).strip(),
+        "source": str(raw.get("source", "")).strip(),
+        "supplier": str(raw.get("supplier", "")).strip(),
+        "supplierSku": str(raw.get("supplierSku", "")).strip(),
+        "upstreamSpu": str(raw.get("upstreamSpu", "")).strip(),
+        "upstreamSku": str(raw.get("upstreamSku", "")).strip(),
     }
 
 
@@ -331,13 +338,13 @@ def build_template_xlsx():
     ox = _load_xlsx()
     if ox is None:
         raise RuntimeError("缺少 openpyxl，请先执行 pip install -r requirements.txt")
-    from product_import import TEMPLATE_VERSION, BASE_HEADERS
+    from product_import import TEMPLATE_VERSION, BASE_HEADERS, SOURCE_HEADERS
     wb = ox.Workbook()
     ws = wb.active
     ws.title = "商品导入"
-    template_headers = list(BASE_HEADERS) + ["型号", "材质", "颜色"]
+    template_headers = list(BASE_HEADERS) + list(SOURCE_HEADERS) + ["型号", "材质", "颜色"]
     ws.append(template_headers)
-    widths = [16, 24, 16, 18, 42, 34, 16, 16, 16]
+    widths = ([16, 24, 16, 18, 42, 34] + [14, 24, 14, 22, 24, 14, 16] + [16, 16, 16])
     for i, w in enumerate(widths, start=1):
         ws.column_dimensions[ox.utils.get_column_letter(i)].width = w
     ws.freeze_panes = "A2"
@@ -345,9 +352,10 @@ def build_template_xlsx():
     ws2 = wb.create_sheet("填写说明")
     notes = [
         ["填写说明", "请使用第 1 张表“商品导入”填写，固定列名称不要修改或删除。"],
-        ["属性填写", "商品有哪些属性，就在“商品图片”后面新增对应的列：列名填属性名称，本行商品对应的属性值填在单元格里。模板里的“型号、材质、颜色”是示例属性列，可修改列名或增删；没有的属性留空即可。"],
+        ["属性填写", "商品有哪些属性，就在来源保留列后面新增对应的列：列名填属性名称，本行商品对应的属性值填在单元格里。模板里的“型号、材质、颜色”是示例属性列，可修改列名或增删；没有的属性留空即可。"],
         ["文件要求", "仅支持 Excel 文件（.xlsx），单个文件不超过 10MB，最多 5000 条商品。"],
         ["固定列", "商品编码、商品名称、品牌、类目、标题、商品图片。"],
+        ["来源字段", "系统SPU、商品ID、商品来源、供应商、供应商SKU、上游SPU、上游SKU 为选填字段。"],
         ["商品编码", "必填，不能重复。"],
         ["商品名称", "新增商品时必填。"],
         ["品牌", "选填。"],

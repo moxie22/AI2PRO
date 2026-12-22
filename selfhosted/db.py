@@ -346,6 +346,13 @@ def _migrate_product_center_schema(cur):
         ("title_version", "INT NOT NULL DEFAULT 0"),
         ("created_at", "VARCHAR(32) NOT NULL DEFAULT ''"),
         ("updated_at", "VARCHAR(32) NOT NULL DEFAULT ''"),
+        ("system_spu", "VARCHAR(64) NOT NULL DEFAULT ''"),
+        ("source_product_id", "VARCHAR(64) NOT NULL DEFAULT ''"),
+        ("source", "VARCHAR(64) NOT NULL DEFAULT ''"),
+        ("supplier", "VARCHAR(255) NOT NULL DEFAULT ''"),
+        ("supplier_sku", "VARCHAR(128) NOT NULL DEFAULT ''"),
+        ("upstream_spu", "VARCHAR(128) NOT NULL DEFAULT ''"),
+        ("upstream_sku", "VARCHAR(128) NOT NULL DEFAULT ''"),
     )
     for name, ddl in add_cols:
         if not _column_exists(cur, "products", name):
@@ -565,7 +572,9 @@ def load_products():
             cur.execute(
                 "SELECT `id`, `name`, `category`, `title`, `image_file_id`, `image_url`, "
                 "`category_code`, `category_name`, `category_path`, `std_title`, "
-                "`title_status`, `title_version`, `created_at`, `updated_at` "
+                "`title_status`, `title_version`, `created_at`, `updated_at`, "
+                "`system_spu`, `source_product_id`, `source`, `supplier`, `supplier_sku`, "
+                "`upstream_spu`, `upstream_sku` "
                 "FROM products ORDER BY `id`"
             )
             base_rows = cur.fetchall()
@@ -582,7 +591,9 @@ def load_products():
             items = []
             for (pid, name, cat, title, image_file_id, image_url,
                  category_code, category_name, category_path, std_title,
-                 title_status, title_version, created_at, updated_at) in base_rows:
+                 title_status, title_version, created_at, updated_at,
+                 system_spu, source_product_id, source, supplier, supplier_sku,
+                 upstream_spu, upstream_sku) in base_rows:
                 attrs_val = attrs_map.get(str(pid), [])
                 brand = ""
                 for a in attrs_val:
@@ -599,6 +610,13 @@ def load_products():
                     "stdTitle": std_title or "",
                     "titleStatus": title_status or "",
                     "titleVersion": int(title_version or 0),
+                    "systemSpu": system_spu or "",
+                    "sourceProductId": source_product_id or "",
+                    "source": source or "",
+                    "supplier": supplier or "",
+                    "supplierSku": supplier_sku or "",
+                    "upstreamSpu": upstream_spu or "",
+                    "upstreamSku": upstream_sku or "",
                     "createdAt": created_at or "",
                     "updatedAt": updated_at or "",
                 })
@@ -721,7 +739,9 @@ def commit_product_import(payload):
                 cur.execute(
                     "SELECT `name`, `category`, `title`, `image_file_id`, `image_url`, "
                     "`category_code`, `category_name`, `category_path`, `std_title`, "
-                    "`title_status`, `title_version` FROM products WHERE `id`=%s FOR UPDATE",
+                    "`title_status`, `title_version`, `system_spu`, `source_product_id`, "
+                    "`source`, `supplier`, `supplier_sku`, `upstream_spu`, `upstream_sku` "
+                    "FROM products WHERE `id`=%s FOR UPDATE",
                     (pid,),
                 )
                 cur_row = cur.fetchone()
@@ -729,6 +749,15 @@ def commit_product_import(payload):
                 new_name = str(it.get("name") or "")
                 new_category = str(it.get("category") or "")
                 new_title = str(it.get("title") or "")
+                new_source_fields = {
+                    "system_spu": str(it.get("system_spu") or "").strip(),
+                    "source_product_id": str(it.get("source_product_id") or "").strip(),
+                    "source": str(it.get("source") or "").strip(),
+                    "supplier": str(it.get("supplier") or "").strip(),
+                    "supplier_sku": str(it.get("supplier_sku") or "").strip(),
+                    "upstream_spu": str(it.get("upstream_spu") or "").strip(),
+                    "upstream_sku": str(it.get("upstream_sku") or "").strip(),
+                }
                 image_provided = bool(it.get("image_provided"))
                 new_image_file_id = it.get("image_file_id")
                 new_image_url = str(it.get("image_url") or "")
@@ -740,18 +769,26 @@ def commit_product_import(payload):
                     cur.execute(
                         "INSERT INTO products (`id`, `name`, `category`, `title`, `image_file_id`, "
                         "`image_url`, `category_code`, `category_name`, `category_path`, `std_title`, "
-                        "`title_status`, `title_version`, `created_at`, `updated_at`) "
-                        "VALUES (%s,%s,%s,%s,%s,%s,'','','','','',0,%s,%s)",
+                        "`title_status`, `title_version`, `created_at`, `updated_at`, `system_spu`, "
+                        "`source_product_id`, `source`, `supplier`, `supplier_sku`, `upstream_spu`, "
+                        "`upstream_sku`) "
+                        "VALUES (%s,%s,%s,%s,%s,%s,'','','','','',0,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                         (pid, new_name, new_category, new_title,
                          new_image_file_id if image_provided else None,
-                         new_image_url if image_provided else "", now, now),
+                         new_image_url if image_provided else "", now, now,
+                         new_source_fields["system_spu"], new_source_fields["source_product_id"],
+                         new_source_fields["source"], new_source_fields["supplier"],
+                         new_source_fields["supplier_sku"], new_source_fields["upstream_spu"],
+                         new_source_fields["upstream_sku"]),
                     )
                     attrs_to_write = new_attrs if attrs_mode in ("replace", "brand_only") else []
                     _insert_import_attrs(cur, pid, attrs_to_write, now)
                     action = "create"
                 else:
                     (old_name, old_category, old_title, old_image_file_id, old_image_url,
-                     _cat_code, _cat_name, _cat_path, _std_title, _tstatus, _tver) = cur_row
+                     _cat_code, _cat_name, _cat_path, _std_title, _tstatus, _tver,
+                     old_system_spu, old_source_product_id, old_source, old_supplier,
+                     old_supplier_sku, old_upstream_spu, old_upstream_sku) = cur_row
                     cur.execute(
                         "SELECT `attr_name`, `attr_value` FROM product_attrs "
                         "WHERE `product_id`=%s AND `source`='import'", (pid,))
@@ -763,6 +800,18 @@ def commit_product_import(payload):
                         actual_changed = True
                     if new_title and new_title != str(old_title or ""):
                         actual_changed = True
+                    old_source_map = {
+                        "system_spu": str(old_system_spu or ""),
+                        "source_product_id": str(old_source_product_id or ""),
+                        "source": str(old_source or ""),
+                        "supplier": str(old_supplier or ""),
+                        "supplier_sku": str(old_supplier_sku or ""),
+                        "upstream_spu": str(old_upstream_spu or ""),
+                        "upstream_sku": str(old_upstream_sku or ""),
+                    }
+                    for _key, _val in new_source_fields.items():
+                        if _val and _val != old_source_map[_key]:
+                            actual_changed = True
                     if image_provided:
                         old_fid = int(old_image_file_id) if old_image_file_id else None
                         new_fid = int(new_image_file_id) if new_image_file_id else None
@@ -783,6 +832,10 @@ def commit_product_import(payload):
                             sets.append("`category`=%s"); args.append(new_category)
                         if new_title:
                             sets.append("`title`=%s"); args.append(new_title)
+                        for _key, _val in new_source_fields.items():
+                            if _val:
+                                sets.append("`%s`=%%s" % _key)
+                                args.append(_val)
                         if image_provided:
                             sets.append("`image_file_id`=%s"); args.append(new_image_file_id)
                             sets.append("`image_url`=%s"); args.append(new_image_url)
@@ -999,6 +1052,10 @@ def save_products_doc(doc):
             str(raw.get("titleStatus", "")), int(raw.get("titleVersion") or 0),
             str(raw.get("createdAt") or raw.get("updatedAt") or now)[:32],
             str(raw.get("updatedAt") or now)[:32],
+            str(raw.get("systemSpu", ""))[:64], str(raw.get("sourceProductId", ""))[:64],
+            str(raw.get("source", ""))[:64], str(raw.get("supplier", ""))[:255],
+            str(raw.get("supplierSku", ""))[:128], str(raw.get("upstreamSpu", ""))[:128],
+            str(raw.get("upstreamSku", ""))[:128],
         ))
     conn = _connect()
     try:
@@ -1008,14 +1065,20 @@ def save_products_doc(doc):
                 cur.executemany(
                     "INSERT INTO products (`id`, `name`, `category`, `title`, `image_file_id`, "
                     "`image_url`, `category_code`, `category_name`, `category_path`, `std_title`, "
-                    "`title_status`, `title_version`, `created_at`, `updated_at`) "
-                    "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
+                    "`title_status`, `title_version`, `created_at`, `updated_at`, `system_spu`, "
+                    "`source_product_id`, `source`, `supplier`, `supplier_sku`, `upstream_spu`, "
+                    "`upstream_sku`) "
+                    "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
                     "ON DUPLICATE KEY UPDATE `name`=VALUES(`name`), `category`=VALUES(`category`), "
                     "`title`=VALUES(`title`), `image_file_id`=VALUES(`image_file_id`), "
                     "`image_url`=VALUES(`image_url`), `category_code`=VALUES(`category_code`), "
                     "`category_name`=VALUES(`category_name`), `category_path`=VALUES(`category_path`), "
                     "`std_title`=VALUES(`std_title`), `title_status`=VALUES(`title_status`), "
                     "`title_version`=VALUES(`title_version`), `updated_at`=VALUES(`updated_at`), "
+                    "`system_spu`=VALUES(`system_spu`), `source_product_id`=VALUES(`source_product_id`), "
+                    "`source`=VALUES(`source`), `supplier`=VALUES(`supplier`), "
+                    "`supplier_sku`=VALUES(`supplier_sku`), `upstream_spu`=VALUES(`upstream_spu`), "
+                    "`upstream_sku`=VALUES(`upstream_sku`), "
                     "`created_at`=IF(`created_at`='', VALUES(`created_at`), `created_at`)",
                     product_rows,
                 )

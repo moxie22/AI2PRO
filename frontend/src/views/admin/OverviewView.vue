@@ -175,6 +175,8 @@ const BOARD_DEFAULT = {
   users: { w: 50, h: 400 }, service: { w: 50, h: 400 },
   products: { w: 50, h: 400 }, orch: { w: 50, h: 400 }
 }
+// 同排搭档：users/service 一排，products/orch 一排
+const PAIR = { users: 'service', service: 'users', products: 'orch', orch: 'products' }
 const BOARD_STORE = 'dash:board-size'
 const boardSizes = reactive(JSON.parse(JSON.stringify(BOARD_DEFAULT)))
 function loadBoardSizes() {
@@ -187,7 +189,8 @@ function loadBoardSizes() {
   } catch (e) {}
 }
 function saveBoardSizes() { try { localStorage.setItem(BOARD_STORE, JSON.stringify(boardSizes)) } catch (e) {} }
-function boardStyle(key) { return { width: boardSizes[key].w + '%', height: boardSizes[key].h + 'px', minWidth: 0 } }
+// flex 容器有 16px gap，两列各占 50% 需各扣 8px，否则 100%+gap 溢出被挤成单列
+function boardStyle(key) { return { width: `calc(${boardSizes[key].w}% - 8px)`, height: boardSizes[key].h + 'px', minWidth: 0 } }
 // 看板最小高度 = 内部控件最底边界百分比 × 当前高度，确保缩放看板不裁切控件
 function minBoardHeight(key) {
   const maxBottom = Math.max(...Object.values(pos[key]).map(c => c.y + c.h))
@@ -202,13 +205,16 @@ function onBoardPointer(e, key, mode) {
   const origin = { w: boardSizes[key].w, h: boardSizes[key].h }
   const grid = card.parentElement
   const gridW = grid ? grid.clientWidth : card.clientWidth
+  const mate = PAIR[key]
   const move = ev => {
     const dxPct = (ev.clientX - startX) / gridW * 100
-    if (mode === 'move') {
-      // 拖标题栏：与同排相邻看板此消彼长地调整宽度（两列合计 100%）
-      boardSizes[key].w = clamp(origin.w + dxPct, 25, 75)
-    } else if (mode === 'resize') {
-      boardSizes[key].w = clamp(origin.w + dxPct, 25, 75)
+    if (mode === 'move' || mode === 'resize') {
+      // 同排两列此消彼长，合计恒为 100%，避免宽度和超过 100% 被挤成单列
+      const nw = clamp(origin.w + dxPct, 25, 75)
+      boardSizes[key].w = nw
+      if (mate) boardSizes[mate].w = 100 - nw
+    }
+    if (mode === 'resize') {
       boardSizes[key].h = clamp(origin.h + (ev.clientY - startY), minBoardHeight(key), 900)
     }
   }
@@ -221,11 +227,17 @@ function onBoardPointer(e, key, mode) {
 function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)) }
 
 /* ---------- 标准按钮栏 ---------- */
-const barActions = computed(() => [
-  { key: 'save', label: '保存布局', kind: 'primary', icon: '✓' },
-  { key: 'edit', label: editing.value ? '完成编辑' : '编辑布局', kind: 'secondary', icon: '⠿' },
-  { key: 'reset', label: '恢复默认布局', kind: 'danger-plain', icon: '↺' }
-])
+// 布局类操作（保存布局/恢复默认布局）仅在编辑态出现，遵守与「编辑布局」的逻辑依赖
+const barActions = computed(() => {
+  const acts = [
+    { key: 'edit', label: editing.value ? '完成编辑' : '编辑布局', kind: 'secondary', icon: '⠿' }
+  ]
+  if (editing.value) {
+    acts.push({ key: 'save', label: '保存布局', kind: 'primary', icon: '✓' })
+    acts.push({ key: 'reset', label: '恢复默认布局', kind: 'danger-plain', icon: '↺' })
+  }
+  return acts
+})
 function onBarAction(key) {
   if (key === 'save') { saveBoardSizes(); showToast('布局已保存', 'ok') }
   else if (key === 'edit') editing.value = !editing.value

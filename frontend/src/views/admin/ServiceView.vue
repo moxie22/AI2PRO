@@ -299,12 +299,16 @@ const intentSummary = computed(() => {
 })
 
 /* ---------- 标准按钮栏 ---------- */
-const barActions = computed(() => [
-  { key: 'conversations', label: '对话管理', kind: 'other', icon: '▤' },
-  { key: 'save', label: '保存配置', kind: 'primary', icon: '✓' },
-  { key: 'edit', label: editing.value ? '完成编辑' : '编辑布局', kind: 'secondary', icon: '⠿' },
-  { key: 'reset', label: '恢复默认布局', kind: 'danger-plain', icon: '↺' }
-])
+// 布局类操作（恢复默认布局）仅在编辑态出现；保存配置是业务数据保存，与布局编辑无关，常显
+const barActions = computed(() => {
+  const acts = [
+    { key: 'conversations', label: '对话管理', kind: 'other', icon: '▤' },
+    { key: 'save', label: '保存配置', kind: 'primary', icon: '✓' },
+    { key: 'edit', label: editing.value ? '完成编辑' : '编辑布局', kind: 'secondary', icon: '⠿' }
+  ]
+  if (editing.value) acts.push({ key: 'reset', label: '恢复默认布局', kind: 'danger-plain', icon: '↺' })
+  return acts
+})
 function onBarAction(key) {
   if (key === 'conversations') goto('conversations')
   else if (key === 'save') window.dispatchEvent(new CustomEvent('cs-save-config'))

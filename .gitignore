@@ -40,3 +40,7 @@ frontend/webcore.zip
 frontend/mock_api.py
 frontend/vite.preview.config.js
 frontend/serve_dist.py
+
+# 临时调试目录（浏览器 profile / DOM 导出 / 截图）
+frontend/.dbg/
+frontend/.dom*/

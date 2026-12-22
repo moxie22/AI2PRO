@@ -129,14 +129,98 @@ DDL = (
         `title` VARCHAR(255) NOT NULL DEFAULT '',
         `content` TEXT NOT NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS `file` (
+        `id` INT AUTO_INCREMENT PRIMARY KEY,
+        `biz_type` VARCHAR(32) NOT NULL DEFAULT '',
+        `original_name` VARCHAR(255) NOT NULL DEFAULT '',
+        `rel_path` VARCHAR(512) NOT NULL DEFAULT '',
+        `mime` VARCHAR(128) NOT NULL DEFAULT '',
+        `size` BIGINT NOT NULL DEFAULT 0,
+        `content_hash` VARCHAR(64) NOT NULL DEFAULT '',
+        `ref_id` VARCHAR(64) NOT NULL DEFAULT '',
+        `parse_status` VARCHAR(16) NOT NULL DEFAULT 'none',
+        `created_at` VARCHAR(32) NOT NULL DEFAULT '',
+        UNIQUE KEY `uk_file_biz_hash` (`biz_type`, `content_hash`),
+        KEY `idx_biz_ref` (`biz_type`, `ref_id`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS `file_chunk` (
+        `id` INT AUTO_INCREMENT PRIMARY KEY,
+        `file_id` INT NOT NULL,
+        `chunk_index` INT NOT NULL,
+        `text` TEXT NOT NULL,
+        `content_hash` VARCHAR(64) NOT NULL DEFAULT '',
+        UNIQUE KEY `uk_file_chunk` (`file_id`, `chunk_index`),
+        KEY `idx_file_id` (`file_id`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
     """CREATE TABLE IF NOT EXISTS products (
         `id` VARCHAR(64) NOT NULL PRIMARY KEY,
         `name` VARCHAR(255) NOT NULL DEFAULT '',
-        `brand` VARCHAR(255) NOT NULL DEFAULT '',
         `category` VARCHAR(255) NOT NULL DEFAULT '',
         `title` TEXT NOT NULL,
-        `image` VARCHAR(255) NOT NULL DEFAULT '',
-        `attrs` TEXT NOT NULL
+        `image_file_id` INT NULL DEFAULT NULL,
+        `image_url` VARCHAR(1024) NOT NULL DEFAULT '',
+        `category_code` VARCHAR(64) NOT NULL DEFAULT '',
+        `category_name` VARCHAR(255) NOT NULL DEFAULT '',
+        `category_path` VARCHAR(512) NOT NULL DEFAULT '',
+        `std_title` VARCHAR(1024) NOT NULL DEFAULT '',
+        `title_status` VARCHAR(32) NOT NULL DEFAULT '',
+        `title_version` INT NOT NULL DEFAULT 0,
+        `created_at` VARCHAR(32) NOT NULL DEFAULT '',
+        `updated_at` VARCHAR(32) NOT NULL DEFAULT '',
+        KEY `idx_products_category_code` (`category_code`),
+        KEY `idx_products_image_file` (`image_file_id`),
+        CONSTRAINT `fk_products_image_file` FOREIGN KEY (`image_file_id`) REFERENCES `file` (`id`) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS product_attrs (
+        `id` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        `product_id` VARCHAR(64) NOT NULL,
+        `attr_name` VARCHAR(255) NOT NULL,
+        `attr_value` TEXT NOT NULL,
+        `source` VARCHAR(16) NOT NULL DEFAULT '',
+        `sort_order` INT NOT NULL DEFAULT 0,
+        `updated_at` VARCHAR(32) NOT NULL DEFAULT '',
+        UNIQUE KEY `uk_product_attr` (`product_id`, `attr_name`),
+        KEY `idx_attr_name` (`attr_name`),
+        CONSTRAINT `fk_product_attrs_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS product_import_batch (
+        `id` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        `batch_no` VARCHAR(32) NOT NULL,
+        `file_id` INT NULL DEFAULT NULL,
+        `filename` VARCHAR(255) NOT NULL DEFAULT '',
+        `file_hash` VARCHAR(64) NOT NULL DEFAULT '',
+        `mode` VARCHAR(16) NOT NULL DEFAULT 'upsert',
+        `total` INT NOT NULL DEFAULT 0,
+        `created` INT NOT NULL DEFAULT 0,
+        `updated` INT NOT NULL DEFAULT 0,
+        `failed` INT NOT NULL DEFAULT 0,
+        `status` VARCHAR(16) NOT NULL DEFAULT '',
+        `error_total` INT NOT NULL DEFAULT 0,
+        `created_at` VARCHAR(32) NOT NULL DEFAULT '',
+        UNIQUE KEY `uk_import_batch_no` (`batch_no`),
+        KEY `idx_import_created_at` (`created_at`),
+        KEY `idx_import_file` (`file_id`),
+        CONSTRAINT `fk_import_batch_file` FOREIGN KEY (`file_id`) REFERENCES `file` (`id`) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS product_import_error (
+        `id` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        `batch_id` BIGINT NOT NULL,
+        `row_no` INT NOT NULL DEFAULT 0,
+        `field` VARCHAR(64) NOT NULL DEFAULT '',
+        `message` VARCHAR(500) NOT NULL DEFAULT '',
+        KEY `idx_import_error_batch` (`batch_id`),
+        CONSTRAINT `fk_import_error_batch` FOREIGN KEY (`batch_id`) REFERENCES `product_import_batch` (`id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS product_import_item (
+        `id` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        `batch_id` BIGINT NOT NULL,
+        `product_id` VARCHAR(64) NULL DEFAULT NULL,
+        `action` VARCHAR(16) NOT NULL DEFAULT '',
+        `row_no` INT NOT NULL DEFAULT 0,
+        KEY `idx_import_item_batch` (`batch_id`),
+        KEY `idx_import_item_product` (`product_id`),
+        CONSTRAINT `fk_import_item_batch` FOREIGN KEY (`batch_id`) REFERENCES `product_import_batch` (`id`) ON DELETE CASCADE,
+        CONSTRAINT `fk_import_item_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE SET NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
     """CREATE TABLE IF NOT EXISTS product_images (
         `key` VARCHAR(255) NOT NULL PRIMARY KEY,
@@ -157,30 +241,104 @@ DDL = (
         PRIMARY KEY (`ref_type`, `ref_id`),
         KEY `idx_model_version` (`model_version`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
-    """CREATE TABLE IF NOT EXISTS `file` (
-        `id` INT AUTO_INCREMENT PRIMARY KEY,
-        `biz_type` VARCHAR(16) NOT NULL DEFAULT '',
-        `original_name` VARCHAR(255) NOT NULL DEFAULT '',
-        `rel_path` VARCHAR(512) NOT NULL DEFAULT '',
-        `mime` VARCHAR(128) NOT NULL DEFAULT '',
-        `size` BIGINT NOT NULL DEFAULT 0,
-        `content_hash` VARCHAR(64) NOT NULL DEFAULT '',
-        `ref_id` VARCHAR(64) NOT NULL DEFAULT '',
-        `parse_status` VARCHAR(16) NOT NULL DEFAULT 'none',
-        `created_at` VARCHAR(32) NOT NULL DEFAULT '',
-        UNIQUE KEY `uk_content_hash` (`content_hash`),
-        KEY `idx_biz_ref` (`biz_type`, `ref_id`)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
-    """CREATE TABLE IF NOT EXISTS `file_chunk` (
-        `id` INT AUTO_INCREMENT PRIMARY KEY,
-        `file_id` INT NOT NULL,
-        `chunk_index` INT NOT NULL,
-        `text` TEXT NOT NULL,
-        `content_hash` VARCHAR(64) NOT NULL DEFAULT '',
-        UNIQUE KEY `uk_file_chunk` (`file_id`, `chunk_index`),
-        KEY `idx_file_id` (`file_id`)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
 )
+
+
+def _column_exists(cur, table, column):
+    cur.execute(
+        "SELECT COUNT(*) FROM information_schema.COLUMNS "
+        "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s AND COLUMN_NAME=%s",
+        (table, column),
+    )
+    return int(cur.fetchone()[0]) > 0
+
+
+def _index_exists(cur, table, index_name):
+    cur.execute(
+        "SELECT COUNT(*) FROM information_schema.STATISTICS "
+        "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s AND INDEX_NAME=%s",
+        (table, index_name),
+    )
+    return int(cur.fetchone()[0]) > 0
+
+
+def _constraint_exists(cur, table, name):
+    cur.execute(
+        "SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS "
+        "WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME=%s AND CONSTRAINT_NAME=%s",
+        (table, name),
+    )
+    return int(cur.fetchone()[0]) > 0
+
+
+def _migrate_product_center_schema(cur):
+    """在旧库上补商品中台新表结构并迁移旧 brand/attrs 到 product_attrs。幂等。"""
+    add_cols = (
+        ("image_file_id", "INT NULL DEFAULT NULL"),
+        ("image_url", "VARCHAR(1024) NOT NULL DEFAULT ''"),
+        ("category_code", "VARCHAR(64) NOT NULL DEFAULT ''"),
+        ("category_name", "VARCHAR(255) NOT NULL DEFAULT ''"),
+        ("category_path", "VARCHAR(512) NOT NULL DEFAULT ''"),
+        ("std_title", "VARCHAR(1024) NOT NULL DEFAULT ''"),
+        ("title_status", "VARCHAR(32) NOT NULL DEFAULT ''"),
+        ("title_version", "INT NOT NULL DEFAULT 0"),
+        ("created_at", "VARCHAR(32) NOT NULL DEFAULT ''"),
+        ("updated_at", "VARCHAR(32) NOT NULL DEFAULT ''"),
+    )
+    for name, ddl in add_cols:
+        if not _column_exists(cur, "products", name):
+            cur.execute("ALTER TABLE products ADD COLUMN `%s` %s" % (name, ddl))
+    if not _index_exists(cur, "products", "idx_products_category_code"):
+        cur.execute("ALTER TABLE products ADD KEY `idx_products_category_code` (`category_code`)")
+    if not _index_exists(cur, "products", "idx_products_image_file"):
+        cur.execute("ALTER TABLE products ADD KEY `idx_products_image_file` (`image_file_id`)")
+    if not _constraint_exists(cur, "products", "fk_products_image_file"):
+        cur.execute(
+            "ALTER TABLE products ADD CONSTRAINT `fk_products_image_file` "
+            "FOREIGN KEY (`image_file_id`) REFERENCES `file` (`id`) ON DELETE SET NULL"
+        )
+    # 旧表 image 字段迁到 image_url（旧图库 key / data URL / 外链原样保存）
+    if _column_exists(cur, "products", "image"):
+        cur.execute("UPDATE products SET image_url=`image` WHERE image_url='' AND `image`<>''")
+    # 旧 brand / attrs 拆入 product_attrs
+    has_brand = _column_exists(cur, "products", "brand")
+    has_attrs = _column_exists(cur, "products", "attrs")
+    if has_brand or has_attrs:
+        import time as _time
+        now = _time.strftime("%Y-%m-%d %H:%M:%S")
+        select_cols = ["id"] + (["brand"] if has_brand else []) + (["attrs"] if has_attrs else [])
+        cur.execute("SELECT %s FROM products" % ", ".join("`%s`" % c for c in select_cols))
+        for row in cur.fetchall():
+            data = dict(zip(select_cols, row))
+            pid = str(data.get("id") or "")
+            brand = str(data.get("brand") or "")
+            raw_attrs = data.get("attrs")
+            pairs = []
+            if raw_attrs:
+                try:
+                    attrs = json.loads(raw_attrs) if isinstance(raw_attrs, str) else raw_attrs
+                except Exception:
+                    attrs = []
+                if isinstance(attrs, list):
+                    for a in attrs:
+                        if not isinstance(a, dict):
+                            continue
+                        name = str(a.get("name", "")).strip()
+                        if not name:
+                            continue
+                        val = a.get("value", a.get("values", ""))
+                        if isinstance(val, list):
+                            val = ";".join(str(v) for v in val)
+                        pairs.append((name, str(val or ""), str(a.get("source", "") or "import")))
+            if brand and all(n != "品牌" for n, _, _ in pairs):
+                pairs.append(("品牌", brand, "import"))
+            for idx, (name, val, src) in enumerate(pairs):
+                cur.execute(
+                    "INSERT IGNORE INTO product_attrs "
+                    "(`product_id`, `attr_name`, `attr_value`, `source`, `sort_order`, `updated_at`) "
+                    "VALUES (%s,%s,%s,%s,%s,%s)",
+                    (pid, name[:255], val, src[:16], idx, now),
+                )
 
 
 def init_db():
@@ -192,6 +350,20 @@ def init_db():
         with conn.cursor() as cur:
             for sql in DDL:
                 cur.execute(sql)
+            # 旧库兼容：扩展已有 products / file 表字段并迁移旧数据
+            cur.execute(
+                "SELECT COLUMN_TYPE FROM information_schema.COLUMNS "
+                "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='file' AND COLUMN_NAME='biz_type'"
+            )
+            row = cur.fetchone()
+            if row and "varchar(16)" in str(row[0]).lower():
+                cur.execute("ALTER TABLE `file` MODIFY COLUMN `biz_type` VARCHAR(32) NOT NULL DEFAULT ''")
+            # 文件去重按 (biz_type, content_hash)，避免同一内容跨业务类型复用错误记录。
+            if _index_exists(cur, "file", "uk_content_hash"):
+                cur.execute("ALTER TABLE `file` DROP INDEX `uk_content_hash`")
+            if not _index_exists(cur, "file", "uk_file_biz_hash"):
+                cur.execute("ALTER TABLE `file` ADD UNIQUE KEY `uk_file_biz_hash` (`biz_type`, `content_hash`)")
+            _migrate_product_center_schema(cur)
     finally:
         conn.close()
     return True
@@ -303,16 +475,45 @@ def load_products():
     conn = _connect()
     try:
         with conn.cursor() as cur:
-            cur.execute("SELECT `id`, `name`, `brand`, `category`, `title`, `image`, `attrs` FROM products")
+            cur.execute(
+                "SELECT `id`, `name`, `category`, `title`, `image_file_id`, `image_url`, "
+                "`category_code`, `category_name`, `category_path`, `std_title`, "
+                "`title_status`, `title_version`, `created_at`, `updated_at` "
+                "FROM products ORDER BY `id`"
+            )
+            base_rows = cur.fetchall()
+            attrs_map = {}
+            cur.execute(
+                "SELECT `product_id`, `attr_name`, `attr_value`, `source` "
+                "FROM product_attrs ORDER BY `product_id`, `sort_order`, `id`"
+            )
+            for pid, name, value, source in cur.fetchall():
+                item = {"name": name, "value": value}
+                if source:
+                    item["source"] = source
+                attrs_map.setdefault(str(pid), []).append(item)
             items = []
-            for pid, name, brand, cat, title, image, attrs in cur.fetchall():
-                try:
-                    attrs_val = json.loads(attrs)
-                except Exception:
-                    attrs_val = []
+            for (pid, name, cat, title, image_file_id, image_url,
+                 category_code, category_name, category_path, std_title,
+                 title_status, title_version, created_at, updated_at) in base_rows:
+                attrs_val = attrs_map.get(str(pid), [])
+                brand = ""
+                for a in attrs_val:
+                    if a.get("name") == "品牌":
+                        brand = str(a.get("value", ""))
+                        break
+                image = ("/api/file/download?id=%d" % int(image_file_id)) if image_file_id else str(image_url or "")
                 items.append({
                     "id": pid, "name": name, "brand": brand, "category": cat,
                     "title": title, "image": image, "attrs": attrs_val,
+                    "categoryCode": category_code or "",
+                    "categoryName": category_name or "",
+                    "categoryPath": category_path or "",
+                    "stdTitle": std_title or "",
+                    "titleStatus": title_status or "",
+                    "titleVersion": int(title_version or 0),
+                    "createdAt": created_at or "",
+                    "updatedAt": updated_at or "",
                 })
             images = _cache_get(CACHE_PRODUCT_IMAGES)
             if images is None:
@@ -322,6 +523,432 @@ def load_products():
             return {"items": items, "images": images}
     finally:
         conn.close()
+
+
+# ---------- 商品导入（规格 027）----------
+
+def _now_text():
+    import time as _time
+    return _time.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _next_import_batch_no(cur, date_text):
+    """生成 IMP-YYYYMMDD-NNNN 批次号（事务内调用）。"""
+    prefix = "IMP-%s-" % date_text
+    cur.execute(
+        "SELECT `batch_no` FROM product_import_batch "
+        "WHERE `batch_no` LIKE %s ORDER BY `batch_no` DESC LIMIT 1 FOR UPDATE",
+        (prefix + "%",),
+    )
+    row = cur.fetchone()
+    seq = 1
+    if row:
+        try:
+            seq = int(str(row[0]).rsplit("-", 1)[-1]) + 1
+        except Exception:
+            seq = 1
+    return "%s%04d" % (prefix, seq)
+
+
+def _attr_map(attrs):
+    out = {}
+    for a in attrs or []:
+        if not isinstance(a, dict):
+            continue
+        name = str(a.get("name", "")).strip()
+        if name:
+            out[name] = str(a.get("value", "")).strip()
+    return out
+
+
+def commit_product_import(payload):
+    """单事务落库商品导入：批次、商品、属性、治理结果失效、行结果、错误明细。
+
+    payload:
+      batch: {file_id, filename, file_hash, mode, created_at}
+      items: [{row_no, product_id, action(create/update/failed), name, category,
+               title, image_provided, image_file_id, image_url, attrs_mode, attrs}]
+      errors: [{row_no, field, message}]
+    返回 (ok, result_dict)；数据库不可用/异常时返回 (False, {error})。
+    """
+    if not mysql_enabled():
+        return False, {"error": "MySQL 不可用"}
+    batch = payload.get("batch") or {}
+    items = list(payload.get("items") or [])
+    errors = list(payload.get("errors") or [])
+    now = str(batch.get("created_at") or _now_text())
+    date_text = now[:10].replace("-", "")
+    created = sum(1 for it in items if it.get("action") == "create")
+    updated = sum(1 for it in items if it.get("action") == "update")
+    failed = sum(1 for it in items if it.get("action") == "failed")
+    total = len(items)
+    error_total = len(errors)
+    if failed == 0:
+        status = "success"
+    elif created + updated > 0:
+        status = "partial"
+    else:
+        status = "failed"
+
+    conn = _connect()
+    try:
+        conn.autocommit(False)
+        with conn.cursor() as cur:
+            batch_id = None
+            for _attempt in range(3):
+                batch_no = _next_import_batch_no(cur, date_text)
+                cur.execute("SAVEPOINT sp_import_batch")
+                try:
+                    cur.execute(
+                        "INSERT INTO product_import_batch "
+                        "(`batch_no`, `file_id`, `filename`, `file_hash`, `mode`, `total`, `created`, "
+                        " `updated`, `failed`, `status`, `error_total`, `created_at`) "
+                        "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                        (batch_no, batch.get("file_id"), str(batch.get("filename") or "")[:255],
+                         str(batch.get("file_hash") or "")[:64], str(batch.get("mode") or "upsert")[:16],
+                         total, created, updated, failed, status, error_total, now),
+                    )
+                    batch_id = int(cur.lastrowid)
+                    cur.execute("RELEASE SAVEPOINT sp_import_batch")
+                    break
+                except Exception as e:
+                    if "Duplicate" not in str(e) and "1062" not in str(e):
+                        raise
+                    cur.execute("ROLLBACK TO SAVEPOINT sp_import_batch")
+                    batch_id = None
+            if batch_id is None:
+                raise RuntimeError("生成导入批次号冲突，请重试")
+
+            for it in items:
+                row_no = int(it.get("row_no") or 0)
+                pid = str(it.get("product_id") or "").strip()
+                action = str(it.get("action") or "failed")
+                if action == "failed":
+                    cur.execute(
+                        "INSERT INTO product_import_item (`batch_id`, `product_id`, `action`, `row_no`) "
+                        "VALUES (%s,%s,%s,%s)",
+                        (batch_id, pid or None, "failed", row_no),
+                    )
+                    continue
+
+                cur.execute(
+                    "SELECT `name`, `category`, `title`, `image_file_id`, `image_url`, "
+                    "`category_code`, `category_name`, `category_path`, `std_title`, "
+                    "`title_status`, `title_version` FROM products WHERE `id`=%s FOR UPDATE",
+                    (pid,),
+                )
+                cur_row = cur.fetchone()
+                exists = cur_row is not None
+                new_name = str(it.get("name") or "")
+                new_category = str(it.get("category") or "")
+                new_title = str(it.get("title") or "")
+                image_provided = bool(it.get("image_provided"))
+                new_image_file_id = it.get("image_file_id")
+                new_image_url = str(it.get("image_url") or "")
+                attrs_mode = str(it.get("attrs_mode") or "none")
+                new_attrs = list(it.get("attrs") or [])
+                new_attr_map = _attr_map(new_attrs)
+
+                if not exists:
+                    cur.execute(
+                        "INSERT INTO products (`id`, `name`, `category`, `title`, `image_file_id`, "
+                        "`image_url`, `category_code`, `category_name`, `category_path`, `std_title`, "
+                        "`title_status`, `title_version`, `created_at`, `updated_at`) "
+                        "VALUES (%s,%s,%s,%s,%s,%s,'','','','','',0,%s,%s)",
+                        (pid, new_name, new_category, new_title,
+                         new_image_file_id if image_provided else None,
+                         new_image_url if image_provided else "", now, now),
+                    )
+                    attrs_to_write = new_attrs if attrs_mode in ("replace", "brand_only") else []
+                    _insert_import_attrs(cur, pid, attrs_to_write, now)
+                    action = "create"
+                else:
+                    (old_name, old_category, old_title, old_image_file_id, old_image_url,
+                     _cat_code, _cat_name, _cat_path, _std_title, _tstatus, _tver) = cur_row
+                    cur.execute(
+                        "SELECT `attr_name`, `attr_value` FROM product_attrs "
+                        "WHERE `product_id`=%s AND `source`='import'", (pid,))
+                    old_import_attrs = {str(n): str(v or "") for n, v in cur.fetchall()}
+                    actual_changed = False
+                    if new_name and new_name != str(old_name or ""):
+                        actual_changed = True
+                    if new_category and new_category != str(old_category or ""):
+                        actual_changed = True
+                    if new_title and new_title != str(old_title or ""):
+                        actual_changed = True
+                    if image_provided:
+                        old_fid = int(old_image_file_id) if old_image_file_id else None
+                        new_fid = int(new_image_file_id) if new_image_file_id else None
+                        if old_fid != new_fid or str(old_image_url or "") != new_image_url:
+                            actual_changed = True
+                    if attrs_mode == "replace":
+                        if old_import_attrs != new_attr_map:
+                            actual_changed = True
+                    elif attrs_mode == "brand_only":
+                        if old_import_attrs.get("品牌", "") != new_attr_map.get("品牌", ""):
+                            actual_changed = True
+                    if actual_changed:
+                        sets = []
+                        args = []
+                        if new_name:
+                            sets.append("`name`=%s"); args.append(new_name)
+                        if new_category:
+                            sets.append("`category`=%s"); args.append(new_category)
+                        if new_title:
+                            sets.append("`title`=%s"); args.append(new_title)
+                        if image_provided:
+                            sets.append("`image_file_id`=%s"); args.append(new_image_file_id)
+                            sets.append("`image_url`=%s"); args.append(new_image_url)
+                        # 导入有实际变化：商品统一回到未治理，清空全部旧治理结果
+                        sets.extend([
+                            "`category_code`=''", "`category_name`=''", "`category_path`=''",
+                            "`std_title`=''", "`title_status`=''", "`title_version`=0",
+                            "`updated_at`=%s",
+                        ])
+                        args.append(now)
+                        args.append(pid)
+                        cur.execute(
+                            "UPDATE products SET " + ", ".join(sets) + " WHERE `id`=%s",
+                            tuple(args),
+                        )
+                        # 删除治理来源属性，保留导入属性
+                        cur.execute(
+                            "DELETE FROM product_attrs WHERE `product_id`=%s AND `source`<>'import'",
+                            (pid,),
+                        )
+                        if attrs_mode == "replace":
+                            cur.execute(
+                                "DELETE FROM product_attrs WHERE `product_id`=%s AND `source`='import'",
+                                (pid,),
+                            )
+                            _insert_import_attrs(cur, pid, new_attrs, now)
+                        elif attrs_mode == "brand_only":
+                            cur.execute(
+                                "DELETE FROM product_attrs WHERE `product_id`=%s "
+                                "AND `source`='import' AND `attr_name`='品牌'", (pid,))
+                            _insert_import_attrs(cur, pid, new_attrs, now)
+                    action = "update"
+                cur.execute(
+                    "INSERT INTO product_import_item (`batch_id`, `product_id`, `action`, `row_no`) "
+                    "VALUES (%s,%s,%s,%s)",
+                    (batch_id, pid, action, row_no),
+                )
+
+            for e in errors:
+                cur.execute(
+                    "INSERT INTO product_import_error (`batch_id`, `row_no`, `field`, `message`) "
+                    "VALUES (%s,%s,%s,%s)",
+                    (batch_id, int(e.get("row_no") or e.get("row") or 0),
+                     str(e.get("field") or "")[:64],
+                     str(e.get("message") or e.get("msg") or "")[:500]),
+                )
+        conn.commit()
+        _cache_del(CACHE_PRODUCT_IMAGES)
+        return True, {
+            "batch_no": batch_no,
+            "importId": batch_no,
+            "total": total, "created": created, "updated": updated, "failed": failed,
+            "status": status, "errorTotal": error_total,
+        }
+    except Exception as e:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        return False, {"error": "导入落库失败：" + str(e)[:180]}
+    finally:
+        conn.close()
+
+
+def _insert_import_attrs(cur, product_id, attrs, now):
+    """写入导入属性（已按名称去重，source=import）。"""
+    pos = {}
+    for idx, a in enumerate(attrs or []):
+        if not isinstance(a, dict):
+            continue
+        name = str(a.get("name", "")).strip()
+        if not name:
+            continue
+        pos[name] = (str(a.get("value", "")).strip(), idx)
+    for i, (name, (value, _idx)) in enumerate(pos.items()):
+        cur.execute(
+            "INSERT INTO product_attrs (`product_id`, `attr_name`, `attr_value`, `source`, "
+            "`sort_order`, `updated_at`) VALUES (%s,%s,%s,'import',%s,%s) "
+            "ON DUPLICATE KEY UPDATE `attr_value`=VALUES(`attr_value`), "
+            "`source`='import', `sort_order`=VALUES(`sort_order`), `updated_at`=VALUES(`updated_at`)",
+            (product_id, name[:255], value, i, now),
+        )
+
+
+def list_import_records(page=1, size=10):
+    """导入批次分页列表。"""
+    if not mysql_enabled():
+        return {"items": [], "total": 0, "page": 1, "size": 10, "pages": 1}
+    try:
+        page = max(1, int(page))
+    except Exception:
+        page = 1
+    try:
+        size = int(size)
+    except Exception:
+        size = 10
+    if size not in (10, 20, 50):
+        size = 10
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT COUNT(*) FROM product_import_batch")
+            total = int(cur.fetchone()[0])
+            pages = max(1, (total + size - 1) // size)
+            page = min(page, pages)
+            cur.execute(
+                "SELECT `batch_no`, `file_id`, `filename`, `total`, `created`, `updated`, `failed`, "
+                "`status`, `error_total`, `created_at` FROM product_import_batch "
+                "ORDER BY `id` DESC LIMIT %s OFFSET %s",
+                (size, (page - 1) * size),
+            )
+            items = []
+            for (batch_no, file_id, filename, total_num, created, updated, failed,
+                 status, error_total, created_at) in cur.fetchall():
+                items.append({
+                    "importId": batch_no, "batchNo": batch_no,
+                    "fileId": int(file_id) if file_id else None,
+                    "fileUrl": ("/api/file/download?id=%d" % int(file_id)) if file_id else "",
+                    "filename": filename, "total": int(total_num or 0),
+                    "created": int(created or 0), "updated": int(updated or 0),
+                    "failed": int(failed or 0), "status": status,
+                    "errorTotal": int(error_total or 0), "createdAt": created_at,
+                })
+            return {"items": items, "total": total, "page": page, "size": size, "pages": pages}
+    finally:
+        conn.close()
+
+
+def get_import_record_detail(batch_no):
+    """导入批次详情 + 行结果 + 错误明细。"""
+    if not mysql_enabled():
+        return {"ok": False, "error": "MySQL 不可用"}
+    batch_no = str(batch_no or "").strip()
+    if not batch_no:
+        return {"ok": False, "error": "缺少批次号"}
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT `id`, `batch_no`, `file_id`, `filename`, `file_hash`, `mode`, `total`, "
+                "`created`, `updated`, `failed`, `status`, `error_total`, `created_at` "
+                "FROM product_import_batch WHERE `batch_no`=%s", (batch_no,))
+            r = cur.fetchone()
+            if not r:
+                return {"ok": False, "error": "导入记录不存在"}
+            bid = int(r[0])
+            batch = {
+                "importId": r[1], "batchNo": r[1],
+                "fileId": int(r[2]) if r[2] else None,
+                "fileUrl": ("/api/file/download?id=%d" % int(r[2])) if r[2] else "",
+                "filename": r[3], "fileHash": r[4], "mode": r[5],
+                "total": int(r[6] or 0), "created": int(r[7] or 0),
+                "updated": int(r[8] or 0), "failed": int(r[9] or 0),
+                "status": r[10], "errorTotal": int(r[11] or 0), "createdAt": r[12],
+            }
+            cur.execute(
+                "SELECT `product_id`, `action`, `row_no` FROM product_import_item "
+                "WHERE `batch_id`=%s ORDER BY `row_no`, `id` LIMIT 5000", (bid,))
+            items = [{"productId": x[0] or "", "action": x[1], "rowNo": int(x[2] or 0)}
+                     for x in cur.fetchall()]
+            cur.execute(
+                "SELECT `row_no`, `field`, `message` FROM product_import_error "
+                "WHERE `batch_id`=%s ORDER BY `row_no`, `id` LIMIT 500", (bid,))
+            errors = [{"row": int(x[0] or 0), "field": x[1] or "", "msg": x[2] or ""}
+                      for x in cur.fetchall()]
+            return {"ok": True, "batch": batch, "items": items, "errors": errors}
+    finally:
+        conn.close()
+
+
+def save_products_doc(doc):
+    """治理等旧逻辑整份写商品文档时，同步写回 MySQL 商品表与属性表。
+
+    只用于 MySQL 模式下的兼容保存；商品导入走 commit_product_import 独立事务。
+    """
+    if not mysql_enabled():
+        return
+    items = list((doc or {}).get("items") or [])
+    if not items:
+        return
+    now = _now_text()
+    product_rows = []
+    attr_rows = []
+    for raw in items:
+        if not isinstance(raw, dict):
+            continue
+        pid = str(raw.get("id", "")).strip()
+        if not pid:
+            continue
+        image = str(raw.get("image", "")).strip()
+        image_file_id = None
+        image_url = image
+        if image.startswith("/api/file/download?id="):
+            try:
+                image_file_id = int(image.split("=", 1)[1].split("&", 1)[0])
+                image_url = ""
+            except Exception:
+                image_file_id = None
+        attrs = raw.get("attrs") if isinstance(raw.get("attrs"), list) else []
+        for idx, a in enumerate(attrs):
+            if not isinstance(a, dict):
+                continue
+            name = str(a.get("name", "")).strip()
+            if not name:
+                continue
+            attr_rows.append((pid, name[:255], str(a.get("value", "")),
+                              str(a.get("source", "") or "import")[:16], idx,
+                              str(raw.get("updatedAt") or now)[:32]))
+        product_rows.append((
+            pid, str(raw.get("name", "")), str(raw.get("category", "")),
+            str(raw.get("title", "")), image_file_id, image_url,
+            str(raw.get("categoryCode", "")), str(raw.get("categoryName", "")),
+            str(raw.get("categoryPath", "")), str(raw.get("stdTitle", "")),
+            str(raw.get("titleStatus", "")), int(raw.get("titleVersion") or 0),
+            str(raw.get("createdAt") or raw.get("updatedAt") or now)[:32],
+            str(raw.get("updatedAt") or now)[:32],
+        ))
+    conn = _connect()
+    try:
+        conn.autocommit(False)
+        with conn.cursor() as cur:
+            if product_rows:
+                cur.executemany(
+                    "INSERT INTO products (`id`, `name`, `category`, `title`, `image_file_id`, "
+                    "`image_url`, `category_code`, `category_name`, `category_path`, `std_title`, "
+                    "`title_status`, `title_version`, `created_at`, `updated_at`) "
+                    "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
+                    "ON DUPLICATE KEY UPDATE `name`=VALUES(`name`), `category`=VALUES(`category`), "
+                    "`title`=VALUES(`title`), `image_file_id`=VALUES(`image_file_id`), "
+                    "`image_url`=VALUES(`image_url`), `category_code`=VALUES(`category_code`), "
+                    "`category_name`=VALUES(`category_name`), `category_path`=VALUES(`category_path`), "
+                    "`std_title`=VALUES(`std_title`), `title_status`=VALUES(`title_status`), "
+                    "`title_version`=VALUES(`title_version`), `updated_at`=VALUES(`updated_at`), "
+                    "`created_at`=IF(`created_at`='', VALUES(`created_at`), `created_at`)",
+                    product_rows,
+                )
+            cur.execute("DELETE FROM product_attrs")
+            if attr_rows:
+                cur.executemany(
+                    "INSERT INTO product_attrs (`product_id`, `attr_name`, `attr_value`, `source`, "
+                    "`sort_order`, `updated_at`) VALUES (%s,%s,%s,%s,%s,%s)",
+                    attr_rows,
+                )
+        conn.commit()
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        raise
+    finally:
+        conn.close()
+    _cache_del(CACHE_PRODUCT_IMAGES)
 
 
 # ---------- ontology ----------
@@ -464,25 +1091,36 @@ def insert_file(row):
                  row.get("content_hash", ""), row.get("ref_id", ""),
                  row.get("parse_status", "none"), row.get("created_at", "")),
             )
-            cur.execute("SELECT `id` FROM `file` WHERE `content_hash`=%s",
-                        (row.get("content_hash", ""),))
+            cur.execute(
+                "SELECT `id` FROM `file` WHERE `biz_type`=%s AND `content_hash`=%s",
+                (row.get("biz_type", ""), row.get("content_hash", "")),
+            )
             found = cur.fetchone()
             return int(found[0]) if found else None
     finally:
         conn.close()
 
 
-def get_file_by_hash(content_hash):
-    """按内容哈希查文件元数据，不存在返回 None。"""
+def get_file_by_hash(content_hash, biz_type=""):
+    """按内容哈希查文件元数据，不存在返回 None。
+
+    传入 biz_type 时按 (biz_type, content_hash) 精确匹配，避免跨业务类型复用。
+    """
     if not mysql_enabled():
         return None
     conn = _connect()
     try:
         with conn.cursor() as cur:
-            cur.execute(
-                "SELECT `id`, `biz_type`, `original_name`, `rel_path`, `mime`, `size`, "
-                "`content_hash`, `ref_id`, `parse_status`, `created_at` "
-                "FROM `file` WHERE `content_hash`=%s", (content_hash,))
+            if biz_type:
+                cur.execute(
+                    "SELECT `id`, `biz_type`, `original_name`, `rel_path`, `mime`, `size`, "
+                    "`content_hash`, `ref_id`, `parse_status`, `created_at` "
+                    "FROM `file` WHERE `biz_type`=%s AND `content_hash`=%s", (biz_type, content_hash))
+            else:
+                cur.execute(
+                    "SELECT `id`, `biz_type`, `original_name`, `rel_path`, `mime`, `size`, "
+                    "`content_hash`, `ref_id`, `parse_status`, `created_at` "
+                    "FROM `file` WHERE `content_hash`=%s", (content_hash,))
             r = cur.fetchone()
             if not r:
                 return None

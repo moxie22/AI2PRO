@@ -84,7 +84,15 @@ async function runTest(t) {
   testResults[t.name] = '运行中…'
   try {
     const res = await api.toolTest(t.name, params, store.token.trim())
-    testResults[t.name] = res.data.ok ? JSON.stringify(res.data.data, null, 2) : ('失败：' + (res.data.error || res.status))
+    const body = res.data || {}
+    if (body.ok) {
+      const payload = body.data !== undefined ? body.data : Object.fromEntries(
+        Object.entries(body).filter(([key]) => key !== 'ok')
+      )
+      testResults[t.name] = JSON.stringify(payload, null, 2)
+    } else {
+      testResults[t.name] = '失败：' + (body.error || res.status)
+    }
   } catch (e) {
     testResults[t.name] = '失败：' + e.message
   }

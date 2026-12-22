@@ -103,9 +103,9 @@ def main():
         st, body, _ = get("/api/baseline")
         data = json.loads(body.decode("utf-8"))
         mods = {m["key"]: m["version"] for m in data.get("modules", [])}
-        check("FRONT 模块 FRONT1.0.0.3", mods.get("front") == "FRONT1.0.0.3", str(mods))
-        check("FLOW 模块 FLOW1.0.0.6", mods.get("orchestration") == "FLOW1.0.0.6", str(mods))
-        check("ITEM 模块 ITEM1.0.0.7", mods.get("product") == "ITEM1.0.0.7", str(mods))
+        check("FRONT 模块 FRONT1.0.0.4", mods.get("front") == "FRONT1.0.0.4", str(mods))
+        check("FLOW 模块 FLOW1.0.0.7", mods.get("orchestration") == "FLOW1.0.0.7", str(mods))
+        check("ITEM 模块 ITEM1.0.0.9", mods.get("product") == "ITEM1.0.0.9", str(mods))
     except Exception as e:
         check("版本基线断言", False, str(e)[:120])
 

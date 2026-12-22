@@ -33,7 +33,7 @@ PAGE_SIZES = (5, 8, 10, 20, 50)
 MAX_IMPORT_ROWS = 5000
 MAX_GOVERNANCE_BATCH = 50
 
-EXCEL_HEADERS = ["商品编码", "商品名称", "品牌", "类目", "标题", "图片链接", "属性"]
+EXCEL_HEADERS = ["商品编码", "商品名称", "品牌", "类目", "标题", "商品图片", "属性"]
 
 # 表头别名，兼容人工改过的列名
 _HEADER_ALIASES = {
@@ -63,7 +63,16 @@ def _read_json(path, default):
 
 
 def _load_doc():
-    """读取商品文档：优先运行态 products.json，缺失时回退示例文件。"""
+    """读取商品文档：MySQL 开启时读 MySQL；未开启时仅回退示例文件供本地演示读取。"""
+    try:
+        import db
+        if db.mysql_enabled():
+            res = db.load_products()
+            items = list(res.get("items") or [])
+            return {"count": len(items), "items": items, "images": res.get("images") or {}}
+    except Exception:
+        # 需要真实数据的接口由调用方统一返回 503；模板等不依赖商品数据的路径仍可用
+        raise
     for fp in (LIVE_FILE, EXAMPLE_FILE):
         doc = _read_json(fp, None)
         if isinstance(doc, dict) and isinstance(doc.get("items"), list):
@@ -72,20 +81,20 @@ def _load_doc():
 
 
 def _save_doc(doc):
-    """整份写回 products.json（运行态数据，已被 git 忽略）。"""
+    """整份写回商品文档：MySQL 开启时同步写 MySQL，不再写入运行态 JSON。"""
     doc = dict(doc)
     if not isinstance(doc.get("images"), dict):
         doc["images"] = {}
     doc["items"] = list(doc.get("items") or [])
     doc["count"] = len(doc["items"])
-    DATA.mkdir(exist_ok=True)
-    LIVE_FILE.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
-
-
-def _ensure_live():
-    """首次写操作时把当前数据（通常是示例文件）落盘为 products.json。"""
-    if not LIVE_FILE.exists():
-        _save_doc(_load_doc())
+    try:
+        import db
+        if db.mysql_enabled():
+            db.save_products_doc(doc)
+            return
+    except Exception:
+        raise
+    raise RuntimeError("MySQL 不可用，商品数据必须保存到 MySQL")
 
 
 def _clean_attrs(attrs):
@@ -121,6 +130,7 @@ def _normalize(raw):
         "categoryName": str(raw.get("categoryName", "")).strip(),
         "categoryPath": str(raw.get("categoryPath", "")).strip(),
         "updatedAt": str(raw.get("updatedAt", "")).strip(),
+        "createdAt": str(raw.get("createdAt", "")).strip(),
         "stdTitle": str(raw.get("stdTitle", "")).strip(),
         "titleStatus": str(raw.get("titleStatus", "")).strip(),
         "titleVersion": _to_int(raw.get("titleVersion"), 0),
@@ -317,37 +327,40 @@ def _load_xlsx():
 
 
 def build_template_xlsx():
-    """生成标准导入模板：第一行表头，附示例行与属性填写说明。"""
+    """生成标准导入模板：固定商品列 + 示例属性列，第二张表填写说明。"""
     ox = _load_xlsx()
     if ox is None:
         raise RuntimeError("缺少 openpyxl，请先执行 pip install -r requirements.txt")
+    from product_import import TEMPLATE_VERSION, BASE_HEADERS
     wb = ox.Workbook()
     ws = wb.active
     ws.title = "商品导入"
-    ws.append(EXCEL_HEADERS)
-    ws.append(["SKU2001", "示例商品A", "示例品牌", "手机通讯",
-               "示例商品A · 轻巧便携 随身携带", "https://example.com/image.jpg",
-               "屏幕尺寸:6.8英寸;运行内存:16GB"])
-    ws.append(["SKU2002", "示例商品B", "示例品牌", "笔记本电脑",
-               "示例商品B · 智能升级 体验出众", "", "处理器:Intel Core i5;硬盘容量:1TB SSD"])
-    widths = [14, 22, 14, 16, 40, 30, 46]
+    template_headers = list(BASE_HEADERS) + ["型号", "材质", "颜色"]
+    ws.append(template_headers)
+    widths = [16, 24, 16, 18, 42, 34, 16, 16, 16]
     for i, w in enumerate(widths, start=1):
         ws.column_dimensions[ox.utils.get_column_letter(i)].width = w
+    ws.freeze_panes = "A2"
+
     ws2 = wb.create_sheet("填写说明")
     notes = [
-        ["字段", "说明"],
-        ["商品编码", "必填，唯一标识；已存在则更新，不存在则新增"],
-        ["商品名称", "商品品名"],
-        ["品牌", "品牌名称"],
-        ["类目", "原类目名称（保留原始类目，治理时可重挂到本体类目）"],
-        ["标题", "商品标题，属性提取会从名称和标题中匹配"],
-        ["图片链接", "可填图片 URL、data URL 或图片库 key；留空则不覆盖原有图片"],
-        ["属性", "格式：属性名:属性值;属性名:属性值（中英文冒号、分号均可）"],
+        ["填写说明", "请使用第 1 张表“商品导入”填写，固定列名称不要修改或删除。"],
+        ["属性填写", "商品有哪些属性，就在“商品图片”后面新增对应的列：列名填属性名称，本行商品对应的属性值填在单元格里。模板里的“型号、材质、颜色”是示例属性列，可修改列名或增删；没有的属性留空即可。"],
+        ["文件要求", "仅支持 Excel 文件（.xlsx），单个文件不超过 10MB，最多 5000 条商品。"],
+        ["固定列", "商品编码、商品名称、品牌、类目、标题、商品图片。"],
+        ["商品编码", "必填，不能重复。"],
+        ["商品名称", "新增商品时必填。"],
+        ["品牌", "选填。"],
+        ["类目", "选填，填写原始类目。"],
+        ["标题", "选填。"],
+        ["商品图片", "选填。"],
+        ["空行", "空行会自动跳过。"],
+        ["模板版本", TEMPLATE_VERSION],
     ]
     for row in notes:
         ws2.append(row)
-    ws2.column_dimensions["A"].width = 16
-    ws2.column_dimensions["B"].width = 70
+    ws2.column_dimensions["A"].width = 18
+    ws2.column_dimensions["B"].width = 90
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
@@ -362,23 +375,45 @@ def _cell_text(v):
 
 
 def _parse_attr_cell(text):
-    """把“属性名:属性值;属性名:属性值”解析成属性列表。"""
+    """解析属性列（兼容分号、换行、逗号、顿号、竖线和空格分隔）。"""
     s = str(text or "").strip()
     if not s:
         return []
+    tokens = re.split(r"([;；\r\n,，、|]+)", s)
+    pieces = []
+    buf = ""
+    pending = ""
+    for i, tok in enumerate(tokens):
+        if i % 2 == 1:
+            pending = tok
+            continue
+        piece = tok.strip()
+        if not piece:
+            pending = ""
+            continue
+        if not buf:
+            buf = piece
+        elif re.search(r"[:：=]", piece):
+            pieces.append(buf)
+            buf = piece
+        else:
+            buf += (pending.replace("\r", "").replace("\n", " ") if pending else " ") + piece
+        pending = ""
+    if buf:
+        pieces.append(buf)
     attrs = []
-    parts = re.split(r"[;；\n]+", s)
-    for part in parts:
-        part = part.strip()
-        if not part:
-            continue
-        m = re.match(r"^(.+?)\s*[:：=]\s*(.*)$", part)
-        if not m:
-            continue
-        name = m.group(1).strip()
-        value = m.group(2).strip()
-        if name:
-            attrs.append({"name": name, "value": value, "source": "import"})
+    for seg in pieces:
+        for part in re.split(r"(?<=\S)\s+(?=[^\s:：=]{1,40}\s*[:：=])", seg):
+            part = part.strip()
+            if not part:
+                continue
+            m = re.match(r"^(.+?)\s*[:：=]\s*(.*)$", part)
+            if not m:
+                continue
+            name = m.group(1).strip()
+            value = m.group(2).strip()
+            if name:
+                attrs.append({"name": name, "value": value, "source": "import"})
     return attrs
 
 

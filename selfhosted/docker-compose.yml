@@ -94,6 +94,9 @@ services:
     command: ["python", "services/product_service.py"]
     environment:
       SERVICE_BIND: "0.0.0.0"
+      ADMIN_TOKEN: "${ADMIN_TOKEN:?ADMIN_TOKEN is required}"
+      PRODUCT_API_KEY: "${PRODUCT_API_KEY:-}"
+      FILE_HOST: file
       MYSQL_HOST: "${MYSQL_HOST:-}"
       MYSQL_PORT: "${MYSQL_PORT:-3306}"
       MYSQL_USER: "${MYSQL_USER:-}"

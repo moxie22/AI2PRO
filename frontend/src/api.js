@@ -46,6 +46,13 @@ export const api = {
   productCategories: (q = '', limit = 100) =>
     getJson('/api/products/categories?q=' + encodeURIComponent(q) + '&limit=' + encodeURIComponent(limit)),
   importProducts: (payload, token) => postJson('/api/products/import', payload, token),
+  importFromFile: (payload, token) => postJson('/api/products/import', payload, token),
+  uploadFile: (payload, token) => postJson('/api/file/upload', payload, token),
+  importPreview: (fileId, token) => postJson('/api/products/import/preview', { fileId }, token),
+  importRecords: (page = 1, size = 10) =>
+    getJson('/api/products/import/records?' + qs({ page, size })),
+  importRecordDetail: (id) =>
+    getJson('/api/products/import/records/detail?id=' + encodeURIComponent(id)),
   governanceStats: (q = '') => getJson('/api/products/governance/stats?q=' + encodeURIComponent(q)),
   governancePreview: (ids, useLlm = false) =>
     postJson('/api/products/governance/preview', { ids, use_llm: !!useLlm }, ''),

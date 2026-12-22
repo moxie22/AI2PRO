@@ -67,10 +67,7 @@
           <span class="ui-count" id="prodTotal">共 {{ total.toLocaleString() }} 条</span>
           <div class="ui-actions">
             <a class="ui-btn ui-btn-default ui-btn-sm" href="/api/products/template" download>下载Excel模板</a>
-            <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="importing" @click="pickFile">
-              {{ importing ? '导入中…' : '导入Excel' }}
-            </button>
-            <input ref="fileInput" type="file" accept=".xlsx" style="display:none" @change="onFile">
+            <button class="ui-btn ui-btn-primary ui-btn-sm" @click="showImport = true">导入Excel</button>
             <button class="ui-btn ui-btn-default ui-btn-sm" @click="goGovernance">商品治理</button>
           </div>
         </div>
@@ -84,17 +81,6 @@
           </select>
           <button class="ui-btn ui-btn-default ui-btn-sm" @click="doSearch">搜索</button>
           <span class="ui-filter-count">{{ loading ? '加载中…' : '' }}</span>
-        </div>
-
-        <div v-if="importResult" class="import-result">
-          <div class="import-head">
-            <b>导入完成：</b>
-            <span>共 {{ importResult.total }} 条，新增 {{ importResult.created }}，更新 {{ importResult.updated }}，失败 {{ importResult.failed }}</span>
-            <button class="import-close" @click="importResult = null">×</button>
-          </div>
-          <ul v-if="importResult.errors && importResult.errors.length" class="import-errors">
-            <li v-for="(e, i) in importResult.errors" :key="i">第 {{ e.row }} 行：{{ e.msg }}</li>
-          </ul>
         </div>
 
         <div class="list-scroll">
@@ -134,15 +120,17 @@
           @page="onPage" @size="onSize" />
       </div>
     </div>
+
+    <ProductImportModal :visible="showImport" @update:visible="showImport = $event" @imported="onImported" />
   </section>
 </template>
 
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { store, showToast } from '../../store'
 import { api } from '../../api'
 import Pager from '../../components/Pager.vue'
+import ProductImportModal from '../../components/ProductImportModal.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -158,9 +146,7 @@ const kw = ref('')
 const bound = ref('all')
 const loading = ref(false)
 const error = ref('')
-const importing = ref(false)
-const importResult = ref(null)
-const fileInput = ref(null)
+const showImport = ref(false)
 
 let loadSeq = 0
 async function loadList() {
@@ -188,35 +174,9 @@ function onPage(pg) { page.value = pg; loadList() }
 function onSize(sz) { size.value = sz; page.value = 1; loadList() }
 
 // ---- Excel 导入 ----
-function pickFile() {
-  if (!store.token.trim()) { showToast('请先在右上角填写管理口令', 'err'); return }
-  if (fileInput.value) { fileInput.value.value = ''; fileInput.value.click() }
-}
-function onFile(e) {
-  const file = e.target.files && e.target.files[0]
-  if (!file) return
-  if (!/\.xlsx$/i.test(file.name)) { showToast('请选择 .xlsx 文件', 'err'); return }
-  importing.value = true
-  const reader = new FileReader()
-  reader.onload = async () => {
-    try {
-      const res = await api.importProducts({ filename: file.name, content: String(reader.result || '') }, store.token.trim())
-      if (!res.ok) {
-        showToast('导入失败：' + (res.data.error || res.status), 'err')
-        return
-      }
-      importResult.value = res.data
-      showToast('导入完成：新增 ' + res.data.created + '，更新 ' + res.data.updated + '，失败 ' + res.data.failed, res.data.failed ? 'err' : 'ok')
-      page.value = 1
-      await loadList()
-    } catch (err) {
-      showToast('导入失败：' + err.message, 'err')
-    } finally {
-      importing.value = false
-    }
-  }
-  reader.onerror = () => { importing.value = false; showToast('读取文件失败', 'err') }
-  reader.readAsDataURL(file)
+function onImported() {
+  page.value = 1
+  loadList()
 }
 
 // ---- 详情 ----
@@ -276,10 +236,6 @@ watch(routeId, (id) => {
 <style scoped>
 .flex-card { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 .prod-select { width: 150px; height: 34px; padding: 0 10px; }
-.import-result { margin-bottom: 12px; padding: 10px 14px; background: var(--card2); border: 1px solid var(--line); border-radius: 8px; font-size: var(--font-size-aux); }
-.import-head { display: flex; align-items: center; gap: 8px; }
-.import-close { margin-left: auto; border: 0; background: none; cursor: pointer; font-size: 16px; color: var(--muted); }
-.import-errors { margin: 6px 0 0 18px; color: var(--err); max-height: 120px; overflow: auto; }
 .prod-path { font-size: var(--font-size-body); color: var(--txt); }
 .prod-tip { font-size: var(--font-size-aux); color: var(--muted); }
 .prod-miss { margin-top: 8px; font-size: var(--font-size-aux); color: var(--err); }

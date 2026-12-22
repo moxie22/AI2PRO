@@ -29,9 +29,11 @@ import embedding
 import migrate
 
 ROOT = Path(FILE_DIR)
-BIZ_DIRS = {"product": "products", "doc": "docs"}
+BIZ_DIRS = {"product": "products", "product_import": "product_imports", "doc": "docs"}
 BIZ_TYPES = set(BIZ_DIRS)
-ALLOWED_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".pdf", ".docx"}
+ALLOWED_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".pdf", ".docx", ".xlsx"}
+IMAGE_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
+MAX_SIZES = {"product": 5 * 1024 * 1024, "product_import": 10 * 1024 * 1024}
 
 
 def _ensure_dirs():
@@ -51,6 +53,7 @@ def _mime(ext):
         ".gif": "image/gif", ".webp": "image/webp", ".svg": "image/svg+xml",
         ".pdf": "application/pdf",
         ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     }.get(ext.lower(), "application/octet-stream")
 
 
@@ -78,6 +81,10 @@ def upload(payload):
     ext = Path(name).suffix.lower()
     if ext not in ALLOWED_EXT:
         return 400, {"error": "invalid extension", "allowed": sorted(ALLOWED_EXT)}
+    if biz_type == "product_import" and ext != ".xlsx":
+        return 400, {"error": "product_import only accepts .xlsx"}
+    if biz_type == "product" and ext not in IMAGE_EXT:
+        return 400, {"error": "product only accepts image files"}
     raw_b64 = payload.get("data") or payload.get("content_base64") or ""
     try:
         content = base64.b64decode(raw_b64, validate=True)
@@ -85,6 +92,9 @@ def upload(payload):
         return 400, {"error": "invalid base64 data"}
     if not content:
         return 400, {"error": "empty file"}
+    max_size = MAX_SIZES.get(biz_type)
+    if max_size and len(content) > max_size:
+        return 413, {"error": "file too large", "maxBytes": max_size}
     if not db.mysql_enabled():
         return 503, {"error": "metadata store unavailable"}
     content_hash = hashlib.sha256(content).hexdigest()
@@ -95,9 +105,11 @@ def upload(payload):
         tmp = target.with_suffix(target.suffix + ".tmp")
         tmp.write_bytes(content)
         os.replace(str(tmp), str(target))
-    existing = db.get_file_by_hash(content_hash)
+    existing = db.get_file_by_hash(content_hash, biz_type=biz_type)
     if existing:
         return 200, {"ok": True, "duplicated": True, "file": existing,
+                     "fileId": existing["id"], "filename": existing.get("original_name", name),
+                     "size": existing.get("size", len(content)),
                      "url": "/api/file/download?id=%d" % existing["id"]}
     row = {
         "biz_type": biz_type,
@@ -115,6 +127,7 @@ def upload(payload):
         return 503, {"error": "metadata write failed"}
     out = db.get_file_by_id(file_id)
     return 200, {"ok": True, "duplicated": False, "file": out,
+                 "fileId": file_id, "filename": name, "size": len(content),
                  "url": "/api/file/download?id=%d" % file_id}
 
 

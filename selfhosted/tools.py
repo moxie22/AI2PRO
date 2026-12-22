@@ -13,7 +13,7 @@ import urllib.parse
 import urllib.request
 import urllib.error
 import ontology_tool
-import product_center
+import product_open_api
 
 UA = {"User-Agent": "Mozilla/5.0 (agent-tool)"}
 
@@ -174,7 +174,7 @@ def run_ontology(p):
 
 def run_query_products(p):
     """商品中台只读工具：按编码、关键词或类目查询商品资料。"""
-    return product_center.tool_query(p or {})
+    return product_open_api.tool_query(p or {})
 
 
 # ---------- 业务能力工具（示例数据，非真实执行） ----------
@@ -384,7 +384,8 @@ TOOLS = [
     {
         "name": "query_products",
         "description": ("查询商品中台里的具体商品资料：按商品编码查详情，或按关键词/类目查商品列表，"
-                        "返回商品编码、品名、品牌、原类目、已挂本体类目、标题和动态属性。"
+                        "返回商品编码、品名、品牌、原类目、标准类目、标题、标准标题和属性。"
+                        "已治理商品返回治理后的标准类目与属性，未治理商品返回原始数据。"
                         "当客户问某个具体商品、某品牌型号、某类目下有哪些商品、某商品有什么参数时使用。"
                         "只查商品中台已维护的商品，不返回价格和库存。"),
         "parameters": {

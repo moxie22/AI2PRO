@@ -56,15 +56,48 @@ def migrate_products(cur):
         doc = _read_json(DATA / "products.example.json", {"items": [], "images": {}})
     items = doc.get("items", [])
     images = doc.get("images", {}) or {}
+    import time as _time
+    now = _time.strftime("%Y-%m-%d %H:%M:%S")
+    cur.execute("DELETE FROM product_attrs")
     cur.execute("DELETE FROM products")
     for it in items:
+        pid = str(it.get("id", ""))
+        created = str(it.get("createdAt") or now)
+        updated = str(it.get("updatedAt") or now)
         cur.execute(
-            "INSERT INTO products (`id`, `name`, `brand`, `category`, `title`, `image`, `attrs`) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-            (str(it.get("id", "")), str(it.get("name", "")), str(it.get("brand", "")),
-             str(it.get("category", "")), str(it.get("title", "")), str(it.get("image", "")),
-             json.dumps(it.get("attrs", []), ensure_ascii=False)),
+            "INSERT INTO products (`id`, `name`, `category`, `title`, `image_url`, "
+            "`category_code`, `category_name`, `category_path`, `std_title`, "
+            "`title_status`, `title_version`, `created_at`, `updated_at`) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            (pid, str(it.get("name", "")), str(it.get("category", "")),
+             str(it.get("title", "")), str(it.get("image", "")),
+             str(it.get("categoryCode", "")), str(it.get("categoryName", "")),
+             str(it.get("categoryPath", "")), str(it.get("stdTitle", "")),
+             str(it.get("titleStatus", "")), int(it.get("titleVersion") or 0),
+             created, updated),
         )
+        pairs = []
+        attrs = it.get("attrs", [])
+        if isinstance(attrs, list):
+            for a in attrs:
+                if not isinstance(a, dict):
+                    continue
+                name = str(a.get("name", "")).strip()
+                if not name:
+                    continue
+                val = a.get("value", a.get("values", ""))
+                if isinstance(val, list):
+                    val = ";".join(str(v) for v in val)
+                pairs.append((name, str(val or ""), str(a.get("source", "") or "import")))
+        brand = str(it.get("brand", "") or "").strip()
+        if brand and all(n != "品牌" for n, _, _ in pairs):
+            pairs.append(("品牌", brand, "import"))
+        for idx, (name, val, src) in enumerate(pairs):
+            cur.execute(
+                "INSERT INTO product_attrs (`product_id`, `attr_name`, `attr_value`, `source`, `sort_order`, `updated_at`) "
+                "VALUES (%s, %s, %s, %s, %s, %s)",
+                (pid, name[:255], val, src[:16], idx, now),
+            )
     cur.execute("DELETE FROM product_images")
     for key, data_url in images.items():
         cur.execute("INSERT INTO product_images (`key`, `data_url`) VALUES (%s, %s)",

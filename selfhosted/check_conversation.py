@@ -109,7 +109,15 @@ def main():
         check("详情节点 " + node, node in cv)
     check("详情意图中文名", "intentName" in cv and "商品查询" in cv)
     check("详情识别信息点", "实体" in cv and "NER" in cv and "置信度" in cv)
-    check("详情分页不换行", "cv-pager>*" in cv and "white-space:nowrap" in cv)
+    # 分页统一走 components/Pager.vue，禁止各页面手写 pager DOM
+    for rel in ("views/admin/ConversationView.vue", "views/admin/KbView.vue",
+                "views/admin/ProductsView.vue", "views/admin/OntologyView.vue", "views/admin/ToolsView.vue"):
+        text = (src / rel).read_text(encoding="utf-8")
+        check("分页标准组件 " + rel, "components/Pager.vue" in text and "<Pager" in text)
+    pager = (src / "components" / "Pager.vue").read_text(encoding="utf-8")
+    check("Pager 页大小可配置", "sizes:" in pager and "normalizedSizes" in pager)
+    check("Pager 无手写分页残留", not any(
+        k in cv for k in ("cv-pager", "ui-btn-default ui-btn-sm\" :disabled=\"data.page")))
     # 026r：客服会话统一走悬浮组件，独立 /chat 页关闭；后台与首页均挂载
     adm = (src / "views" / "AdminView.vue").read_text(encoding="utf-8")
     check("后台挂载悬浮客服", "mountWidget" in adm)

@@ -104,12 +104,8 @@
         </tbody>
       </table>
 
-      <div class="cv-pager">
-        <span class="cv-sum">共 {{ data.total }} 条 · {{ data.page }}/{{ Math.max(1, data.pages) }} 页</span>
-        <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="data.page <= 1" @click="load(data.page-1)">上一页</button>
-        <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="data.page >= data.pages" @click="load(data.page+1)">下一页</button>
-        <select v-model.number="f.size" @change="load(1)"><option :value="10">10 条</option><option :value="20">20 条</option><option :value="50">50 条</option></select>
-      </div>
+      <Pager :page="data.page" :pages="Math.max(1, data.pages)" :total="data.total" :size="data.size"
+        :sizes="[10, 20, 50]" @page="load" @size="onSize" />
     </div>
   </section>
 </template>
@@ -117,6 +113,7 @@
 <script setup>
 import { reactive, ref, onMounted } from 'vue'
 import { api } from '../../api'
+import Pager from '../../components/Pager.vue'
 
 const f = reactive({ start: '', end: '', visitor_id: '', session_id: '', scene: '', intent: '', q: '', page: 1, size: 10 })
 const data = reactive({ available: true, items: [], total: 0, page: 1, size: 10, pages: 0 })
@@ -134,6 +131,7 @@ async function load(page) {
     data.available = false
   }
 }
+function onSize(sz) { f.size = sz; load(1) }
 function reset() {
   Object.assign(f, { start: '', end: '', visitor_id: '', session_id: '', scene: '', intent: '', q: '', page: 1 })
   load(1)
@@ -200,10 +198,5 @@ onMounted(() => load(1))
 .chain-trace{margin-top:6px}
 .chain-trace summary{cursor:pointer;font-size:var(--font-size-aux);color:var(--color-text-tertiary)}
 .cv-empty{text-align:center;color:var(--color-text-tertiary);padding:24px}
-.cv-pager{display:flex;align-items:center;gap:8px;padding:10px 0;font-size:var(--font-size-aux);color:var(--color-text-secondary);flex-wrap:wrap}
-.cv-pager>*{flex:0 0 auto;white-space:nowrap}
-.cv-pager .ui-btn{padding:5px 12px;line-height:1.4}
-.cv-pager select{height:30px;padding:0 6px;border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-bg);color:var(--color-text)}
-.cv-pager .cv-sum{margin-right:auto}
 .cv-loading{margin-right:auto}
 </style>

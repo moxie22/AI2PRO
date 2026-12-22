@@ -350,6 +350,25 @@ def _migrate_product_center_schema(cur):
     for name, ddl in add_cols:
         if not _column_exists(cur, "products", name):
             cur.execute("ALTER TABLE products ADD COLUMN `%s` %s" % (name, ddl))
+    # 旧库遗留 brand / attrs / image 列：新代码不再写这些列（品牌/属性走 product_attrs，图片走 image_url），
+    # 旧列若 NOT NULL 且无默认值，新增商品会报 1364 Field 'xxx' doesn't have a default value。
+    legacy_cols = (
+        ("brand", "VARCHAR(255) NOT NULL DEFAULT ''"),
+        ("attrs", "TEXT NULL"),
+        ("image", "VARCHAR(255) NOT NULL DEFAULT ''"),
+    )
+    for name, ddl in legacy_cols:
+        cur.execute(
+            "SELECT IS_NULLABLE, COLUMN_DEFAULT FROM information_schema.COLUMNS "
+            "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='products' AND COLUMN_NAME=%s",
+            (name,),
+        )
+        meta = cur.fetchone()
+        if not meta:
+            continue
+        is_nullable, default = meta[0], meta[1]
+        if is_nullable == "NO" and default is None:
+            cur.execute("ALTER TABLE products MODIFY COLUMN `%s` %s" % (name, ddl))
     if not _index_exists(cur, "products", "idx_products_category_code"):
         cur.execute("ALTER TABLE products ADD KEY `idx_products_category_code` (`category_code`)")
     if not _index_exists(cur, "products", "idx_products_image_file"):

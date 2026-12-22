@@ -1,8 +1,7 @@
 <template>
   <section class="view" id="view-conversations">
     <div class="cv-wrap">
-      <ActionBar back back-label="返回客服配置" back-view="service"
-        title="对话管理" subtitle="访客会话记录与处理链路" />
+      <ActionBar back back-label="返回客服配置" back-view="service" title="对话管理" />
 
       <div class="cv-card cv-filter-card">
         <div class="cv-card-head"><span class="cv-card-title">筛选条件</span></div>

@@ -1,7 +1,7 @@
 <template>
   <section class="view" id="view-kb">
     <div class="view-scroll view-col">
-      <ActionBar back back-label="返回编排中心" back-view="ontology" title="知识库" subtitle="RAG 检索与知识条目维护"
+      <ActionBar back back-label="返回编排中心" back-view="ontology" title="知识库"
         :actions="[
           { key: 'save', label: '保存知识库', kind: 'secondary', icon: '✓' },
           { key: 'add', label: '新增一条', kind: 'primary', icon: '＋' }

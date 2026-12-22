@@ -1,7 +1,7 @@
 <template>
   <section class="view active" id="view-governance">
     <div class="view-scroll view-col">
-      <ActionBar use-emit-back back-label="返回商品库" title="商品治理" subtitle="类目、属性、异常、标题统一在一个工作台完成" @back="goProducts" />
+      <ActionBar use-emit-back back-label="返回商品库" title="商品治理" @back="goProducts" />
       <!-- 统一治理工作台头部：概览 + 一键治理 + 专项入口 -->
       <div class="gov-hero">
 

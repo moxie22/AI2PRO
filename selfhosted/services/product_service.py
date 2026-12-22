@@ -351,6 +351,25 @@ class Handler(ServiceHandler):
             pid = unquote(qs.get("id", [""])[0])
             self._send(200, product_center.detail_payload(pid))
             return
+        if path == "/api/products/image":
+            key = unquote(qs.get("key", [""])[0])
+            doc = product_center._load_doc()
+            url = product_center._image_url(key, doc.get("images") or {})
+            if not url.startswith("data:image/"):
+                self._send(404, {"error": "image not found"})
+                return
+            head, sep, b64 = url.partition(",")
+            if not sep:
+                self._send(404, {"error": "image invalid"})
+                return
+            mime = head[5:].split(";")[0] if head.startswith("data:") else "image/jpeg"
+            try:
+                raw = base64.b64decode(b64)
+            except Exception:
+                self._send(404, {"error": "image invalid"})
+                return
+            self._send(200, raw, mime, cache_control="public, max-age=86400")
+            return
         if path == "/api/products/template":
             try:
                 blob = product_center.build_template_xlsx()

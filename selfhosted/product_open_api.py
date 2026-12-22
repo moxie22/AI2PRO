@@ -6,6 +6,7 @@
     {"code": 0, "message": "success", "data": ...}
 """
 import re
+import urllib.parse
 from datetime import datetime
 
 import product_center
@@ -286,6 +287,33 @@ def _tool_item(item, images, limit_attrs=None):
     return out
 
 
+def _card_image(url, images):
+    """把内嵌 data URL 换成短图片接口，避免撑大对话响应。"""
+    url = str(url or "")
+    if url.startswith("data:image/"):
+        for key, val in (images or {}).items():
+            if val == url:
+                return "/api/products/image?key=" + urllib.parse.quote(str(key))
+        return ""
+    return url
+
+
+def _product_card(pub, images=None):
+    """客服商品卡片：只含展示字段，价格待交易表落地，不填假值。"""
+    return {
+        "type": "product",
+        "title": pub.get("title") or pub.get("stdTitle") or pub.get("name") or "",
+        "image": _card_image(pub.get("image"), images),
+        "code": pub.get("id") or "",
+        "brand": pub.get("brand") or "",
+        "category": pub.get("categoryName") or pub.get("category") or "",
+        "price": None,
+    }
+
+
+MAX_CARDS = 4
+
+
 def tool_query(params=None):
     """编排中心 query_products 工具：按编码、关键词、类目读取商品。"""
     params = params or {}
@@ -295,11 +323,13 @@ def tool_query(params=None):
             data = detail_payload(pid)
         except ApiError as exc:
             if exc.status == 404:
-                return {"ok": True, "total": 0, "items": [], "message": exc.message}
+                return {"ok": True, "total": 0, "items": [], "cards": [], "message": exc.message}
             raise
         out = {key: data.get(key, "") for key in _TOOL_FIELDS}
         out["attrs"] = data.get("attrs") or []
-        return {"ok": True, "total": 1, "items": [out]}
+        doc = product_center._load_doc()
+        return {"ok": True, "total": 1, "items": [out],
+                "cards": [_product_card(data, doc.get("images") or {})]}
 
     q = str(params.get("query") or params.get("q") or "").strip().lower()
     cat = str(params.get("category") or "").strip().lower()
@@ -307,6 +337,7 @@ def tool_query(params=None):
     doc = product_center._load_doc()
     images = doc.get("images") or {}
     out = []
+    cards = []
     total = 0
     for raw in doc.get("items", []):
         item = product_center._normalize(raw)
@@ -317,5 +348,8 @@ def tool_query(params=None):
             continue
         total += 1
         if len(out) < limit:
+            pub = _public_item(item, images, base_url="", include_attrs=True)
             out.append(_tool_item(item, images, limit_attrs=12))
-    return {"ok": True, "total": total, "items": out}
+            if len(cards) < MAX_CARDS:
+                cards.append(_product_card(pub, images))
+    return {"ok": True, "total": total, "items": out, "cards": cards}

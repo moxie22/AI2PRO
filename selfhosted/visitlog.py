@@ -164,12 +164,15 @@ def cleanup_traces(cfg):
 def log_trace(session_id, visitor_id, raw_input, normalized_input, input_source,
               intent, intent_confidence, entities, ner, route_scene, route_reason,
               scene_params, rag_hits, tool_calls, reply, options, selected_option,
-              trace, total_ms, preprocessor_rules=None, cfg=None):
+              trace, total_ms, preprocessor_rules=None, cfg=None, attachments=None):
     """写一条完整链路记录。写入前按留存策略清理，失败静默不影响应答。"""
     if not db.mysql_enabled():
         return
     cleanup_traces(cfg)
     now = _now()
+    trace_blob = dict(trace or {})
+    if attachments:
+        trace_blob["attachments"] = attachments
     conn = None
     try:
         conn = db._connect()
@@ -194,7 +197,7 @@ def log_trace(session_id, visitor_id, raw_input, normalized_input, input_source,
                  _json(scene_params or {}, "{}"), _json(rag_hits or []),
                  _json(tool_calls or []), (reply or "")[:8000],
                  _json(options or []), (selected_option or "")[:255],
-                 _json(trace or {}, "{}"), int(total_ms or 0), now))
+                 _json(trace_blob, "{}"), int(total_ms or 0), now))
     except Exception:
         pass
     finally:

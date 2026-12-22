@@ -64,6 +64,18 @@ def handle_chat(data, send):
             break
     input_source = str(data.get("input_source", "text") or "text")
     selected_option = str(data.get("selected_option", "") or "")
+    attachments = []
+    for m in reversed(messages):
+        if isinstance(m, dict) and m.get("role") == "user":
+            atts = m.get("attachments")
+            if isinstance(atts, list):
+                attachments = [
+                    {"fileId": a.get("fileId"), "name": str(a.get("name") or ""),
+                     "size": a.get("size"), "mime": str(a.get("mime") or ""),
+                     "url": str(a.get("url") or "")}
+                    for a in atts if isinstance(a, dict)
+                ][:9]
+            break
 
     # ---- ① 预处理 → ② 识别 → ③ 路由 ----
     pre = intent_router.preprocess(last_user, cfg)
@@ -125,6 +137,10 @@ def handle_chat(data, send):
                        "等规格，你需要哪一种？'的方式给出规格并反问客户；客户问具体型号、价格、推荐时，"
                        "明确说明本体只有品类共性、具体商品以商品页为准，但仍要把查到的品类规格列出来，"
                        "不要只回一句没有资料。没有的信息不要编造。")
+    if attachments:
+        names = "、".join(a["name"] or "未命名文件" for a in attachments)
+        system += ("\n\n【用户附件】用户本轮附带了 %d 个文件：%s。"
+                   "只可据此说明已收到文件，不读取或猜测文件内容。" % (len(attachments), names))
     full = [{"role": "system", "content": system}] + list(messages)
 
     calls_log = []
@@ -148,6 +164,8 @@ def handle_chat(data, send):
                      {"prompt": None, "completion": None, "total": None,
                       "note": "接口未提供 token 用量"},
         }
+        if attachments:
+            trace["attachments"] = attachments
         # 澄清场景：优先用模型在回复末尾生成的「选项：xx」，更贴合当前语境；
         # 解析不到再回退到配置示例库。选项行从回复正文中剥离，前端改以按钮呈现。
         if scene == "clarify":
@@ -170,7 +188,8 @@ def handle_chat(data, send):
             route_scene=scene, route_reason=decision["reason"],
             scene_params=scene_cfg, rag_hits=kb_log, tool_calls=calls_log,
             reply=reply, options=final_options, selected_option=selected_option,
-            trace=trace, total_ms=total_ms, preprocessor_rules=pre["rules"], cfg=cfg)
+            trace=trace, total_ms=total_ms, preprocessor_rules=pre["rules"], cfg=cfg,
+            attachments=attachments)
         route_body = {
             "scene": scene, "intent": rec["intent"], "confidence": rec["confidence"],
             "entities": rec["entities"], "ner": rec["ner"],
@@ -227,9 +246,13 @@ def handle_chat(data, send):
                 result = tools.execute(name, params)
                 tool_ms = round((time.time() - tool_started) * 1000)
                 if isinstance(result, dict) and result.get("ok"):
-                    card = (result.get("data") or {}).get("card")
+                    data = result.get("data") or {}
+                    card = data.get("card")
                     if isinstance(card, dict) and card.get("type"):
                         collected_cards.append(card)
+                    for c in (data.get("cards") or []):
+                        if isinstance(c, dict) and c.get("type") and len(collected_cards) < 4:
+                            collected_cards.append(c)
                 calls_log.append({"name": name, "params": params, "result": result})
                 tool_logs.append({"name": name, "params": params,
                                   "result": result, "ms": tool_ms})

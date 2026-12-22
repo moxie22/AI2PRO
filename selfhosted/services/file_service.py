@@ -10,13 +10,14 @@ PDF / Word 由后台任务异步解析、切片、编码入 embedding 表，上�
 DELETE 由后台任务异步执行；URL 下载与列表在 on 时可用。
 """
 import os
+import re
 import json
 import hashlib
 import datetime
 import threading
 import time
 from pathlib import Path
-from urllib.parse import urlparse, parse_qs, unquote
+from urllib.parse import urlparse, parse_qs, unquote, quote
 from http.server import ThreadingHTTPServer
 
 from common import (
@@ -29,10 +30,15 @@ import embedding
 import migrate
 
 ROOT = Path(FILE_DIR)
-BIZ_DIRS = {"product": "products", "product_import": "product_imports", "doc": "docs"}
+BIZ_DIRS = {"product": "products", "product_import": "product_imports", "doc": "docs", "chat": "chat"}
 BIZ_TYPES = set(BIZ_DIRS)
-ALLOWED_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".pdf", ".docx", ".xlsx"}
+ALLOWED_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".pdf", ".docx", ".xlsx",
+               ".mp4", ".webm"}
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
+# 访客附件白名单：禁 svg（内嵌脚本风险），不含可执行文件与压缩包
+CHAT_ALLOWED_EXT = (IMAGE_EXT - {".svg"}) | {".mp4", ".webm", ".pdf", ".docx", ".xlsx"}
+CHAT_INLINE_EXT = IMAGE_EXT - {".svg"} | {".mp4", ".webm", ".pdf"}
+CHAT_MAX_SIZE = 20 * 1024 * 1024
 MAX_SIZES = {"product": 5 * 1024 * 1024, "product_import": 10 * 1024 * 1024}
 
 
@@ -52,6 +58,7 @@ def _mime(ext):
         ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
         ".gif": "image/gif", ".webp": "image/webp", ".svg": "image/svg+xml",
         ".pdf": "application/pdf",
+        ".mp4": "video/mp4", ".webm": "video/webm",
         ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     }.get(ext.lower(), "application/octet-stream")
@@ -128,6 +135,93 @@ def upload(payload):
     out = db.get_file_by_id(file_id)
     return 200, {"ok": True, "duplicated": False, "file": out,
                  "fileId": file_id, "filename": name, "size": len(content),
+                 "url": "/api/file/download?id=%d" % file_id}
+
+
+def _parse_multipart(content_type, body):
+    """从 multipart/form-data 提取 file 字段与文本字段，返回 (filename, bytes, fields)。"""
+    m = re.search(r'boundary=(?:"([^"]+)"|([^;\s]+))', content_type or "", re.I)
+    if not m:
+        return None, None, {}
+    boundary = (m.group(1) or m.group(2)).encode("ascii", "ignore")
+    delim = b"--" + boundary
+    fields = {}
+    file_name, file_data = None, None
+    for part in body.split(delim):
+        if not part or part.startswith(b"--"):
+            continue
+        part = part.lstrip(b"\r\n")
+        head, sep, content = part.partition(b"\r\n\r\n")
+        if not sep:
+            continue
+        name_m = re.search(rb'name="([^"]+)"', head, re.I)
+        if not name_m:
+            continue
+        fname_m = re.search(rb'filename="([^"]*)"', head, re.I)
+        if content.endswith(b"\r\n"):
+            content = content[:-2]
+        if fname_m is not None:
+            if name_m.group(1) != b"file" or not fname_m.group(1):
+                continue
+            raw = fname_m.group(1).replace(b"\\", b"/").split(b"/")[-1]
+            try:
+                file_name = raw.decode("utf-8")
+            except UnicodeDecodeError:
+                file_name = raw.decode("latin-1", "ignore")
+            file_data = content
+        else:
+            fields[name_m.group(1).decode("utf-8", "ignore")] = content.decode("utf-8", "ignore")
+    return file_name, file_data, fields
+
+
+def upload_chat(handler):
+    """访客匿名上传：multipart/form-data，落盘 chat/ 并写 file 元数据。"""
+    raw = _read_body(handler)
+    if not raw or len(raw) > CHAT_MAX_SIZE + 65536:
+        return 413, {"error": "file too large", "maxBytes": CHAT_MAX_SIZE}
+    name, content, fields = _parse_multipart(handler.headers.get("Content-Type", ""), raw)
+    if not name:
+        return 400, {"error": "invalid multipart file field"}
+    ext = Path(name).suffix.lower()
+    if ext not in CHAT_ALLOWED_EXT:
+        return 400, {"error": "unsupported file type", "allowed": sorted(CHAT_ALLOWED_EXT)}
+    if not content:
+        return 400, {"error": "empty file"}
+    if len(content) > CHAT_MAX_SIZE:
+        return 413, {"error": "file too large", "maxBytes": CHAT_MAX_SIZE}
+    if not db.mysql_enabled():
+        return 503, {"error": "metadata store unavailable"}
+    content_hash = hashlib.sha256(content).hexdigest()
+    rel = _safe_rel("chat", content_hash, ext)
+    _ensure_dirs()
+    target = ROOT / rel
+    if not target.exists():
+        tmp = target.with_suffix(target.suffix + ".tmp")
+        tmp.write_bytes(content)
+        os.replace(str(tmp), str(target))
+    existing = db.get_file_by_hash(content_hash, biz_type="chat")
+    if existing:
+        return 200, {"ok": True, "duplicated": True, "fileId": existing["id"],
+                     "filename": existing.get("original_name", name),
+                     "size": existing.get("size", len(content)),
+                     "mime": existing.get("mime") or _mime(ext),
+                     "url": "/api/file/download?id=%d" % existing["id"]}
+    row = {
+        "biz_type": "chat",
+        "original_name": name[:255],
+        "rel_path": rel,
+        "mime": _mime(ext),
+        "size": len(content),
+        "content_hash": content_hash,
+        "ref_id": str(fields.get("session_id") or "")[:64],
+        "parse_status": "none",
+        "created_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+    }
+    file_id = db.insert_file(row)
+    if not file_id:
+        return 503, {"error": "metadata write failed"}
+    return 200, {"ok": True, "duplicated": False, "fileId": file_id,
+                 "filename": name, "size": len(content), "mime": row["mime"],
                  "url": "/api/file/download?id=%d" % file_id}
 
 
@@ -220,7 +314,24 @@ class Handler(ServiceHandler):
         if not in_root or not path.exists():
             self._send(404, {"error": "file missing"})
             return
-        self._send(200, path.read_bytes(), meta["mime"] or "application/octet-stream")
+        data = path.read_bytes()
+        ext = (meta.get("rel_path") or "").lower().rsplit(".", 1)[-1]
+        ctype = meta.get("mime") or _mime("." + ext)
+        disp = "inline" if ("." + ext) in CHAT_INLINE_EXT else "attachment"
+        fname = quote(str(meta.get("original_name") or ("file." + ext)))
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Disposition", "%s; filename*=UTF-8''%s" % (disp, fname))
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers",
+                         "Content-Type, X-Admin-Token, X-API-Key, Authorization")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        if len(data) > 1024 * 1024:
+            self.send_header("Accept-Ranges", "bytes")
+        self.end_headers()
+        self.wfile.write(data)
 
     def do_POST(self):
         if not FILE_SERVICE:
@@ -228,6 +339,10 @@ class Handler(ServiceHandler):
             return
         parsed = urlparse(self.path)
         path = parsed.path
+        if path == "/api/chat/file/upload":
+            status, body = upload_chat(self)
+            self._send(status, body)
+            return
         if path in ("/api/file/upload", "/api/file"):
             if not _authorized(self):
                 self._send(401, {"error": "unauthorized"})

@@ -2,7 +2,7 @@
   <section class="view" id="view-service">
     <div class="sv-wrap" :class="{ 'is-editing': editing }">
       <ActionBar back back-label="返回工作台" back-view="overview"
-        title="客服配置" subtitle="意图识别 / 实体抽取 / 路由 / 场景执行"
+        title="客服配置"
         :actions="barActions" @action="onBarAction">
         <span v-if="editing" class="sv-editing">编辑中</span>
       </ActionBar>
@@ -14,7 +14,7 @@
         </template>
 
         <!-- 基础参数 -->
-        <ConfigControl title="基础参数" sub="客服名称 / 欢迎语 / 模型" :pos="pos.basic"
+        <ConfigControl title="基础参数" :pos="pos.basic"
           :dragging="dragging === 'basic'" :editing="editing"
           @move="e => onPointerDown(e,'basic','move')" @resize="e => onPointerDown(e,'basic','resize')">
           <div class="f-grid">
@@ -27,7 +27,7 @@
         </ConfigControl>
 
         <!-- 场景参数 -->
-        <ConfigControl title="场景参数" sub="闲聊 / 业务查询 / 澄清" :pos="pos.scenes"
+        <ConfigControl title="场景参数" :pos="pos.scenes"
           :dragging="dragging === 'scenes'" :editing="editing"
           @move="e => onPointerDown(e,'scenes','move')" @resize="e => onPointerDown(e,'scenes','resize')">
           <div v-for="key in ['chitchat','query','clarify']" :key="key" class="scene-block">
@@ -45,7 +45,7 @@
         </ConfigControl>
 
         <!-- 预处理器 -->
-        <ConfigControl title="预处理器" sub="纠错 / 归一化 / 别名" :pos="pos.pre"
+        <ConfigControl title="预处理器" :pos="pos.pre"
           :dragging="dragging === 'pre'" :editing="editing"
           @move="e => onPointerDown(e,'pre','move')" @resize="e => onPointerDown(e,'pre','resize')">
           <label class="sw"><input type="checkbox" v-model="pre.enabled" @change="touch">启用预处理</label>
@@ -66,7 +66,7 @@
         </ConfigControl>
 
         <!-- 实体识别器（业务实体） -->
-        <ConfigControl title="实体识别器" sub="业务实体：品牌/品类/商品ID/城市/日期" :pos="pos.ent"
+        <ConfigControl title="实体识别器" :pos="pos.ent"
           :dragging="dragging === 'ent'" :editing="editing"
           @move="e => onPointerDown(e,'ent','move')" @resize="e => onPointerDown(e,'ent','resize')">
           <label class="sw"><input type="checkbox" v-model="ent.enabled" @change="touch">启用业务实体识别</label>
@@ -84,7 +84,7 @@
         </ConfigControl>
 
         <!-- 意图分类器 -->
-        <ConfigControl title="意图分类器" sub="决定路由场景" :pos="pos.intent"
+        <ConfigControl title="意图分类器" :pos="pos.intent"
           :dragging="dragging === 'intent'" :editing="editing"
           @move="e => onPointerDown(e,'intent','move')" @resize="e => onPointerDown(e,'intent','resize')">
           <label class="sw"><input type="checkbox" v-model="clf.enabled" @change="touch">启用意图分类</label>
@@ -97,7 +97,7 @@
         </ConfigControl>
 
         <!-- 命名实体识别系统（通用命名实体） -->
-        <ConfigControl title="命名实体识别系统" sub="通用命名实体：人名/机构/地名/时间/数字" :pos="pos.ner"
+        <ConfigControl title="命名实体识别系统" :pos="pos.ner"
           :dragging="dragging === 'ner'" :editing="editing"
           @move="e => onPointerDown(e,'ner','move')" @resize="e => onPointerDown(e,'ner','resize')">
           <label class="sw"><input type="checkbox" v-model="ner.enabled" @change="touch">启用 NER</label>
@@ -112,7 +112,7 @@
       </div>
     </div>
 
-    <DrawerPanel v-model="drawer.open" :title="drawer.title" :sub="drawer.sub" tip="改动即时生效，记得点顶部「保存配置」。">
+    <DrawerPanel v-model="drawer.open" :title="drawer.title">
       <template v-if="drawer.key === 'intents'">
         <div v-for="(r,i) in clf.intents" :key="i" class="dr-row">
           <div class="dr-row-head"><b>意图 {{ i+1 }}</b><button class="ui-btn ui-btn-danger ui-btn-sm" @click="delRow(clf.intents,i)">删除</button></div>
@@ -253,7 +253,6 @@ const drawer = reactive({ open: false, key: '', title: '', sub: '', rows: null, 
 function openDrawer(key) {
   drawer.key = key
   drawer.title = DRAWER_TITLES[key] || key
-  drawer.sub = '点击条目修改，记得保存配置'
   if (key === 'intents') { drawer.rows = null; drawer.fields = [] }
   else if (key === 'corrections' || key === 'aliases') {
     drawer.rows = key === 'corrections' ? (pre.value.corrections || (pre.value.corrections = [])) : (pre.value.aliases || (pre.value.aliases = []))

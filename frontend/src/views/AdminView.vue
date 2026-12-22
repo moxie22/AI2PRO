@@ -87,6 +87,7 @@ function openFirst(modKey) {
   if (mod && mod.items.length) goView(mod.items[0].view)
 }
 function onGoto(e) { goView(e.detail) }
+function onSaveCfg() { saveConfig() }
 async function reloadAll() { await loadAll() }
 
 async function saveConfig() {
@@ -121,8 +122,12 @@ onMounted(() => {
   loadAll()
   mountWidget()
   window.addEventListener('cs-goto', onGoto)
+  window.addEventListener('cs-save-config', onSaveCfg)
 })
-onUnmounted(() => { window.removeEventListener('cs-goto', onGoto) })
+onUnmounted(() => {
+  window.removeEventListener('cs-goto', onGoto)
+  window.removeEventListener('cs-save-config', onSaveCfg)
+})
 </script>
 
 <style scoped>

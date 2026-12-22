@@ -99,7 +99,7 @@ def main():
     check("配置画布六控件", all(k in svv for k in (
         "基础参数", "场景参数", "预处理器", "实体识别器", "意图分类器", "命名实体识别系统")))
     check("画布拖拽缩放", "useDragResize('service-config')" in svv)
-    check("隐藏编辑入口", "sv-hidden-edit" in svv)
+    check("标准按钮栏（编辑入口不再隐藏）", "ActionBar" in svv and "sv-hidden-edit" not in svv)
     check("布局存 localStorage", "useDragResize('service-config')" in svv)
     drag = (src / "composables" / "useDragResize.js").read_text(encoding="utf-8")
     check("布局键独立于工作台", "service-config" in svv and "dash:layout:" in drag)
@@ -130,6 +130,40 @@ def main():
     check("悬浮组件输入来源", "input_source" in wj and "selected_option" in wj)
     api = (src / "api.js").read_text(encoding="utf-8")
     check("前端对话管理接口", "/api/conversations" in api and "/api/conversations/detail" in api)
+
+    print("== 026r2 交互规范 ==")
+    # 统一按钮层：主/辅/其他/危险四级样式
+    ui = (src / "styles" / "ui.css").read_text(encoding="utf-8")
+    for cls in (".ui-btn-primary", ".ui-btn-secondary", ".ui-btn-other", ".ui-btn-danger-plain"):
+        check("按钮分级样式 " + cls, cls in ui)
+    ab = (src / "components" / "dash" / "ActionBar.vue").read_text(encoding="utf-8")
+    check("ActionBar 返回上级", "back" in ab and "backView" in ab and "cs-goto" in ab)
+    check("ActionBar 时钟", "showClock" in ab and "setInterval" in ab and "星期" in ab)
+    check("ActionBar 按钮分级映射", all(k in ab for k in ("primary", "secondary", "other", "danger-plain")))
+    drawer = (src / "components" / "dash" / "DrawerPanel.vue").read_text(encoding="utf-8")
+    check("右侧抽屉组件", "dr-mask" in drawer and "translateX(100%)" in drawer and "teleport" in drawer)
+    # 工作台：时钟 + 看板整体可缩放 + 最小尺寸约束
+    ov = (src / "views" / "admin" / "OverviewView.vue").read_text(encoding="utf-8")
+    check("工作台顶部时钟", "showClock" in ov and "欢迎进入工作台" in ov)
+    check("工作台四看板", all(k in ov for k in ("系统用户看板", "客服中心看板", "商品中心看板", "编排中心看板")))
+    check("看板整体可缩放", "onBoardPointer" in ov and "board-resize" in ov and "boardSizes" in ov)
+    check("看板缩放不裁切控件", "minBoardHeight" in ov and "maxBottom" in ov)
+    check("看板尺寸持久化", "dash:board-size" in ov)
+    # 客服配置：默认值兜底 + 字典抽屉
+    check("场景参数默认值", "SCENE_DEFAULTS" in svv and "SCENE_DEFAULTS[k]" in svv)
+    check("意图列表默认值", "INTENT_DEFAULTS" in svv and "clf.value.intents" in svv)
+    check("字典一行摘要+抽屉", "dictSummary" in svv and "df-summary" in svv and "openDrawer" in svv)
+    check("抽屉编辑六类字典", all(k in svv for k in ("corrections", "aliases", "dict", "regex", "type_map", "intents")))
+    check("客服配置保存走标准栏", "cs-save-config" in svv and "onBarAction" in svv)
+    check("AdminView 监听保存事件", "cs-save-config" in adm)
+    # 对话管理卡片化
+    check("对话管理卡片化", "cv-card" in cv and "cv-filter-card" in cv and "cv-table-card" in cv)
+    # 全局移除面包屑，改用标准返回按钮
+    for rel in ("views/admin/ConversationView.vue", "views/admin/KbView.vue", "views/admin/OntologyView.vue",
+                "views/admin/ProductsView.vue", "views/admin/ToolsView.vue", "views/admin/GovernanceView.vue"):
+        text = (src / rel).read_text(encoding="utf-8")
+        check("无面包屑 " + rel, "ui-crumb" not in text)
+        check("标准返回按钮 " + rel, "ActionBar" in text and "back" in text)
 
     print("== 版本与标签 ==")
     payload = {m["key"]: m["version"] for m in baseline.payload()["modules"]}

@@ -1,15 +1,9 @@
 <template>
   <section class="view active" id="view-governance">
     <div class="view-scroll view-col">
+      <ActionBar use-emit-back back-label="返回商品库" title="商品治理" subtitle="类目、属性、异常、标题统一在一个工作台完成" @back="goProducts" />
       <!-- 统一治理工作台头部：概览 + 一键治理 + 专项入口 -->
       <div class="gov-hero">
-        <div class="ui-crumb">
-          <span>商品中心</span><span>/</span><span class="cur">商品治理</span>
-          <span class="ui-count">类目、属性、异常、标题统一在一个工作台完成</span>
-          <div class="ui-actions">
-            <button class="ui-btn ui-btn-default ui-btn-sm" @click="goProducts">商品库</button>
-          </div>
-        </div>
 
         <div class="gov-hero-main">
           <div>
@@ -100,6 +94,7 @@ import GovCategoryPanel from '../../components/GovCategoryPanel.vue'
 import GovAttrsPanel from '../../components/GovAttrsPanel.vue'
 import GovAnomalyPanel from '../../components/GovAnomalyPanel.vue'
 import GovTitlesPanel from '../../components/GovTitlesPanel.vue'
+import ActionBar from '../../components/dash/ActionBar.vue'
 
 const router = useRouter()
 const tasksRef = ref(null)
@@ -203,7 +198,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   border-radius: var(--radius-lg); padding: 12px 16px 14px; box-shadow: var(--shadow-card);
   margin-bottom: 12px;
 }
-.gov-hero .ui-crumb { margin-bottom: 8px; }
 .gov-hero-main { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 4px 0 12px; }
 .gov-hero-title { font-size: 20px; font-weight: 650; color: var(--color-text); margin: 0 0 4px; }
 .gov-hero-desc { font-size: 13px; color: var(--color-text-secondary); line-height: 1.6; margin: 0; max-width: 720px; }
@@ -241,7 +235,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 /* 单品治理嵌入统一页：隐藏重复面包屑，取消内部抢高与裁剪 */
 .gov-manual-panel .flex-card { overflow: visible; flex: none; }
 .gov-manual-panel .list-scroll { overflow: visible; }
-.gov-manual-panel .ui-crumb { display: none; }
+.gov-manual-panel .gov-manual-crumb { display: none; }
 
 /* ---- 专项治理右侧抽屉 ---- */
 .gov-drawer-mask {

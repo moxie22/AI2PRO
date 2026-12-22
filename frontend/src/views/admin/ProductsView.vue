@@ -2,13 +2,7 @@
   <section class="view active" id="view-products">
     <!-- 商品详情页 -->
     <div v-if="routeId" class="view-scroll view-col">
-      <div class="ui-crumb">
-        <button class="ui-crumb-link" @click="backToList">商品中心</button>
-        <span>/</span>
-        <button class="ui-crumb-link" @click="backToList">商品库</button>
-        <span>/</span>
-        <span class="cur">{{ routeId }}</span>
-      </div>
+      <ActionBar use-emit-back back-label="返回商品列表" title="商品详情" :subtitle="detail ? (detail.name || detail.id) : routeId" @back="backToList" />
 
       <div v-if="detailLoading" class="ui-table-empty">加载中…</div>
       <div v-else-if="detailError" class="ui-table-empty">{{ detailError }}</div>
@@ -16,7 +10,6 @@
         <div class="prod-detail-head">
           <h3 class="ui-page-title">{{ detail.name || '—' }}</h3>
           <span class="ui-tag ui-tag-gray">{{ detail.id }}</span>
-          <button class="ui-btn ui-btn-default ui-btn-sm" style="margin-left:auto" @click="backToList">返回列表</button>
         </div>
         <div class="prod-detail-grid">
           <img class="prod-hero" :src="detail.image || ''" :alt="detail.name || ''" @error="hideImg">
@@ -61,16 +54,12 @@
 
     <!-- 商品库列表 -->
     <div v-else class="view-scroll view-col">
+      <ActionBar back back-label="返回工作台" back-view="overview" title="商品中心" :subtitle="totalText">
+        <a class="ui-btn ui-btn-secondary ui-btn-sm" href="/api/products/template" download>下载Excel模板</a>
+        <button class="ui-btn ui-btn-primary ui-btn-sm" @click="showImport = true">导入Excel</button>
+        <button class="ui-btn ui-btn-other ui-btn-sm" @click="goGovernance">商品治理</button>
+      </ActionBar>
       <div class="flex-card">
-        <div class="ui-crumb">
-          <span>商品中心</span><span>/</span><span class="cur">商品库</span>
-          <span class="ui-count" id="prodTotal">共 {{ total.toLocaleString() }} 条</span>
-          <div class="ui-actions">
-            <a class="ui-btn ui-btn-default ui-btn-sm" href="/api/products/template" download>下载Excel模板</a>
-            <button class="ui-btn ui-btn-primary ui-btn-sm" @click="showImport = true">导入Excel</button>
-            <button class="ui-btn ui-btn-default ui-btn-sm" @click="goGovernance">商品治理</button>
-          </div>
-        </div>
 
         <div class="ui-filter">
           <input type="text" id="prodSearch" v-model="kw" placeholder="搜索编码 / 品名 / 品牌 / 类目 / 属性，回车搜索" @keydown.enter="doSearch">
@@ -131,6 +120,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { api } from '../../api'
 import Pager from '../../components/Pager.vue'
 import ProductImportModal from '../../components/ProductImportModal.vue'
+import ActionBar from '../../components/dash/ActionBar.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -147,6 +137,7 @@ const bound = ref('all')
 const loading = ref(false)
 const error = ref('')
 const showImport = ref(false)
+const totalText = computed(() => '共 ' + total.value.toLocaleString() + ' 条')
 
 let loadSeq = 0
 async function loadList() {

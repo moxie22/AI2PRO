@@ -108,12 +108,21 @@
 .ui-btn-primary { background: var(--color-primary); color: #fff; }
 .ui-btn-primary:hover { background: var(--color-primary-hover); }
 .ui-btn-primary:active { background: var(--color-primary-active); }
-.ui-btn-default { background: var(--color-bg); border-color: var(--color-border); color: var(--color-text); }
-.ui-btn-default:hover { border-color: var(--color-primary); color: var(--color-primary); }
+/* 辅助按钮：浅色底+主色描边，用于次一级操作（编辑/布局） */
+.ui-btn-secondary { background: var(--color-primary-bg); border-color: var(--color-primary); color: var(--color-primary); }
+.ui-btn-secondary:hover { background: var(--color-primary); color: #fff; }
+/* 其他按钮：默认描边，用于普通操作（跳转/返回/重新加载）。ui-btn-default 为兼容别名 */
+.ui-btn-other, .ui-btn-default { background: var(--color-bg); border-color: var(--color-border); color: var(--color-text); }
+.ui-btn-other:hover, .ui-btn-default:hover { border-color: var(--color-primary); color: var(--color-primary); }
+/* 文字按钮：无边框，用于弱化操作 */
 .ui-btn-text { background: transparent; color: var(--color-text-secondary); }
 .ui-btn-text:hover { background: var(--color-bg-hover); color: var(--color-text); }
+/* 危险按钮：实心红（删除/重置） */
 .ui-btn-danger { background: var(--color-danger); color: #fff; }
 .ui-btn-danger:hover { opacity: .88; }
+/* 危险描边按钮：危险操作但非首选，用于恢复默认等 */
+.ui-btn-danger-plain { background: var(--color-bg); border-color: var(--color-danger); color: var(--color-danger); }
+.ui-btn-danger-plain:hover { background: var(--color-danger); color: #fff; }
 .ui-btn-sm { padding: 4px 10px; font-size: 12px; }
 .ui-btn:disabled { opacity: .55; cursor: not-allowed; }
 

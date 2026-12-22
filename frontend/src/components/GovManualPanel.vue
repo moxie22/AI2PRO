@@ -3,7 +3,7 @@
     <div class="gov-manual-inner">
       <div class="flex-card">
         <!-- 顶部：面包屑 + 页面级操作 -->
-        <div class="ui-crumb">
+        <div class="gov-manual-crumb">
           <span>商品中心</span><span>/</span><span class="cur">商品治理</span>
           <span class="ui-count">共 {{ total.toLocaleString() }} 条</span>
           <div class="ui-actions">

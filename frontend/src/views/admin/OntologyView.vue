@@ -1,7 +1,7 @@
 <template>
-  <section class="view active" id="view-ontology">
+  <section class="view" id="view-ontology">
     <div class="view-scroll view-col">
-      <div class="ui-crumb"><button class="ui-crumb-link" @click="goto('ontology')">编排中心</button><span class="ui-count" id="ontTotal">{{ totalText }}</span></div>
+      <ActionBar back back-label="返回编排中心" back-view="ontology" title="本体标准" :subtitle="totalText" />
       <div class="card flex-card">
         <div class="ui-filter">
           <input type="text" id="ontSearch" v-model="kw" placeholder="搜索品类 / 别名 / 编码" @keydown.enter="doSearch">
@@ -47,6 +47,7 @@ import { computed, ref, watch } from 'vue'
 import { store } from '../../store'
 import { api } from '../../api'
 import Pager from '../../components/Pager.vue'
+import ActionBar from '../../components/dash/ActionBar.vue'
 
 const o = computed(() => store.ont)
 const items = computed(() => o.value.items || [])
@@ -62,7 +63,6 @@ function extended(it) {
   return syns(it).length || (it.attrs || []).length || (it.exclusions || []).length || !!it.source
 }
 function toggle(idx) { openIdx.value = openIdx.value === idx ? -1 : idx }
-function goto(view) { window.dispatchEvent(new CustomEvent('cs-goto', { detail: view })) }
 
 async function loadOntology() {
   const target = o.value

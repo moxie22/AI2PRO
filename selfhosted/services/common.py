@@ -9,7 +9,9 @@ import sys
 from pathlib import Path
 
 # 服务以 services/ 为工作目录运行，业务模块在父目录；加入搜索路径。
+# services 目录由宿主机挂载覆盖镜像，同名模块优先于镜像内旧文件。
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import os
 import json

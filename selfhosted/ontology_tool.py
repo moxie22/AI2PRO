@@ -14,7 +14,8 @@ import re
 from pathlib import Path
 import db
 
-DATA = Path(__file__).resolve().parent / "data" / "ontology.json"
+_HERE = Path(__file__).resolve().parent
+DATA = (_HERE.parent if _HERE.name == "services" else _HERE) / "data" / "ontology.json"
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+|[\u4e00-\u9fff]", re.I)
 _ZH_RUN_RE = re.compile(r"[\u4e00-\u9fff]+")
@@ -58,7 +59,18 @@ def load():
 
 
 def count():
-    """后台状态显示用：本体条目数。"""
+    """后台状态显示用：本体条目数。MySQL 模式只读行数，不加载 26MB 本体内容。"""
+    if db.mysql_enabled():
+        try:
+            conn = db._connect()
+            try:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT COUNT(*) FROM ontology")
+                    return int(cur.fetchone()[0])
+            finally:
+                conn.close()
+        except Exception:
+            pass
     return len(load())
 
 

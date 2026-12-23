@@ -1,6 +1,6 @@
 # 技术方案：商品对外 API
 
-对应规格：specs/028-商品对外API/spec.md
+对应规格：specs/商品中台/商品对外API/028-商品对外API/spec.md
 
 ## 改动文件
 
@@ -14,7 +14,7 @@
 | `selfhosted/.env.example` | 修改 | 增加 `PRODUCT_API_KEY` 配置说明 |
 | `selfhosted/docker-compose.yml`、`selfhosted/docker-compose.windows.yml` | 修改 | product 服务注入 `PRODUCT_API_KEY` |
 | `docs/商品对外API.md` | 新增 | 对外接口文档 |
-| `specs/028-商品对外API/spec.md`、`plan.md`、`tasks.md` | 新增 | 本次功能规格、方案与任务 |
+| `specs/商品中台/商品对外API/028-商品对外API/spec.md`、`plan.md`、`tasks.md` | 新增 | 本次功能规格、方案与任务 |
 | `docs/版本基线.md`、`selfhosted/baseline.py`、`selfhosted/check_file.py`、`selfhosted/check_separation.py`、`selfhosted/verify_online.py` | 修改 | 商品中心基线 `ITEM1.0.0.8` → `ITEM1.0.0.9`、编排中心 `FLOW1.0.0.6` → `FLOW1.0.0.7`，并同步断言 |
 
 ## 接口变更

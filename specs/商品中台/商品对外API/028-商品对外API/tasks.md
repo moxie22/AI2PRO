@@ -1,7 +1,7 @@
 # 任务清单：商品对外 API
 
-对应规格：specs/028-商品对外API/spec.md
-对应计划：specs/028-商品对外API/plan.md
+对应规格：specs/商品中台/商品对外API/028-商品对外API/spec.md
+对应计划：specs/商品中台/商品对外API/028-商品对外API/plan.md
 
 ## 任务
 

@@ -62,7 +62,7 @@
 - `selfhosted/Dockerfile`、`Dockerfile.windows`（新增文件、依赖）
 - `selfhosted/verify_online.py`、`check_file.py`（验收与自检，check_file 新增）
 - `docs/部署手册.md`、`README.md`、运维卡（文件目录与操作）
-- `specs/024-文件服务/`（spec、plan、tasks、评测集）
+- `specs/商品中台/公共能力/024-文件服务/`（spec、plan、tasks、评测集）
 
 ## 回退办法
 

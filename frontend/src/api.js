@@ -24,6 +24,7 @@ async function postJson(url, body, token) {
 
 export const api = {
   config: () => getJson('/api/config'),
+  changelog: (before, size) => getJson('/api/changelog' + (before || size ? '?' + qs({ before, size }) : '')),
   agentDefaults: () => getJson('/api/agent/defaults'),
   agentPreview: (payload, token) => postJson('/api/agent/preview', payload, token),
   saveConfig: (cfg, token) => postJson('/api/config', cfg, token),

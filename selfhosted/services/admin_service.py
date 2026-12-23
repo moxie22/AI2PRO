@@ -19,6 +19,7 @@ import rag
 import ontology_tool
 import baseline
 import visitlog
+import changelog_service
 
 START_TIME = time.time()
 
@@ -115,6 +116,10 @@ class Handler(ServiceHandler):
         path = parsed.path
         if path == "/api/config":
             self._send(200, load_config())
+        elif path == "/api/changelog":
+            from urllib.parse import parse_qs
+            qs = {k: v[0] for k, v in parse_qs(parsed.query).items()}
+            self._send(200, changelog_service.get_page(qs.get("before", ""), qs.get("size", "2")))
         elif path == "/api/status":
             self._send(200, build_status())
         elif path == "/api/baseline":

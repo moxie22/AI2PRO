@@ -151,6 +151,7 @@ API_ROUTES = (
     ("/api/products/detail", "product"),
     ("/api/products", "product"),
     ("/api/file", "file"),
+    ("/api/changelog", "admin"),
     ("/api/config", "admin"),
     ("/api/status", "admin"),
     ("/api/baseline", "admin"),

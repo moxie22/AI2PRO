@@ -81,6 +81,7 @@
         <div v-if="editing" class="board-resize" @pointerdown="onBoardPointer($event,'orch','resize')" title="拖动调整看板尺寸"><svg viewBox="0 0 12 12"><path d="M11 1 L11 4 L4 11 L1 11 L1 8 Z" fill="currentColor"/></svg></div>
       </div>
     </div>
+    <ChangelogDrawer v-model="showChangelog" />
   </section>
 </template>
 
@@ -88,6 +89,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import DashControl from '../../components/dash/DashControl.vue'
 import ActionBar from '../../components/dash/ActionBar.vue'
+import ChangelogDrawer from '../../components/dash/ChangelogDrawer.vue'
 import { useDragResize, LAYOUT_BASE } from '../../composables/useDragResize'
 import { store, fmtUptime, showToast } from '../../store'
 
@@ -233,8 +235,10 @@ function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)) }
 
 /* ---------- 标准按钮栏 ---------- */
 // 布局类操作（保存布局/恢复默认布局）仅在编辑态出现，遵守与「编辑布局」的逻辑依赖
+const showChangelog = ref(false)
 const barActions = computed(() => {
   const acts = [
+    { key: 'changelog', label: '更新日志', kind: 'other', icon: '☰' },
     { key: 'edit', label: editing.value ? '完成编辑' : '编辑布局', kind: 'secondary', icon: '⠿' }
   ]
   if (editing.value) {
@@ -247,6 +251,7 @@ function onBarAction(key) {
   if (key === 'save') { saveBoardSizes(); showToast('布局已保存', 'ok') }
   else if (key === 'edit') editing.value = !editing.value
   else if (key === 'reset') { resetAll(); showToast('已恢复默认布局', 'ok') }
+  else if (key === 'changelog') showChangelog.value = true
 }
 
 /* ---------- 数据 → 控件 ---------- */

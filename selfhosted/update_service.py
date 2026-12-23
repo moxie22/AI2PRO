@@ -31,6 +31,7 @@ SERVICES = {
     "kb": "kb",
     "product": "product",
     "admin": "admin",
+    "go": "go",
 }
 # 服务代码挂载点：确认 compose 真的挂了 services，避免"以为能热更其实没挂"
 SERVICE_MOUNT_LINUX = "./services:/app/services"

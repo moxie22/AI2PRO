@@ -57,6 +57,16 @@ def validate_config(data):
     retention["max_rows"] = int(_clamp(retention.get("max_rows"), 1, 1000000, 10000))
     retention["max_days"] = int(_clamp(retention.get("max_days"), 1, 3650, 90))
     cfg["conversation_retention"] = retention
+    entries = cfg.get("entries") or {}
+    for key in ("chat", "go"):
+        val = entries.get(key, True)
+        entries[key] = val if isinstance(val, bool) else str(val).strip().lower() not in ("0", "false", "off", "no")
+    pos = entries.get("pos") or {}
+    entries["pos"] = {
+        "right": int(_clamp(pos.get("right"), 0, 4000, 24)),
+        "bottom": int(_clamp(pos.get("bottom"), 0, 4000, 24)),
+    }
+    cfg["entries"] = entries
     from agent_prompt import validate_agent
     agent = (cfg.get("agents") or {}).get("customer_service")
     ok, path = validate_agent(agent)

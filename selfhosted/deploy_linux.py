@@ -125,7 +125,7 @@ def main():
             return
 
         cd = 'cd "%s"' % args.remote_base
-        for svc in ("chat", "product", "file", "kb", "admin"):
+        for svc in ("chat", "product", "file", "kb", "admin", "go"):
             code, out, err = exec_cmd(client, '%s && docker compose --env-file .env restart %s' % (cd, svc))
             print("restart %s rc=%d" % (svc, code), flush=True)
         time.sleep(4)

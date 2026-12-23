@@ -14,6 +14,11 @@
               <label class="ag-sw"><input type="checkbox" :checked="!!agent.enabled" @change="toggleAgent">启用</label>
             </div>
           </template>
+          <div class="ag-panel ag-entries">
+            <h4 class="ag-card-title">入口开关</h4>
+            <button class="ui-btn ui-btn-default ui-btn-sm ag-entry-btn" @click="toggleEntry('chat')">{{ entryLabel('chat') }}</button>
+            <button class="ui-btn ui-btn-default ui-btn-sm ag-entry-btn" @click="toggleEntry('go')">{{ entryLabel('go') }}</button>
+          </div>
         </aside>
 
         <div v-if="agent" class="ag-content">
@@ -202,6 +207,18 @@ const barActions = computed(() => [
   { key: 'reset', label: '恢复默认', kind: 'secondary', icon: '↺' },
   { key: 'save', label: '保存配置', kind: 'primary', icon: '✓' }
 ])
+const entries = computed(() => (store.cfg && store.cfg.entries) || {})
+function entryLabel(key) {
+  const name = key === 'chat' ? '客服入口' : '围棋入口'
+  return entries.value[key] === false ? '启动' + name : '关闭' + name
+}
+async function toggleEntry(key) {
+  if (!store.cfg.entries) store.cfg.entries = { chat: true, go: true, pos: { right: 24, bottom: 24 } }
+  store.cfg.entries[key] = store.cfg.entries[key] === false
+  await saveConfig()
+  showToast((key === 'chat' ? '客服入口' : '围棋入口') +
+    (store.cfg.entries[key] ? '已启动' : '已关闭'), 'ok')
+}
 
 const drawer = reactive({ open: false, title: '' })
 const editingInj = ref(null)
@@ -334,4 +351,6 @@ async function runPreview() {
   color:var(--color-text-secondary)}
 .ag-dr-checks{display:flex;gap:14px}
 .ag-dr-vars{font-size:var(--font-size-caption);color:var(--color-text-tertiary)}
+.ag-entries{margin-top:12px;display:flex;flex-direction:column;gap:6px}
+.ag-entry-btn{width:100%;text-align:center}
 </style>

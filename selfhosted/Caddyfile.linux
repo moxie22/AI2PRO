@@ -11,6 +11,9 @@
 	handle /widget.js {
 		file_server
 	}
+	handle /go.js {
+		file_server
+	}
 	handle /earth.gif {
 		file_server
 	}

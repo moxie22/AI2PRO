@@ -31,6 +31,7 @@ services:
       PRODUCT_HOST: product
       ADMIN_HOST: admin
       FILE_HOST: file
+      GO_HOST: go
       ADMIN_SHELL: "${ADMIN_SHELL:-on}"
       ADMIN_TOKEN: "${ADMIN_TOKEN:?ADMIN_TOKEN is required}"
       DEEPSEEK_KEY: "${DEEPSEEK_KEY:?DEEPSEEK_KEY is required}"
@@ -55,6 +56,7 @@ services:
       - product
       - admin
       - file
+      - go
     restart: unless-stopped
 
   chat:
@@ -174,6 +176,17 @@ services:
       - ./data:/app/data
       - ../../files:/app/files
       - ../../models:/app/models:ro
+      - ./services:/app/services:ro
+    restart: unless-stopped
+
+  go:
+    image: cs-bot:local
+    command: ["python", "services/go_service.py"]
+    environment:
+      SERVICE_BIND: "0.0.0.0"
+      ADMIN_TOKEN: "${ADMIN_TOKEN:?ADMIN_TOKEN is required}"
+    volumes:
+      - ./data:/app/data
       - ./services:/app/services:ro
     restart: unless-stopped
 

@@ -52,18 +52,18 @@ def main():
     check("admin 视图进镜像", "COPY public/admin/ public/admin/" in df)
 
     print("== compose 编排 ==")
-    for svc in ("gateway", "chat", "kb", "product", "admin", "mysql", "redis"):
+    for svc in ("gateway", "chat", "kb", "product", "admin", "go", "mysql", "redis"):
         check("服务 " + svc, ("\n  %s:" % svc) in compose)
     for key in ("gateway", "chat", "kb", "product", "admin"):
         check("%s 用统一镜像" % key, "cs-bot:local" in compose)
     # 规格 022：网关宿主机映射退到 8100，对外 8000 交给 Caddy
     wincompose_early = (BASE / "docker-compose.windows.yml").read_text(encoding="utf-8")
     check("gateway 映射端口", "8100:8000" in compose and "8100:8000" in wincompose_early)
-    check("业务服务监听 0.0.0.0", compose.count('SERVICE_BIND: "0.0.0.0"') == 4)
+    check("业务服务监听 0.0.0.0", compose.count('SERVICE_BIND: "0.0.0.0"') == 6)
     check("gateway 按服务名转发", all(("%s_HOST: %s" % (k.upper(), k)) in compose
                                    for k in ("chat", "kb", "product", "admin")))
     check("密钥必填校验", compose.count("ADMIN_TOKEN:?") >= 4 and compose.count("DEEPSEEK_KEY:?") >= 2)
-    check("数据卷挂载", compose.count("./data:/app/data") == 5)
+    check("数据卷挂载", compose.count("./data:/app/data") == 6)
     check("前端整目录只读挂载", "./public:/app/public:ro" in compose)
     check("数据库可选 profile", 'profiles: ["infra"]' in compose)
     check("run_all 仍能一键起（单机/本地）", (BASE / "services" / "run_all.py").exists())
@@ -71,8 +71,8 @@ def main():
     print("== 前后端独立更新 ==")
     wincompose = (BASE / "docker-compose.windows.yml").read_text(encoding="utf-8")
     # Linux 与 Windows 两套 compose 都要把 services 整目录挂载覆盖镜像（单服务重启才生效）
-    check("Linux 挂 services 目录", compose.count("./services:/app/services:ro") == 5)
-    check("Windows 挂 services 目录", wincompose.count("./services:C:/app/services:ro") == 5)
+    check("Linux 挂 services 目录", compose.count("./services:/app/services:ro") == 6)
+    check("Windows 挂 services 目录", wincompose.count("./services:C:/app/services:ro") == 6)
     check("Windows 前端整目录挂载", "./public:C:/app/public:ro" in wincompose)
     # 单服务更新脚本存在且逻辑正确
     check("update_service.py 存在", (BASE / "update_service.py").exists())

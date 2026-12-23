@@ -167,15 +167,21 @@ DEFAULT_CONFIG = {
     "voice": {"enabled": True, "language": "zh-CN"},
     "conversation_retention": {"max_rows": 10000, "max_days": 90},
     "agents": {"customer_service": default_agent()},
+    "entries": {
+        "chat": True,
+        "go": True,
+        "pos": {"right": 24, "bottom": 24},
+    },
 }
 
-# 服务端口：四个业务服务由网关对外暴露。
+# 服务端口：业务服务由网关对外暴露。
 SERVICE_PORTS = {
     "chat": int(os.environ.get("CHAT_PORT", "8101")),
     "kb": int(os.environ.get("KB_PORT", "8102")),
     "product": int(os.environ.get("PRODUCT_PORT", "8103")),
     "admin": int(os.environ.get("ADMIN_PORT", "8104")),
     "file": int(os.environ.get("FILE_PORT", "8105")),
+    "go": int(os.environ.get("GO_PORT", "8106")),
 }
 
 # 监听地址：本地默认回环（无回归）；容器编排时设 SERVICE_BIND=0.0.0.0 供网关跨容器访问。
@@ -202,6 +208,7 @@ API_ROUTES = (
     ("/api/ontology/list", "kb"),
     ("/api/products/detail", "product"),
     ("/api/products", "product"),
+    ("/api/go", "go"),
     ("/api/file", "file"),
     ("/api/changelog", "admin"),
     ("/api/config", "admin"),

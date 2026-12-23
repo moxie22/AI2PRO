@@ -157,7 +157,7 @@ class Gateway(BaseHTTPRequestHandler):
             self._send_file(PUBLIC / "hero.mp4")
         elif path == "/hero-poster.jpg":
             self._send_file(PUBLIC / "hero-poster.jpg")
-        elif path in ("/ui.css", "/widget.js"):
+        elif path in ("/ui.css", "/widget.js", "/go.js"):
             self._send_file(PUBLIC / path.lstrip("/"))
         else:
             self._send(404, {"error": "not found"})
@@ -183,7 +183,8 @@ class Gateway(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     print("gateway on 0.0.0.0:%d (static_fallback=%s)" % (PORT, STATIC_FALLBACK))
-    print("routes -> chat:%d kb:%d product:%d admin:%d file:%d" % (
+    print("routes -> chat:%d kb:%d product:%d admin:%d file:%d go:%d" % (
         SERVICE_PORTS["chat"], SERVICE_PORTS["kb"],
-        SERVICE_PORTS["product"], SERVICE_PORTS["admin"], SERVICE_PORTS["file"]))
+        SERVICE_PORTS["product"], SERVICE_PORTS["admin"],
+        SERVICE_PORTS["file"], SERVICE_PORTS["go"]))
     ThreadingHTTPServer(("0.0.0.0", PORT), Gateway).serve_forever()

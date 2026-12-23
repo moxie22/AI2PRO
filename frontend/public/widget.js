@@ -93,6 +93,10 @@
       '.cw-lightbox.show{display:flex}',
       '.cw-lightbox img,.cw-lightbox iframe{max-width:92vw;max-height:88vh;border:0;border-radius:6px;background:#fff}',
       '.cw-lightbox-close{position:absolute;right:20px;top:16px;border:0;background:rgba(255,255,255,.18);color:#fff;width:34px;height:34px;border-radius:50%;font-size:20px;line-height:1;cursor:pointer}',
+      '.cw-dock{display:flex;align-items:center;gap:10px;touch-action:none;cursor:grab}',
+      '.gw-fab{background:rgba(24,92,64,.72)!important}',
+      '.gw-fab:hover{background:rgba(24,92,64,.9)!important}',
+      '.cw-fab.off{display:none!important}',
       '.cw-fab{width:52px;height:52px;border-radius:50%;background:rgba(0,0,0,.38);border:1px solid rgba(255,255,255,.55);cursor:grab;touch-action:none;box-shadow:0 6px 16px -8px rgba(0,0,0,.32);display:flex;align-items:center;justify-content:center;position:relative;color:#fff;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);transition:background .18s,transform .18s}',
       '.cw-fab.cw-dragging{cursor:grabbing}',
       '.cw-fab:hover{background:rgba(0,0,0,.55)}',
@@ -269,13 +273,23 @@
   }
 
   function savePos() {
-    try { window.localStorage.setItem(POS_KEY, JSON.stringify({ x: Math.round(pos.x), y: Math.round(pos.y) })); } catch (e) {}
+    var next = { x: Math.round(pos.x), y: Math.round(pos.y) };
+    try { window.localStorage.setItem(POS_KEY, JSON.stringify(next)); } catch (e) {}
+    fetch('/api/config').then(function (r) { return r.json(); }).then(function (cfg) {
+      cfg.entries = cfg.entries || {};
+      cfg.entries.pos = next;
+      return fetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cfg)
+      });
+    }).catch(function () {});
   }
 
   var pos = loadPos();
 
   function updateFlip(root) {
-    var fab = document.getElementById('cw-fab');
+    var fab = document.getElementById('cw-dock');
     var panel = document.getElementById('cw-panel');
     if (!fab || !panel) return;
     var fr = fab.getBoundingClientRect();
@@ -291,7 +305,7 @@
   }
 
   function clampPos(root) {
-    var fab = document.getElementById('cw-fab');
+    var fab = document.getElementById('cw-dock');
     if (!fab) return;
     var fr = fab.getBoundingClientRect();
     var left = Math.min(Math.max(fr.left, 8), window.innerWidth - fr.width - 8);
@@ -1029,13 +1043,37 @@
     var root = document.getElementById(ROOT_ID);
     if (root) updateFlip(root);
     if (!hidden) {
+      if (window.GoWidget) window.GoWidget.close();
       var badge = document.getElementById('cw-badge');
       if (badge) badge.classList.remove('show');
       document.getElementById('cw-input').focus();
     }
   }
 
+  function applyEntries(entries, root) {
+    if (!entries) return;
+    var chatFab = document.getElementById('cw-fab');
+    var goFab = document.getElementById('gw-fab');
+    if (chatFab) chatFab.classList.toggle('off', entries.chat === false);
+    if (goFab) goFab.classList.toggle('off', entries.go === false);
+    if (entries.chat === false) {
+      var panel = document.getElementById('cw-panel');
+      if (panel && !panel.classList.contains('hidden')) panel.classList.add('hidden');
+    }
+    if (entries.go === false && window.GoWidget) window.GoWidget.close();
+    if (entries.pos && typeof entries.pos.x === 'number' && typeof entries.pos.y === 'number' && root) {
+      pos = { x: entries.pos.x, y: entries.pos.y };
+      savePosLocal();
+      applyPos(root);
+    }
+  }
+
+  function savePosLocal() {
+    try { window.localStorage.setItem(POS_KEY, JSON.stringify({ x: Math.round(pos.x), y: Math.round(pos.y) })); } catch (e) {}
+  }
+
   function loadConfig() {
+    var root = document.getElementById(ROOT_ID);
     fetch('/api/config').then(function (r) { return r.json(); }).then(function (cfg) {
       if (cfg.bot_name) {
         botName = cfg.bot_name;
@@ -1048,6 +1086,7 @@
         if (input) input.placeholder = welcome;
         if (history.length === 0) addMsg('bot', welcome);
       }
+      applyEntries(cfg.entries, root);
     }).catch(function () {});
   }
 
@@ -1093,10 +1132,15 @@
         '<div class="cw-rz sw" data-rz="sw"></div>' +
         '<div class="cw-rz se" data-rz="se"></div>' +
       '</section>' +
-      '<button class="cw-fab" id="cw-fab" title="按住拖动，点击联系客服" aria-label="按住拖动，点击联系客服">' +
-        '<svg viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5 8 8 0 0 1-3.4-.8L4 20l1.6-4.6a7.5 7.5 0 1 1 14.4-3.9z"/><circle cx="9" cy="11.5" r=".7" fill="currentColor" stroke="none"/><circle cx="12.5" cy="11.5" r=".7" fill="currentColor" stroke="none"/><circle cx="16" cy="11.5" r=".7" fill="currentColor" stroke="none"/></svg>' +
-        '<span class="cw-badge" id="cw-badge"></span>' +
-      '</button>' +
+      '<div class="cw-dock" id="cw-dock" title="按住拖动移动入口">' +
+        '<button class="cw-fab" id="cw-fab" title="按住拖动，点击联系客服" aria-label="按住拖动，点击联系客服">' +
+          '<svg viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5 8 8 0 0 1-3.4-.8L4 20l1.6-4.6a7.5 7.5 0 1 1 14.4-3.9z"/><circle cx="9" cy="11.5" r=".7" fill="currentColor" stroke="none"/><circle cx="12.5" cy="11.5" r=".7" fill="currentColor" stroke="none"/><circle cx="16" cy="11.5" r=".7" fill="currentColor" stroke="none"/></svg>' +
+          '<span class="cw-badge" id="cw-badge"></span>' +
+        '</button>' +
+        '<button class="cw-fab gw-fab" id="gw-fab" title="围棋对战" aria-label="围棋对战">' +
+          '<svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM9 4v16M15 4v16M4 9h16M4 15h16"/><circle cx="9" cy="9" r="1.6" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.6" fill="#fff" stroke="currentColor"/></svg>' +
+        '</button>' +
+      '</div>' +
       '<div class="cw-lightbox" id="cw-lightbox"></div>';
     document.body.appendChild(root);
     applyPos(root);
@@ -1113,11 +1157,17 @@
       clampPos(root);
     });
 
-    var fab = document.getElementById('cw-fab');
-    fab.addEventListener('pointerdown', startDrag);
-    fab.addEventListener('click', function () {
+    var dock = document.getElementById('cw-dock');
+    dock.addEventListener('pointerdown', startDrag);
+    document.getElementById('cw-fab').addEventListener('click', function () {
       if (suppressClick) return;
       toggle();
+    });
+    document.getElementById('gw-fab').addEventListener('click', function () {
+      if (suppressClick) return;
+      var p = document.getElementById('cw-panel');
+      if (p) p.classList.add('hidden');
+      if (window.GoWidget) window.GoWidget.toggle();
     });
     document.getElementById('cw-close').addEventListener('click', toggle);
     document.getElementById('cw-send').addEventListener('click', function () {
@@ -1144,5 +1194,13 @@
     initVoice();
     loadDraft();
     loadConfig();
+    if (!window.GoWidget) {
+      var gs = document.createElement('script');
+      gs.src = '/go.js';
+      gs.onload = function () { if (window.GoWidget) window.GoWidget.mount(); };
+      document.head.appendChild(gs);
+    } else {
+      window.GoWidget.mount();
+    }
   }
 })();

@@ -564,7 +564,7 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { store, showToast } from '../../store'
 import { api } from '../../api'
 import ActionBar from '../../components/dash/ActionBar.vue'
@@ -572,6 +572,7 @@ import Pager from '../../components/Pager.vue'
 import GovCompareTable from '../../components/GovCompareTable.vue'
 
 const router = useRouter()
+const route = useRoute()
 const tabs = [
   { key: 'before', label: '治理前商品库' },
   { key: 'config', label: '治理配置' },
@@ -697,7 +698,8 @@ function loadSavedConfig() {
   try {
     const d = JSON.parse(localStorage.getItem(CFG_KEY) || 'null')
     if (!d) return
-    if (['all', 'filtered', 'ids'].includes(d.scopeMode)) cfg.scopeMode = d.scopeMode
+    // 已选商品只在当前页面会话内有效，不跨页面/刷新恢复，避免回到治理页后范围为空
+    if (['all', 'filtered'].includes(d.scopeMode)) cfg.scopeMode = d.scopeMode
     if (Array.isArray(d.dimensions)) cfg.dimensions = d.dimensions.filter(x => DIM_LABEL[x])
     if (d.sampleRate) cfg.sampleRate = Math.min(100, Math.max(1, Number(d.sampleRate) || 5))
     cfg.batchName = String(d.batchName || '')
@@ -1092,6 +1094,11 @@ async function doRollback() {
 
 onMounted(() => {
   loadSavedConfig()
+  const pid = String(route.query.productId || '').trim()
+  if (pid) {
+    selectedIds.value = [pid]
+    cfg.scopeMode = 'ids'
+  }
   loadOverview()
   loadBefore(1)
 })

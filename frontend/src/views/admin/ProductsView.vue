@@ -384,7 +384,10 @@ async function loadDetail(id) {
 }
 function openDetail(id) { router.push('/admin/products/' + encodeURIComponent(id)) }
 function backToList() { router.push('/admin/products'); }
-function goGovernance() { router.push('/admin/governance') }
+function goGovernance() {
+  const id = routeId.value
+  router.push(id ? { path: '/admin/governance', query: { productId: id } } : '/admin/governance')
+}
 
 watch(routeId, (id) => {
   if (id) loadDetail(id)

@@ -376,17 +376,20 @@
     var fab = e.currentTarget;
     var root = document.getElementById(ROOT_ID);
     if (!root) return;
-    e.preventDefault();
     var sx = e.clientX, sy = e.clientY;
     var ox = pos.x, oy = pos.y;
     var fr = fab.getBoundingClientRect();
     var moved = false;
     fab.classList.add('cw-dragging');
-    try { fab.setPointerCapture(e.pointerId); } catch (err) {}
 
     function onMove(ev) {
       var dx = ev.clientX - sx, dy = ev.clientY - sy;
-      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
+      if (!moved) {
+        if (Math.abs(dx) <= 3 && Math.abs(dy) <= 3) return;
+        moved = true;
+        try { fab.setPointerCapture(ev.pointerId); } catch (err) {}
+      }
+      ev.preventDefault();
       var left = Math.min(Math.max(fr.left + dx, 8), window.innerWidth - fr.width - 8);
       var top = Math.min(Math.max(fr.top + dy, 8), window.innerHeight - fr.height - 8);
       pos.x = ox + (left - fr.left);
@@ -1159,15 +1162,16 @@
 
     var dock = document.getElementById('cw-dock');
     dock.addEventListener('pointerdown', startDrag);
-    document.getElementById('cw-fab').addEventListener('click', function () {
+    dock.addEventListener('click', function (e) {
       if (suppressClick) return;
-      toggle();
-    });
-    document.getElementById('gw-fab').addEventListener('click', function () {
-      if (suppressClick) return;
-      var p = document.getElementById('cw-panel');
-      if (p) p.classList.add('hidden');
-      if (window.GoWidget) window.GoWidget.toggle();
+      var t = e.target;
+      if (t && t.closest && t.closest('#cw-fab')) {
+        toggle();
+      } else if (t && t.closest && t.closest('#gw-fab')) {
+        var p = document.getElementById('cw-panel');
+        if (p) p.classList.add('hidden');
+        if (window.GoWidget) window.GoWidget.toggle();
+      }
     });
     document.getElementById('cw-close').addEventListener('click', toggle);
     document.getElementById('cw-send').addEventListener('click', function () {

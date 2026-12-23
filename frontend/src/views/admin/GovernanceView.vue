@@ -12,7 +12,8 @@
           </div>
           <div class="gv-top-actions">
             <button class="ui-btn ui-btn-default" @click="goTab('config')">治理配置</button>
-            <button class="ui-btn ui-btn-primary" :disabled="quickBusy" @click="openQuickConfirm">
+            <button class="ui-btn ui-btn-default" :disabled="quickBusy" @click="openQuickConfirm('ai')">AI 治理</button>
+            <button class="ui-btn ui-btn-primary" :disabled="quickBusy" @click="openQuickConfirm('rule')">
               {{ quickBusy ? '正在生成治理结果…' : '一键治理' }}
             </button>
           </div>
@@ -464,6 +465,7 @@
             <div><span>治理范围</span><b>{{ startConfirm.scopeText }}<template v-if="startConfirm.total">（{{ startConfirm.total.toLocaleString() }} 件）</template></b></div>
             <div><span>治理内容</span><b>{{ startConfirm.dimText }}</b></div>
             <div><span>抽样比例</span><b>{{ startConfirm.payload ? startConfirm.payload.sampleRate : cfg.sampleRate }}%</b></div>
+            <div><span>治理方式</span><b>{{ startConfirm.payload && startConfirm.payload.governMode === 'ai' ? 'AI 治理（大模型主导）' : '规则优先' }}</b></div>
             <div><span>大模型兜底</span><b>{{ startConfirm.payload ? (startConfirm.payload.useLlm ? '开启' : '关闭') : (cfg.useLlm ? '开启' : '关闭') }}</b></div>
             <div><span>执行后</span><b>进入治理结果确认，确认后才落库</b></div>
           </div>
@@ -746,7 +748,7 @@ async function fetchFilteredIds() {
   }
   return ids.slice(0, 1000)
 }
-async function buildPayloadFromCfg() {
+async function buildPayloadFromCfg(governMode = 'rule') {
   if (!cfg.dimensions.length) throw new Error('至少选择一项治理内容')
   let scopeType = 'pending'
   let ids = []
@@ -769,7 +771,8 @@ async function buildPayloadFromCfg() {
     ids,
     dimensions: [...cfg.dimensions],
     sampleRate: Number(cfg.sampleRate) || 5,
-    useLlm: cfg.useLlm !== false,
+    useLlm: governMode === 'ai' ? true : cfg.useLlm !== false,
+    governMode,
     ruleVersion: 'TPL-R41',
     window: '22:00-06:00',
     priority: 'P2'
@@ -778,9 +781,9 @@ async function buildPayloadFromCfg() {
 
 const startConfirm = reactive({ show: false, payload: null, scopeText: '', dimText: '', total: 0, loading: false, error: '' })
 
-async function prepareStart() {
+async function prepareStart(governMode = 'rule') {
   if (!saveConfig(true)) return false
-  const payload = await buildPayloadFromCfg()
+  const payload = await buildPayloadFromCfg(governMode)
   startConfirm.payload = payload
   startConfirm.scopeText = payload.scopeType === 'pending' ? '全部待治理商品' : '指定商品'
   startConfirm.total = payload.scopeType === 'pending' ? pendingTotal.value : payload.ids.length
@@ -788,12 +791,12 @@ async function prepareStart() {
   startConfirm.error = ''
   return true
 }
-async function openConfigConfirm() {
+async function openConfigConfirm(governMode = 'rule') {
   try {
-    if (await prepareStart()) startConfirm.show = true
+    if (await prepareStart(governMode)) startConfirm.show = true
   } catch (e) { showToast(e.message, 'err') }
 }
-async function openQuickConfirm() {
+async function openQuickConfirm(governMode = 'rule') {
   if (cfg.scopeMode === 'ids' && !selectedIds.value.length) {
     showToast('已选商品为空，请到治理前商品库重新勾选', 'err')
     activeTab.value = 'before'
@@ -804,7 +807,7 @@ async function openQuickConfirm() {
     return
   }
   try {
-    if (await prepareStart()) startConfirm.show = true
+    if (await prepareStart(governMode)) startConfirm.show = true
   } catch (e) { showToast(e.message, 'err') }
 }
 async function runGovern() {

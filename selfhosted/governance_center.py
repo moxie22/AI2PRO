@@ -306,8 +306,8 @@ def _category_confidence_match(prod, ctx):
     return entry, top
 
 
-def _category_model_match(prod, ctx, candidates):
-    """模型兜底：只能从本地候选类目里选，结果标来源并进入待人工确认。"""
+def _category_model_match(prod, ctx, candidates, ai_first=False):
+    """模型选类目：只能从本地候选类目里选，结果标来源并进入待人工确认。"""
     if not candidates:
         return None
     brief = []
@@ -337,13 +337,39 @@ def _category_model_match(prod, ctx, candidates):
     it = code_set.get(code)
     if not it:
         return None
+    if ai_first:
+        return _cat_entry_from_item(it, 0.7, "model", "AI治理：大模型从本地候选中选择",
+                                    ["AI治理"], bucket="pending", decision="建议确认")
     return _cat_entry_from_item(it, 0.6, "model", "模型兜底：从前两层未解决的本地候选中选择",
                                 ["模型兜底"], bucket="pending", decision="建议确认")
 
 
-def _category_govern(raw, ctx, budget=None):
-    """单个商品的类目三级链路，返回候选字典或 None。"""
+def _category_govern(raw, ctx, budget=None, ai_first=False):
+    """单个商品的类目治理；ai_first=True 时由大模型先选，失败再回退规则/置信度。"""
     prod = pc._normalize(raw)
+    model_attempted = False
+    if ai_first:
+        entry0, top0 = _category_confidence_match(prod, ctx)
+        if not top0:
+            text = " ".join([prod.get("name", ""), prod.get("title", ""), prod.get("brand", "")])
+            toks = pc._tokens(text)
+            cand_ids = set()
+            for t in toks:
+                cand_ids.update(ctx["gram_index"].get(t) or ())
+            if cand_ids:
+                ranked = []
+                for idx in cand_ids:
+                    it = ctx["items"][idx]
+                    sc, hits = pc._score_category(text.lower(), toks, it)
+                    if sc > 0:
+                        ranked.append((sc, int(it.get("_govDepth") or 0), -idx, hits, it))
+                ranked.sort(key=lambda x: (-x[0], -x[1], -x[2]))
+                top0 = [(sc, hits, it) for sc, _d, _n, hits, it in ranked[:15]]
+        if top0 and _take_model_budget(budget, "category"):
+            model_attempted = True
+            ai_entry = _category_model_match(prod, ctx, top0, ai_first=True)
+            if ai_entry:
+                return ai_entry
     rule = _category_rule_match(prod, ctx)
     fallback_rule = None
     if rule:
@@ -383,7 +409,7 @@ def _category_govern(raw, ctx, budget=None):
             ranked.sort(key=lambda x: (-x[0], -x[1], -x[2]))
             top = [(sc, hits, it) for sc, _d, _n, hits, it in ranked[:15]]
     model_entry = None
-    if top and _take_model_budget(budget, "category"):
+    if top and not model_attempted and _take_model_budget(budget, "category"):
         model_entry = _category_model_match(prod, ctx, top)
     if model_entry:
         return model_entry
@@ -628,14 +654,25 @@ def _call_llm_title(raw, onto=None):
             "selfCheck": "通过", "sourceLayer": "model", "confidence": 0.65, "needsReview": True}
 
 
-def title_candidate_for_product(raw, onto=None, budget=None):
-    """标题三级链路：规则拼装 → 置信度校验 → 模型兜底。"""
+def title_candidate_for_product(raw, onto=None, budget=None, ai_first=False):
+    """标题治理：规则优先时走“规则 → 置信度 → 模型兜底”；ai_first=True 时先由模型优化。"""
+    built = None
+    model_attempted = False
+    if ai_first and _take_model_budget(budget, "title"):
+        model_attempted = True
+        model = _call_llm_title(raw, onto)
+        if model:
+            model["evidence"] = ["AI治理"]
+            model["reason"] = "AI治理：大模型优先优化标题"
+            return model
     built = build_title_candidate(raw)
     if built.get("selfCheck") == "通过" and built.get("candidate"):
         return built
-    if not _take_model_budget(budget, "title"):
+    if not model_attempted and not _take_model_budget(budget, "title"):
         return built
     # 规则层拼装不合格（自检拦截/过短/无属性），进入模型兜底
+    if model_attempted:
+        return built
     model = _call_llm_title(raw, onto)
     if model:
         return model
@@ -806,15 +843,14 @@ def _extract_missing_attr_rule(product, spec, used_values=None):
             "bucket": _bucket_of(conf), "needsReview": conf < 0.8}
 
 
-def govern_attributes_for_product(product, onto, budget=None):
-    """按标准类目属性模板只补缺失属性；返回补全项列表。"""
+def govern_attributes_for_product(product, onto, budget=None, ai_first=False):
+    """按标准类目属性模板只补缺失属性；ai_first=True 时由大模型先补，未补到的再回退规则。"""
     if not onto:
         return []
     existing = _existing_attr_map(product)
     specs = [s for s in (onto.get("attrs") or []) if isinstance(s, dict)
              and str(s.get("name") or "").strip()]
     missing_specs = []
-    items = []
     for spec in specs:
         name = str(spec.get("name") or "").strip()
         if name in existing:
@@ -822,6 +858,34 @@ def govern_attributes_for_product(product, onto, budget=None):
         missing_specs.append(spec)
     if not missing_specs:
         return []
+    if ai_first:
+        items = []
+        used_values = set()
+        ref_names = {str(s.get("name") or "").strip() for s in missing_specs
+                     if str(s.get("ref") or "").strip()}
+        found = {}
+        if any(not str(s.get("ref") or "").strip() for s in missing_specs) and _take_model_budget(budget, "attribute"):
+            found, _info = pc._call_llm_extract(product, onto, set(existing.keys()) | ref_names)
+        for spec in missing_specs:
+            name = str(spec.get("name") or "").strip()
+            val = found.get(name)
+            if val:
+                canon = _validate_attr_value(spec, val)
+                if canon:
+                    items.append({
+                        "attrName": name, "rawValue": existing.get(name, "—"),
+                        "standardValue": canon, "route": "AI兜底", "source": "AI预填",
+                        "sourceLayer": "model", "confidence": 0.7,
+                        "reason": "AI治理：大模型优先在标准属性模板内补全",
+                        "bucket": "pending", "needsReview": True,
+                    })
+                    used_values.add(canon)
+                    continue
+            got = _extract_missing_attr_rule(product, spec, used_values)
+            if got:
+                items.append(got)
+                used_values.add(got["standardValue"])
+        return items
     remaining = []
     used_values = set()
     for spec in missing_specs:
@@ -1590,8 +1654,15 @@ def create_task(payload):
     rule_version = str(payload.get("ruleVersion", "")).strip() or "TPL-R41"
     window = str(payload.get("window", "")).strip() or "22:00-06:00"
     priority = str(payload.get("priority", "")).strip() or "P2"
+    govern_mode = str(payload.get("governMode", "rule")).strip().lower()
+    if govern_mode not in ("rule", "ai"):
+        return {"ok": False, "error": "未知治理方式"}
     use_llm = payload.get("useLlm", True)
     use_llm = use_llm if isinstance(use_llm, bool) else str(use_llm).strip().lower() not in ("0", "false", "no", "off", "")
+    if govern_mode == "ai":
+        if not os.environ.get("DEEPSEEK_KEY", "").strip():
+            return {"ok": False, "error": "未配置大模型密钥，无法使用 AI 治理"}
+        use_llm = True
     docs = _load_tasks_doc()
     doc = pc._load_doc()
     draft = {"scopeType": scope_type, "categoryFilter": category_filter,
@@ -1620,7 +1691,7 @@ def create_task(payload):
         "scopeIdsInput": scope_ids_input, "scopeLabel": scope_label,
         "scopeIds": ids, "total": len(scope), "processed": 0, "progress": 0,
         "ruleVersion": rule_version, "window": window, "sampleRate": sample_rate,
-        "priority": priority, "useLlm": use_llm, "status": "待执行",
+        "priority": priority, "useLlm": use_llm, "governMode": govern_mode, "status": "待执行",
         "createdAt": now, "executedAt": "", "acceptedAt": "", "rolledBackAt": "",
         "terminationReason": "", "rollbackReason": "",
         "results": None, "sample": [], "snapshot": [], "resultSummary": None,
@@ -1643,7 +1714,7 @@ def _task_summary(task):
         "total": task.get("total", 0), "processed": task.get("processed", 0),
         "progress": task.get("progress", 0), "ruleVersion": task.get("ruleVersion"),
         "window": task.get("window"), "sampleRate": task.get("sampleRate"),
-        "priority": task.get("priority"), "useLlm": task.get("useLlm", True), "status": task.get("status"),
+        "priority": task.get("priority"), "useLlm": task.get("useLlm", True), "governMode": task.get("governMode", "rule"), "status": task.get("status"),
         "createdAt": task.get("createdAt"), "executedAt": task.get("executedAt"),
         "acceptedAt": task.get("acceptedAt"), "rolledBackAt": task.get("rolledBackAt"),
         "terminationReason": task.get("terminationReason"),
@@ -1795,7 +1866,8 @@ def run_task(tid):
     scope = [r for r in scope if str((r or {}).get("id", "")).strip() not in busy]
     dims = task.get("dimensions") or []
     now = _now()
-    has_llm = bool(os.environ.get("DEEPSEEK_KEY", "").strip()) and task.get("useLlm", True)
+    has_llm = bool(os.environ.get("DEEPSEEK_KEY", "").strip()) and (task.get("governMode") == "ai" or task.get("useLlm", True))
+    ai_first = task.get("governMode") == "ai"
     budget = {}
     if has_llm:
         budget = {
@@ -1814,7 +1886,7 @@ def run_task(tid):
         pid = str((raw or {}).get("id", "")).strip()
         prod = _public_raw(raw, images)
         if "category" in dims:
-            cand = _category_govern(raw, cat_ctx, budget)
+            cand = _category_govern(raw, cat_ctx, budget, ai_first=ai_first)
             if cand:
                 cur_code = str(prod.get("categoryCode") or "").strip()
                 cur_path = str(prod.get("categoryPath") or "").strip()
@@ -1852,7 +1924,7 @@ def run_task(tid):
             onto = onto_map.get(code)
             if not onto:
                 continue
-            items = govern_attributes_for_product(prod, onto, budget)
+            items = govern_attributes_for_product(prod, onto, budget, ai_first=ai_first)
             for a in items:
                 results["attribute"]["items"].append({
                     "id": pid, "name": prod["name"], "image": prod["image"],
@@ -1872,7 +1944,7 @@ def run_task(tid):
             prod = pc._normalize(raw)
             code = cat_auto_code.get(pid) or str(prod.get("categoryCode") or "").strip()
             onto = onto_map.get(code)
-            built = title_candidate_for_product(raw, onto, budget)
+            built = title_candidate_for_product(raw, onto, budget, ai_first=ai_first)
             cand = str(built.get("candidate") or "").strip()
             if not cand:
                 continue

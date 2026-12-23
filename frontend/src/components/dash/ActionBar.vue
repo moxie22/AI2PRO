@@ -9,7 +9,6 @@
     </div>
     <div v-else class="ab-title">
       <span class="ab-title-main">{{ title }}</span>
-      <span v-if="subtitle" class="ab-title-sub">{{ subtitle }}</span>
     </div>
     <span class="ab-spacer"></span>
     <button v-for="a in actions" :key="a.key" class="ui-btn" :class="kindClass(a.kind)"
@@ -29,7 +28,6 @@ const props = defineProps({
   backView: { type: String, default: 'overview' },
   useEmitBack: { type: Boolean, default: false },
   title: { type: String, default: '' },
-  subtitle: { type: String, default: '' },
   showClock: { type: Boolean, default: false },
   welcome: { type: String, default: '欢迎进入工作台' },
   actions: { type: Array, default: () => [] }
@@ -72,7 +70,6 @@ function onBack() {
 .ab-welcome{font-size:var(--font-size-aux);color:var(--color-text-secondary);white-space:nowrap}
 .ab-title{display:flex;align-items:baseline;gap:8px;min-width:0}
 .ab-title-main{font-size:var(--font-size-body);font-weight:600;color:var(--color-text)}
-.ab-title-sub{font-size:var(--font-size-aux);color:var(--color-text-tertiary)}
 .ab-spacer{flex:1}
 .ab-ico{font-size:var(--font-size-sm);line-height:1}
 </style>

@@ -249,7 +249,6 @@
 
       <div v-if="!recordsMode" class="pim-foot">
         <template v-if="step === 1">
-          <button class="ui-btn ui-btn-default ui-btn-sm" @click="close">取消</button>
           <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="!selectedFile || working" @click="startValidate">
             {{ working ? '校验中…' : '开始校验' }}
           </button>
@@ -261,8 +260,7 @@
           </button>
         </template>
         <template v-else-if="step === 3">
-          <button class="ui-btn ui-btn-default ui-btn-sm" @click="resetImport">继续导入</button>
-          <button class="ui-btn ui-btn-primary ui-btn-sm" @click="close">完成</button>
+          <button class="ui-btn ui-btn-primary ui-btn-sm" @click="resetImport">继续导入</button>
         </template>
       </div>
 
@@ -407,14 +405,6 @@ function resetAll() {
   recSize.value = 10
 }
 
-function requireToken() {
-  if (!store.token.trim()) {
-    showToast('请先在右上角填写管理口令', 'err')
-    return false
-  }
-  return true
-}
-
 function formatSize(n) {
   const v = Number(n || 0)
   if (v >= 1024 * 1024) return (v / 1024 / 1024).toFixed(2) + ' MB'
@@ -423,9 +413,7 @@ function formatSize(n) {
 }
 
 function apiError(res, fallback = '请求失败') {
-  if (res && res.status === 401) return '请先在右上角填写管理口令'
   const d = (res && res.data) || {}
-  if (d.error === 'unauthorized') return '请先在右上角填写管理口令'
   let msg = d.error || fallback
   if (d.details) {
     if (Array.isArray(d.details) && d.details.length) msg += '：' + d.details.join('；')
@@ -461,7 +449,6 @@ function setFile(file) {
 }
 
 function pickFile() {
-  if (!requireToken()) return
   if (fileInput.value) { fileInput.value.value = ''; fileInput.value.click() }
 }
 function onFileChange(e) {
@@ -470,7 +457,6 @@ function onFileChange(e) {
   e.target.value = ''
 }
 function onDrop(e) {
-  if (!requireToken()) return
   dragOver.value = false
   const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]
   setFile(f)
@@ -490,7 +476,6 @@ function readBase64(file) {
 }
 
 async function startValidate() {
-  if (!requireToken()) return
   if (!selectedFile.value) { uploadError.value = '请先选择 .xlsx 文件'; return }
   const seq = ++opSeq
   working.value = true
@@ -502,7 +487,7 @@ async function startValidate() {
       biz_type: 'product_import',
       original_name: selectedFile.value.name,
       data: b64
-    }, store.token.trim())
+    })
     if (seq !== opSeq) return
     if (!up.ok || !up.data || !up.data.ok) {
       uploadError.value = apiError(up, '文件上传失败')
@@ -510,7 +495,7 @@ async function startValidate() {
     }
     const fileId = up.data.fileId || (up.data.file && up.data.file.id)
     if (!fileId) { uploadError.value = '文件服务未返回 fileId'; return }
-    const pv = await api.importPreview(fileId, store.token.trim())
+    const pv = await api.importPreview(fileId)
     if (seq !== opSeq) return
     if (!pv.ok || !pv.data || !pv.data.ok) {
       previewError.value = apiError(pv, '预检失败')
@@ -537,7 +522,6 @@ function backToUpload() {
 }
 
 async function confirmImport() {
-  if (!requireToken()) return
   if (!preview.value) return
   const seq = ++opSeq
   working.value = true
@@ -550,7 +534,7 @@ async function confirmImport() {
       fileId: preview.value.fileId,
       mode: 'upsert',
       imageBindings
-    }, store.token.trim())
+    })
     if (seq !== opSeq) return
     if (!res.ok || !res.data || !res.data.ok) {
       previewError.value = apiError(res, '导入失败')

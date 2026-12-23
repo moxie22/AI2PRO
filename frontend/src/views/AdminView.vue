@@ -20,14 +20,6 @@
     <main class="main">
       <header class="topbar">
         <div class="version-pill"><code id="versionCode">{{ versionCode }}</code></div>
-        <div class="spacer"></div>
-        <div class="token-wrap"><span>口令</span><input type="text" id="token" v-model="store.token"
-          placeholder="ADMIN_TOKEN" autocomplete="off" @input="persistToken">
-          <label class="remember"><input type="checkbox" id="remember" v-model="store.remember" @change="persistToken">记住</label></div>
-        <button class="ui-btn ui-btn-default ui-btn-sm" id="reloadBtn" @click="reloadAll">重新加载</button>
-        <button class="ui-btn ui-btn-primary" id="saveBtn" :class="{ hot: store.dirty }" @click="saveConfig">
-          保存配置<span class="dirty" id="dirtyTag" :style="{ display: store.dirty ? 'inline-block' : 'none' }"></span>
-        </button>
       </header>
 
       <component :is="activeComponent" />
@@ -38,8 +30,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { store, VIEW_MODULE, VALID_VIEWS, restoreToken, persistToken, loadAll, showToast, markClean } from '../store'
-import { api } from '../api'
+import { store, VIEW_MODULE, VALID_VIEWS, loadAll } from '../store'
 import { mountWidget } from '../widget'
 import OverviewView from './admin/OverviewView.vue'
 import ServiceView from './admin/ServiceView.vue'
@@ -88,29 +79,6 @@ function openFirst(modKey) {
   if (mod && mod.items.length) goView(mod.items[0].view)
 }
 function onGoto(e) { goView(e.detail) }
-function onSaveCfg() { saveConfig() }
-async function reloadAll() { await loadAll() }
-
-async function saveConfig() {
-  if (!store.token.trim()) { showToast('请先在右上角填写管理口令', 'err'); return }
-  const cfg = JSON.parse(JSON.stringify(store.cfg || {}))
-  cfg.temperature = parseFloat(cfg.temperature)
-  cfg.max_tokens = parseInt(cfg.max_tokens)
-  cfg.tools_enabled = store.tools.filter(t => t.enabled).map(t => t.name)
-  try {
-    const res = await api.saveConfig(cfg, store.token.trim())
-    if (res.ok) {
-      markClean()
-      showToast('已保存 · 访客下次提问生效', 'ok')
-      persistToken()
-      await loadAll()
-    } else {
-      showToast('保存失败：' + (res.data.error || res.status), 'err')
-    }
-  } catch (e) {
-    showToast('保存失败：' + e.message, 'err')
-  }
-}
 
 watch(currentView, (v) => {
   store.currentView = v
@@ -118,16 +86,13 @@ watch(currentView, (v) => {
 })
 
 onMounted(() => {
-  restoreToken()
   store.currentView = currentView.value
   loadAll()
   mountWidget()
   window.addEventListener('cs-goto', onGoto)
-  window.addEventListener('cs-save-config', onSaveCfg)
 })
 onUnmounted(() => {
   window.removeEventListener('cs-goto', onGoto)
-  window.removeEventListener('cs-save-config', onSaveCfg)
 })
 </script>
 

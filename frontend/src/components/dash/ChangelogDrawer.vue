@@ -1,6 +1,6 @@
 <template>
   <DrawerPanel :model-value="visible" @update:model-value="onVisibleChange"
-    title="更新日志" width="560px" tip="数据来源 GitHub 提交记录">
+    title="更新日志" width="560px">
     <div ref="rootRef" class="cl-wrap">
       <div v-if="loading && !days.length" class="cl-hint">加载中…</div>
       <div v-else-if="!loading && !days.length" class="cl-hint">暂无更新日志</div>

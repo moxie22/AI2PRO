@@ -283,7 +283,7 @@ const usersControls = computed(() => [
   { id: 'u2', min: minSize, props: { type: 'metric', title: '累计访客', value: dv(u.value.total_visitors) } },
   { id: 'u3', min: minSize, props: { type: 'metric', title: '今日会话', value: dv(u.value.today_sessions) } },
   { id: 'u4', min: minSize, props: { type: 'metric', title: '进行中', value: dv(u.value.active_sessions), tone: 'warn' } },
-  { id: 'u5', min: minSize, props: { type: 'line', title: '活跃趋势', sub: '近 7 日', points: trendPts.value } },
+  { id: 'u5', min: minSize, props: { type: 'line', title: '活跃趋势', points: trendPts.value } },
   { id: 'u6', min: minSize, props: { type: 'bar', title: '入口分布', items: entryItems.value } }
 ])
 
@@ -302,7 +302,7 @@ const serviceControls = computed(() => [
       stroke: hitGrade.value === 'ok' ? 'var(--color-success)' : hitGrade.value === 'err' ? 'var(--color-danger)' : 'var(--color-primary)' } },
   { id: 'v5', min: minSize, props: { type: 'ring', title: '应答耗时', sub: '目标 ≤ 1 分钟', percent: msPct.value, display: msText.value, grade: msGrade.value,
       stroke: msGrade.value === 'ok' ? 'var(--color-success)' : msGrade.value === 'err' ? 'var(--color-danger)' : 'var(--color-primary)' } },
-  { id: 'v6', min: minSize, props: { type: 'bar', title: '工具调用', sub: '共 ' + dv((sv.value.tool_calls || {}).total) + ' 次', items: toolItems.value } }
+  { id: 'v6', min: minSize, props: { type: 'bar', title: '工具调用', items: toolItems.value } }
 ])
 
 const productsControls = computed(() => [

@@ -4,7 +4,6 @@
       <div class="gt-head">
         <div>
           <h3 class="gt-title">商品标题治理</h3>
-          <div class="gt-sub">从品牌、名称与属性值生成候选标题并做自检（禁止营销词/属性表外词）；候选默认不生效，原始标题永不覆盖；支持采纳生效、编辑候选、重新生成、回退上一版与版本历史。</div>
         </div>
         <div class="gt-actions">
           <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="loading" @click="load">刷新</button>
@@ -120,7 +119,7 @@
       <div class="gt-modal">
         <div class="gt-modal-head">
           <div><b>编辑候选标题</b><span class="gt-sub"> · {{ editRow.name || editRow.id }}</span></div>
-          <button class="ui-btn ui-btn-default ui-btn-sm" @click="editRow = null">关闭</button>
+          <button class="gt-close" title="关闭" @click="editRow = null">×</button>
         </div>
         <div class="gt-modal-body">
           <div class="gt-note" style="margin-bottom:10px">
@@ -152,7 +151,6 @@
           <div v-if="editErr" class="gt-error" style="margin-top:8px">{{ editErr }}</div>
         </div>
         <div class="gt-modal-foot">
-          <button class="ui-btn ui-btn-default ui-btn-sm" @click="editRow = null">取消</button>
           <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="actingId === editRow.id" @click="saveEdit">保存并生效</button>
         </div>
       </div>
@@ -163,7 +161,7 @@
       <div class="gt-modal narrow">
         <div class="gt-modal-head">
           <div><b>标题版本历史</b><span class="gt-sub"> · {{ historyRow.name || historyRow.id }}</span></div>
-          <button class="ui-btn ui-btn-default ui-btn-sm" @click="historyRow = null">关闭</button>
+          <button class="gt-close" title="关闭" @click="historyRow = null">×</button>
         </div>
         <div class="gt-modal-body">
           <div class="gt-note" style="margin-bottom:10px">原始标题：<b>{{ historyRow.originalTitle || '—' }}</b>（永不覆盖）</div>
@@ -184,7 +182,6 @@
           </table>
           <div v-if="!historyRow.currentTitle && !historyRow.history.length" class="gt-empty">暂无已生效版本，当前仍为候选状态。</div>
         </div>
-        <div class="gt-modal-foot"><button class="ui-btn ui-btn-default ui-btn-sm" @click="historyRow = null">关闭</button></div>
       </div>
     </div>
   </div>
@@ -213,10 +210,6 @@ function statusClass(s) {
   if (s === '待属性补齐') return 'warn'
   if (s === '已回退') return 'danger'
   return 'muted'
-}
-function requireToken() {
-  if (!store.token.trim()) { showToast('请先在右上角填写管理口令', 'err'); return '' }
-  return store.token.trim()
 }
 async function load() {
   loading.value = true
@@ -252,11 +245,9 @@ async function regen(r) {
   } catch (e) { showToast('重新生成失败：' + e.message, 'err') }
 }
 async function adopt(r) {
-  const token = requireToken()
-  if (!token) return
   actingId.value = r.id
   try {
-    const res = await api.govTitleAdopt(r.id, r.candidate, token)
+    const res = await api.govTitleAdopt(r.id, r.candidate)
     if (!res.ok) { showToast(res.data.error || '采纳失败', 'err'); return }
     showToast('标题已生效（v' + res.data.version + '），原始标题保留', 'ok')
     await load()
@@ -264,11 +255,9 @@ async function adopt(r) {
   finally { actingId.value = '' }
 }
 async function rollback(r) {
-  const token = requireToken()
-  if (!token) return
   actingId.value = r.id
   try {
-    const res = await api.govTitleRollback(r.id, token)
+    const res = await api.govTitleRollback(r.id)
     if (!res.ok) { showToast(res.data.error || '回退失败', 'err'); return }
     showToast('已回退标题版本', 'ok')
     await load()
@@ -286,14 +275,12 @@ function openEdit(r) {
   editErr.value = ''
 }
 async function saveEdit() {
-  const token = requireToken()
-  if (!token) return
   const title = editTitle.value.trim()
   if (!title) { editErr.value = '标题不能为空'; return }
   actingId.value = editRow.value.id
   editErr.value = ''
   try {
-    const res = await api.govTitleAdopt(editRow.value.id, title, token)
+    const res = await api.govTitleAdopt(editRow.value.id, title)
     if (!res.ok) { editErr.value = res.data.error || '保存失败'; return }
     showToast('编辑后的标题已生效（v' + res.data.version + '）', 'ok')
     editRow.value = null

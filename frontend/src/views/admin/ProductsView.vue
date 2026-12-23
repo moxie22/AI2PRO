@@ -188,7 +188,7 @@
 
     <!-- 商品库列表 -->
     <div v-else class="view-scroll view-col">
-      <ActionBar back back-label="返回工作台" back-view="overview" title="商品中心" :subtitle="totalText">
+      <ActionBar back back-label="返回工作台" back-view="overview" title="商品中心">
         <a class="ui-btn ui-btn-secondary ui-btn-sm" href="/api/products/template" download>下载Excel模板</a>
         <button class="ui-btn ui-btn-primary ui-btn-sm" @click="showImport = true">导入Excel</button>
         <button class="ui-btn ui-btn-other ui-btn-sm" @click="goGovernance">商品治理</button>
@@ -272,7 +272,6 @@ const bound = ref('all')
 const loading = ref(false)
 const error = ref('')
 const showImport = ref(false)
-const totalText = computed(() => '共 ' + total.value.toLocaleString() + ' 条')
 
 let loadSeq = 0
 async function loadList() {

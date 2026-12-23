@@ -1,12 +1,11 @@
 <template>
   <section class="view" id="view-ontology">
     <div class="view-scroll view-col">
-      <ActionBar back back-label="返回编排中心" back-view="ontology" title="本体标准" :subtitle="totalText" />
+      <ActionBar back back-label="返回编排中心" back-view="ontology" title="本体标准" />
       <div class="card flex-card">
         <div class="ui-filter">
           <input type="text" id="ontSearch" v-model="kw" placeholder="搜索品类 / 别名 / 编码" @keydown.enter="doSearch">
           <button class="ui-btn ui-btn-default ui-btn-sm" id="ontSearchBtn" @click="doSearch">搜索</button>
-          <span class="ui-filter-count" id="ontPageInfo">{{ pageInfo }}</span>
         </div>
         <div id="ontHead" class="ont-head"><span>品类</span><span>编码</span><span>属性数</span><span>来源</span></div>
         <div class="list-scroll"><div id="ontList">
@@ -51,8 +50,6 @@ import ActionBar from '../../components/dash/ActionBar.vue'
 
 const o = computed(() => store.ont)
 const items = computed(() => o.value.items || [])
-const totalText = computed(() => '共 ' + (o.value.total || 0).toLocaleString() + ' 条')
-const pageInfo = computed(() => '每页 ' + o.value.size + ' 条')
 const kw = ref('')
 const loaded = ref(false)
 const openIdx = ref(-1)

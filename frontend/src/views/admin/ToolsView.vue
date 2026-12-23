@@ -1,13 +1,13 @@
 <template>
   <section class="view active" id="view-tools">
     <div class="view-scroll view-col">
-      <ActionBar back back-label="返回编排中心" back-view="ontology" title="工具中心" />
+      <ActionBar back back-label="返回编排中心" back-view="ontology" title="工具中心"
+        :actions="[{ key: 'save', label: '保存配置', kind: 'primary', icon: '✓' }]" @action="onBarAction" />
       <div class="ui-filter">
         <input type="text" id="toolSearch" v-model="store.search" placeholder="搜索工具名 / 说明 / 来源">
         <div class="chips" id="catChips">
           <button v-for="c in cats" :key="c" class="chip" :class="{ active: store.filterCat === c }" @click="setCat(c)">{{ c }}</button>
         </div>
-        <span class="ui-filter-count" id="toolCount">共 {{ filtered.length }} 个</span>
       </div>
       <div class="list-scroll"><div class="toolgrid" id="toolGrid">
         <div class="tool" v-for="t in pageTools" :key="t.name" :class="{ off: !t.enabled }">
@@ -40,7 +40,7 @@
 
 <script setup>
 import { computed, reactive, ref } from 'vue'
-import { store, markDirty, showToast } from '../../store'
+import { store, markDirty, saveConfig, showToast } from '../../store'
 import { api } from '../../api'
 import Pager from '../../components/Pager.vue'
 import ActionBar from '../../components/dash/ActionBar.vue'
@@ -71,9 +71,9 @@ function onPage(pg) { store.toolPage = pg }
 function onSize(sz) { store.toolSize = sz; store.toolPage = 1 }
 function toggleTool(t, e) { t.enabled = e.target.checked; markDirty() }
 function togglePanel(name) { openPanel.value = openPanel.value === name ? '' : name }
+function onBarAction(key) { if (key === 'save') saveConfig() }
 
 async function runTest(t) {
-  if (!store.token.trim()) { showToast('请先在右上角填写管理口令', 'err'); return }
   const params = {}
   propNames(t).forEach(k => {
     const v = String(argValues[t.name + '.' + k] || '').trim()
@@ -83,7 +83,7 @@ async function runTest(t) {
   })
   testResults[t.name] = '运行中…'
   try {
-    const res = await api.toolTest(t.name, params, store.token.trim())
+    const res = await api.toolTest(t.name, params)
     const body = res.data || {}
     if (body.ok) {
       const payload = body.data !== undefined ? body.data : Object.fromEntries(

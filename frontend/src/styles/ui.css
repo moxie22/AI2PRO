@@ -312,3 +312,8 @@
 .ant-input { font-family: var(--font-family); border: 1px solid var(--color-border); border-radius: var(--radius); font-size: var(--font-size-body); padding: 6px 11px; outline: none; transition: all .2s; color: var(--color-text); background: var(--color-bg); }
 .ant-input::placeholder { color: var(--color-text-tertiary); }
 .ant-input:focus { border-color: var(--color-primary); box-shadow: 0 0 0 2px var(--color-primary-bg); }
+
+/* 治理弹窗头部关闭 */
+.gt-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.gt-close { flex: 0 0 auto; width: 28px; height: 28px; border: 0; background: transparent; color: var(--color-text-tertiary); font-size: var(--font-size-page); line-height: 1; cursor: pointer; border-radius: var(--radius); }
+.gt-close:hover { background: var(--color-bg-hover); color: var(--color-text); }

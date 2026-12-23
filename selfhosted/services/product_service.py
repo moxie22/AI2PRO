@@ -2,7 +2,7 @@
 """商品中台服务：商品列表/详情、Excel 导入、商品治理、对外只读 API。
 
 路由归属 /api/products（含子路径），由网关统一转发。
-写操作（导入、治理回填）需请求头 X-Admin-Token 与 ADMIN_TOKEN 一致。
+对外只读 API 在配置 PRODUCT_API_KEY 时校验 X-API-Key。
 """
 import base64
 import datetime
@@ -16,7 +16,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 from http.server import ThreadingHTTPServer
 
 from common import (
-    ServiceHandler, SERVICE_PORTS, SERVICE_BIND, ADMIN_TOKEN,
+    ServiceHandler, SERVICE_PORTS, SERVICE_BIND,
     service_host, tls_context,
 )
 import db
@@ -142,7 +142,7 @@ def _upload_product_image(data, filename, mime):
     status, body = _http_json(
         "POST", _file_service_base() + "/api/file/upload",
         {"biz_type": "product", "original_name": filename or "image.png", "data": b64},
-        headers={"X-Admin-Token": ADMIN_TOKEN}, timeout=60,
+        timeout=60,
     )
     if status != 200 or not body.get("ok"):
         raise RuntimeError(str(body.get("error") or ("HTTP %s" % status)))
@@ -157,7 +157,7 @@ def _upload_import_file(filename, blob):
         "POST", _file_service_base() + "/api/file/upload",
         {"biz_type": "product_import", "original_name": filename,
          "data": base64.b64encode(blob).decode("ascii")},
-        headers={"X-Admin-Token": ADMIN_TOKEN}, timeout=60,
+        timeout=60,
     )
     if status == 200 and body.get("ok"):
         return body.get("fileId") or (body.get("file") or {}).get("id")
@@ -262,9 +262,6 @@ def _judge(data):
 
 
 class Handler(ServiceHandler):
-    def _authorized(self):
-        return self.headers.get("X-Admin-Token", "") == ADMIN_TOKEN
-
     def _open_authorized(self):
         """对外只读 API 鉴权：配置 PRODUCT_API_KEY 时校验，未配置时开放只读。"""
         expected = os.environ.get("PRODUCT_API_KEY", "").strip()
@@ -483,9 +480,6 @@ class Handler(ServiceHandler):
             self._send(400, {"error": "invalid json"})
             return
         if path == "/api/products/import/preview":
-            if not self._authorized():
-                self._send(401, {"error": "unauthorized"})
-                return
             if data.get("fileId") in (None, ""):
                 self._send(400, {"ok": False, "error": "缺少 fileId"})
                 return
@@ -502,9 +496,6 @@ class Handler(ServiceHandler):
                 self._send(500, {"ok": False, "error": "预检失败：" + str(e)[:160]})
             return
         if path == "/api/products/import":
-            if not self._authorized():
-                self._send(401, {"error": "unauthorized"})
-                return
             mode = str(data.get("mode") or "upsert").strip().lower()
             if mode != "upsert":
                 self._send(400, {"ok": False, "error": "mode 仅支持 upsert"})
@@ -552,9 +543,6 @@ class Handler(ServiceHandler):
             self._send(200, product_center.governance_extract(pid, code, use_llm=use_llm))
             return
         if path == "/api/products/governance/apply":
-            if not self._authorized():
-                self._send(401, {"error": "unauthorized"})
-                return
             items = data.get("items") or []
             if not isinstance(items, list):
                 self._send(400, {"error": "items 必须是数组"})
@@ -579,16 +567,10 @@ class Handler(ServiceHandler):
             "/api/products/governance/titles/rollback": lambda d: governance_center.title_rollback(d.get("id")),
         }
         if path in gov_post:
-            if not self._authorized():
-                self._send(401, {"error": "unauthorized"})
-                return
             result = gov_post[path](data)
             self._send(200 if result.get("ok") else 400, result)
             return
         if path == "/api/products/governance/tasks/judge":
-            if not self._authorized():
-                self._send(401, {"error": "unauthorized"})
-                return
             result = governance_center.judge_sample(data.get("id"), data.get("productId"),
                                                      data.get("conclusion"), data.get("note", ""))
             self._send(200 if result.get("ok") else 400, result)

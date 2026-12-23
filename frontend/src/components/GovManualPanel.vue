@@ -4,8 +4,6 @@
       <div class="flex-card">
         <!-- 顶部：面包屑 + 页面级操作 -->
         <div class="gov-manual-crumb">
-          <span>商品中心</span><span>/</span><span class="cur">商品治理</span>
-          <span class="ui-count">共 {{ total.toLocaleString() }} 条</span>
           <div class="ui-actions">
             <button class="ui-btn ui-btn-default ui-btn-sm" @click="goProducts">商品库</button>
             <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="!selected.length || previewLoading" @click="openPreview(selected)">
@@ -124,10 +122,9 @@
         <div class="gov-dialog-head">
           <div class="gov-dialog-title">
             <b>商品治理工作台</b>
-            <span class="gov-dialog-sub">待确认 {{ cards.length }} 个商品 · 选类目 → 核对属性 → 确认回填</span>
           </div>
           <div class="ui-actions">
-            <button class="ui-btn ui-btn-default ui-btn-sm" @click="closeWorkbench">关闭</button>
+            <button class="gt-close" title="关闭" @click="closeWorkbench">×</button>
             <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="applying || !cards.length" @click="applyAll">
               {{ applying ? '正在回填…' : '全部确认回填' }}
             </button>
@@ -466,7 +463,7 @@ async function applyOne(card) {
   if (!card.selectedCode) { showToast('请先选择本体类目', 'err'); return false }
   card.applying = true
   try {
-    const res = await api.governanceApply([buildPayload(card)], store.token.trim())
+    const res = await api.governanceApply([buildPayload(card)])
     if (!res.ok) { showToast('回填失败：' + (res.data.error || res.status), 'err'); return false }
     const errs = res.data.errors || []
     if (errs.length) { showToast('回填失败：' + errs[0].msg, 'err'); return false }
@@ -479,7 +476,6 @@ async function applyOne(card) {
   }
 }
 async function applyCard(card) {
-  if (!store.token.trim()) { showToast('请先在右上角填写管理口令', 'err'); return }
   const ok = await applyOne(card)
   if (ok) {
     cards.value = cards.value.filter(c => c.id !== card.id)
@@ -489,12 +485,11 @@ async function applyCard(card) {
   }
 }
 async function applyAll() {
-  if (!store.token.trim()) { showToast('请先在右上角填写管理口令', 'err'); return }
   const targets = cards.value.filter(c => c.selectedCode)
   if (!targets.length) { showToast('没有可回填的商品', 'err'); return }
   applying.value = true
   try {
-    const res = await api.governanceApply(targets.map(buildPayload), store.token.trim())
+    const res = await api.governanceApply(targets.map(buildPayload))
     if (!res.ok) { showToast('回填失败：' + (res.data.error || res.status), 'err'); return }
     const errs = res.data.errors || []
     const failedIds = new Set(errs.map(e => e.id))

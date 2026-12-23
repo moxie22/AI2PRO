@@ -1,7 +1,7 @@
 import { reactive } from 'vue'
 import { api } from './api'
 
-// 原 public/admin/app.js 的全局 state、token 持久化、toast、loadAll 迁到此处，单例共享。
+// 原 public/admin/app.js 的全局 state、toast、loadAll 迁到此处，单例共享。
 export const store = reactive({
   cfg: {},
   tools: [],
@@ -18,8 +18,6 @@ export const store = reactive({
   prod: { total: 0, page: 1, pages: 1, size: 5, q: '', items: [], loaded: false },
   baseline: null,
   currentView: 'overview',
-  token: '',
-  remember: false,
   dirty: false,
   uptimeBase: 0,
   uptimeAt: 0,
@@ -46,22 +44,27 @@ export function showToast(msg, type) {
   toastTimer = setTimeout(() => { store.toastShow = false }, 2800)
 }
 
-export function restoreToken() {
-  try {
-    store.token = localStorage.getItem('cs_token') || ''
-    store.remember = !!store.token
-  } catch (e) { /* 存储不可用时保持空 */ }
-}
-
-export function persistToken() {
-  try {
-    if (store.remember) localStorage.setItem('cs_token', store.token.trim())
-    else localStorage.removeItem('cs_token')
-  } catch (e) { /* 忽略 */ }
-}
-
 export function markDirty() { store.dirty = true }
 export function markClean() { store.dirty = false }
+
+export async function saveConfig() {
+  const cfg = JSON.parse(JSON.stringify(store.cfg || {}))
+  cfg.temperature = parseFloat(cfg.temperature)
+  cfg.max_tokens = parseInt(cfg.max_tokens)
+  cfg.tools_enabled = store.tools.filter(t => t.enabled).map(t => t.name)
+  try {
+    const res = await api.saveConfig(cfg)
+    if (res.ok) {
+      markClean()
+      showToast('已保存 · 访客下次提问生效', 'ok')
+      await loadAll()
+    } else {
+      showToast('保存失败：' + (res.data.error || res.status), 'err')
+    }
+  } catch (e) {
+    showToast('保存失败：' + e.message, 'err')
+  }
+}
 
 export function fmtUptime(s) {
   const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60

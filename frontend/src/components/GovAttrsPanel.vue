@@ -4,7 +4,6 @@
       <div class="gt-head">
         <div>
           <h3 class="gt-title">属性专项治理</h3>
-          <div class="gt-sub">按本体属性标准检查已挂类目商品：直采（已有标准属性）/ 归一（名称或枚举归一）/ AI 兜底（模型补缺）/ 未补缺；支持人工补录（来源记人工）、批量采纳、重跑 AI 补缺与导出。</div>
         </div>
         <div class="gt-actions">
           <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="loading" @click="load">刷新</button>
@@ -113,7 +112,7 @@
       <div class="gt-modal narrow">
         <div class="gt-modal-head">
           <div><b>{{ fillRow.route === '未补缺' ? '人工补录属性' : '修正属性值' }}</b><span class="gt-sub"> · {{ fillRow.name }} / {{ fillRow.attrName }}</span></div>
-          <button class="ui-btn ui-btn-default ui-btn-sm" @click="fillRow = null">关闭</button>
+          <button class="gt-close" title="关闭" @click="fillRow = null">×</button>
         </div>
         <div class="gt-modal-body">
           <div class="gt-note" style="margin-bottom:10px">
@@ -124,7 +123,6 @@
           <div v-if="fillErr" class="gt-error" style="margin-top:8px">{{ fillErr }}</div>
         </div>
         <div class="gt-modal-foot">
-          <button class="ui-btn ui-btn-default ui-btn-sm" @click="fillRow = null">取消</button>
           <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="acting" @click="saveFill">{{ acting ? '保存中…' : '保存并回填' }}</button>
         </div>
       </div>
@@ -158,10 +156,6 @@ function routeClass(r) {
   if (r === 'AI兜底') return 'warn'
   return 'danger'
 }
-function requireToken() {
-  if (!store.token.trim()) { showToast('请先在右上角填写管理口令', 'err'); return '' }
-  return store.token.trim()
-}
 
 async function load() {
   loading.value = true
@@ -183,13 +177,11 @@ function doSearch() { page.value = 1; load() }
 function goPage(p) { page.value = p; load() }
 
 async function adoptRow(r) {
-  const token = requireToken()
-  if (!token) return
   acting.value = true
   try {
     const res = await api.governanceApply([{
       id: r.id, attrs: [{ name: r.attrName, value: r.standardValue, source: r.route === 'AI兜底' ? 'llm' : 'rule' }]
-    }], token)
+    }])
     if (!res.ok) { showToast(res.data.error || '采纳失败', 'err'); return }
     showToast('已采纳：' + r.attrName + ' = ' + r.standardValue, 'ok')
     await load()
@@ -197,14 +189,12 @@ async function adoptRow(r) {
   finally { acting.value = false }
 }
 async function adoptPage() {
-  const token = requireToken()
-  if (!token) return
   acting.value = true
   try {
     const payload = adoptableRows.value.map(r => ({
       id: r.id, attrs: [{ name: r.attrName, value: r.standardValue, source: r.route === 'AI兜底' ? 'llm' : 'rule' }]
     }))
-    const res = await api.governanceApply(payload, token)
+    const res = await api.governanceApply(payload)
     if (!res.ok) { showToast(res.data.error || '批量采纳失败', 'err'); return }
     showToast('已批量采纳 ' + (res.data.updated || 0) + ' 件商品属性', 'ok')
     await load()
@@ -212,11 +202,9 @@ async function adoptPage() {
   finally { acting.value = false }
 }
 async function rerunAi(r) {
-  const token = requireToken()
-  if (!token) return
   rerunning.value = r.id + r.attrName
   try {
-    const res = await api.govAttrRerunAi(r.id, r.attrName, token)
+    const res = await api.govAttrRerunAi(r.id, r.attrName)
     if (!res.ok) { showToast(res.data.error || '重跑 AI 失败', 'err'); return }
     showToast('AI 已补全：' + r.attrName + ' = ' + res.data.value, 'ok')
     await load()
@@ -234,14 +222,12 @@ function openFill(r) {
   fillErr.value = ''
 }
 async function saveFill() {
-  const token = requireToken()
-  if (!token) return
   const val = fillValue.value.trim()
   if (!val) { fillErr.value = '请输入属性值'; return }
   acting.value = true
   fillErr.value = ''
   try {
-    const res = await api.govAttrFill(fillRow.value.id, fillRow.value.attrName, val, token)
+    const res = await api.govAttrFill(fillRow.value.id, fillRow.value.attrName, val)
     if (!res.ok) { fillErr.value = res.data.error || '保存失败'; return }
     showToast('已保存并回填，来源记为人工', 'ok')
     fillRow.value = null

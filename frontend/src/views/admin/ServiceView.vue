@@ -145,7 +145,7 @@
 
 <script setup>
 import { computed, reactive, ref, onMounted, watch } from 'vue'
-import { store, markDirty, showToast } from '../../store'
+import { store, markDirty, saveConfig, showToast } from '../../store'
 import ConfigControl from '../../components/dash/ConfigControl.vue'
 import ActionBar from '../../components/dash/ActionBar.vue'
 import DrawerPanel from '../../components/dash/DrawerPanel.vue'
@@ -311,7 +311,7 @@ const barActions = computed(() => {
 })
 function onBarAction(key) {
   if (key === 'conversations') goto('conversations')
-  else if (key === 'save') window.dispatchEvent(new CustomEvent('cs-save-config'))
+  else if (key === 'save') saveConfig()
   else if (key === 'edit') editing.value = !editing.value
   else if (key === 'reset') { resetAll(); showToast('已恢复默认布局', 'ok') }
 }

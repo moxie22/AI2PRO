@@ -4,7 +4,6 @@
       <div class="gt-head">
         <div>
           <h3 class="gt-title">属性合理性检测</h3>
-          <div class="gt-sub">对库内属性做值范围、格式、单位、类目错配四类检测；建议值非自动写回，采纳建议 / 填写修正值才回填，标注误报会留痕并计入误报率。</div>
         </div>
         <div class="gt-actions">
           <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="loading" @click="load">刷新</button>
@@ -114,7 +113,7 @@
       <div class="gt-modal narrow">
         <div class="gt-modal-head">
           <div><b>填写修正值</b><span class="gt-sub"> · {{ fixRow.name }} / {{ fixRow.attrName }}</span></div>
-          <button class="ui-btn ui-btn-default ui-btn-sm" @click="fixRow = null">关闭</button>
+          <button class="gt-close" title="关闭" @click="fixRow = null">×</button>
         </div>
         <div class="gt-modal-body">
           <div class="gt-note" style="margin-bottom:10px">
@@ -127,7 +126,6 @@
           <div v-if="fixErr" class="gt-error" style="margin-top:8px">{{ fixErr }}</div>
         </div>
         <div class="gt-modal-foot">
-          <button class="ui-btn ui-btn-default ui-btn-sm" @click="fixRow = null">取消</button>
           <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="acting" @click="saveFix">{{ acting ? '保存中…' : '确认修正并回填' }}</button>
         </div>
       </div>
@@ -153,10 +151,6 @@ const error = ref('')
 const acting = ref(false)
 const exportList = ref([])
 
-function requireToken() {
-  if (!store.token.trim()) { showToast('请先在右上角填写管理口令', 'err'); return '' }
-  return store.token.trim()
-}
 async function load() {
   loading.value = true
   error.value = ''
@@ -177,11 +171,9 @@ function doSearch() { page.value = 1; load() }
 function goPage(p) { page.value = p; load() }
 
 async function act(r, action, value = '', okMsg = '已处理') {
-  const token = requireToken()
-  if (!token) return false
   acting.value = true
   try {
-    const res = await api.govAnomalyAction({ id: r.id, key: r.key, action, value }, token)
+    const res = await api.govAnomalyAction({ id: r.id, key: r.key, action, value })
     if (!res.ok) { showToast(res.data.error || '操作失败', 'err'); return false }
     showToast(okMsg, 'ok')
     await load()
@@ -204,8 +196,6 @@ function openFix(r) {
   fixErr.value = ''
 }
 async function saveFix() {
-  const token = requireToken()
-  if (!token) return
   if (fixRow.value.type !== '类目错配' && !fixValue.value.trim()) {
     fixErr.value = '请输入修正值'
     return
@@ -215,7 +205,7 @@ async function saveFix() {
   try {
     const res = await api.govAnomalyAction({
       id: fixRow.value.id, key: fixRow.value.key, action: 'fix', value: fixValue.value.trim()
-    }, token)
+    })
     if (!res.ok) { fixErr.value = res.data.error || '修正失败'; return }
     showToast('已修正并回填', 'ok')
     fixRow.value = null

@@ -239,7 +239,7 @@ class ServiceHandler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", cache_control)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Headers",
-                         "Content-Type, X-Admin-Token, X-API-Key, Authorization")
+                         "Content-Type, X-API-Key, Authorization")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         if isinstance(body, bytes) and len(body) > 1024 * 1024:
             self.send_header("Accept-Ranges", "bytes")

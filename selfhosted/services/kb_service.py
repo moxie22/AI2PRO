@@ -8,7 +8,7 @@ import json
 from urllib.parse import urlparse, parse_qs, unquote
 from http.server import ThreadingHTTPServer
 
-from common import ServiceHandler, SERVICE_PORTS, SERVICE_BIND, KB_FILE, ADMIN_TOKEN, SEMANTIC_SEARCH, FILE_SERVICE
+from common import ServiceHandler, SERVICE_PORTS, SERVICE_BIND, KB_FILE, SEMANTIC_SEARCH, FILE_SERVICE
 import rag
 import ontology_tool
 
@@ -61,9 +61,6 @@ class Handler(ServiceHandler):
                 data = json.loads(raw or b"{}")
             except Exception:
                 self._send(400, {"error": "invalid json"})
-                return
-            if self.headers.get("X-Admin-Token") != ADMIN_TOKEN:
-                self._send(401, {"error": "unauthorized"})
                 return
             items = rag.clean_items(data.get("items", []))
             rag.save(KB_FILE, items)

@@ -21,7 +21,7 @@
         </div>
       </div>
       <div class="card flex-card kb-entries">
-        <h4>知识条目 <span id="kbTotal" class="ui-count">共 {{ kb.length }} 条</span><span id="kbDirtyInfo" class="ui-filter-count">{{ store.kbDirty ? '有未保存的改动' : '' }}</span></h4>
+        <h4>知识条目 <span id="kbDirtyInfo" class="ui-filter-count">{{ store.kbDirty ? '有未保存的改动' : '' }}</span></h4>
         <div class="list-scroll"><div id="kbList">
           <div v-if="!kb.length" class="kb-empty">还没有知识条目，点「+ 新增一条」开始。</div>
           <div v-for="(it, i) in pageItems" :key="it.id" class="kbitem">
@@ -77,11 +77,10 @@ function addItem() {
 function setKbSize(sz) { store.kbSize = Number(sz); store.kbPage = 1 }
 
 async function saveKB() {
-  if (!store.token.trim()) { showToast('请先在右上角填写管理口令', 'err'); return }
   const items = kb.value.filter(x => x.title.trim() || x.content.trim())
   if (!items.length && kb.value.length) { showToast('请至少填写一条内容完整的信息', 'err'); return }
   try {
-    const res = await api.saveKb(items, store.token.trim())
+    const res = await api.saveKb(items)
     if (res.ok) {
       store.kb = (res.data.items || []).map(x => ({ id: x.id, title: x.title || '', content: x.content || '' }))
       store.kbDirty = false

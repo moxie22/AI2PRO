@@ -8,7 +8,7 @@ import json
 from urllib.parse import urlparse
 from http.server import ThreadingHTTPServer
 
-from common import ServiceHandler, SERVICE_PORTS, SERVICE_BIND, ADMIN_TOKEN, load_config
+from common import ServiceHandler, SERVICE_PORTS, SERVICE_BIND, load_config
 import tools
 from agent_prompt import default_agent, preview_agent
 from chat_core import handle_chat
@@ -43,9 +43,6 @@ class Handler(ServiceHandler):
             return
 
         if path == "/api/agent/preview":
-            if self.headers.get("X-Admin-Token") != ADMIN_TOKEN:
-                self._send(401, {"error": "unauthorized"})
-                return
             if str(data.get("agent") or "customer_service") != "customer_service":
                 self._send(400, {"error": "unknown agent"})
                 return
@@ -59,9 +56,6 @@ class Handler(ServiceHandler):
             handle_chat(data, self._send)
             return
         if path == "/api/tool/test":
-            if self.headers.get("X-Admin-Token") != ADMIN_TOKEN:
-                self._send(401, {"error": "unauthorized"})
-                return
             name = data.get("name", "")
             params = data.get("params", {})
             self._send(200, tools.execute(name, params))

@@ -400,12 +400,16 @@ def dashboard_stats(status=None):
                 cur, "SELECT COUNT(*) FROM visitor_session WHERE `last_active_at`>=DATE_SUB(NOW(), INTERVAL 30 MINUTE)")
             try:
                 cur.execute(
-                    "SELECT DATE_FORMAT(`started_at`,'%%m-%%d') AS d, "
+                    "SELECT DATE_FORMAT(`started_at`,'%m-%d') AS d, "
                     "COUNT(DISTINCT `visitor_id`) AS n FROM visitor_session "
                     "WHERE `started_at`>=DATE_SUB(CURDATE(), INTERVAL 6 DAY) "
                     "GROUP BY d ORDER BY d")
+                counts = {r[0]: int(r[1]) for r in cur.fetchall()}
+                today = datetime.date.today()
+                dates = [(today - datetime.timedelta(days=i)).strftime("%m-%d")
+                         for i in range(6, -1, -1)]
                 out["users"]["trend_7d"] = [
-                    {"date": r[0], "count": int(r[1])} for r in cur.fetchall()]
+                    {"date": day, "count": counts.get(day, 0)} for day in dates]
             except Exception:
                 pass
             try:

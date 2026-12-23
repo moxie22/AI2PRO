@@ -4,7 +4,6 @@
       <div class="gt-head">
         <div>
           <h3 class="gt-title">类目专项治理</h3>
-          <div class="gt-sub">按本体标准推荐类目，先自动采纳高置信度候选，其余进入人审簿；人审确认后批量提交落库，原类目会保留在后台日志中，可逐条驳回或改判其他类目。</div>
         </div>
         <div class="gt-actions">
           <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="loading" @click="load">刷新</button>
@@ -53,7 +52,6 @@
           <option value="rejected">已驳回</option>
         </select>
         <button class="ui-btn ui-btn-default ui-btn-sm" @click="doSearch">搜索</button>
-        <span class="gt-sub">目标类目一律来自本体标准库；改判需在弹窗内搜索选择标准类目。</span>
       </div>
 
       <div class="gt-table-wrap">
@@ -115,7 +113,7 @@
       <div class="gt-modal narrow">
         <div class="gt-modal-head">
           <div><b>改判标准类目</b><span class="gt-sub"> · {{ overrideRow.name || overrideRow.id }}</span></div>
-          <button class="ui-btn ui-btn-default ui-btn-sm" @click="overrideRow = null">关闭</button>
+          <button class="gt-close" title="关闭" @click="overrideRow = null">×</button>
         </div>
         <div class="gt-modal-body">
           <div class="gt-note" style="margin-bottom:10px">
@@ -141,7 +139,6 @@
           </div>
           <div v-if="overrideErr" class="gt-error" style="margin-top:8px">{{ overrideErr }}</div>
         </div>
-        <div class="gt-modal-foot"><button class="ui-btn ui-btn-default ui-btn-sm" @click="overrideRow = null">取消</button></div>
       </div>
     </div>
   </div>
@@ -194,16 +191,10 @@ function setBucket(b) { bucket.value = b; page.value = 1; load() }
 function doSearch() { page.value = 1; load() }
 function goPage(p) { page.value = p; load() }
 
-function requireToken() {
-  if (!store.token.trim()) { showToast('请先在右上角填写管理口令', 'err'); return '' }
-  return store.token.trim()
-}
 async function reviewRow(r, decision, categoryCode = '') {
-  const token = requireToken()
-  if (!token) return
   acting.value = true
   try {
-    const res = await api.govCategoryReview(r.id, decision, categoryCode, token)
+    const res = await api.govCategoryReview(r.id, decision, categoryCode)
     if (!res.ok) { showToast(res.data.error || '操作失败', 'err'); return }
     const label = { accepted: '已采纳建议', rejected: '已驳回', override: '已改判', reset: '已撤销判定' }[decision] || '已更新'
     showToast(label, 'ok')
@@ -212,8 +203,6 @@ async function reviewRow(r, decision, categoryCode = '') {
   finally { acting.value = false }
 }
 async function autoAcceptAll() {
-  const token = requireToken()
-  if (!token) return
   acting.value = true
   try {
     const res = await api.govCategoryAutoAccept(token)
@@ -224,11 +213,9 @@ async function autoAcceptAll() {
   finally { acting.value = false }
 }
 async function commitAll() {
-  const token = requireToken()
-  if (!token) return
   acting.value = true
   try {
-    const res = await api.govCategoryCommit(null, token)
+    const res = await api.govCategoryCommit(null)
     if (!res.ok) { showToast(res.data.error || '提交失败', 'err'); return }
     showToast('已提交落库 ' + (res.data.updated || 0) + ' 件商品' + (res.data.message ? '（' + res.data.message + '）' : ''), 'ok')
     await load()
@@ -257,9 +244,7 @@ async function confirmOverride(c) {
   acting.value = true
   overrideErr.value = ''
   try {
-    const token = requireToken()
-    if (!token) return
-    const res = await api.govCategoryReview(overrideRow.value.id, 'override', c.categoryCode, token)
+    const res = await api.govCategoryReview(overrideRow.value.id, 'override', c.categoryCode)
     if (!res.ok) { overrideErr.value = res.data.error || '改判失败'; return }
     showToast('已改判为「' + c.name + '」，可稍后批量提交', 'ok')
     overrideRow.value = null

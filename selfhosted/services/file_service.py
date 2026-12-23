@@ -21,7 +21,7 @@ from urllib.parse import urlparse, parse_qs, unquote, quote
 from http.server import ThreadingHTTPServer
 
 from common import (
-    ServiceHandler, SERVICE_PORTS, SERVICE_BIND, ADMIN_TOKEN, FILE_SERVICE,
+    ServiceHandler, SERVICE_PORTS, SERVICE_BIND, FILE_SERVICE,
     FILE_DIR, DOC_SCAN_INTERVAL,
 )
 import db
@@ -67,10 +67,6 @@ def _mime(ext):
 def _read_body(handler):
     length = int(handler.headers.get("Content-Length", "0"))
     return handler.rfile.read(length) if length else b""
-
-
-def _authorized(handler):
-    return handler.headers.get("X-Admin-Token") == ADMIN_TOKEN
 
 
 def upload(payload):
@@ -326,7 +322,7 @@ class Handler(ServiceHandler):
         self.send_header("Content-Disposition", "%s; filename*=UTF-8''%s" % (disp, fname))
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Headers",
-                         "Content-Type, X-Admin-Token, X-API-Key, Authorization")
+                         "Content-Type, X-API-Key, Authorization")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         if len(data) > 1024 * 1024:
             self.send_header("Accept-Ranges", "bytes")
@@ -344,9 +340,6 @@ class Handler(ServiceHandler):
             self._send(status, body)
             return
         if path in ("/api/file/upload", "/api/file"):
-            if not _authorized(self):
-                self._send(401, {"error": "unauthorized"})
-                return
             try:
                 data = json.loads(_read_body(self) or b"{}")
             except Exception:
@@ -356,9 +349,6 @@ class Handler(ServiceHandler):
             self._send(status, body)
             return
         if path == "/api/file/reparse":
-            if not _authorized(self):
-                self._send(401, {"error": "unauthorized"})
-                return
             try:
                 data = json.loads(_read_body(self) or b"{}")
                 file_id = int(data.get("id", 0))
@@ -380,9 +370,6 @@ class Handler(ServiceHandler):
         parsed = urlparse(self.path)
         if parsed.path != "/api/file":
             self._send(404, {"error": "not found", "service": "file"})
-            return
-        if not _authorized(self):
-            self._send(401, {"error": "unauthorized"})
             return
         qs = parse_qs(parsed.query)
         try:

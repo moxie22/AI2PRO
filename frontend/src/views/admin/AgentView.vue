@@ -108,7 +108,7 @@
       </div>
     </div>
 
-    <DrawerPanel v-model="drawer.open" :title="drawer.title" :sub="drawer.sub" width="540px">
+    <DrawerPanel v-model="drawer.open" :title="drawer.title" width="540px">
       <template v-if="editingInj">
         <div class="ag-dr-form">
           <label class="ag-dr-field">片段名称
@@ -144,7 +144,7 @@
 
 <script setup>
 import { computed, reactive, ref } from 'vue'
-import { store, markDirty, showToast } from '../../store'
+import { store, markDirty, saveConfig, showToast } from '../../store'
 import { api } from '../../api'
 import ActionBar from '../../components/dash/ActionBar.vue'
 import DrawerPanel from '../../components/dash/DrawerPanel.vue'
@@ -203,7 +203,7 @@ const barActions = computed(() => [
   { key: 'save', label: '保存配置', kind: 'primary', icon: '✓' }
 ])
 
-const drawer = reactive({ open: false, title: '', sub: '' })
+const drawer = reactive({ open: false, title: '' })
 const editingInj = ref(null)
 const sampleInput = ref('')
 const preview = ref(null)
@@ -211,7 +211,7 @@ const preview = ref(null)
 function touch() { markDirty() }
 function goto(v) { window.dispatchEvent(new CustomEvent('cs-goto', { detail: v })) }
 function onBarAction(key) {
-  if (key === 'save') window.dispatchEvent(new CustomEvent('cs-save-config'))
+  if (key === 'save') saveConfig()
   else if (key === 'reset') resetAll()
 }
 function toggleAgent(e) {
@@ -225,7 +225,6 @@ function toggleInj(item, e) {
 function openInj(item) {
   editingInj.value = item
   drawer.title = item.name
-  drawer.sub = item.id
   drawer.open = true
 }
 function toggleScope(key, e) {
@@ -258,10 +257,8 @@ async function resetAll() {
   showToast('已恢复默认，点击保存配置生效', 'ok')
 }
 async function runPreview() {
-  if (!store.token.trim()) { showToast('请先在右上角填写管理口令', 'err'); return }
   const res = await api.agentPreview(
-    { sample_input: sampleInput.value, agent: 'customer_service', draft: agent.value },
-    store.token.trim())
+    { sample_input: sampleInput.value, agent: 'customer_service', draft: agent.value })
   if (!res.ok) {
     showToast('预览失败：' + (res.data.error || res.status) +
       (res.data.path ? ' · ' + res.data.path : ''), 'err')

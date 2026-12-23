@@ -42,7 +42,7 @@ class Gateway(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", cache_control)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Headers",
-                         "Content-Type, X-Admin-Token, X-API-Key, Authorization")
+                         "Content-Type, X-API-Key, Authorization")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         if isinstance(body, bytes) and len(body) > 1024 * 1024:
             self.send_header("Accept-Ranges", "bytes")
@@ -109,7 +109,7 @@ class Gateway(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length", "0"))
         body = self.rfile.read(length) if length else None
         headers = {}
-        for h in ("Content-Type", "X-Admin-Token", "X-API-Key",
+        for h in ("Content-Type", "X-API-Key",
                   "Authorization", "X-Forwarded-Proto"):
             v = self.headers.get(h)
             if v:

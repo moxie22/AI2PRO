@@ -5,7 +5,6 @@
       <div class="gt-head">
         <div>
           <h3 class="gt-title">商品治理任务</h3>
-          <div class="gt-sub">按批次组织类目 / 属性 / 标题治理：新建批次 → 执行生成候选 → 抽样验收 → 落库或回退。同一时间仅允许一个批次处于待验收或执行中，其余批次自动排除未完成批次内的商品。</div>
         </div>
         <div class="gt-actions">
           <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="loading" @click="load">刷新</button>
@@ -43,7 +42,6 @@
       <div class="gt-filter">
         <input class="gt-input wide" v-model="q" placeholder="搜索批次号 / 批次名称 / 商品范围 / 规则版本" @keydown.enter="doSearch">
         <button class="ui-btn ui-btn-default ui-btn-sm" @click="doSearch">搜索</button>
-        <span class="gt-sub">单批次上限 50,000 件 · 默认执行窗口 22:00-06:00 · 规则模板默认 TPL-R41</span>
       </div>
 
       <div class="gt-table-wrap">
@@ -109,7 +107,7 @@
       <div class="gt-modal">
         <div class="gt-modal-head">
           <div><b>新建商品治理</b><span class="gt-sub"> · 创建治理批次，创建后需点击「开始执行」生成候选</span></div>
-          <button class="ui-btn ui-btn-default ui-btn-sm" @click="showNew = false">关闭</button>
+          <button class="gt-close" title="关闭" @click="showNew = false">×</button>
         </div>
         <div class="gt-modal-body">
           <div class="gt-form-row">
@@ -168,7 +166,6 @@
           <div v-if="newErr" class="gt-error">{{ newErr }}</div>
         </div>
         <div class="gt-modal-foot">
-          <button class="ui-btn ui-btn-default ui-btn-sm" @click="showNew = false">取消</button>
           <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="creating" @click="submitNew">{{ creating ? '创建中…' : '创建批次' }}</button>
         </div>
       </div>
@@ -182,7 +179,7 @@
             <b>抽样验收 · {{ sampling.id }}</b>
             <span class="gt-sub"> · {{ sampling.name }} · 样本 {{ sampleRateInfo.total }} 件</span>
           </div>
-          <button class="ui-btn ui-btn-default ui-btn-sm" @click="sampling = null">关闭</button>
+          <button class="gt-close" title="关闭" @click="sampling = null">×</button>
         </div>
         <div class="gt-modal-body">
           <div class="gt-note" style="margin-bottom:10px">
@@ -243,7 +240,7 @@
       <div class="gt-modal">
         <div class="gt-modal-head">
           <div><b>{{ detail.id }} · {{ detail.name }}</b><span class="gt-sub"> · {{ detail.status }}</span></div>
-          <button class="ui-btn ui-btn-default ui-btn-sm" @click="detail = null">关闭</button>
+          <button class="gt-close" title="关闭" @click="detail = null">×</button>
         </div>
         <div class="gt-modal-body">
           <div class="gt-note" style="margin-bottom:10px">
@@ -335,9 +332,6 @@
           </div>
           <div v-if="detailErr" class="gt-error">{{ detailErr }}</div>
         </div>
-        <div class="gt-modal-foot">
-          <button class="ui-btn ui-btn-default ui-btn-sm" @click="detail = null">关闭</button>
-        </div>
       </div>
     </div>
   </div>
@@ -419,16 +413,7 @@ async function openNew() {
     ontologyCount.value = c.total || 0
   } catch (e) { ontologyCount.value = 0 }
 }
-function requireToken() {
-  if (!store.token.trim()) {
-    showToast('请先在右上角填写管理口令', 'err')
-    return ''
-  }
-  return store.token.trim()
-}
 async function submitNew() {
-  const token = requireToken()
-  if (!token) return
   newErr.value = ''
   if (!form.dimensions.length) { newErr.value = '至少选择一个治理维度'; return }
   const payload = {
@@ -443,9 +428,8 @@ async function submitNew() {
   }
   creating.value = true
   try {
-    const res = await api.govTaskCreate(payload, token)
+    const res = await api.govTaskCreate(payload)
     if (!res.ok) {
-      if (res.status === 401) { showToast('管理口令不正确，请重新填写右上角口令', 'err'); return }
       newErr.value = res.data.error || ('创建失败（HTTP ' + res.status + '）')
       return
     }
@@ -462,18 +446,16 @@ async function submitNew() {
 
 // ---- 一键治理：按默认配置创建并执行批次（全部商品/三类维度/抽样5%） ----
 async function quickGovern() {
-  const token = requireToken()
-  if (!token) return false
   const now = new Date()
   const name = '一键治理-' + (now.getMonth() + 1) + '月' + now.getDate() + '日'
   try {
     const created = await api.govTaskCreate({
       name, window: '22:00-06:00', scopeType: 'all', ruleVersion: 'TPL-R41',
       priority: 'P2', sampleRate: 5, dimensions: ['category', 'attribute', 'title']
-    }, token)
+    })
     if (!created.ok) { showToast(created.data.error || '一键治理失败：创建批次失败', 'err'); return false }
     const tid = created.data.task.id
-    const ran = await api.govTaskRun(tid, token)
+    const ran = await api.govTaskRun(tid)
     if (!ran.ok) { showToast(ran.data.error || '一键治理失败：执行批次失败', 'err'); await load(); return false }
     await load()
     sampling.value = ran.data.task
@@ -489,11 +471,9 @@ async function quickGovern() {
 
 // ---- 执行 / 终止 ----
 async function runTask(t) {
-  const token = requireToken()
-  if (!token) return
   busyId.value = t.id
   try {
-    const res = await api.govTaskRun(t.id, token)
+    const res = await api.govTaskRun(t.id)
     if (!res.ok) { showToast(res.data.error || '执行失败', 'err'); return }
     showToast('批次 ' + t.id + ' 执行完成，进入待验收', 'ok')
     await load()
@@ -507,11 +487,9 @@ async function runTask(t) {
   }
 }
 async function terminateTask(t) {
-  const token = requireToken()
-  if (!token) return
   busyId.value = t.id
   try {
-    const res = await api.govTaskTerminate(t.id, '人工终止', token)
+    const res = await api.govTaskTerminate(t.id, '人工终止')
     if (!res.ok) { showToast(res.data.error || '终止失败', 'err'); return }
     showToast('批次已终止', 'ok')
     await load()
@@ -545,12 +523,10 @@ async function openSample(id) {
   } catch (e) { showToast('加载失败：' + e.message, 'err') }
 }
 async function judge(s, conclusion) {
-  const token = requireToken()
-  if (!token) return
   judgingKey.value = s.id
   sampleErr.value = ''
   try {
-    const res = await api.govTaskJudge(sampling.value.id, s.id, conclusion, s.note || '', token)
+    const res = await api.govTaskJudge(sampling.value.id, s.id, conclusion, s.note || '')
     if (!res.ok) { sampleErr.value = res.data.error || '判定失败'; return }
     sampling.value = res.data.task
   } catch (e) { sampleErr.value = '判定失败：' + e.message }
@@ -561,12 +537,10 @@ function saveNote(s) {
   judge(s, s.conclusion)
 }
 async function acceptFromSample() {
-  const token = requireToken()
-  if (!token) return
   acting.value = true
   sampleErr.value = ''
   try {
-    const res = await api.govTaskAccept(sampling.value.id, token)
+    const res = await api.govTaskAccept(sampling.value.id)
     if (!res.ok) { sampleErr.value = res.data.error || '验收失败'; return }
     showToast('验收通过，已落库', 'ok')
     sampling.value = null
@@ -575,12 +549,10 @@ async function acceptFromSample() {
   finally { acting.value = false }
 }
 async function rollbackFromSample() {
-  const token = requireToken()
-  if (!token) return
   acting.value = true
   sampleErr.value = ''
   try {
-    const res = await api.govTaskRollback(sampling.value.id, rollbackReason.value.trim() || '整批回退', token)
+    const res = await api.govTaskRollback(sampling.value.id, rollbackReason.value.trim() || '整批回退')
     if (!res.ok) { sampleErr.value = res.data.error || '回退失败'; return }
     showToast('批次已整批回退', 'ok')
     sampling.value = null
@@ -589,12 +561,10 @@ async function rollbackFromSample() {
   finally { acting.value = false }
 }
 async function terminateFromSample() {
-  const token = requireToken()
-  if (!token) return
   acting.value = true
   sampleErr.value = ''
   try {
-    const res = await api.govTaskTerminate(sampling.value.id, '抽样阶段人工终止', token)
+    const res = await api.govTaskTerminate(sampling.value.id, '抽样阶段人工终止')
     if (!res.ok) { sampleErr.value = res.data.error || '终止失败'; return }
     showToast('批次已终止', 'ok')
     sampling.value = null
@@ -630,12 +600,10 @@ async function openDetail(id) {
   } catch (e) { showToast('加载失败：' + e.message, 'err') }
 }
 async function rollbackFromDetail() {
-  const token = requireToken()
-  if (!token) return
   busyId.value = detail.value.id
   detailErr.value = ''
   try {
-    const res = await api.govTaskRollback(detail.value.id, detailRollbackReason.value.trim() || '人工回退', token)
+    const res = await api.govTaskRollback(detail.value.id, detailRollbackReason.value.trim() || '人工回退')
     if (!res.ok) { detailErr.value = res.data.error || '回退失败'; return }
     detail.value = res.data.task
     showToast('已整批回退，恢复 ' + res.data.restored + ' 件商品', 'ok')

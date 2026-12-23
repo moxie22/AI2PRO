@@ -220,7 +220,6 @@
           <button class="ui-btn ui-btn-default" @click="saveConfig()">保存配置</button>
           <button class="ui-btn ui-btn-primary" :disabled="quickBusy || !cfg.dimensions.length || !scopeCount"
             @click="openConfigConfirm">{{ quickBusy ? '正在生成治理结果…' : '保存并执行治理' }}</button>
-          <span class="gv-hint">执行后先生成治理结果，确认后才会写入商品库。</span>
         </div>
       </div>
 
@@ -451,6 +450,7 @@
             <h3>确认执行治理</h3>
             <p>本次只生成治理结果，不会直接修改商品数据。</p>
           </div>
+          <button class="gv-close" title="关闭" @click="startConfirm.show = false">×</button>
         </div>
         <div class="gv-modal-body">
           <div class="gv-confirm-list">
@@ -462,7 +462,6 @@
           <div v-if="startConfirm.error" class="gv-error">{{ startConfirm.error }}</div>
         </div>
         <div class="gv-modal-foot">
-          <button class="ui-btn ui-btn-default" :disabled="startConfirm.loading" @click="startConfirm.show = false">取消</button>
           <button class="ui-btn ui-btn-primary" :disabled="startConfirm.loading || quickBusy" @click="runGovern">
             {{ startConfirm.loading ? '正在生成治理结果…' : '开始治理' }}
           </button>
@@ -478,7 +477,7 @@
             <h3>治理结果确认</h3>
             <p>{{ confirmTask.id }} · {{ confirmTask.name }} · {{ confirmTask.scopeLabel || '—' }}</p>
           </div>
-          <button class="ui-btn ui-btn-default ui-btn-sm" @click="closeConfirm">稍后处理</button>
+          <button class="gv-close" title="关闭" @click="closeConfirm">×</button>
         </div>
         <div class="gv-modal-body">
           <div class="gv-note info">以下是系统生成的治理建议，确认后才会写入商品库；原商品数据在本步之前保持不变。</div>
@@ -530,7 +529,6 @@
           <div v-else class="gv-sub gv-sample-empty">本批次没有抽样样本，可直接确认落库。</div>
         </div>
         <div class="gv-modal-foot">
-          <button class="ui-btn ui-btn-default" :disabled="confirmBusy" @click="closeConfirm">稍后处理</button>
           <button class="ui-btn ui-btn-primary" :disabled="confirmBusy || !confirmSampleInfo.passable" @click="confirmAccept">
             {{ confirmBusy ? '正在落库…' : '确认采纳并落库' }}
           </button>
@@ -546,6 +544,7 @@
             <h3>{{ rollbackModal.task && rollbackModal.task.status === '待验收' ? '放弃这个批次？' : '整批回退？' }}</h3>
             <p>{{ rollbackModal.task && rollbackModal.task.id }}。{{ rollbackModal.task && rollbackModal.task.status === '待验收' ? '待确认结果会被作废，原商品数据不受影响。' : '已落库的商品会恢复到本批次治理前的数据。' }}</p>
           </div>
+          <button class="gv-close" title="关闭" @click="rollbackModal.show = false">×</button>
         </div>
         <div class="gv-modal-body">
           <label class="gv-field gv-field-wide">
@@ -554,7 +553,6 @@
           </label>
         </div>
         <div class="gv-modal-foot">
-          <button class="ui-btn ui-btn-default" :disabled="rollbackModal.busy" @click="rollbackModal.show = false">取消</button>
           <button class="ui-btn ui-btn-primary" :disabled="rollbackModal.busy" @click="doRollback">
             {{ rollbackModal.busy ? '处理中…' : (rollbackModal.task && rollbackModal.task.status === '待验收' ? '确认放弃' : '确认回退') }}
           </button>
@@ -766,7 +764,6 @@ async function buildPayloadFromCfg() {
 const startConfirm = reactive({ show: false, payload: null, scopeText: '', dimText: '', total: 0, loading: false, error: '' })
 
 async function prepareStart() {
-  if (!store.token.trim()) { showToast('请先在右上角填写管理口令，再执行治理', 'err'); return false }
   if (!saveConfig(true)) return false
   const payload = await buildPayloadFromCfg()
   startConfirm.payload = payload
@@ -801,14 +798,13 @@ async function runGovern() {
   startConfirm.loading = true
   startConfirm.error = ''
   try {
-    const token = store.token.trim()
-    const created = await api.govTaskCreate(startConfirm.payload, token)
+    const created = await api.govTaskCreate(startConfirm.payload)
     if (!created.ok) {
       startConfirm.error = (created.data && created.data.error) || '创建治理批次失败'
       return
     }
     const tid = created.data.task.id
-    const ran = await api.govTaskRun(tid, token)
+    const ran = await api.govTaskRun(tid)
     if (!ran.ok) {
       startConfirm.error = (ran.data && ran.data.error) || '生成治理结果失败'
       return
@@ -934,9 +930,8 @@ function openConfirm(task) {
 function closeConfirm() { if (!confirmBusy.value) confirmTask.value = null }
 async function judgeSample(s, conclusion) {
   if (!confirmTask.value) return
-  if (!store.token.trim()) { showToast('请先在右上角填写管理口令', 'err'); return }
   try {
-    const res = await api.govTaskJudge(confirmTask.value.id, s.id, conclusion, s.note || '', store.token.trim())
+    const res = await api.govTaskJudge(confirmTask.value.id, s.id, conclusion, s.note || '')
     if (!res.ok) { showToast((res.data && res.data.error) || '判定失败', 'err'); return }
     if (res.data.task) {
       confirmTask.value = res.data.task
@@ -946,10 +941,9 @@ async function judgeSample(s, conclusion) {
 }
 async function confirmAccept() {
   if (!confirmTask.value) return
-  if (!store.token.trim()) { showToast('请先在右上角填写管理口令', 'err'); return }
   confirmBusy.value = true
   try {
-    const res = await api.govTaskAccept(confirmTask.value.id, store.token.trim())
+    const res = await api.govTaskAccept(confirmTask.value.id)
     if (!res.ok) { showToast((res.data && res.data.error) || '落库失败', 'err'); return }
     const doneTask = res.data.task
     selectedTaskId.value = doneTask.id
@@ -1075,13 +1069,11 @@ function askRollback(task) {
 }
 async function doRollback() {
   if (!rollbackModal.task) return
-  if (!store.token.trim()) { showToast('请先在右上角填写管理口令', 'err'); return }
   rollbackModal.busy = true
   try {
     const res = await api.govTaskRollback(
       rollbackModal.task.id,
-      rollbackModal.reason || (rollbackModal.task.status === '待验收' ? '放弃待确认批次' : '人工回退'),
-      store.token.trim()
+      rollbackModal.reason || (rollbackModal.task.status === '待验收' ? '放弃待确认批次' : '人工回退')
     )
     if (!res.ok) { showToast((res.data && res.data.error) || '操作失败', 'err'); return }
     rollbackModal.show = false
@@ -1261,6 +1253,8 @@ select.gv-select { padding-right: 26px; min-width: 132px; }
 .gv-modal-head { padding: 14px 18px; border-bottom: 1px solid var(--color-border-light); display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex: none; }
 .gv-modal-head h3 { margin: 0 0 3px; font-size: var(--font-size-section); font-weight: 650; color: var(--color-text); }
 .gv-modal-head p { margin: 0; font-size: var(--font-size-aux); color: var(--color-text-tertiary); line-height: 1.5; }
+.gv-close { flex: 0 0 auto; width: 28px; height: 28px; border: 0; background: transparent; color: var(--color-text-tertiary); font-size: var(--font-size-page); line-height: 1; cursor: pointer; border-radius: var(--radius); }
+.gv-close:hover { background: var(--color-bg-hover); color: var(--color-text); }
 .gv-modal-body { padding: 14px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
 .gv-modal-foot { padding: 12px 18px; border-top: 1px solid var(--color-border-light); display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex: none; }
 .gv-confirm-list { display: flex; flex-direction: column; gap: 8px; }

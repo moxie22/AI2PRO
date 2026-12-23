@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 from http.server import ThreadingHTTPServer
 
 from common import (
-    ServiceHandler, SERVICE_PORTS, SERVICE_BIND, ADMIN_TOKEN, CONFIG_FILE, KB_FILE,
+    ServiceHandler, SERVICE_PORTS, SERVICE_BIND, CONFIG_FILE, KB_FILE,
     DEFAULT_CONFIG, DEEPSEEK_KEY, load_config, save_config, merge_defaults,
 )
 import tools
@@ -145,9 +145,6 @@ class Handler(ServiceHandler):
                 data = json.loads(raw or b"{}")
             except Exception:
                 self._send(400, {"error": "invalid json"})
-                return
-            if self.headers.get("X-Admin-Token") != ADMIN_TOKEN:
-                self._send(401, {"error": "unauthorized"})
                 return
             try:
                 cfg = validate_config(data)

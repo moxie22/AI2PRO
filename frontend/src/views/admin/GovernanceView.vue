@@ -197,7 +197,7 @@
           <button class="gv-fold-head" type="button" @click="cfgAdvancedOpen = !cfgAdvancedOpen">
             <div>
               <h3>高级设置</h3>
-              <p>抽样比例、批次名称</p>
+              <p>抽样比例、批次名称、大模型兜底</p>
             </div>
             <span class="gv-fold-toggle">{{ cfgAdvancedOpen ? '收起' : '展开' }}</span>
           </button>
@@ -212,6 +212,13 @@
             <label class="gv-field gv-field-wide">
               <span>批次名称</span>
               <input v-model.trim="cfg.batchName" class="gv-input" placeholder="不填自动生成，如：一键治理-12月23日" />
+            </label>
+            <label class="gv-field gv-field-check">
+              <span>大模型兜底</span>
+              <span class="gv-field-inline">
+                <input type="checkbox" v-model="cfg.useLlm" />
+                <em>规则判断不了时再由大模型补充</em>
+              </span>
             </label>
           </div>
         </div>
@@ -457,6 +464,7 @@
             <div><span>治理范围</span><b>{{ startConfirm.scopeText }}<template v-if="startConfirm.total">（{{ startConfirm.total.toLocaleString() }} 件）</template></b></div>
             <div><span>治理内容</span><b>{{ startConfirm.dimText }}</b></div>
             <div><span>抽样比例</span><b>{{ startConfirm.payload ? startConfirm.payload.sampleRate : cfg.sampleRate }}%</b></div>
+            <div><span>大模型兜底</span><b>{{ startConfirm.payload ? (startConfirm.payload.useLlm ? '开启' : '关闭') : (cfg.useLlm ? '开启' : '关闭') }}</b></div>
             <div><span>执行后</span><b>进入治理结果确认，确认后才落库</b></div>
           </div>
           <div v-if="startConfirm.error" class="gv-error">{{ startConfirm.error }}</div>
@@ -529,6 +537,9 @@
           <div v-else class="gv-sub gv-sample-empty">本批次没有抽样样本，可直接确认落库。</div>
         </div>
         <div class="gv-modal-foot">
+          <button class="ui-btn ui-btn-default" :disabled="confirmBusy || !sampleDirtyCount" @click="saveSampleJudgments()">
+            保存判定{{ sampleDirtyCount ? '（' + sampleDirtyCount + '）' : '' }}
+          </button>
           <button class="ui-btn ui-btn-primary" :disabled="confirmBusy || !confirmSampleInfo.passable" @click="confirmAccept">
             {{ confirmBusy ? '正在落库…' : '确认采纳并落库' }}
           </button>
@@ -687,7 +698,7 @@ function useSelected() {
 
 // ---------- 治理配置 ----------
 const CFG_KEY = 'cs-gov-config-v1'
-const cfg = reactive({ scopeMode: 'all', dimensions: ['category', 'attribute', 'title'], sampleRate: 5, batchName: '' })
+const cfg = reactive({ scopeMode: 'all', dimensions: ['category', 'attribute', 'title'], sampleRate: 5, batchName: '', useLlm: true })
 const cfgAdvancedOpen = ref(false)
 const scopeCount = computed(() => {
   if (cfg.scopeMode === 'all') return pendingTotal.value
@@ -703,6 +714,7 @@ function loadSavedConfig() {
     if (Array.isArray(d.dimensions)) cfg.dimensions = d.dimensions.filter(x => DIM_LABEL[x])
     if (d.sampleRate) cfg.sampleRate = Math.min(100, Math.max(1, Number(d.sampleRate) || 5))
     cfg.batchName = String(d.batchName || '')
+    if (typeof d.useLlm === 'boolean') cfg.useLlm = d.useLlm
   } catch (e) { /* ignore corrupt local config */ }
 }
 function saveConfig(silent = false) {
@@ -711,7 +723,7 @@ function saveConfig(silent = false) {
   try {
     localStorage.setItem(CFG_KEY, JSON.stringify({
       scopeMode: cfg.scopeMode, dimensions: cfg.dimensions,
-      sampleRate: cfg.sampleRate, batchName: cfg.batchName
+      sampleRate: cfg.sampleRate, batchName: cfg.batchName, useLlm: cfg.useLlm !== false
     }))
   } catch (e) { /* ignore storage errors */ }
   if (!silent) showToast('治理配置已保存', 'ok')
@@ -757,6 +769,7 @@ async function buildPayloadFromCfg() {
     ids,
     dimensions: [...cfg.dimensions],
     sampleRate: Number(cfg.sampleRate) || 5,
+    useLlm: cfg.useLlm !== false,
     ruleVersion: 'TPL-R41',
     window: '22:00-06:00',
     priority: 'P2'
@@ -818,7 +831,7 @@ async function runGovern() {
     reportChange.value = 'all'
     reportPage.value = 1
     confirmPage.value = 1
-    confirmTask.value = task
+    confirmTask.value = cloneTask(task)
     activeTab.value = 'report'
     await loadOverview()
   } catch (e) {
@@ -925,26 +938,53 @@ const confirmPagedRows = computed(() => {
   const start = (confirmCurrentPage.value - 1) * confirmPageSize
   return confirmRows.value.slice(start, start + confirmPageSize)
 })
+function cloneTask(task) {
+  return task ? JSON.parse(JSON.stringify(task)) : null
+}
 function openConfirm(task) {
-  confirmTask.value = task
+  confirmTask.value = cloneTask(task)
   confirmPage.value = 1
 }
 function closeConfirm() { if (!confirmBusy.value) confirmTask.value = null }
-async function judgeSample(s, conclusion) {
-  if (!confirmTask.value) return
+const sampleDirtyCount = computed(() =>
+  ((confirmTask.value && confirmTask.value.sample) || []).filter(s => s._dirty).length
+)
+function judgeSample(s, conclusion) {
+  // 只更新当前弹窗内的草稿，不写后端；点“保存判定”或“确认采纳并落库”后才记录
+  s.conclusion = conclusion
+  s._dirty = true
+}
+async function saveSampleJudgments(silent = false) {
+  const task = confirmTask.value
+  if (!task) return true
+  const dirty = (task.sample || []).filter(s => s._dirty)
+  if (!dirty.length) {
+    if (!silent) showToast('没有待保存的判定', 'ok')
+    return true
+  }
   try {
-    const res = await api.govTaskJudge(confirmTask.value.id, s.id, conclusion, s.note || '')
-    if (!res.ok) { showToast((res.data && res.data.error) || '判定失败', 'err'); return }
-    if (res.data.task) {
-      confirmTask.value = res.data.task
-      if (reportTask.value && reportTask.value.id === res.data.task.id) reportTask.value = res.data.task
+    let latest = null
+    for (const s of dirty) {
+      const res = await api.govTaskJudge(task.id, s.id, s.conclusion, s.note || '')
+      if (!res.ok) { showToast((res.data && res.data.error) || '保存判定失败', 'err'); return false }
+      latest = res.data.task || latest
     }
-  } catch (e) { showToast('判定失败：' + e.message, 'err') }
+    if (latest) {
+      confirmTask.value = cloneTask(latest)
+      if (reportTask.value && reportTask.value.id === latest.id) reportTask.value = cloneTask(latest)
+    }
+    if (!silent) showToast('判定已保存', 'ok')
+    return true
+  } catch (e) {
+    showToast('保存判定失败：' + e.message, 'err')
+    return false
+  }
 }
 async function confirmAccept() {
   if (!confirmTask.value) return
   confirmBusy.value = true
   try {
+    if (sampleDirtyCount.value && !(await saveSampleJudgments(true))) return
     const res = await api.govTaskAccept(confirmTask.value.id)
     if (!res.ok) { showToast((res.data && res.data.error) || '落库失败', 'err'); return }
     const doneTask = res.data.task
@@ -1212,6 +1252,8 @@ select.gv-select { padding-right: 26px; min-width: 132px; }
 .gv-field-wide input.gv-input { width: 100%; }
 .gv-field-inline { display: flex; align-items: center; gap: 5px; }
 .gv-field-inline em { font-style: normal; color: var(--color-text-secondary); font-size: var(--font-size-sm); }
+.gv-field-check .gv-field-inline { min-height: 34px; }
+.gv-field-check input[type="checkbox"] { accent-color: var(--color-primary); }
 .gv-config-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 2px 2px 4px; }
 .gv-hint { font-size: var(--font-size-aux); color: var(--color-text-tertiary); }
 

@@ -1590,6 +1590,8 @@ def create_task(payload):
     rule_version = str(payload.get("ruleVersion", "")).strip() or "TPL-R41"
     window = str(payload.get("window", "")).strip() or "22:00-06:00"
     priority = str(payload.get("priority", "")).strip() or "P2"
+    use_llm = payload.get("useLlm", True)
+    use_llm = use_llm if isinstance(use_llm, bool) else str(use_llm).strip().lower() not in ("0", "false", "no", "off", "")
     docs = _load_tasks_doc()
     doc = pc._load_doc()
     draft = {"scopeType": scope_type, "categoryFilter": category_filter,
@@ -1618,7 +1620,7 @@ def create_task(payload):
         "scopeIdsInput": scope_ids_input, "scopeLabel": scope_label,
         "scopeIds": ids, "total": len(scope), "processed": 0, "progress": 0,
         "ruleVersion": rule_version, "window": window, "sampleRate": sample_rate,
-        "priority": priority, "status": "待执行",
+        "priority": priority, "useLlm": use_llm, "status": "待执行",
         "createdAt": now, "executedAt": "", "acceptedAt": "", "rolledBackAt": "",
         "terminationReason": "", "rollbackReason": "",
         "results": None, "sample": [], "snapshot": [], "resultSummary": None,
@@ -1641,7 +1643,7 @@ def _task_summary(task):
         "total": task.get("total", 0), "processed": task.get("processed", 0),
         "progress": task.get("progress", 0), "ruleVersion": task.get("ruleVersion"),
         "window": task.get("window"), "sampleRate": task.get("sampleRate"),
-        "priority": task.get("priority"), "status": task.get("status"),
+        "priority": task.get("priority"), "useLlm": task.get("useLlm", True), "status": task.get("status"),
         "createdAt": task.get("createdAt"), "executedAt": task.get("executedAt"),
         "acceptedAt": task.get("acceptedAt"), "rolledBackAt": task.get("rolledBackAt"),
         "terminationReason": task.get("terminationReason"),
@@ -1793,7 +1795,7 @@ def run_task(tid):
     scope = [r for r in scope if str((r or {}).get("id", "")).strip() not in busy]
     dims = task.get("dimensions") or []
     now = _now()
-    has_llm = bool(os.environ.get("DEEPSEEK_KEY", "").strip())
+    has_llm = bool(os.environ.get("DEEPSEEK_KEY", "").strip()) and task.get("useLlm", True)
     budget = {}
     if has_llm:
         budget = {

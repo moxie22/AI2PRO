@@ -11,13 +11,14 @@ import time
 import urllib.error
 
 from common import (
-    KB_FILE, DEEPSEEK_KEY, MAX_TOOL_ROUNDS, ORCHESTRATION_PROMPT,
+    KB_FILE, DEEPSEEK_KEY, MAX_TOOL_ROUNDS,
     SEMANTIC_SEARCH, FILE_SERVICE, load_config, call_model,
 )
 import tools
 import rag
 import visitlog
 import intent_router
+import agent_prompt
 
 
 def extract_options(text):
@@ -70,6 +71,31 @@ def handle_chat(data, send):
         send(400, {"error": "messages required"})
         return
 
+    agent_cfg = ((cfg.get("agents") or {}).get(agent_prompt.AGENT_ID)
+                 or agent_prompt.default_agent(scenes=cfg.get("scenes") or {}))
+    if not agent_cfg.get("enabled", True):
+        disabled_assembly = agent_prompt.assemble(cfg, "", disabled=True)
+        disabled_trace = {"total_ms": 0, "rounds": [],
+                          "prompt_assembly": disabled_assembly}
+        disabled_body = {
+            "reply": "客服智能体已停用，请稍后再试", "tool_calls": [],
+            "kb_source": "无", "kb_hits": [], "trace": disabled_trace,
+            "cards": [], "route": {"scene": "", "intent": "", "confidence": 0,
+                                   "entities": [], "ner": [], "reason": "智能体已停用",
+                                   "options": [], "selected_option": ""},
+        }
+        visitlog.log_trace(
+            session_id=session_id, visitor_id=visitor_id,
+            raw_input="", normalized_input="", input_source="text",
+            intent="", intent_confidence=0, entities=[], ner=[],
+            route_scene="", route_reason="智能体已停用",
+            scene_params={}, rag_hits=[], tool_calls=[],
+            reply=disabled_body["reply"], options=[], selected_option="",
+            trace=disabled_trace, total_ms=0, preprocessor_rules=[], cfg=cfg,
+            attachments=[])
+        send(200, disabled_body)
+        return
+
     enabled = set(cfg.get("tools_enabled", []))
 
     last_user = ""
@@ -104,8 +130,6 @@ def handle_chat(data, send):
     scene_hit = dict(cfg)
     scene_hit["temperature"] = scene_cfg.get("temperature", cfg.get("temperature", 0.3))
     scene_hit["max_tokens"] = scene_cfg.get("max_tokens", cfg.get("max_tokens", 800))
-    scene_prompt = str(scene_cfg.get("prompt") or ORCHESTRATION_PROMPT)
-
     # 闲聊/澄清不检索知识库、不传工具；业务查询沿用原检索与工具链路
     kb_items = rag.load(KB_FILE)
     semantic_used = False
@@ -118,52 +142,21 @@ def handle_chat(data, send):
             hits = rag.search(normalized, kb_items, top_k=3)
     else:
         hits = []
-    if hits:
-        system = (scene_prompt
-                  + "\n\n以下是从知识库检索到的资料，请优先依据这些内容回答；"
-                  "资料没有覆盖的部分就说明不确定，不要编造：\n"
-                  + rag.fmt_context(hits))
-        kb_source = "知识库"
-    else:
-        system = scene_prompt
-        kb_source = "无"
+    kb_source = "知识库" if hits else "无"
     if SEMANTIC_SEARCH and not semantic_used:
         kb_source = "literal(fallback)"
     if scene == "clarify":
         options = intent_router.clarify_options(rec["intent"], cfg, rec["matched"])
-        system += ("\n\n请在回答末尾给出 %d 个可点击的推荐选项，每项一行，"
-                   "格式为「选项：标签」，用中文回答：" % len(options))
     else:
         options = []
     schemas = tools.schemas(enabled) if scene == "query" else []
-    if schemas:
-        system += ("\n\n【可用工具】你可以调用工具查询实时信息（天气、坐标、汇率、翻译、"
-                   "IP、时间、节假日），以及商品知识（品类、规格、品类区别）。"
-                   "遇到这类问题请调用工具，不要凭记忆回答；产品知识相关问题仍按上面的资料回答。"
-                   "\n\n【业务能力】用户要求生成流程图、列出任务步骤时调用 build_flow；"
-                   "要求查看任务结果、方案配置时调用 get_task_result；"
-                   "要求添加外部数据、绑定数据源时调用 bind_external_data。"
-                   "这三类工具返回的是示例数据，回答时要说明这一点，不要当成真实执行结果。")
-        if "query_ontology" in enabled:
-            system += ("\n\n【商品品类问题】只要客户提到某个商品品类，就必须先调用 query_ontology，"
-                       "不管他问的是品类介绍、有哪些规格、相近品类区别，还是问这个品类的型号、价格、"
-                       "推荐、怎么选购——涉及具体商品也要先查，不能因为本体没有具体商品就跳过调用。"
-                       "它返回的是品类共性规格，不是具体商品参数和价格。回答时按'这个品类通常有 X/Y/Z "
-                       "等规格，你需要哪一种？'的方式给出规格并反问客户；客户问具体型号、价格、推荐时，"
-                       "明确说明本体只有品类共性、具体商品以商品页为准，但仍要把查到的品类规格列出来，"
-                       "不要只回一句没有资料。没有的信息不要编造。")
-    if "query_products" in enabled and schemas:
-        system += ("\n\n【商品卡片】仅当本轮实际调用 query_products 且返回具体商品时，"
-                   "这些商品才会以卡片展示主图、标题、编码、品牌、类目等信息。"
-                   "此时回答正文禁止复述商品编码、商品标题、品牌、类目或规格名称，"
-                   "也不要写'信息如下'后逐条列字段；只用一句话说明已找到商品并请见下方卡片，"
-                   "其余篇幅只补充卡片之外的归纳或选购建议，没有卡片外的新信息时只回这一句话。"
-                   "未调用 query_products 或工具未返回商品时，严禁说'已找到商品'或'请见下方商品卡片'，"
-                   "必须如实说明未查到匹配商品，并请用户补充品牌、型号或预算等条件。")
-    if attachments:
-        names = "、".join(a["name"] or "未命名文件" for a in attachments)
-        system += ("\n\n【用户附件】用户本轮附带了 %d 个文件：%s。"
-                   "只可据此说明已收到文件，不读取或猜测文件内容。" % (len(attachments), names))
+    assembly = agent_prompt.assemble(
+        cfg, scene, hits=hits,
+        options_count=scene_cfg.get("options_count", 4),
+        tool_schemas=schemas, enabled_tools=enabled,
+        attachments=attachments, intent=rec["intent"],
+        agent_override=agent_cfg)
+    system = assembly["system"]
     full = [{"role": "system", "content": system}] + list(messages)
 
     calls_log = []
@@ -186,6 +179,7 @@ def handle_chat(data, send):
             "usage": usage_total if usage_known else
                      {"prompt": None, "completion": None, "total": None,
                       "note": "接口未提供 token 用量"},
+            "prompt_assembly": {k: v for k, v in assembly.items() if k != "system"},
         }
         if attachments:
             trace["attachments"] = attachments
@@ -201,10 +195,15 @@ def handle_chat(data, send):
         else:
             final_options = []
         # 没有实际商品卡片时，剔除模型凭空宣称已找到商品或指向卡片的句子
+        stripped = False
         if not collected_cards:
-            reply = strip_phantom_card_claims(reply)
+            cleaned = strip_phantom_card_claims(reply)
+            stripped = cleaned != reply
+            reply = cleaned
             if not reply.strip():
                 reply = "暂时没有查到匹配的具体商品，请补充品牌、型号或预算等条件。"
+                stripped = True
+        trace["output_guard"] = {"phantom_card_claim_stripped": stripped}
         # 落库只服务统计看板与对话管理，失败静默忽略，不影响应答
         visitlog.log_chat(session_id, visitor_id, last_user, bool(hits),
                           kb_source, total_ms, calls_log, scene=scene, intent=rec["intent"])

@@ -1,0 +1,448 @@
+# -*- coding: utf-8 -*-
+"""客服智能体的提示词定义、校验、组装与预览。
+
+运行接口与预览接口共用本模块，保证预览结果与真实对话的 system 消息同源。
+所有运营可改的提示词文案集中在此，chat_core 不再内置提示词正文。
+"""
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+AGENT_ID = "customer_service"
+AGENT_NAME = "客服智能体"
+
+SCENES = ("chitchat", "query", "clarify")
+MAX_PROMPT_CHARS = 2000
+MAX_SYSTEM_CHARS = 8000
+
+CONDITIONS = {
+    "always_in_scene": "命中生效场景时注入",
+    "kb_hits_not_empty": "知识库检索命中资料时注入",
+    "tool_schema_not_empty": "本轮存在可用工具时注入",
+    "has_attachments": "用户本轮附带文件时注入",
+}
+
+VARIABLES = {
+    "bot_name": "客服名称",
+    "kb_context": "知识库检索资料",
+    "options_count": "澄清选项卡数量",
+    "attachment_count": "附件数量",
+    "attachment_names": "附件文件名",
+}
+
+DEFAULT_MAIN_PROMPTS = {
+    "chitchat": "你在和客户闲聊，语气自然、亲切、拟人，回答简短。",
+    "query": "你是一名产品咨询客服，只依据检索到的资料回答，资料外的内容说明不确定。",
+    "clarify": "用户表达不够明确，请用一句话澄清他的需求，并给出可点击的选项。",
+}
+
+DEFAULT_INJECTIONS = [
+    {
+        "id": "bot_identity",
+        "name": "客服身份注入",
+        "enabled": False,
+        "scope": ["chitchat", "query", "clarify"],
+        "condition": "always_in_scene",
+        "vars": ["bot_name"],
+        "order": 5,
+        "source": "builtin",
+        "content": "客户当前咨询的客服名称为：{{bot_name}}。",
+    },
+    {
+        "id": "kb_context",
+        "name": "知识库检索资料",
+        "enabled": True,
+        "scope": ["query"],
+        "condition": "kb_hits_not_empty",
+        "vars": ["kb_context"],
+        "order": 10,
+        "source": "builtin",
+        "content": ("以下是从知识库检索到的资料，请优先依据这些内容回答；"
+                    "资料没有覆盖的部分就说明不确定，不要编造：\n{{kb_context}}"),
+    },
+    {
+        "id": "clarify_options_format",
+        "name": "澄清选项格式",
+        "enabled": True,
+        "scope": ["clarify"],
+        "condition": "always_in_scene",
+        "vars": ["options_count"],
+        "order": 20,
+        "source": "builtin",
+        "content": ("请在回答末尾给出 {{options_count}} 个可点击的推荐选项，"
+                    "每项一行，格式为「选项：标签」，用中文回答。"),
+    },
+    {
+        "id": "tool_catalog",
+        "name": "可用工具清单",
+        "enabled": True,
+        "scope": ["query"],
+        "condition": "tool_schema_not_empty",
+        "vars": [],
+        "order": 30,
+        "source": "builtin",
+        "content": ("【可用工具】你可以调用工具查询实时信息（天气、坐标、汇率、翻译、"
+                    "IP、时间、节假日），以及商品知识（品类、规格、品类区别）。"
+                    "遇到这类问题请调用工具，不要凭记忆回答；产品知识相关问题仍按上面的资料回答。"),
+    },
+    {
+        "id": "business_capability",
+        "name": "业务能力说明",
+        "enabled": True,
+        "scope": ["query"],
+        "condition": "tool_schema_not_empty",
+        "vars": [],
+        "order": 40,
+        "source": "builtin",
+        "content": ("【业务能力】用户要求生成流程图、列出任务步骤时调用 build_flow；"
+                    "要求查看任务结果、方案配置时调用 get_task_result；"
+                    "要求添加外部数据、绑定数据源时调用 bind_external_data。"
+                    "这三类工具返回的是示例数据，回答时要说明这一点，不要当成真实执行结果。"),
+    },
+    {
+        "id": "ontology_constraint",
+        "name": "商品品类约束",
+        "enabled": True,
+        "scope": ["query"],
+        "condition": "tool_enabled:query_ontology",
+        "vars": [],
+        "order": 50,
+        "source": "builtin",
+        "content": ("【商品品类问题】只要客户提到某个商品品类，就必须先调用 query_ontology，"
+                    "不管他问的是品类介绍、有哪些规格、相近品类区别，还是问这个品类的型号、价格、"
+                    "推荐、怎么选购——涉及具体商品也要先查，不能因为本体没有具体商品就跳过调用。"
+                    "它返回的是品类共性规格，不是具体商品参数和价格。回答时按'这个品类通常有 X/Y/Z "
+                    "等规格，你需要哪一种？'的方式给出规格并反问客户；客户问具体型号、价格、推荐时，"
+                    "明确说明本体只有品类共性、具体商品以商品页为准，但仍要把查到的品类规格列出来，"
+                    "不要只回一句没有资料。没有的信息不要编造。"),
+    },
+    {
+        "id": "product_card_constraint",
+        "name": "商品卡片约束",
+        "enabled": True,
+        "scope": ["query"],
+        "condition": "tool_enabled:query_products",
+        "vars": [],
+        "order": 60,
+        "source": "builtin",
+        "content": ("【商品卡片】仅当本轮实际调用 query_products 且返回具体商品时，"
+                    "这些商品才会以卡片展示主图、标题、编码、品牌、类目等信息。"
+                    "此时回答正文禁止复述商品编码、商品标题、品牌、类目或规格名称，"
+                    "也不要写'信息如下'后逐条列字段；只用一句话说明已找到商品并请见下方卡片，"
+                    "其余篇幅只补充卡片之外的归纳或选购建议，没有卡片外的新信息时只回这一句话。"
+                    "未调用 query_products 或工具未返回商品时，严禁说'已找到商品'或'请见下方商品卡片'，"
+                    "必须如实说明未查到匹配商品，并请用户补充品牌、型号或预算等条件。"),
+    },
+    {
+        "id": "attachment_notice",
+        "name": "用户附件说明",
+        "enabled": True,
+        "scope": ["chitchat", "query", "clarify"],
+        "condition": "has_attachments",
+        "vars": ["attachment_count", "attachment_names"],
+        "order": 70,
+        "source": "builtin",
+        "content": ("【用户附件】用户本轮附带了 {{attachment_count}} 个文件：{{attachment_names}}。"
+                    "只可据此说明已收到文件，不读取或猜测文件内容。"),
+    },
+]
+
+_ID_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+_VAR_RE = re.compile(r"\{\{\s*([a-zA-Z0-9_]+)\s*\}\}")
+
+
+def default_agent(saved=None, scenes=None):
+    """构造客服智能体配置；旧配置缺 agents 段时从 scenes.*.prompt 迁移主提示词。"""
+    saved = saved if isinstance(saved, dict) else {}
+    prompts = dict(DEFAULT_MAIN_PROMPTS)
+    old_scenes = scenes if isinstance(scenes, dict) else {}
+    for key in SCENES:
+        legacy = (old_scenes.get(key) or {}).get("prompt")
+        if isinstance(legacy, str) and legacy.strip():
+            prompts[key] = legacy
+    saved_prompts = saved.get("main_prompts") if isinstance(saved.get("main_prompts"), dict) else {}
+    for key in SCENES:
+        if key in saved_prompts:
+            val = saved_prompts[key]
+            if isinstance(val, str):
+                prompts[key] = val
+            elif val is not None:
+                prompts[key] = str(val)
+
+    defaults_by_id = {item["id"]: item for item in DEFAULT_INJECTIONS}
+    raw_injections = saved.get("injections") if isinstance(saved.get("injections"), list) else []
+    injections = []
+    seen = set()
+    for item in raw_injections:
+        if not isinstance(item, dict):
+            continue
+        iid = str(item.get("id") or "")
+        if not iid or iid in seen:
+            continue
+        seen.add(iid)
+        base = dict(defaults_by_id.get(iid, {
+            "id": iid, "name": iid, "enabled": True, "scope": list(SCENES),
+            "condition": "always_in_scene", "vars": [], "order": 100,
+            "source": "custom", "content": "",
+        }))
+        merged = dict(base)
+        for k in ("name", "content", "condition", "source"):
+            if k in item:
+                merged[k] = item[k]
+        for k in ("enabled", "order", "scope", "vars"):
+            if k in item:
+                merged[k] = item[k]
+        injections.append(merged)
+    for item in DEFAULT_INJECTIONS:
+        if item["id"] not in seen:
+            injections.append(dict(item))
+
+    return {
+        "id": AGENT_ID,
+        "name": AGENT_NAME,
+        "desc": "承接访客咨询，按意图路由进入闲聊、业务查询与澄清场景，生成客服回复。",
+        "enabled": bool(saved.get("enabled", True)),
+        "main_prompts": prompts,
+        "injections": injections,
+    }
+
+
+def _condition_ok(condition, scene, intent, hits, tool_schemas, enabled_tools, attachments):
+    if condition == "always_in_scene":
+        return True, ""
+    if condition == "kb_hits_not_empty":
+        return bool(hits), "kb_hits_empty"
+    if condition == "tool_schema_not_empty":
+        return bool(tool_schemas), "tool_schema_empty"
+    if condition == "has_attachments":
+        return bool(attachments), "no_attachments"
+    if condition.startswith("tool_enabled:"):
+        name = condition.split(":", 1)[1]
+        in_enabled = name in enabled_tools
+        in_schema = any(isinstance(s, dict) and
+                        (s.get("function") or {}).get("name") == name for s in tool_schemas)
+        return (in_enabled and in_schema), "tool_unavailable"
+    if condition.startswith("intent_in:"):
+        names = [x.strip() for x in condition.split(":", 1)[1].split(",") if x.strip()]
+        return (intent in names), "intent_not_matched"
+    return False, "unknown_condition"
+
+
+def _render_vars(content, allowed, values):
+    allowed = set(allowed or [])
+
+    def repl(m):
+        key = m.group(1)
+        if key not in allowed or key not in values:
+            return m.group(0)
+        return str(values[key])
+
+    return _VAR_RE.sub(repl, str(content or ""))
+
+
+def validate_agent(agent):
+    """按规格校验客服智能体配置，返回 (ok, error_path)。"""
+    if not isinstance(agent, dict):
+        return False, "agents.customer_service"
+    prompts = agent.get("main_prompts")
+    if not isinstance(prompts, dict):
+        return False, "agents.customer_service.main_prompts"
+    for key in SCENES:
+        val = prompts.get(key)
+        if not isinstance(val, str) or not val.strip():
+            return False, "agents.customer_service.main_prompts.%s" % key
+        if len(val) > MAX_PROMPT_CHARS:
+            return False, "agents.customer_service.main_prompts.%s.length" % key
+    injections = agent.get("injections")
+    if not isinstance(injections, list):
+        return False, "agents.customer_service.injections"
+    seen = set()
+    for idx, item in enumerate(injections):
+        base = "agents.customer_service.injections[%d]" % idx
+        if not isinstance(item, dict):
+            return False, base
+        iid = str(item.get("id") or "")
+        if not _ID_RE.match(iid) or iid in seen:
+            return False, base + ".id"
+        seen.add(iid)
+        content = item.get("content")
+        if not isinstance(content, str) or len(content) > MAX_PROMPT_CHARS:
+            return False, base + ".content"
+        scope = item.get("scope")
+        if not isinstance(scope, list) or any(s not in SCENES for s in scope):
+            return False, base + ".scope"
+        cond = str(item.get("condition") or "")
+        is_tool_cond = cond.startswith("tool_enabled:")
+        is_intent_cond = cond.startswith("intent_in:")
+        if cond not in CONDITIONS and not is_tool_cond and not is_intent_cond:
+            return False, base + ".condition"
+        if is_tool_cond and not _ID_RE.match(cond.split(":", 1)[1]):
+            return False, base + ".condition"
+        if is_intent_cond and not cond.split(":", 1)[1].strip():
+            return False, base + ".condition"
+        var_list = item.get("vars")
+        if not isinstance(var_list, list) or any(v not in VARIABLES for v in var_list):
+            return False, base + ".vars"
+        try:
+            order = int(item.get("order"))
+        except Exception:
+            return False, base + ".order"
+        if order < 0 or order > 999:
+            return False, base + ".order"
+    return True, ""
+
+
+def assemble(cfg, scene, *, hits=None, options_count=None, tool_schemas=None,
+             enabled_tools=None, attachments=None, intent="", agent_override=None,
+             disabled=False):
+    """按场景组装 system 消息并返回组装快照。"""
+    agent = agent_override if isinstance(agent_override, dict) else (
+        (cfg.get("agents") or {}).get(AGENT_ID) or default_agent(scenes=cfg.get("scenes") or {}))
+    scene_cfg = ((cfg.get("scenes") or {}).get(scene) or {})
+    model_params = {
+        "model": cfg.get("model"),
+        "temperature": scene_cfg.get("temperature", cfg.get("temperature", 0.3)),
+        "max_tokens": scene_cfg.get("max_tokens", cfg.get("max_tokens", 800)),
+    }
+    base = {
+        "agent": AGENT_ID,
+        "stage": "S4",
+        "scene": scene,
+        "model_params": model_params,
+        "truncated": False,
+    }
+    if disabled:
+        base.update({"disabled": True, "main_prompt_id": "", "main_prompt_chars": 0,
+                     "injections": [], "system": "", "system_chars": 0})
+        return base
+
+    main_prompts = agent.get("main_prompts") or DEFAULT_MAIN_PROMPTS
+    main_prompt = str(main_prompts.get(scene) or "").strip() or DEFAULT_MAIN_PROMPTS[scene]
+    var_values = {
+        "bot_name": cfg.get("bot_name", ""),
+        "kb_context": "",
+        "options_count": options_count if options_count is not None else
+                         (scene_cfg.get("options_count") or 4),
+        "attachment_count": len(attachments or []),
+        "attachment_names": "、".join(
+            str(a.get("name") or "未命名文件") for a in (attachments or [])
+            if isinstance(a, dict)),
+    }
+    ctx = {
+        "hits": hits or [],
+        "tool_schemas": tool_schemas or [],
+        "enabled_tools": set(enabled_tools or []),
+        "attachments": attachments or [],
+    }
+    if ctx["hits"]:
+        import rag
+        var_values["kb_context"] = rag.fmt_context(ctx["hits"])
+
+    candidates = []
+    for item in (agent.get("injections") or []):
+        if not isinstance(item, dict) or not item.get("enabled", True):
+            continue
+        if scene not in (item.get("scope") or []):
+            candidates.append({"id": item.get("id", ""), "triggered": False,
+                               "reason": "scene_not_matched", "order": _safe_order(item),
+                               "chars": 0, "text": ""})
+            continue
+        ok, reason = _condition_ok(str(item.get("condition") or "always_in_scene"),
+                                   scene, intent, ctx["hits"], ctx["tool_schemas"],
+                                   ctx["enabled_tools"], ctx["attachments"])
+        if not ok:
+            candidates.append({"id": item.get("id", ""), "triggered": False,
+                               "reason": reason, "order": _safe_order(item),
+                               "chars": 0, "text": ""})
+            continue
+        text = _render_vars(item.get("content"), item.get("vars"), var_values)
+        candidates.append({"id": item.get("id", ""), "triggered": True,
+                           "reason": "", "order": _safe_order(item),
+                           "chars": len(text), "text": text})
+    candidates.sort(key=lambda x: (x["order"], x["id"]))
+
+    active = [c for c in candidates if c["triggered"]]
+    while active and len(main_prompt) + sum(c["chars"] for c in active) + 2 * len(active) > MAX_SYSTEM_CHARS:
+        dropped = max(active, key=lambda c: (c["order"], c["id"]))
+        active.remove(dropped)
+        dropped["triggered"] = False
+        dropped["reason"] = "truncated"
+        dropped["chars"] = 0
+        dropped["text"] = ""
+        base["truncated"] = True
+
+    parts = [main_prompt] + [c["text"] for c in active if c["text"]]
+    system = "\n\n".join(parts)
+    base.update({
+        "main_prompt_id": "S4.%s" % scene,
+        "main_prompt_chars": len(main_prompt),
+        "injections": [{k: c[k] for k in ("id", "triggered", "reason", "order", "chars")}
+                       for c in candidates],
+        "system": system,
+        "system_chars": len(system),
+    })
+    return base
+
+
+def _safe_order(item):
+    try:
+        return int(item.get("order"))
+    except Exception:
+        return 100
+
+
+def preview_agent(cfg, data):
+    """对样例输入执行预处理、识别、路由与提示词组装，不调用模型、不落库。"""
+    import intent_router
+    import rag
+    import tools
+    from common import KB_FILE, SEMANTIC_SEARCH, FILE_SERVICE
+
+    sample = str(data.get("sample_input") or "").strip()
+    agent = data.get("draft") if isinstance(data.get("draft"), dict) else None
+    if agent is not None:
+        ok, path = validate_agent(agent)
+        if not ok:
+            return {"error": "invalid agent config", "path": path}
+        agent = default_agent(agent, scenes=cfg.get("scenes") or {})
+    else:
+        agent = (cfg.get("agents") or {}).get(AGENT_ID) or default_agent(scenes=cfg.get("scenes") or {})
+
+    pre = intent_router.preprocess(sample, cfg)
+    normalized = pre["normalized"]
+    rec = intent_router.recognize(normalized, cfg)
+    decision = intent_router.route(rec["intent"], rec["confidence"],
+                                   rec["entities"], rec["ner"], cfg)
+    scene = decision["scene"]
+    enabled = set(cfg.get("tools_enabled", []))
+    hits = []
+    if scene == "query" and normalized.strip():
+        kb_items = rag.load(KB_FILE)
+        doc_enabled = bool(FILE_SERVICE and SEMANTIC_SEARCH)
+        if SEMANTIC_SEARCH:
+            hits = rag.all_search(normalized, kb_items, top_k=3, doc_enabled=doc_enabled)
+        else:
+            hits = rag.search(normalized, kb_items, top_k=3)
+    schemas = tools.schemas(enabled) if scene == "query" else []
+    options_count = ((cfg.get("scenes") or {}).get("clarify") or {}).get("options_count", 4)
+    assembly = assemble(cfg, scene, hits=hits, options_count=options_count,
+                        tool_schemas=schemas, enabled_tools=enabled,
+                        intent=rec["intent"], agent_override=agent,
+                        disabled=not agent.get("enabled", True))
+    return {
+        "scene": scene,
+        "intent": rec["intent"],
+        "confidence": rec["confidence"],
+        "route_reason": decision["reason"],
+        "kb_hits": len(hits),
+        "main_prompt_id": assembly["main_prompt_id"],
+        "main_prompt_chars": assembly["main_prompt_chars"],
+        "injections": assembly["injections"],
+        "system": assembly["system"],
+        "system_chars": assembly["system_chars"],
+        "model_params": assembly["model_params"],
+        "truncated": assembly["truncated"],
+        "disabled": not agent.get("enabled", True),
+    }

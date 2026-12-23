@@ -49,6 +49,7 @@ import GovernanceView from './admin/GovernanceView.vue'
 import OntologyView from './admin/OntologyView.vue'
 import KbView from './admin/KbView.vue'
 import ToolsView from './admin/ToolsView.vue'
+import AgentView from './admin/AgentView.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -57,12 +58,12 @@ const modules = [
   { key: 'workspace', label: '工作台', icon: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>', items: [{ view: 'overview', title: '工作台驾驶舱' }] },
   { key: 'service', label: '客服中心', icon: '<svg viewBox="0 0 24 24"><path d="M4 5h16v12H8l-4 4V5z"/><path d="M8 10h8M8 13h5"/></svg>', items: [{ view: 'service', title: '客服配置' }, { view: 'conversations', title: '对话管理' }] },
   { key: 'product', label: '商品中心', icon: '<svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/></svg>', items: [{ view: 'products', title: '商品库' }, { view: 'governance', title: '商品治理' }] },
-  { key: 'orchestration', label: '编排中心', icon: '<svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5M3 16l9 5 9-5"/></svg>', items: [{ view: 'ontology', title: '本体标准' }, { view: 'kb', title: '知识库' }, { view: 'tools', title: '工具中心' }] }
+  { key: 'orchestration', label: '编排中心', icon: '<svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5M3 16l9 5 9-5"/></svg>', items: [{ view: 'ontology', title: '本体标准' }, { view: 'kb', title: '知识库' }, { view: 'tools', title: '工具中心' }, { view: 'agents', title: '智能体管理' }] }
 ]
 
 const comps = {
   overview: OverviewView, service: ServiceView, conversations: ConversationView, products: ProductsView,
-  governance: GovernanceView, ontology: OntologyView, kb: KbView, tools: ToolsView
+  governance: GovernanceView, ontology: OntologyView, kb: KbView, tools: ToolsView, agents: AgentView
 }
 
 const currentView = computed(() => {

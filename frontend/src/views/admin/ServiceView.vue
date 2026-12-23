@@ -40,8 +40,8 @@
                 <label>最大轮数 <input type="number" min="1" max="5" v-model.number="scenes[key].max_rounds" @input="touch"></label>
               </template>
             </div>
-            <label class="full">场景提示词<textarea rows="2" v-model="scenes[key].prompt" @input="touch"></textarea></label>
           </div>
+          <button class="ui-btn ui-btn-text ui-btn-sm" @click="goto('agents')">提示词在智能体管理维护 ›</button>
         </ConfigControl>
 
         <!-- 预处理器 -->

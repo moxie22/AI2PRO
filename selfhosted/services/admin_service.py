@@ -56,6 +56,11 @@ def validate_config(data):
     retention["max_rows"] = int(_clamp(retention.get("max_rows"), 1, 1000000, 10000))
     retention["max_days"] = int(_clamp(retention.get("max_days"), 1, 3650, 90))
     cfg["conversation_retention"] = retention
+    from agent_prompt import validate_agent
+    agent = (cfg.get("agents") or {}).get("customer_service")
+    ok, path = validate_agent(agent)
+    if not ok:
+        raise ValueError(path)
     return cfg
 
 
@@ -139,7 +144,11 @@ class Handler(ServiceHandler):
             if self.headers.get("X-Admin-Token") != ADMIN_TOKEN:
                 self._send(401, {"error": "unauthorized"})
                 return
-            cfg = validate_config(data)
+            try:
+                cfg = validate_config(data)
+            except ValueError as e:
+                self._send(400, {"error": "invalid agent config", "path": str(e)})
+                return
             save_config(cfg)
             self._send(200, {"ok": True, "config": cfg})
             return

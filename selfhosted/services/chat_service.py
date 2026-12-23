@@ -10,13 +10,16 @@ from http.server import ThreadingHTTPServer
 
 from common import ServiceHandler, SERVICE_PORTS, SERVICE_BIND, ADMIN_TOKEN, load_config
 import tools
+from agent_prompt import default_agent, preview_agent
 from chat_core import handle_chat
 
 
 class Handler(ServiceHandler):
     def do_GET(self):
         path = urlparse(self.path).path
-        if path == "/api/tools":
+        if path == "/api/agent/defaults":
+            self._send(200, default_agent())
+        elif path == "/api/tools":
             cfg = load_config()
             enabled = set(cfg.get("tools_enabled", []))
             items = []
@@ -39,6 +42,19 @@ class Handler(ServiceHandler):
             self._send(400, {"error": "invalid json"})
             return
 
+        if path == "/api/agent/preview":
+            if self.headers.get("X-Admin-Token") != ADMIN_TOKEN:
+                self._send(401, {"error": "unauthorized"})
+                return
+            if str(data.get("agent") or "customer_service") != "customer_service":
+                self._send(400, {"error": "unknown agent"})
+                return
+            result = preview_agent(load_config(), data)
+            if result.get("error"):
+                self._send(400, result)
+                return
+            self._send(200, result)
+            return
         if path == "/api/chat":
             handle_chat(data, self._send)
             return

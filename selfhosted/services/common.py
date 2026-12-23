@@ -21,6 +21,7 @@ from http.server import BaseHTTPRequestHandler
 
 import tools
 import db
+from agent_prompt import default_agent
 
 # 容器（nanoserver 精简系统）缺少部分公共根证书，urllib 默认校验外网 HTTPS 会报
 # "self-signed certificate in certificate chain"。统一改用 certifi 公共根证书包建
@@ -113,6 +114,7 @@ DEFAULT_CONFIG = {
     },
     "voice": {"enabled": True, "language": "zh-CN"},
     "conversation_retention": {"max_rows": 10000, "max_days": 90},
+    "agents": {"customer_service": default_agent()},
 }
 
 # 服务端口：四个业务服务由网关对外暴露。
@@ -135,6 +137,8 @@ def service_host(name):
 # 路径到服务的映射。静态资源不在此表，由网关直接处理。
 # 顺序敏感：前缀长的排前面，避免 /api/products 抢先匹配 /api/products/detail。
 API_ROUTES = (
+    ("/api/agent/defaults", "chat"),
+    ("/api/agent/preview", "chat"),
     ("/api/chat/file", "file"),
     ("/api/chat", "chat"),
     ("/api/tool/test", "chat"),
@@ -189,6 +193,16 @@ def merge_defaults(saved):
         for key, value in saved.items():
             if key not in out:
                 out[key] = value
+    saved_scenes = saved.get("scenes") if isinstance(saved, dict) and isinstance(saved.get("scenes"), dict) else {}
+    scenes = out.get("scenes") if isinstance(out.get("scenes"), dict) else {}
+    for key in ("chitchat", "query", "clarify"):
+        if isinstance(scenes.get(key), dict):
+            scenes[key].pop("prompt", None)
+    saved_agents = saved.get("agents") if isinstance(saved, dict) and isinstance(saved.get("agents"), dict) else {}
+    cs = saved_agents.get("customer_service") if isinstance(saved_agents.get("customer_service"), dict) else {}
+    agents = dict(saved_agents)
+    agents["customer_service"] = default_agent(cs, scenes=saved_scenes)
+    out["agents"] = agents
     return out
 
 

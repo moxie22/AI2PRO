@@ -41,7 +41,6 @@
               </template>
             </div>
           </div>
-          <button class="ui-btn ui-btn-text ui-btn-sm" @click="goto('agents')">提示词在智能体管理维护 ›</button>
         </ConfigControl>
 
         <!-- 预处理器 -->
@@ -70,7 +69,7 @@
           :dragging="dragging === 'ent'" :editing="editing"
           @move="e => onPointerDown(e,'ent','move')" @resize="e => onPointerDown(e,'ent','resize')">
           <label class="sw"><input type="checkbox" v-model="ent.enabled" @change="touch">启用业务实体识别</label>
-          <label class="full">实体类型（逗号分隔）<input v-model="entTypes" @input="syncEntTypes" placeholder="brand,category,product_id,city,date"></label>
+          <label class="full">实体类型（逗号分隔）<input v-model="entTypes" @input="syncEntTypes" placeholder="brand,category,product_id,city,date,phone,price,email,id_card"></label>
           <div class="dict-field">
             <div class="df-head"><span>词典条目 <em>{{ (ent.dict||[]).length }} 条</em></span>
               <button class="mini" title="编辑词典条目" @click="openDrawer('dict')">＋</button></div>
@@ -303,6 +302,7 @@ const intentSummary = computed(() => {
 const barActions = computed(() => {
   const acts = [
     { key: 'conversations', label: '对话管理', kind: 'other', icon: '▤' },
+    { key: 'agents', label: '提示词维护', kind: 'other', icon: '✎' },
     { key: 'save', label: '保存配置', kind: 'primary', icon: '✓' },
     { key: 'edit', label: editing.value ? '完成编辑' : '编辑布局', kind: 'secondary', icon: '⠿' }
   ]
@@ -311,6 +311,7 @@ const barActions = computed(() => {
 })
 function onBarAction(key) {
   if (key === 'conversations') goto('conversations')
+  else if (key === 'agents') goto('agents')
   else if (key === 'save') saveConfig()
   else if (key === 'edit') editing.value = !editing.value
   else if (key === 'reset') { resetAll(); showToast('已恢复默认布局', 'ok') }

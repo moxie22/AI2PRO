@@ -97,20 +97,24 @@ def classify(normalized, cfg):
 
 
 def recognize_entities(normalized, cfg):
-    """业务实体：词典 / 别名 / 正则。返回实体列表。"""
+    """业务实体：词典 / 别名 / 正则。重叠命中保留更长的一段，按文本顺序返回。"""
     er = cfg.get("entity_recognizer") or {}
     if not er.get("enabled", True):
         return []
-    out = []
+    cands = []
     for item in (er.get("dict") or []):
         if not isinstance(item, dict):
             continue
         value = str(item.get("value") or "")
         aliases = [str(a) for a in (item.get("aliases") or []) if str(a)]
         for token in [value] + aliases:
-            if token and token in normalized:
-                out.append({"type": str(item.get("type") or "business"),
-                            "value": value, "matched": token, "source": "dict"})
+            if not token:
+                continue
+            pos = normalized.find(token)
+            if pos >= 0:
+                cands.append((pos, pos + len(token), 0,
+                              {"type": str(item.get("type") or "business"),
+                               "value": value, "matched": token, "source": "dict"}))
                 break
     for item in (er.get("regex") or []):
         if not isinstance(item, dict):
@@ -120,11 +124,19 @@ def recognize_entities(normalized, cfg):
             continue
         try:
             for m in re.finditer(pattern, normalized):
-                out.append({"type": str(item.get("type") or "business"),
-                            "value": m.group(0), "matched": m.group(0), "source": "regex"})
+                cands.append((m.start(), m.end(), 1,
+                              {"type": str(item.get("type") or "business"),
+                               "value": m.group(0), "matched": m.group(0), "source": "regex"}))
         except re.error:
             continue
-    return out
+    cands.sort(key=lambda c: (-(c[1] - c[0]), c[2], c[0]))
+    spans, picked = [], []
+    for s, e, _, ent in cands:
+        if any(s < b and e > a for a, b in spans):
+            continue
+        spans.append((s, e))
+        picked.append((s, ent))
+    return [ent for _, ent in sorted(picked, key=lambda x: x[0])]
 
 
 def recognize_ner(normalized, cfg):

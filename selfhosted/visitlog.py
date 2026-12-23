@@ -242,9 +242,9 @@ def _mysql_available():
 
 def list_conversations(params=None):
     """对话链路列表：筛选 + 分页。不要求口令。MySQL 不可用时返回 available=False。"""
-    out = {"available": _mysql_available(), "items": [], "total": 0,
+    out = {"available": False, "items": [], "total": 0,
            "page": 1, "size": 10, "pages": 0}
-    if not out["available"]:
+    if not db.mysql_enabled():
         return out
     params = params or {}
     try:
@@ -275,6 +275,7 @@ def list_conversations(params=None):
     conn = None
     try:
         conn = db._connect()
+        out["available"] = True
         with conn.cursor() as cur:
             total = _scalar(cur, "SELECT COUNT(*) FROM chat_trace" + clause, tuple(args))
             out["total"] = int(total or 0)
@@ -304,12 +305,13 @@ def list_conversations(params=None):
 
 def conversation_detail(trace_id):
     """单轮链路详情：按 spec 六节点组织。不要求口令。"""
-    out = {"available": _mysql_available(), "found": False, "trace": None}
-    if not out["available"]:
+    out = {"available": False, "found": False, "trace": None}
+    if not db.mysql_enabled():
         return out
     conn = None
     try:
         conn = db._connect()
+        out["available"] = True
         with conn.cursor() as cur:
             cur.execute("SELECT * FROM chat_trace WHERE `id`=%s", (trace_id,))
             row = cur.fetchone()

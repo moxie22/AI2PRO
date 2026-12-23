@@ -1,14 +1,20 @@
 # -*- coding: utf-8 -*-
-"""商品治理任务中心：治理批次、类目/属性专项治理、属性合理性检测、商品标题治理。
+"""商品治理任务中心：治理批次与类目/属性/标题治理。
 
-所有结果基于当前商品数据实时派生；人工判定、批次与标题版本落盘在 data/ 下运行态 JSON。
+治理批次、明细、样本、快照、日志在 MySQL 五张治理表中持久化；本地无 MySQL 时
+回退到 data/governance_tasks.json，方便离线开发调试。
 """
 import json
 import math
+import os
 import re
+import time
+import urllib.error
+import urllib.request
 from datetime import datetime
 from pathlib import Path
 
+import db
 import product_center as pc
 
 DATA = pc.DATA
@@ -21,7 +27,17 @@ MARKETING_WORDS = [
     "轻巧便携", "随身携带", "智能升级", "体验出众", "官方正品", "品质保障",
     "工厂直供", "高性价比", "高端大气", "性价比之王", "火爆热销", "热销", "爆款",
     "超值", "包邮", "正品保证", "限时抢购", "值得拥有", "好用不贵", "强烈推荐",
+    "官方", "正品", "特价", "限时", "秒杀", "清仓", "亏本", "抢购", "新品上市",
+    "销量第一", "全网第一", "行业第一", "排名第一", "第一品牌", "最好", "最强",
+    "最低价", "最便宜", "全网最低", "顶级", "极致", "京东同款", "淘宝同款",
+    "拼多多同款", "京东价", "淘宝价",
 ]
+TITLE_MAX_LEN = 60
+TITLE_MIN_LEN = 8
+ATTR_PRIORITY_HINTS = ("型号", "规格", "材质", "容量", "功率", "尺寸", "颜色", "重量",
+                       "内存", "存储", "电压", "电流", "屏幕", "分辨率", "适用", "包装")
+CONF_AUTO = float(os.environ.get("GOV_CONF_AUTO", "0.85"))
+CONF_PENDING = float(os.environ.get("GOV_CONF_PENDING", "0.5"))
 MEASURABLE_HINTS = ("尺寸", "容量", "重量", "功率", "电压", "电流", "内存", "分辨率",
                     "时长", "温度", "压力", "浓度", "净含量", "焦距", "像素", "转速")
 
@@ -58,7 +74,14 @@ def _save_reviews(d):
 
 
 def _load_tasks_doc():
-    d = _read_json(TASKS_FILE, {})
+    try:
+        d = db.load_governance_tasks()
+    except Exception:
+        d = None
+        if db.mysql_enabled():
+            raise
+    if d is None:
+        d = _read_json(TASKS_FILE, {})
     if not isinstance(d.get("tasks"), list):
         d = {"seq": 0, "tasks": []}
     d["seq"] = pc._to_int(d.get("seq"), 0)
@@ -66,7 +89,14 @@ def _load_tasks_doc():
 
 
 def _save_tasks_doc(d):
-    _write_json(TASKS_FILE, d)
+    try:
+        saved = db.save_governance_tasks(d)
+    except Exception:
+        if db.mysql_enabled():
+            raise
+        saved = False
+    if not saved:
+        _write_json(TASKS_FILE, d)
 
 
 def _public_raw(raw, images):
@@ -90,68 +120,741 @@ def _onto_map():
 
 
 def _bucket_of(conf):
-    if conf >= 0.85:
+    if conf >= CONF_AUTO:
         return "auto"
-    if conf >= 0.5:
+    if conf >= CONF_PENDING:
         return "pending"
     return "suspected"
+
+
+# ==================== 类目治理（规则 → 置信度 → 模型兜底） ====================
+
+_CAT_SEP_RE = re.compile(r"\s*[>＞/／\\→、|｜]\s*")
+
+
+def _norm_cat_path(text):
+    s = _CAT_SEP_RE.sub(">", str(text or "").strip())
+    return re.sub(r"\s+", "", s).lower()
+
+
+def _cat_leaf(text):
+    s = _CAT_SEP_RE.sub(">", str(text or "").strip())
+    parts = [p.strip() for p in s.split(">") if p.strip()]
+    return parts[-1] if parts else ""
+
+
+def _cat_segments(text):
+    s = _CAT_SEP_RE.sub(">", str(text or "").strip())
+    return [p.strip() for p in s.split(">") if p.strip()]
+
+
+def _build_category_ctx(onto_items):
+    """预建本地类目库索引，避免每个商品全量扫描 6000+ 叶子。"""
+    items = [it for it in (onto_items or []) if isinstance(it, dict)
+             and str(it.get("categoryCode") or "").strip()]
+    term_index = {}
+    path_index = {}
+    gram_index = {}
+    name_index = {}
+    code_index = {}
+    for idx, it in enumerate(items):
+        name = str(it.get("name") or "").strip()
+        code = str(it.get("categoryCode") or "").strip()
+        path = str(it.get("categoryPath") or "").strip()
+        syns = [str(x).strip() for x in (it.get("synonyms") or []) if str(x).strip()]
+        terms = [str(x).strip() for x in (it.get("terms") or []) if str(x).strip()]
+        all_terms = [t for t in dict.fromkeys([name] + syns + terms) if t]
+        if code:
+            code_index[code] = idx
+        path_index.setdefault(_norm_cat_path(path), []).append(idx)
+        if name:
+            name_index.setdefault(name.lower(), []).append(idx)
+        for term in all_terms:
+            low = term.lower()
+            term_index.setdefault(low, []).append(idx)
+            for gram in pc._tokens(term + " " + path):
+                if len(gram) >= 1:
+                    gram_index.setdefault(gram, set()).add(idx)
+        # 路径各级也进索引，三级同名兜底用
+        for seg in _cat_segments(path):
+            term_index.setdefault(seg.lower(), []).append(idx)
+        # 类目编码层级（同分优先更深层级）
+        it["_govDepth"] = code.count(".")
+    return {"items": items, "term_index": term_index, "path_index": path_index,
+            "gram_index": gram_index, "name_index": name_index, "code_index": code_index}
+
+
+def _cat_entry_from_item(it, conf, layer, reason, hits=None, bucket=None, decision=""):
+    conf = round(max(0.0, min(1.0, float(conf or 0))), 2)
+    b = bucket or _bucket_of(conf)
+    if not decision:
+        decision = {"auto": "自动采纳", "pending": "建议确认", "suspected": "建议确认（低置信）"}.get(b, "建议确认")
+    return {
+        "code": str(it.get("categoryCode") or ""),
+        "name": str(it.get("name") or ""),
+        "path": str(it.get("categoryPath") or it.get("name") or ""),
+        "confidence": conf,
+        "bucket": b,
+        "decision": decision,
+        "sourceLayer": layer,
+        "reason": reason,
+        "hits": hits or [],
+        "needsReview": b != "auto",
+    }
+
+
+def _category_rule_match(prod, ctx):
+    """规则层：路径/叶子同名 → 同义词/别名 → 三级同名。"""
+    items = ctx["items"]
+    raw_cat = str(prod.get("category") or "").strip()
+    raw_path = raw_cat or str(prod.get("categoryPath") or "").strip()
+    if raw_path:
+        pn = _norm_cat_path(raw_path)
+        hit_ids = ctx["path_index"].get(pn) or []
+        if len(hit_ids) == 1:
+            it = items[hit_ids[0]]
+            return _cat_entry_from_item(it, 0.98, "rule", "命中本地类目完整路径", ["完整路径"])
+        if len(hit_ids) > 1:
+            it = items[hit_ids[0]]
+            return _cat_entry_from_item(it, 0.6, "rule", "本地类目路径同名多个，需人工确认",
+                                        ["路径同名"], bucket="pending", decision="歧义人工定")
+    segs = _cat_segments(raw_cat)
+    # 从叶子往上逐级匹配：叶子同名优先，其次三级同名/叫法变体
+    for pos, seg in enumerate(reversed(segs)):
+        low = seg.lower()
+        hit_ids = ctx["name_index"].get(low) or []
+        if len(hit_ids) == 1:
+            it = items[hit_ids[0]]
+            reason = "叶子与本地四级类目同名" if pos == 0 else "三级类目同名关联到本地叶子"
+            return _cat_entry_from_item(it, 0.95 if pos == 0 else 0.9, "rule", reason,
+                                        [seg], bucket="auto")
+        if len(hit_ids) > 1:
+            # 同名叶跨树重复，强制人工确认，不自动挂载
+            it = items[hit_ids[0]]
+            return _cat_entry_from_item(it, 0.6, "rule", "本地类目同名多个（可能跨树重复），需人工确认",
+                                        [seg], bucket="pending", decision="歧义人工定")
+        alias_ids = []
+        for tid in ctx["term_index"].get(low, []):
+            if tid not in alias_ids:
+                alias_ids.append(tid)
+        if len(alias_ids) == 1:
+            it = items[alias_ids[0]]
+            return _cat_entry_from_item(it, 0.92 if pos == 0 else 0.88, "rule",
+                                        "命中本地类目同义词/别名：" + seg, [seg], bucket="auto")
+        if len(alias_ids) > 1:
+            # 若多个候选中只有一个四级叶子名完全一致，优先它；否则待人工
+            exact = [i for i in alias_ids if str(items[i].get("name") or "").strip().lower() == low]
+            if len(exact) == 1 and pos == 0:
+                it = items[exact[0]]
+                return _cat_entry_from_item(it, 0.95, "rule", "叫法变体命中叶子同名", [seg], bucket="auto")
+            it = items[alias_ids[0]]
+            return _cat_entry_from_item(it, 0.6, "rule", "命中多个同义类目，需人工确认",
+                                        [seg], bucket="pending", decision="歧义人工定")
+    return None
+
+
+def _category_support(prod, ctx, code):
+    """商品名称/品牌/原标题/属性是否支持该本地类目，防止原类目挂错时盲信叶子同名。"""
+    idx = ctx.get("code_index", {}).get(code)
+    if idx is None:
+        return 0.0, []
+    item = ctx["items"][idx]
+    text = " ".join([str(prod.get("name") or ""), str(prod.get("title") or ""),
+                     str(prod.get("brand") or "")] +
+                    [str(a.get("value") or "") for a in (prod.get("attrs") or [])
+                     if isinstance(a, dict)]).strip()
+    if not text:
+        return 0.0, []
+    sc, hits = pc._score_category(text.lower(), pc._tokens(text), item)
+    return float(sc), hits[:4]
+
+
+def _category_confidence_match(prod, ctx):
+    """置信度层：用名称/品牌/原标题/属性与本地类目名称、同义词、路径打分。
+
+    不使用原类目字段，避免原类目挂错时把错误节点再次匹配成高分。
+    """
+    text = " ".join([str(prod.get("name") or ""), str(prod.get("title") or ""),
+                     str(prod.get("brand") or "")] +
+                    [str(a.get("value") or "") for a in (prod.get("attrs") or [])
+                     if isinstance(a, dict)])
+    if not text.strip():
+        return None, []
+    toks = pc._tokens(text)
+    cand_ids = set()
+    for t in toks:
+        cand_ids.update(ctx["gram_index"].get(t) or ())
+    if not cand_ids:
+        return None, []
+    ranked = []
+    for idx in cand_ids:
+        it = ctx["items"][idx]
+        sc, hits = pc._score_category(text.lower(), toks, it)
+        if sc <= 0:
+            continue
+        ranked.append((sc, int(it.get("_govDepth") or 0), -idx, hits, it))
+    if not ranked:
+        return None, []
+    ranked.sort(key=lambda x: (-x[0], -x[1], -x[2]))
+    top = []
+    for sc, _depth, _neg, hits, it in ranked[:15]:
+        top.append((sc, hits, it))
+    sc, hits, it = top[0]
+    conf = min(0.95, 0.2 + sc / 7.5)
+    reason = ("置信度匹配，命中：" + "、".join(hits)) if hits else "置信度匹配：类目路径词元相近"
+    entry = _cat_entry_from_item(it, conf, "confidence", reason, hits[:4])
+    return entry, top
+
+
+def _category_model_match(prod, ctx, candidates):
+    """模型兜底：只能从本地候选类目里选，结果标来源并进入待人工确认。"""
+    if not candidates:
+        return None
+    brief = []
+    code_set = {}
+    for sc, hits, it in candidates[:15]:
+        code = str(it.get("categoryCode") or "").strip()
+        if not code or code in code_set:
+            continue
+        code_set[code] = it
+        brief.append({"categoryCode": code, "name": it.get("name", ""),
+                      "path": it.get("categoryPath", ""), "score": round(sc, 2)})
+    if not brief:
+        return None
+    sys_prompt = (
+        "你是商品类目匹配助手。只能从给定本地候选类目中选择最匹配的一个四级叶子类目，"
+        "不能编造候选之外的编码；无法判断时返回空字符串。只输出 JSON：{\"categoryCode\":\"...\"}"
+    )
+    obj, _err = _llm_json_call(sys_prompt, {
+        "商品": {"名称": prod.get("name", ""), "品牌": prod.get("brand", ""),
+                "原类目": prod.get("category", ""), "原标题": prod.get("title", ""),
+                "已有属性": prod.get("attrs", [])},
+        "本地候选类目": brief,
+    }, max_tokens=200)
+    if not obj:
+        return None
+    code = str(obj.get("categoryCode") or "").strip()
+    it = code_set.get(code)
+    if not it:
+        return None
+    return _cat_entry_from_item(it, 0.6, "model", "模型兜底：从前两层未解决的本地候选中选择",
+                                ["模型兜底"], bucket="pending", decision="建议确认")
+
+
+def _category_govern(raw, ctx, budget=None):
+    """单个商品的类目三级链路，返回候选字典或 None。"""
+    prod = pc._normalize(raw)
+    rule = _category_rule_match(prod, ctx)
+    fallback_rule = None
+    if rule:
+        support, hits = _category_support(prod, ctx, rule["code"])
+        if support >= 1.5 and (hits or support >= 2.0):
+            if hits:
+                rule["hits"] = list(dict.fromkeys((rule.get("hits") or []) + hits[:2]))
+            rule["reason"] = str(rule.get("reason") or "") + "；商品名称/属性支持"
+            return rule
+        # 原类目可能与商品明显不匹配：不直接自动采纳，降为待人工确认，并尝试按商品信息重新匹配
+        fallback_rule = dict(rule)
+        fallback_rule.update({
+            "confidence": round(min(float(rule.get("confidence") or 0), 0.6), 2),
+            "bucket": "pending",
+            "decision": "建议确认",
+            "reason": str(rule.get("reason") or "") + "；但商品名称/属性关联弱，需人工确认",
+            "needsReview": True,
+        })
+    entry, top = _category_confidence_match(prod, ctx)
+    if entry and float(entry.get("confidence") or 0) >= CONF_PENDING:
+        return entry
+    # 低置信或无结果 → 模型兜底；无候选时把置信度前 15 名交给模型
+    if not top:
+        # 用商品名和类目词的 2-gram 找低分候选，避免模型无候选可选
+        text = " ".join([prod.get("name", ""), prod.get("title", ""), prod.get("brand", "")])
+        toks = pc._tokens(text)
+        cand_ids = set()
+        for t in toks:
+            cand_ids.update(ctx["gram_index"].get(t) or ())
+        if cand_ids:
+            ranked = []
+            for idx in cand_ids:
+                it = ctx["items"][idx]
+                sc, hits = pc._score_category(text.lower(), toks, it)
+                if sc > 0:
+                    ranked.append((sc, int(it.get("_govDepth") or 0), -idx, hits, it))
+            ranked.sort(key=lambda x: (-x[0], -x[1], -x[2]))
+            top = [(sc, hits, it) for sc, _d, _n, hits, it in ranked[:15]]
+    model_entry = None
+    if top and _take_model_budget(budget, "category"):
+        model_entry = _category_model_match(prod, ctx, top)
+    if model_entry:
+        return model_entry
+    if entry:
+        return entry
+    if fallback_rule:
+        return fallback_rule
+    # 原类目编码已在本地库但商品信息无法匹配：保留编码待人工确认，不自动落库
+    code = str(prod.get("categoryCode") or "").strip()
+    if code:
+        idx = ctx.get("code_index", {}).get(code)
+        if idx is not None:
+            cur_it = ctx["items"][idx]
+            return _cat_entry_from_item(cur_it, 0.5, "rule", "原类目编码已在本地库，但商品信息关联弱，待人工确认",
+                                        ["已挂本地类目"], bucket="pending", decision="建议确认")
+    return None
 
 
 # ==================== 商品标题治理 ====================
 
 def _has_marketing(text):
-    return [w for w in MARKETING_WORDS if w in text]
+    s = str(text or "")
+    return [w for w in MARKETING_WORDS if w in s]
+
+
+_TITLE_SPLIT_RE = re.compile(r"[·•|｜/\\]+")
+_TITLE_PUNCT_RE = re.compile(r"[【】\[\]()（）<>《》\"'“”‘’]+")
+_TITLE_WORD_RE = re.compile(r"[a-z]+|\d+(?:\.\d+)?", re.I)
+
+
+def _clean_title_text(text):
+    """去营销词、促销词、极限词和无意义分隔符，供标题拼装前清洗。"""
+    s = str(text or "")
+    s = _TITLE_SPLIT_RE.sub(" ", s)
+    s = _TITLE_PUNCT_RE.sub(" ", s)
+    for w in sorted(MARKETING_WORDS, key=len, reverse=True):
+        s = s.replace(w, " ")
+    s = s.replace("——", " ").replace("—", " ").replace("_", " ")
+    s = re.sub(r"\s+", " ", s).strip(" -—,，。;；:：")
+    return s
+
+
+def _title_tokens(text):
+    return [t for t in re.split(r"\s+", str(text or "").strip()) if t]
+
+
+def _title_outside_tokens(candidate, allowed_text):
+    allowed = {t.lower() for t in _TITLE_WORD_RE.findall(str(allowed_text or ""))}
+    out = []
+    for tok in _TITLE_WORD_RE.findall(str(candidate or "")):
+        if tok.lower() not in allowed and tok not in out:
+            out.append(tok)
+    return out[:5]
+
+
+def _normalize_brand(brand):
+    b = str(brand or "").strip()
+    if not b:
+        return ""
+    # 英文品牌统一大写；纯中文品牌保持原样
+    return b.upper() if re.search(r"[a-z]", b, re.I) else b
+
+
+def _attr_priority(name):
+    n = str(name or "")
+    for i, h in enumerate(ATTR_PRIORITY_HINTS):
+        if h in n:
+            return i
+    return len(ATTR_PRIORITY_HINTS)
 
 
 def build_title_candidate(raw):
-    """根据品牌、名称、属性值拼装候选标题；不引入属性表外词汇。原始标题永不参与拼装。"""
+    """规则层标题拼装：品牌 + 清洗后的核心名称 + 2~4 个关键特征属性。
+
+    只使用品牌、名称、属性值里的词；原标题不参与拼装，不新增未验证规格。
+    """
     prod = pc._normalize(raw)
-    name = prod["name"]
-    brand = prod["brand"]
-    attrs = [a for a in prod["attrs"] if a.get("value")]
-    if not name and not brand and not attrs:
+    name_raw = prod["name"]
+    brand_raw = _normalize_brand(prod["brand"])
+    brand = _clean_title_text(brand_raw) or brand_raw
+    attrs = [a for a in prod["attrs"] if str(a.get("value") or "").strip()]
+    if not name_raw and not brand and not attrs:
         return {"status": "待属性补齐", "candidate": "", "evidence": [],
-                "reason": "品牌、名称与属性均缺失，无可用标题要素", "selfCheck": "拦截"}
-    base = name.strip()
-    if brand and not base.lower().startswith(brand.lower()):
-        base = (brand + " " + base).strip()
+                "reason": "品牌、名称与属性均缺失，无可用标题要素", "selfCheck": "拦截",
+                "detailCandidate": "", "sourceLayer": "rule", "confidence": 0}
+    base = _clean_title_text(name_raw)
+    if brand:
+        brand_low = brand.lower()
+        if base.lower().startswith(brand_low):
+            # 名称已带品牌：统一为品牌库/规范化后的写法（英文大写）
+            base = brand + base[len(brand):]
+        else:
+            # 名称中已有品牌但不在开头时去重，再统一前置
+            base = re.sub(r"\b%s\b" % re.escape(brand), " ", base, flags=re.I).strip()
+            base = (brand + " " + base).strip() if base else brand
     if not base:
-        base = brand.strip()
-    spec_vals = []
-    for a in attrs:
-        v = a["value"].strip()
-        if not v or len(v) > 18 or v in spec_vals:
+        base = brand
+    # 关键特征属性优先选 2~4 个，但输出按标准属性模板顺序，避免打乱原模板顺序
+    eligible = []
+    seen_vals = set()
+    for pos, a in enumerate(attrs):
+        n = str(a.get("name") or "").strip()
+        v = _clean_title_text(a.get("value") or "")
+        if not v or len(v) > 18 or v in seen_vals:
             continue
-        if any(w in v for w in MARKETING_WORDS):
+        if _has_marketing(v):
             continue
-        spec_vals.append((a["name"], v))
-    vals = [v for _, v in spec_vals[:3]]
-    candidate = (base + (" " + " ".join(vals) if vals else "")).strip()
-    candidate = re.sub(r"\s+", " ", candidate)
-    detail_vals = [v for _, v in spec_vals[:6]]
-    detail_candidate = re.sub(r"\s+", " ", (base + (" " + " ".join(detail_vals) if detail_vals else "")).strip())
-    if len(detail_candidate) > 60:
-        detail_candidate = detail_candidate[:60].rstrip()
+        if v.lower() in base.lower():
+            continue
+        eligible.append((pos, n, v))
+        seen_vals.add(v)
+    # 选关键属性：按特征优先级取前 4，再还原模板顺序
+    main_specs = sorted(sorted(eligible, key=lambda x: (_attr_priority(x[1]), x[0]))[:4],
+                        key=lambda x: x[0])
+    detail_specs = eligible[:6]
+    spec_vals = [(n, v) for _p, n, v in main_specs]
+    main_vals = []
     truncated = False
-    if len(candidate) > 40:
-        candidate = candidate[:40].rstrip()
-        truncated = True
-    # 自检：候选词必须来自品牌/名称/属性值，且不含营销词
-    corpus = " ".join([brand, name] + [a["value"] for a in attrs])
-    bad = [w for w in _has_marketing(candidate) if w not in corpus]
+    for n, v in spec_vals:
+        trial = re.sub(r"\s+", " ", (base + (" " + " ".join(main_vals + [v]))).strip())
+        if len(trial) > TITLE_MAX_LEN:
+            truncated = True
+            continue
+        main_vals.append(v)
+    candidate = re.sub(r"\s+", " ", (base + (" " + " ".join(main_vals) if main_vals else "")).strip())
+    detail_vals = []
+    for _pos, n, v in detail_specs:
+        trial = re.sub(r"\s+", " ", (base + " " + " ".join(detail_vals + [v])).strip())
+        if len(trial) > TITLE_MAX_LEN:
+            truncated = True
+            break
+        detail_vals.append(v)
+    detail_candidate = re.sub(r"\s+", " ", (base + (" " + " ".join(detail_vals) if detail_vals else "")).strip())
+    # 去重：重复 token 只保留第一次出现（防止名称和属性重复带入）
+    def dedupe(text):
+        seen, out = set(), []
+        for tok in _title_tokens(text):
+            key = tok.lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(tok)
+        return " ".join(out)
+    candidate = dedupe(candidate)
+    detail_candidate = dedupe(detail_candidate)
+
+    corpus = " ".join([brand, name_raw] + [str(a.get("name") or "") + " " + str(a.get("value") or "")
+                                          for a in attrs])
+    bad = _has_marketing(candidate)
     if bad:
         return {"status": "待属性补齐", "candidate": "", "evidence": [],
-                "reason": "自检拦截：候选含营销词 " + "、".join(bad), "selfCheck": "拦截",
-                "detailCandidate": ""}
-    reason = "由品牌/名称与属性值拼装，未引入属性表外词汇"
+                "reason": "自检拦截：候选含营销/违禁词 " + "、".join(bad), "selfCheck": "拦截",
+                "detailCandidate": "", "sourceLayer": "rule", "confidence": 0}
+    outside = _title_outside_tokens(candidate, corpus)
+    if outside:
+        return {"status": "待属性补齐", "candidate": "", "evidence": [],
+                "reason": "自检拦截：出现属性表外英文/数字词 " + "、".join(outside),
+                "selfCheck": "拦截", "detailCandidate": "", "sourceLayer": "rule", "confidence": 0}
+    if len(candidate) < TITLE_MIN_LEN:
+        return {"status": "待属性补齐", "candidate": candidate, "evidence": [],
+                "reason": "自检拦截：候选少于 %d 字符，信息不足，需补属性或进入模型兜底" % TITLE_MIN_LEN,
+                "selfCheck": "拦截", "detailCandidate": detail_candidate,
+                "sourceLayer": "rule", "confidence": 0}
+    reason = "由品牌/核心名称与关键特征属性拼装，已清洗营销词并去除重复词"
     if truncated:
-        reason += "（已按 40 字符截断）"
-    if not vals:
+        reason += "（超长已截断末尾属性，最长 %d 字符）" % TITLE_MAX_LEN
+    if not main_vals:
         reason += "；当前无可拼装的属性值"
     return {"status": "候选", "candidate": candidate,
             "detailCandidate": detail_candidate,
-            "evidence": [f"{n}={v}" for n, v in spec_vals[:3]],
-            "reason": reason, "selfCheck": "通过"}
+            "evidence": [f"{n}={v}" for n, v in spec_vals[:4]],
+            "reason": reason, "selfCheck": "通过",
+            "sourceLayer": "rule", "confidence": 0.95 if main_vals else 0.8}
+
+
+def _llm_json_call(system_prompt, user_payload, max_tokens=600):
+    key = os.environ.get("DEEPSEEK_KEY", "").strip()
+    if not key:
+        return None, "未配置 DEEPSEEK_KEY"
+    payload = {
+        "model": "deepseek-chat",
+        "messages": [{"role": "system", "content": system_prompt},
+                     {"role": "user", "content": json.dumps(user_payload, ensure_ascii=False)}],
+        "temperature": 0.1,
+        "max_tokens": max_tokens,
+        "stream": False,
+    }
+    req = urllib.request.Request(
+        "https://api.deepseek.com/chat/completions",
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        content = data["choices"][0]["message"].get("content") or ""
+        m = re.search(r"\{[\s\S]*\}", content)
+        obj = json.loads(m.group(0) if m else content)
+        return (obj if isinstance(obj, dict) else None), ""
+    except urllib.error.HTTPError as e:
+        return None, "模型接口 HTTP %s" % e.code
+    except Exception as e:
+        return None, str(e)[:160]
+
+
+def _call_llm_title(raw, onto=None):
+    prod = pc._normalize(raw)
+    brand = _normalize_brand(prod["brand"])
+    allowed_text = " ".join([brand, prod["name"], prod["title"]] +
+                            [str(a.get("name") or "") + " " + str(a.get("value") or "")
+                             for a in prod["attrs"]])
+    sys_prompt = (
+        "你是商品标题规范化助手。只能使用给定商品字段里已有的品牌、名称、型号、数字和属性值，"
+        "不能新增任何品牌、规格、型号或卖点。删除营销词、促销词、极限词、重复词和平台同款词；"
+        "英文品牌大写；标题按“品牌 + 核心名称/型号 + 2~4 个关键特征属性”拼装，"
+        "总长度不超过 60 字符，少于 8 字符时返回空字符串。只输出 JSON：{\"title\":\"...\"}"
+    )
+    obj, _err = _llm_json_call(sys_prompt, {
+        "品牌": brand, "商品名称": prod["name"], "原标题": prod["title"],
+        "原类目": prod["category"], "标准类目": (onto or {}).get("name", ""),
+        "已有属性": prod["attrs"], "禁用词": MARKETING_WORDS,
+    }, max_tokens=300)
+    if not obj:
+        return None
+    cand = _clean_title_text(str(obj.get("title") or ""))
+    if not cand or len(cand) > TITLE_MAX_LEN or len(cand) < TITLE_MIN_LEN:
+        return None
+    if _has_marketing(cand):
+        return None
+    # 去重后自检
+    seen, toks = set(), []
+    for tok in _title_tokens(cand):
+        if tok.lower() not in seen:
+            seen.add(tok.lower())
+            toks.append(tok)
+    cand = " ".join(toks)
+    if _title_outside_tokens(cand, allowed_text):
+        return None
+    return {"status": "候选", "candidate": cand, "detailCandidate": cand,
+            "evidence": ["模型兜底重写"], "reason": "规则层未产出合格标题，由模型在给定字段内重写",
+            "selfCheck": "通过", "sourceLayer": "model", "confidence": 0.65, "needsReview": True}
+
+
+def title_candidate_for_product(raw, onto=None, budget=None):
+    """标题三级链路：规则拼装 → 置信度校验 → 模型兜底。"""
+    built = build_title_candidate(raw)
+    if built.get("selfCheck") == "通过" and built.get("candidate"):
+        return built
+    if not _take_model_budget(budget, "title"):
+        return built
+    # 规则层拼装不合格（自检拦截/过短/无属性），进入模型兜底
+    model = _call_llm_title(raw, onto)
+    if model:
+        return model
+    return built
+
+
+# ==================== 属性补全（只补缺失：规则 → 置信度 → 模型兜底） ====================
+
+def _take_model_budget(budget, key):
+    if not isinstance(budget, dict):
+        return True
+    if key not in budget:
+        return True
+    if int(budget.get(key) or 0) <= 0:
+        budget[key + "Skipped"] = int(budget.get(key + "Skipped") or 0) + 1
+        return False
+    budget[key] = int(budget[key]) - 1
+    budget[key + "Used"] = int(budget.get(key + "Used") or 0) + 1
+    return True
+
+
+def _existing_attr_map(product):
+    out = {}
+    for a in product.get("attrs") or []:
+        if not isinstance(a, dict):
+            continue
+        n = str(a.get("name") or "").strip()
+        v = str(a.get("value") or "").strip()
+        if n and v:
+            out[n] = v
+    return out
+
+
+def _validate_attr_value(spec, value):
+    spec = spec if isinstance(spec, dict) else {}
+    val = str(value or "").strip()
+    if not val or len(val) > 80:
+        return ""
+    if _has_marketing(val):
+        return ""
+    atype = str(spec.get("type") or "").strip().lower()
+    unit = str(spec.get("unit") or "").strip()
+    values = [str(v).strip() for v in (spec.get("values") or []) if str(v).strip()]
+    if values:
+        if "multi" in atype or "多选" in atype:
+            parts = [p.strip() for p in re.split(r"[、,，;；/]", val) if p.strip()]
+            canon = []
+            for p in parts:
+                hit = next((v for v in values if v.lower() == p.lower() or v == p), None)
+                if not hit:
+                    # 多选也可能整个值就是其中一个枚举
+                    hit = next((v for v in values if p.lower() in v.lower()), None)
+                if not hit:
+                    return ""
+                if hit not in canon:
+                    canon.append(hit)
+            return "、".join(canon) if canon else ""
+        hit = next((v for v in values if v.lower() == val.lower() or v == val), None)
+        if not hit:
+            hit = next((v for v in values if len(v) >= 2 and v.lower() in val.lower()), None)
+        if not hit:
+            return ""
+        return hit
+    if "num" in atype or "number" in atype or "数字" in atype or "数值" in atype:
+        m = re.match(r"^\s*(\d+(?:\.\d+)?)\s*(.*)$", val)
+        if not m:
+            return ""
+        num, tail = m.group(1), m.group(2).strip()
+        if unit and not tail:
+            return num + unit
+        return (num + (tail[:16] if tail else "")).strip()
+    if unit and re.match(r"^\d+(?:\.\d+)?$", val):
+        return val + unit
+    return val
+
+
+def _extract_missing_attr_rule(product, spec, used_values=None):
+    """规则层/置信度层：针对单个缺失属性，从名称、原标题、已有属性中提取。"""
+    an = str(spec.get("name") or "").strip()
+    atype = str(spec.get("type") or "").strip().lower()
+    unit = str(spec.get("unit") or "").strip()
+    values = [str(v).strip() for v in (spec.get("values") or []) if str(v).strip()]
+    examples = [str(v).strip() for v in (spec.get("examples") or []) if str(v).strip()]
+    ref = str(spec.get("ref") or "").strip()
+    if ref:
+        if "品牌" in ref:
+            brand = str(product.get("brand") or "").strip()
+            if brand:
+                return {"attrName": an, "rawValue": brand, "standardValue": brand,
+                        "route": "直采", "source": "规则", "sourceLayer": "rule",
+                        "confidence": 0.98, "reason": "商品品牌字段直采",
+                        "bucket": "auto", "needsReview": False}
+        # 对象引用（销售单位等）不从标题文本硬猜
+        return None
+    text_raw = " ".join([str(product.get("name") or ""), str(product.get("title") or "")]).strip()
+    text_low = text_raw.lower()
+    existing = _existing_attr_map(product)
+    used_values = used_values if isinstance(used_values, set) else set()
+    candidates = []
+
+    def add(val, conf, layer, reason):
+        canon = _validate_attr_value(spec, val)
+        if canon and canon not in used_values:
+            candidates.append((conf, layer, canon, reason))
+
+    for k, v in existing.items():
+        if k != an and (an in k or k in an):
+            add(v, 0.85, "rule", "已有相近属性名取值：" + k)
+            break
+    if values:
+        matched = []
+        for v in sorted(values, key=len, reverse=True):
+            if v.lower() in text_low and v not in matched and v not in used_values:
+                matched.append(v)
+        if matched:
+            val = "、".join(matched[:6]) if ("multi" in atype or "多选" in atype) else matched[0]
+            add(val, 0.9, "rule", "枚举值命中：" + matched[0])
+    if examples:
+        for ex in sorted(examples, key=len, reverse=True):
+            if ex.lower() in text_low:
+                add(ex, 0.8, "confidence", "属性示例命中：" + ex)
+                break
+    units = []
+    for u in [unit] + list(spec.get("unitAliases") or []):
+        u = str(u or "").strip()
+        if u and u not in units:
+            units.append(u)
+    if units:
+        pat = re.compile(r"(\d+(?:\.\d+)?)\s*(?:%s)" % "|".join(
+            re.escape(u) for u in sorted(units, key=len, reverse=True)), re.I)
+        matches = [m for m in pat.finditer(text_raw)
+                   if _validate_attr_value(spec, m.group(0).replace(" ", "")) not in used_values]
+        if matches:
+            pick = matches[0]
+            # 同单位属性（如运行内存/存储容量都用 GB）优先按属性名关键词就近取值
+            hints = []
+            if any(h in an for h in ("内存", "运行")):
+                hints = ["内存", "运行", "RAM", "ram"]
+            elif any(h in an for h in ("存储", "容量", "硬盘")):
+                hints = ["存储", "容量", "硬盘", "ROM", "rom"]
+            if len(matches) > 1 and hints:
+                best = None
+                for m in matches:
+                    around = text_raw[max(0, m.start() - 8): m.end() + 8]
+                    if any(h in around for h in hints):
+                        best = m
+                        break
+                if best is not None:
+                    pick = best
+            add(pick.group(0).replace(" ", ""), 0.9, "rule",
+                "单位/数值正则命中：" + pick.group(0))
+    if not candidates:
+        m = re.search(r"%s\s*[:：=]?\s*([^,，;；/|\s]+)" % re.escape(an), text_raw)
+        if m:
+            add(m.group(1).strip(), 0.72, "confidence", "属性名就近取值")
+    if not candidates:
+        return None
+    candidates.sort(key=lambda x: -x[0])
+    top = candidates[0]
+    distinct = {c[2] for c in candidates if c[0] >= top[0] - 0.05}
+    if len(distinct) > 1:
+        # 有多个不同值候选，降为置信度待复核
+        top = (0.6, "confidence", top[2], "多候选值需复核：" + "、".join(sorted(distinct)[:3]))
+    conf, layer, val, reason = top
+    return {"attrName": an, "rawValue": existing.get(an, "—"), "standardValue": val,
+            "route": "归一", "source": "规则", "sourceLayer": layer,
+            "confidence": round(conf, 2), "reason": reason,
+            "bucket": _bucket_of(conf), "needsReview": conf < 0.8}
+
+
+def govern_attributes_for_product(product, onto, budget=None):
+    """按标准类目属性模板只补缺失属性；返回补全项列表。"""
+    if not onto:
+        return []
+    existing = _existing_attr_map(product)
+    specs = [s for s in (onto.get("attrs") or []) if isinstance(s, dict)
+             and str(s.get("name") or "").strip()]
+    missing_specs = []
+    items = []
+    for spec in specs:
+        name = str(spec.get("name") or "").strip()
+        if name in existing:
+            continue
+        missing_specs.append(spec)
+    if not missing_specs:
+        return []
+    remaining = []
+    used_values = set()
+    for spec in missing_specs:
+        name = str(spec.get("name") or "").strip()
+        got = _extract_missing_attr_rule(product, spec, used_values)
+        if got:
+            items.append(got)
+            used_values.add(got["standardValue"])
+        elif not str(spec.get("ref") or "").strip():
+            # 对象引用属性（销售单位等）不交给模型猜测
+            remaining.append(spec)
+    if remaining and _take_model_budget(budget, "attribute"):
+        exclude_names = set(existing.keys()) | {it["attrName"] for it in items}
+        found, _info = pc._call_llm_extract(product, onto, exclude_names)
+        for spec in remaining:
+            name = str(spec.get("name") or "").strip()
+            val = found.get(name)
+            if not val:
+                continue
+            canon = _validate_attr_value(spec, val)
+            if not canon:
+                continue
+            items.append({
+                "attrName": name, "rawValue": existing.get(name, "—"),
+                "standardValue": canon, "route": "AI兜底", "source": "AI预填",
+                "sourceLayer": "model", "confidence": 0.6,
+                "reason": "模型兜底：在标准属性模板与允许值内补全",
+                "bucket": "pending", "needsReview": True,
+            })
+    return items
+
+
+# ==================== 商品标题治理 ====================
 
 
 def _title_row(raw, images):
@@ -1028,17 +1731,23 @@ def product_governance_map():
 
 
 def _make_sample(task, results, scope_raws):
-    """从产生候选的商品中按抽样比例抽取验收样本，初始判定为合格。"""
+    """从产生治理建议的商品中按抽样比例抽取验收样本；初始判定必须是待判定，由人工复核。"""
     ids_with_proposal = []
-    for it in (results.get("category") or {}).get("auto", []):
-        if it["id"] not in ids_with_proposal:
-            ids_with_proposal.append(it["id"])
+    cat = results.get("category") or {}
+    for bucket in ("auto", "pending"):
+        for it in (cat.get(bucket) or []):
+            pid = str(it.get("id") or "").strip()
+            if pid and pid not in ids_with_proposal:
+                ids_with_proposal.append(pid)
     for it in (results.get("attribute") or {}).get("items", []):
-        if it["id"] not in ids_with_proposal:
-            ids_with_proposal.append(it["id"])
+        pid = str(it.get("id") or "").strip()
+        if pid and pid not in ids_with_proposal:
+            ids_with_proposal.append(pid)
     for it in (results.get("title") or {}).get("items", []):
-        if it["id"] not in ids_with_proposal:
-            ids_with_proposal.append(it["id"])
+        if it.get("selfCheck") == "通过" or it.get("candidate"):
+            pid = str(it.get("id") or "").strip()
+            if pid and pid not in ids_with_proposal:
+                ids_with_proposal.append(pid)
     if not ids_with_proposal:
         return []
     rate = max(1.0, float(task.get("sampleRate") or 5)) / 100.0
@@ -1052,16 +1761,16 @@ def _make_sample(task, results, scope_raws):
         raw = raw_by_id.get(pid) or {}
         prod = pc._normalize(raw)
         dims = []
-        if any(x["id"] == pid for x in (results.get("category") or {}).get("auto", [])):
+        if any(x.get("id") == pid for x in ((cat.get("auto") or []) + (cat.get("pending") or []))):
             dims.append("类目")
-        if any(x["id"] == pid for x in (results.get("attribute") or {}).get("items", [])):
+        if any(x.get("id") == pid for x in (results.get("attribute") or {}).get("items", [])):
             dims.append("属性")
-        if any(x["id"] == pid for x in (results.get("title") or {}).get("items", [])):
+        if any(x.get("id") == pid for x in (results.get("title") or {}).get("items", [])):
             dims.append("标题")
         sample.append({
             "id": pid, "name": prod["name"], "category": prod["categoryPath"] or prod["category"],
-            "dimensions": dims, "conclusion": "合格", "system": "通过",
-            "note": "", "judgedAt": _now(),
+            "dimensions": dims, "conclusion": "待判定", "system": "待人工复核",
+            "note": "请人工复核治理前后结果后判定", "judgedAt": "",
         })
     return sample
 
@@ -1078,81 +1787,105 @@ def run_task(tid):
     images = doc.get("images") or {}
     onto_items = pc.ontology_items()
     onto_map = _onto_map()
+    cat_ctx = _build_category_ctx(onto_items)
     scope = _task_scope(task, doc)
     busy = _busy_ids(docs, doc, exclude_id=tid)
     scope = [r for r in scope if str((r or {}).get("id", "")).strip() not in busy]
     dims = task.get("dimensions") or []
     now = _now()
+    has_llm = bool(os.environ.get("DEEPSEEK_KEY", "").strip())
+    budget = {}
+    if has_llm:
+        budget = {
+            "category": int(os.environ.get("GOV_MODEL_MAX_CATEGORY", "20")),
+            "attribute": int(os.environ.get("GOV_MODEL_MAX_ATTRIBUTE", "20")),
+            "title": int(os.environ.get("GOV_MODEL_MAX_TITLE", "20")),
+        }
     results = {
         "category": {"auto": [], "pending": []},
         "attribute": {"items": []},
         "title": {"items": []},
     }
-    # 第一步：类目候选
-    cat_proposal_map = {}
+    # 第一步：类目候选（规则 → 置信度 → 模型兜底）
+    cat_auto_code = {}
     for raw in scope:
         pid = str((raw or {}).get("id", "")).strip()
         prod = _public_raw(raw, images)
         if "category" in dims:
-            sugg = pc.suggest_categories(prod, onto_items, top_k=3)
-            if sugg:
-                top = sugg[0]
-                conf = float(top.get("confidence") or 0)
-                bucket = "auto" if conf >= 0.85 else "pending"
-                entry = {
-                    "id": pid, "name": prod["name"], "image": prod["image"],
-                    "fromCategory": prod["category"],
-                    "fromPath": prod["categoryPath"] or prod["category"],
-                    "fromCode": prod["categoryCode"],
-                    "toCode": top["categoryCode"], "toName": top["name"],
-                    "toPath": top["categoryPath"] or top["name"],
-                    "confidence": round(conf, 2), "reason": top.get("reason", ""),
-                    "bucket": bucket,
-                    "decision": "自动采纳" if bucket == "auto" else "待人工确认",
-                }
-                results["category"][bucket].append(entry)
-                cat_proposal_map[pid] = top
-    # 第二步：属性专项（已挂类目，或本批次自动采纳了类目）
+            cand = _category_govern(raw, cat_ctx, budget)
+            if cand:
+                cur_code = str(prod.get("categoryCode") or "").strip()
+                cur_path = str(prod.get("categoryPath") or "").strip()
+                same_code = bool(cur_code and cur_code == cand["code"])
+                path_ok = (not cur_path or not cand.get("path")
+                           or _norm_cat_path(cur_path) == _norm_cat_path(cand.get("path")))
+                if not (same_code and path_ok):
+                    bucket = "auto" if cand.get("bucket") == "auto" else "pending"
+                    decision = cand.get("decision") or ("自动采纳" if bucket == "auto" else "建议确认")
+                    entry = {
+                        "id": pid, "name": prod["name"], "image": prod["image"],
+                        "fromCategory": prod["category"],
+                        "fromPath": cur_path or prod["category"],
+                        "fromCode": cur_code,
+                        "toCode": cand["code"], "toName": cand["name"],
+                        "toPath": cand["path"] or cand["name"],
+                        "confidence": round(float(cand.get("confidence") or 0), 2),
+                        "reason": cand.get("reason", ""),
+                        "bucket": bucket,
+                        "decision": decision,
+                        "sourceLayer": cand.get("sourceLayer", "rule"),
+                        "mappingBucket": cand.get("bucket", ""),
+                        "needsReview": bucket != "auto",
+                        "hits": cand.get("hits") or [],
+                    }
+                    results["category"][bucket].append(entry)
+                    if bucket == "auto":
+                        cat_auto_code[pid] = cand["code"]
+    # 第二步：属性补全（只补缺失；已有标准类目或本批次自动采纳类目）
     if "attribute" in dims:
         for raw in scope:
             pid = str((raw or {}).get("id", "")).strip()
             prod = _public_raw(raw, images)
-            onto = onto_map.get(prod["categoryCode"])
-            if not onto:
-                auto = next((x for x in results["category"]["auto"] if x["id"] == pid), None)
-                if auto:
-                    onto = onto_map.get(auto["toCode"])
+            code = cat_auto_code.get(pid) or str(prod.get("categoryCode") or "").strip()
+            onto = onto_map.get(code)
             if not onto:
                 continue
-            ext = pc.extract_for_product(prod, onto, use_llm=False)
-            raw_map = {a["name"]: a["value"] for a in prod["attrs"]}
-            for a in ext.get("attrs", []):
-                if a.get("source") == "existing" and raw_map.get(a["name"]) == a["value"]:
-                    continue
+            items = govern_attributes_for_product(prod, onto, budget)
+            for a in items:
                 results["attribute"]["items"].append({
                     "id": pid, "name": prod["name"], "image": prod["image"],
-                    "attrName": a["name"], "rawValue": raw_map.get(a["name"], "—"),
-                    "standardValue": a["value"],
-                    "route": "AI兜底" if a.get("source") == "llm" else "归一",
-                    "source": "AI预填" if a.get("source") == "llm" else "规则",
+                    "attrName": a["attrName"], "rawValue": a.get("rawValue", "—"),
+                    "standardValue": a["standardValue"],
+                    "route": a.get("route", "归一"), "source": a.get("source", "规则"),
+                    "sourceLayer": a.get("sourceLayer", "rule"),
                     "confidence": round(float(a.get("confidence") or 0), 2),
+                    "reason": a.get("reason", ""),
+                    "needsReview": bool(a.get("needsReview")),
                     "categoryCode": onto.get("categoryCode", ""),
                 })
-    # 第三步：标题候选
+    # 第三步：标题候选（规则清洗 → 置信度自检 → 模型兜底）
     if "title" in dims:
         for raw in scope:
             pid = str((raw or {}).get("id", "")).strip()
-            built = build_title_candidate(raw)
-            if built["status"] != "候选" or not built["candidate"]:
-                continue
             prod = pc._normalize(raw)
-            if built["candidate"] == prod["title"]:
+            code = cat_auto_code.get(pid) or str(prod.get("categoryCode") or "").strip()
+            onto = onto_map.get(code)
+            built = title_candidate_for_product(raw, onto, budget)
+            cand = str(built.get("candidate") or "").strip()
+            if not cand:
+                continue
+            if built.get("status") != "候选" and built.get("selfCheck") == "通过":
+                continue
+            if cand == str(prod.get("title") or "").strip() or cand == str(prod.get("stdTitle") or "").strip():
                 continue
             results["title"]["items"].append({
                 "id": pid, "name": prod["name"], "image": pc._image_url(prod["image"], images),
-                "originalTitle": prod["title"], "candidate": built["candidate"],
-                "evidence": built["evidence"], "reason": built["reason"],
-                "selfCheck": built["selfCheck"],
+                "originalTitle": prod["title"], "candidate": cand,
+                "evidence": built.get("evidence") or [], "reason": built.get("reason", ""),
+                "selfCheck": built.get("selfCheck", "拦截"),
+                "sourceLayer": built.get("sourceLayer", "rule"),
+                "confidence": round(float(built.get("confidence") or 0), 2),
+                "needsReview": bool(built.get("needsReview")) or built.get("selfCheck") != "通过",
             })
     sample = _make_sample(task, results, scope)
     task["processed"] = len(scope)
@@ -1163,9 +1896,16 @@ def run_task(tid):
     task["sample"] = sample
     task["snapshot"] = []
     task["resultSummary"] = None
-    task.setdefault("logs", []).append({"at": now, "text": "执行完成：类目自动采纳 %d / 待确认 %d，属性 %d，标题 %d；抽取样本 %d 件" % (
+    used = sum(int(budget.get(k + "Used") or 0) for k in ("category", "attribute", "title"))
+    skipped = sum(int(budget.get(k + "Skipped") or 0) for k in ("category", "attribute", "title"))
+    log_text = "执行完成：类目自动采纳 %d / 待确认 %d，属性 %d，标题 %d；抽取样本 %d 件（待人工判定）" % (
         len(results["category"]["auto"]), len(results["category"]["pending"]),
-        len(results["attribute"]["items"]), len(results["title"]["items"]), len(sample))})
+        len(results["attribute"]["items"]), len(results["title"]["items"]), len(sample))
+    if used or skipped:
+        log_text += "；模型兜底调用 %d 次" % used
+        if skipped:
+            log_text += "，超出预算跳过 %d 次" % skipped
+    task.setdefault("logs", []).append({"at": now, "text": log_text})
     _save_tasks_doc(docs)
     return {"ok": True, "task": _task_detail_payload(task)}
 
@@ -1283,7 +2023,7 @@ def accept_task(tid):
     now = _now()
     snapshot = {}
     touched = set()
-    cat_updated = attr_filled = title_updated = 0
+    cat_updated = attr_filled = title_updated = attr_skipped = 0
 
     def snap(pid, raw):
         if pid not in snapshot:
@@ -1291,20 +2031,23 @@ def accept_task(tid):
                 "id": pid, "categoryCode": raw.get("categoryCode", ""),
                 "categoryName": raw.get("categoryName", ""),
                 "categoryPath": raw.get("categoryPath", ""),
-                "attrs": raw.get("attrs") or [],
+                "attrs": [dict(a) for a in (raw.get("attrs") or []) if isinstance(a, dict)],
                 "stdTitle": raw.get("stdTitle", ""),
                 "titleStatus": raw.get("titleStatus", ""),
                 "titleVersion": pc._to_int(raw.get("titleVersion"), 0),
-                "titleHistory": raw.get("titleHistory") or [],
+                "titleHistory": [dict(h) for h in (raw.get("titleHistory") or []) if isinstance(h, dict)],
                 "titleUpdatedAt": raw.get("titleUpdatedAt", ""),
             }
 
-    # 1) 自动采纳类目
+    # 1) 自动采纳类目（待人工确认/模型待确认的类目不写）
     for it in (res.get("category") or {}).get("auto", []):
         pid = str(it.get("id", "")).strip()
         if pid not in index:
             continue
         raw = dict(raw_items[index[pid]] or {})
+        if (str(raw.get("categoryCode") or "") == str(it.get("toCode") or "")
+                and _norm_cat_path(raw.get("categoryPath") or "") == _norm_cat_path(it.get("toPath") or "")):
+            continue
         snap(pid, raw)
         raw["categoryCode"] = it.get("toCode", "")
         raw["categoryName"] = it.get("toName", "")
@@ -1313,23 +2056,28 @@ def accept_task(tid):
         raw_items[index[pid]] = raw
         touched.add(pid)
         cat_updated += 1
-    # 2) 属性补全
+    # 2) 属性补全：写前再次校验仍缺失，已有非空值不覆盖
     for it in (res.get("attribute") or {}).get("items", []):
         pid = str(it.get("id", "")).strip()
         if pid not in index:
             continue
         raw = dict(raw_items[index[pid]] or {})
-        snap(pid, raw)
         attrs = [dict(a) for a in (raw.get("attrs") or []) if isinstance(a, dict)]
-        pos = {str(a.get("name", "")).strip(): i for i, a in enumerate(attrs)}
         name = str(it.get("attrName", "")).strip()
         val = str(it.get("standardValue", "")).strip()
         if not name or not val:
             continue
-        entry = {"name": name, "value": val,
-                 "source": "llm" if it.get("source") == "AI预填" else "rule"}
-        if name in pos:
-            attrs[pos[name]] = entry
+        existing_idx = next((i for i, a in enumerate(attrs)
+                             if str(a.get("name", "")).strip() == name), None)
+        if existing_idx is not None and str(attrs[existing_idx].get("value", "")).strip():
+            attr_skipped += 1
+            continue
+        snap(pid, raw)
+        source = "llm" if (it.get("sourceLayer") == "model" or it.get("source") == "AI预填") else (
+            "confidence" if it.get("sourceLayer") == "confidence" else "rule")
+        entry = {"name": name, "value": val, "source": source}
+        if existing_idx is not None:
+            attrs[existing_idx] = entry
         else:
             attrs.append(entry)
         raw["attrs"] = attrs
@@ -1337,15 +2085,17 @@ def accept_task(tid):
         raw_items[index[pid]] = raw
         touched.add(pid)
         attr_filled += 1
-    # 3) 标题候选生效（原始标题不变）
+    # 3) 标题候选生效（原始标题不变，只写 stdTitle）
     for it in (res.get("title") or {}).get("items", []):
         pid = str(it.get("id", "")).strip()
         cand = str(it.get("candidate", "")).strip()
         if pid not in index or not cand or it.get("selfCheck") != "通过":
             continue
         raw = dict(raw_items[index[pid]] or {})
+        if str(raw.get("stdTitle") or "").strip() == cand:
+            continue
         snap(pid, raw)
-        history = list(raw.get("titleHistory") or [])
+        history = [dict(h) for h in (raw.get("titleHistory") or []) if isinstance(h, dict)]
         old_std = str(raw.get("stdTitle", "")).strip()
         if old_std and old_std != cand:
             history.append({"title": old_std, "version": pc._to_int(raw.get("titleVersion"), 0),
@@ -1359,22 +2109,74 @@ def accept_task(tid):
         raw_items[index[pid]] = raw
         touched.add(pid)
         title_updated += 1
+    # 记录落库后的值，供后续回退判断商品是否又发生导入/治理变更
+    for pid in touched:
+        raw = raw_items[index[pid]] or {}
+        snapshot[pid]["after"] = {
+            "categoryCode": raw.get("categoryCode", ""),
+            "categoryName": raw.get("categoryName", ""),
+            "categoryPath": raw.get("categoryPath", ""),
+            "stdTitle": raw.get("stdTitle", ""),
+            "titleStatus": raw.get("titleStatus", ""),
+            "titleVersion": pc._to_int(raw.get("titleVersion"), 0),
+            "titleUpdatedAt": raw.get("titleUpdatedAt", ""),
+            "updatedAt": raw.get("updatedAt", ""),
+            "attrs": [{"name": str(a.get("name", "")), "value": str(a.get("value", "")),
+                       "source": str(a.get("source", ""))}
+                      for a in (raw.get("attrs") or []) if isinstance(a, dict)],
+            "sourceFields": {k: str(raw.get(k, "")) for k in (
+                "systemSpu", "sourceProductId", "source", "supplier", "supplierSku",
+                "upstreamSpu", "upstreamSku")},
+        }
     if touched:
         doc = dict(doc)
         doc["items"] = raw_items
         pc._save_doc(doc)
     task["status"] = "已落库"
     task["acceptedAt"] = now
-    task["snapshot"] = list(snapshot.values())
+    task["snapshot"] = [snapshot[k] for k in snapshot]
     task["resultSummary"] = {
         "updatedProducts": len(touched), "categoryUpdated": cat_updated,
-        "attributesFilled": attr_filled, "titlesUpdated": title_updated,
+        "attributesFilled": attr_filled, "attributesSkipped": attr_skipped,
+        "titlesUpdated": title_updated,
         "samplePassRate": info["passRate"],
     }
-    task.setdefault("logs", []).append({"at": now, "text": "抽样验收通过（合格率 %.1f%%），落库：更新商品 %d 件（类目 %d、属性 %d、标题 %d）" % (
-        info["passRate"] * 100, len(touched), cat_updated, attr_filled, title_updated)})
+    log_text = "抽样验收通过（合格率 %.1f%%），落库：更新商品 %d 件（类目 %d、属性 %d、标题 %d）" % (
+        info["passRate"] * 100, len(touched), cat_updated, attr_filled, title_updated)
+    if attr_skipped:
+        log_text += "；落库前已存在属性跳过 %d 项" % attr_skipped
+    task.setdefault("logs", []).append({"at": now, "text": log_text})
     _save_tasks_doc(docs)
     return {"ok": True, "task": _task_detail_payload(task)}
+
+
+def _attrs_signature(attrs):
+    return sorted((str(a.get("name", "")), str(a.get("value", "")), str(a.get("source", "")))
+                  for a in (attrs or []) if isinstance(a, dict))
+
+
+def _snapshot_after_matches(snap, raw):
+    """检查商品自本批次落库后是否又被导入/其他治理改动过。"""
+    after = snap.get("after")
+    if not isinstance(after, dict):
+        return True
+    for k in ("categoryCode", "categoryName", "categoryPath", "stdTitle", "titleStatus"):
+        if str(raw.get(k, "") or "") != str(after.get(k, "") or ""):
+            return False
+    if pc._to_int(raw.get("titleVersion"), 0) != int(after.get("titleVersion") or 0):
+        return False
+    if str(raw.get("titleUpdatedAt", "") or "") != str(after.get("titleUpdatedAt", "") or ""):
+        return False
+    if str(raw.get("updatedAt", "") or "") != str(after.get("updatedAt", "") or ""):
+        return False
+    if _attrs_signature(raw.get("attrs")) != _attrs_signature(after.get("attrs")):
+        return False
+    sf = after.get("sourceFields") or {}
+    if isinstance(sf, dict):
+        for k, v in sf.items():
+            if str(raw.get(k, "") or "") != str(v or ""):
+                return False
+    return True
 
 
 def rollback_task(tid, reason=""):
@@ -1388,6 +2190,7 @@ def rollback_task(tid, reason=""):
         return {"ok": False, "error": "当前状态不可回退"}
     now = _now()
     restored = 0
+    skipped = []
     snapshot = task.get("snapshot") or []
     if st == "已落库" and snapshot:
         doc = pc._load_doc()
@@ -1397,12 +2200,17 @@ def rollback_task(tid, reason=""):
         for s in snapshot:
             pid = str(s.get("id", "")).strip()
             if pid not in index:
+                skipped.append({"id": pid, "reason": "商品已不存在"})
                 continue
             raw = dict(raw_items[index[pid]] or {})
+            if not _snapshot_after_matches(s, raw):
+                skipped.append({"id": pid, "reason": "商品在落库后已发生重新导入或后续治理变更"})
+                continue
             for k in ("categoryCode", "categoryName", "categoryPath", "attrs", "stdTitle",
                       "titleStatus", "titleVersion", "titleHistory", "titleUpdatedAt"):
                 if k in s:
-                    raw[k] = s[k]
+                    raw[k] = [dict(a) for a in s[k]] if k == "attrs" else (
+                        [dict(h) for h in s[k]] if k == "titleHistory" else s[k])
             raw["updatedAt"] = now
             raw_items[index[pid]] = raw
             restored += 1
@@ -1413,10 +2221,14 @@ def rollback_task(tid, reason=""):
     task["status"] = "已回退"
     task["rolledBackAt"] = now
     task["rollbackReason"] = str(reason or "").strip() or ("整批回退（抽样未通过）" if st == "待验收" else "人工回退")
-    task.setdefault("logs", []).append({"at": now, "text": "批次回退：%s%s" % (
-        task["rollbackReason"], ("，恢复 %d 件商品" % restored) if restored else "")})
+    task["rollbackSkipped"] = skipped
+    log_text = "批次回退：%s%s" % (
+        task["rollbackReason"], ("，恢复 %d 件商品" % restored) if restored else "")
+    if skipped:
+        log_text += "；跳过 %d 件已变化商品" % len(skipped)
+    task.setdefault("logs", []).append({"at": now, "text": log_text})
     _save_tasks_doc(docs)
-    return {"ok": True, "task": _task_detail_payload(task), "restored": restored}
+    return {"ok": True, "task": _task_detail_payload(task), "restored": restored, "skipped": skipped}
 
 
 def terminate_task(tid, reason=""):

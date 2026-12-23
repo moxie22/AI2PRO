@@ -10,6 +10,7 @@ Redis 连接参数：REDIS_HOST、REDIS_PORT、REDIS_PASSWORD、REDIS_DB，密�
 Redis 只缓存本体、商品图库、配置三个热点，缺参数或连接失败时静默降级直读。
 运行态数据（口令、库名）不进仓库，只留在服务器环境变量。
 """
+import datetime
 import json
 import os
 from pathlib import Path
@@ -165,6 +166,8 @@ DDL = (
         `std_title` VARCHAR(1024) NOT NULL DEFAULT '',
         `title_status` VARCHAR(32) NOT NULL DEFAULT '',
         `title_version` INT NOT NULL DEFAULT 0,
+        `title_updated_at` VARCHAR(32) NOT NULL DEFAULT '',
+        `title_history` LONGTEXT NULL,
         `created_at` VARCHAR(32) NOT NULL DEFAULT '',
         `updated_at` VARCHAR(32) NOT NULL DEFAULT '',
         KEY `idx_products_category_code` (`category_code`),
@@ -232,6 +235,33 @@ DDL = (
         `payload` LONGTEXT NOT NULL,
         KEY `idx_category_code` (`category_code`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS ontology_import_batch (
+        `id` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        `batch_no` VARCHAR(32) NOT NULL,
+        `filename` VARCHAR(255) NOT NULL DEFAULT '',
+        `file_id` INT NULL DEFAULT NULL,
+        `file_hash` VARCHAR(64) NOT NULL DEFAULT '',
+        `status` VARCHAR(16) NOT NULL DEFAULT '',
+        `category_count` INT NOT NULL DEFAULT 0,
+        `attr_count` INT NOT NULL DEFAULT 0,
+        `unit_count` INT NOT NULL DEFAULT 0,
+        `brand_count` INT NOT NULL DEFAULT 0,
+        `added_count` INT NOT NULL DEFAULT 0,
+        `updated_count` INT NOT NULL DEFAULT 0,
+        `removed_count` INT NOT NULL DEFAULT 0,
+        `summary_json` LONGTEXT NULL,
+        `created_at` VARCHAR(32) NOT NULL DEFAULT '',
+        `rolled_back_at` VARCHAR(32) NOT NULL DEFAULT '',
+        UNIQUE KEY `uk_ontology_batch_no` (`batch_no`),
+        KEY `idx_ontology_batch_created` (`created_at`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS ontology_backup (
+        `id` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        `batch_no` VARCHAR(32) NOT NULL,
+        `category_code` VARCHAR(64) NOT NULL DEFAULT '',
+        `payload` LONGTEXT NOT NULL,
+        UNIQUE KEY `uk_ontology_backup` (`batch_no`, `category_code`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
     """CREATE TABLE IF NOT EXISTS embedding (
         `ref_type` VARCHAR(16) NOT NULL,
         `ref_id` VARCHAR(64) NOT NULL,
@@ -296,6 +326,72 @@ DDL = (
         KEY `idx_trace_visitor` (`visitor_id`),
         KEY `idx_trace_created` (`created_at`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS governance_batch (
+        `id` VARCHAR(64) NOT NULL PRIMARY KEY,
+        `name` VARCHAR(255) NOT NULL DEFAULT '',
+        `status` VARCHAR(16) NOT NULL DEFAULT '',
+        `scope_type` VARCHAR(16) NOT NULL DEFAULT '',
+        `scope_label` VARCHAR(255) NOT NULL DEFAULT '',
+        `dimensions` TEXT NOT NULL,
+        `sample_rate` FLOAT NOT NULL DEFAULT 5,
+        `rule_version` VARCHAR(32) NOT NULL DEFAULT '',
+        `total` INT NOT NULL DEFAULT 0,
+        `processed` INT NOT NULL DEFAULT 0,
+        `progress` FLOAT NOT NULL DEFAULT 0,
+        `sample_pass_rate` FLOAT NOT NULL DEFAULT 0,
+        `result_summary` LONGTEXT NOT NULL,
+        `created_at` VARCHAR(32) NOT NULL DEFAULT '',
+        `executed_at` VARCHAR(32) NOT NULL DEFAULT '',
+        `accepted_at` VARCHAR(32) NOT NULL DEFAULT '',
+        `rolled_back_at` VARCHAR(32) NOT NULL DEFAULT '',
+        `rollback_reason` VARCHAR(500) NOT NULL DEFAULT '',
+        `termination_reason` VARCHAR(500) NOT NULL DEFAULT '',
+        `payload` LONGTEXT NOT NULL,
+        `updated_at` VARCHAR(32) NOT NULL DEFAULT '',
+        KEY `idx_gov_batch_created` (`created_at`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS governance_batch_item (
+        `id` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        `batch_id` VARCHAR(64) NOT NULL,
+        `product_id` VARCHAR(64) NOT NULL,
+        `name` VARCHAR(255) NOT NULL DEFAULT '',
+        `change_type` VARCHAR(32) NOT NULL DEFAULT '',
+        `before_json` LONGTEXT NOT NULL,
+        `after_json` LONGTEXT NOT NULL,
+        `source_layer` VARCHAR(32) NOT NULL DEFAULT '',
+        `confidence` FLOAT NOT NULL DEFAULT 0,
+        `auto_adopted` TINYINT(1) NOT NULL DEFAULT 0,
+        `review_hint` VARCHAR(255) NOT NULL DEFAULT '',
+        `payload` LONGTEXT NOT NULL,
+        UNIQUE KEY `uk_gov_batch_product` (`batch_id`, `product_id`),
+        KEY `idx_gov_item_product` (`product_id`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS governance_sample (
+        `id` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        `batch_id` VARCHAR(64) NOT NULL,
+        `product_id` VARCHAR(64) NOT NULL,
+        `dimensions` TEXT NOT NULL,
+        `conclusion` VARCHAR(16) NOT NULL DEFAULT '待判定',
+        `note` VARCHAR(255) NOT NULL DEFAULT '',
+        `judged_at` VARCHAR(32) NOT NULL DEFAULT '',
+        `judged_by` VARCHAR(64) NOT NULL DEFAULT '',
+        `payload` LONGTEXT NOT NULL,
+        UNIQUE KEY `uk_gov_sample` (`batch_id`, `product_id`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS governance_snapshot (
+        `id` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        `batch_id` VARCHAR(64) NOT NULL,
+        `product_id` VARCHAR(64) NOT NULL,
+        `snapshot_json` LONGTEXT NOT NULL,
+        UNIQUE KEY `uk_gov_snapshot` (`batch_id`, `product_id`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS governance_log (
+        `id` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        `batch_id` VARCHAR(64) NOT NULL,
+        `at` VARCHAR(32) NOT NULL DEFAULT '',
+        `text` TEXT NOT NULL,
+        KEY `idx_gov_log_batch` (`batch_id`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
 )
 
 # 规格 026：旧库已有的 chat_log 没有 scene/intent，init_db 里幂等补列。
@@ -344,6 +440,8 @@ def _migrate_product_center_schema(cur):
         ("std_title", "VARCHAR(1024) NOT NULL DEFAULT ''"),
         ("title_status", "VARCHAR(32) NOT NULL DEFAULT ''"),
         ("title_version", "INT NOT NULL DEFAULT 0"),
+        ("title_updated_at", "VARCHAR(32) NOT NULL DEFAULT ''"),
+        ("title_history", "LONGTEXT NULL"),
         ("created_at", "VARCHAR(32) NOT NULL DEFAULT ''"),
         ("updated_at", "VARCHAR(32) NOT NULL DEFAULT ''"),
         ("system_spu", "VARCHAR(64) NOT NULL DEFAULT ''"),
@@ -572,7 +670,8 @@ def load_products():
             cur.execute(
                 "SELECT `id`, `name`, `category`, `title`, `image_file_id`, `image_url`, "
                 "`category_code`, `category_name`, `category_path`, `std_title`, "
-                "`title_status`, `title_version`, `created_at`, `updated_at`, "
+                "`title_status`, `title_version`, `title_updated_at`, `title_history`, "
+                "`created_at`, `updated_at`, "
                 "`system_spu`, `source_product_id`, `source`, `supplier`, `supplier_sku`, "
                 "`upstream_spu`, `upstream_sku` "
                 "FROM products ORDER BY `id`"
@@ -591,7 +690,8 @@ def load_products():
             items = []
             for (pid, name, cat, title, image_file_id, image_url,
                  category_code, category_name, category_path, std_title,
-                 title_status, title_version, created_at, updated_at,
+                 title_status, title_version, title_updated_at, title_history,
+                 created_at, updated_at,
                  system_spu, source_product_id, source, supplier, supplier_sku,
                  upstream_spu, upstream_sku) in base_rows:
                 attrs_val = attrs_map.get(str(pid), [])
@@ -601,6 +701,13 @@ def load_products():
                         brand = str(a.get("value", ""))
                         break
                 image = ("/api/file/download?id=%d" % int(image_file_id)) if image_file_id else str(image_url or "")
+                history_val = []
+                if title_history:
+                    try:
+                        parsed = json.loads(title_history)
+                        history_val = parsed if isinstance(parsed, list) else []
+                    except Exception:
+                        history_val = []
                 items.append({
                     "id": pid, "name": name, "brand": brand, "category": cat,
                     "title": title, "image": image, "attrs": attrs_val,
@@ -610,6 +717,8 @@ def load_products():
                     "stdTitle": std_title or "",
                     "titleStatus": title_status or "",
                     "titleVersion": int(title_version or 0),
+                    "titleUpdatedAt": title_updated_at or "",
+                    "titleHistory": history_val,
                     "systemSpu": system_spu or "",
                     "sourceProductId": source_product_id or "",
                     "source": source or "",
@@ -843,6 +952,7 @@ def commit_product_import(payload):
                         sets.extend([
                             "`category_code`=''", "`category_name`=''", "`category_path`=''",
                             "`std_title`=''", "`title_status`=''", "`title_version`=0",
+                            "`title_updated_at`=''", "`title_history`=NULL",
                             "`updated_at`=%s",
                         ])
                         args.append(now)
@@ -1050,6 +1160,8 @@ def save_products_doc(doc):
             str(raw.get("categoryCode", "")), str(raw.get("categoryName", "")),
             str(raw.get("categoryPath", "")), str(raw.get("stdTitle", "")),
             str(raw.get("titleStatus", "")), int(raw.get("titleVersion") or 0),
+            str(raw.get("titleUpdatedAt") or "")[:32],
+            json.dumps(raw.get("titleHistory") or [], ensure_ascii=False),
             str(raw.get("createdAt") or raw.get("updatedAt") or now)[:32],
             str(raw.get("updatedAt") or now)[:32],
             str(raw.get("systemSpu", ""))[:64], str(raw.get("sourceProductId", ""))[:64],
@@ -1065,16 +1177,19 @@ def save_products_doc(doc):
                 cur.executemany(
                     "INSERT INTO products (`id`, `name`, `category`, `title`, `image_file_id`, "
                     "`image_url`, `category_code`, `category_name`, `category_path`, `std_title`, "
-                    "`title_status`, `title_version`, `created_at`, `updated_at`, `system_spu`, "
+                    "`title_status`, `title_version`, `title_updated_at`, `title_history`, "
+                    "`created_at`, `updated_at`, `system_spu`, "
                     "`source_product_id`, `source`, `supplier`, `supplier_sku`, `upstream_spu`, "
                     "`upstream_sku`) "
-                    "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
+                    "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
                     "ON DUPLICATE KEY UPDATE `name`=VALUES(`name`), `category`=VALUES(`category`), "
                     "`title`=VALUES(`title`), `image_file_id`=VALUES(`image_file_id`), "
                     "`image_url`=VALUES(`image_url`), `category_code`=VALUES(`category_code`), "
                     "`category_name`=VALUES(`category_name`), `category_path`=VALUES(`category_path`), "
                     "`std_title`=VALUES(`std_title`), `title_status`=VALUES(`title_status`), "
-                    "`title_version`=VALUES(`title_version`), `updated_at`=VALUES(`updated_at`), "
+                    "`title_version`=VALUES(`title_version`), "
+                    "`title_updated_at`=VALUES(`title_updated_at`), "
+                    "`title_history`=VALUES(`title_history`), `updated_at`=VALUES(`updated_at`), "
                     "`system_spu`=VALUES(`system_spu`), `source_product_id`=VALUES(`source_product_id`), "
                     "`source`=VALUES(`source`), `supplier`=VALUES(`supplier`), "
                     "`supplier_sku`=VALUES(`supplier_sku`), `upstream_spu`=VALUES(`upstream_spu`), "
@@ -1130,6 +1245,221 @@ def load_ontology():
             return out
     finally:
         conn.close()
+
+
+# ---------- 本体导入（规格 035） ----------
+
+def _next_ontology_batch_no(cur):
+    day = datetime.datetime.now().strftime("%Y%m%d")
+    prefix = "ONT-%s-" % day
+    cur.execute("SELECT `batch_no` FROM ontology_import_batch WHERE `batch_no` LIKE %s", (prefix + "%",))
+    mx = 0
+    for (bn,) in cur.fetchall():
+        try:
+            mx = max(mx, int(str(bn).rsplit("-", 1)[-1]))
+        except Exception:
+            pass
+    return prefix + "%04d" % (mx + 1)
+
+
+def _insert_ontology_rows(cur, items, batch_no):
+    """按大小分批写入 ontology，避免单条 SQL 超过 max_allowed_packet。"""
+    rows, size = [], 0
+    total = 0
+
+    def flush():
+        nonlocal rows, size, total
+        if not rows:
+            return
+        ph = ",".join(["(%s,%s)"] * len(rows))
+        sql = "INSERT INTO ontology (`category_code`, `payload`) VALUES " + ph
+        args = []
+        for code, payload in rows:
+            args.extend([code, payload])
+        cur.execute(sql, args)
+        total += len(rows)
+        rows, size = [], 0
+
+    for cat in items:
+        if not isinstance(cat, dict):
+            continue
+        code = str(cat.get("categoryCode") or cat.get("ontologyId") or "").strip()
+        if not code:
+            continue
+        payload = json.dumps(cat, ensure_ascii=False, separators=(",", ":"))
+        plen = len(payload.encode("utf-8"))
+        if rows and (size + plen > 3 * 1024 * 1024 or len(rows) >= 200):
+            flush()
+        rows.append((code, payload))
+        size += plen
+    flush()
+    return total
+
+
+def commit_ontology_import(meta, items):
+    """事务整表替换 ontology：先备份旧本体，再写新本体与批次记录。"""
+    if not mysql_enabled():
+        return {"ok": False, "error": "MySQL 不可用"}
+    conn = _connect()
+    try:
+        conn.autocommit(False)
+        with conn.cursor() as cur:
+            batch_no = _next_ontology_batch_no(cur)
+            cur.execute(
+                "INSERT INTO ontology_backup (`batch_no`, `category_code`, `payload`) "
+                "SELECT %s, o.`category_code`, o.`payload` FROM ontology o "
+                "JOIN (SELECT `category_code`, MAX(`id`) AS mid FROM ontology GROUP BY `category_code`) x "
+                "ON o.`id` = x.mid", (batch_no,))
+            backup_count = cur.rowcount if cur.rowcount and cur.rowcount > 0 else 0
+            cur.execute("DELETE FROM ontology")
+            written = _insert_ontology_rows(cur, items, batch_no)
+            now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            summary = json.dumps(meta or {}, ensure_ascii=False, separators=(",", ":"))
+            cur.execute(
+                "INSERT INTO ontology_import_batch (`batch_no`, `filename`, `file_id`, `file_hash`, "
+                "`status`, `category_count`, `attr_count`, `unit_count`, `brand_count`, "
+                "`added_count`, `updated_count`, `removed_count`, `summary_json`, `created_at`, `rolled_back_at`) "
+                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'')",
+                (batch_no, str((meta or {}).get("filename") or "")[:255],
+                 (meta or {}).get("fileId"), str((meta or {}).get("fileHash") or "")[:64],
+                 "已更新", int((meta or {}).get("categoryCount") or written),
+                 int((meta or {}).get("attrCount") or 0),
+                 int((meta or {}).get("unitCount") or 0),
+                 int((meta or {}).get("brandCount") or 0),
+                 int((meta or {}).get("added") or 0),
+                 int((meta or {}).get("updated") or 0),
+                 int((meta or {}).get("removed") or 0),
+                 summary, now))
+        conn.commit()
+    except Exception as e:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        return {"ok": False, "error": "本体更新失败：" + str(e)[:160]}
+    finally:
+        conn.close()
+    _cache_del(CACHE_ONTOLOGY)
+    return {"ok": True, "batchNo": batch_no, "categoryCount": written,
+            "backupCount": backup_count}
+
+
+def list_ontology_import_records(page=1, size=10):
+    try:
+        page = max(1, int(page))
+    except Exception:
+        page = 1
+    try:
+        size = max(1, min(50, int(size)))
+    except Exception:
+        size = 10
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT COUNT(*) FROM ontology_import_batch")
+            total = int(cur.fetchone()[0] or 0)
+            pages = max(1, (total + size - 1) // size)
+            page = min(page, pages)
+            offset = (page - 1) * size
+            cur.execute(
+                "SELECT `batch_no`, `filename`, `file_id`, `status`, `category_count`, `attr_count`, "
+                "`unit_count`, `brand_count`, `added_count`, `updated_count`, `removed_count`, "
+                "`created_at`, `rolled_back_at` FROM ontology_import_batch "
+                "ORDER BY `id` DESC LIMIT %s OFFSET %s", (size, offset))
+            rows = cur.fetchall()
+    finally:
+        conn.close()
+    items = []
+    for r in rows:
+        items.append({
+            "batchNo": r[0], "filename": r[1] or "", "fileId": r[2],
+            "status": r[3] or "", "categoryCount": int(r[4] or 0),
+            "attrCount": int(r[5] or 0), "unitCount": int(r[6] or 0),
+            "brandCount": int(r[7] or 0), "added": int(r[8] or 0),
+            "updated": int(r[9] or 0), "removed": int(r[10] or 0),
+            "createdAt": r[11] or "", "rolledBackAt": r[12] or "",
+        })
+    return {"ok": True, "total": total, "page": page, "size": size, "pages": pages, "items": items}
+
+
+def get_ontology_import_detail(batch_no):
+    batch_no = str(batch_no or "").strip()
+    if not batch_no:
+        return {"ok": False, "error": "缺少批次号"}
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT `batch_no`, `filename`, `file_id`, `file_hash`, `status`, `category_count`, "
+                "`attr_count`, `unit_count`, `brand_count`, `added_count`, `updated_count`, "
+                "`removed_count`, `summary_json`, `created_at`, `rolled_back_at` "
+                "FROM ontology_import_batch WHERE `batch_no`=%s", (batch_no,))
+            r = cur.fetchone()
+            if not r:
+                return {"ok": False, "error": "批次不存在"}
+            cur.execute("SELECT COUNT(*) FROM ontology_backup WHERE `batch_no`=%s", (batch_no,))
+            backup_count = int(cur.fetchone()[0] or 0)
+    finally:
+        conn.close()
+    try:
+        summary = json.loads(r[12] or "{}")
+    except Exception:
+        summary = {}
+    return {
+        "ok": True, "batchNo": r[0], "filename": r[1] or "", "fileId": r[2],
+        "fileHash": r[3] or "", "status": r[4] or "", "categoryCount": int(r[5] or 0),
+        "attrCount": int(r[6] or 0), "unitCount": int(r[7] or 0),
+        "brandCount": int(r[8] or 0), "added": int(r[9] or 0),
+        "updated": int(r[10] or 0), "removed": int(r[11] or 0),
+        "summary": summary, "backupCount": backup_count,
+        "createdAt": r[13] or "", "rolledBackAt": r[14] or "",
+        "fileUrl": ("/api/file/download?id=%d" % int(r[2])) if r[2] else "",
+    }
+
+
+def rollback_ontology_import(batch_no):
+    batch_no = str(batch_no or "").strip()
+    if not batch_no:
+        return {"ok": False, "error": "缺少批次号"}
+    if not mysql_enabled():
+        return {"ok": False, "error": "MySQL 不可用"}
+    conn = _connect()
+    try:
+        conn.autocommit(False)
+        with conn.cursor() as cur:
+            cur.execute("SELECT `id`, `status` FROM ontology_import_batch WHERE `batch_no`=%s", (batch_no,))
+            r = cur.fetchone()
+            if not r:
+                conn.rollback()
+                return {"ok": False, "error": "批次不存在"}
+            bid, status = r[0], r[1]
+            if status != "已更新":
+                conn.rollback()
+                return {"ok": False, "error": "该批次状态为「%s」，不能回滚" % status}
+            cur.execute("SELECT `batch_no` FROM ontology_import_batch WHERE `status`='已更新' ORDER BY `id` DESC LIMIT 1")
+            last = cur.fetchone()
+            if not last or last[0] != batch_no:
+                conn.rollback()
+                return {"ok": False, "error": "仅支持回滚最近一次成功更新的批次"}
+            cur.execute("SELECT COUNT(*) FROM ontology_backup WHERE `batch_no`=%s", (batch_no,))
+            backup_count = int(cur.fetchone()[0] or 0)
+            cur.execute("DELETE FROM ontology")
+            cur.execute("INSERT INTO ontology (`category_code`, `payload`) "
+                        "SELECT `category_code`, `payload` FROM ontology_backup WHERE `batch_no`=%s", (batch_no,))
+            restored = cur.rowcount if cur.rowcount and cur.rowcount > 0 else backup_count
+            cur.execute("UPDATE ontology_import_batch SET `status`='已回滚', `rolled_back_at`=%s WHERE `id`=%s",
+                        (datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"), bid))
+        conn.commit()
+    except Exception as e:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        return {"ok": False, "error": "本体回滚失败：" + str(e)[:160]}
+    finally:
+        conn.close()
+    _cache_del(CACHE_ONTOLOGY)
+    return {"ok": True, "batchNo": batch_no, "restored": restored}
 
 
 # ---------- embedding ----------
@@ -1436,6 +1766,252 @@ def load_doc_items():
             return out
     finally:
         conn.close()
+
+
+_GOV_SCHEMA_READY = False
+
+
+def _ensure_governance_schema():
+    """治理表结构由部署迁移（root）创建；运行账号只做 DML，不在这里执行 DDL。"""
+    global _GOV_SCHEMA_READY
+    _GOV_SCHEMA_READY = True
+
+
+def _gov_task_items(task):
+    """把批次结果按商品合并成治理明细，供 governance_batch_item 落库。"""
+    res = task.get("results") or {}
+    cat_auto = list((res.get("category") or {}).get("auto") or [])
+    cat_pending = list((res.get("category") or {}).get("pending") or [])
+    attrs = list((res.get("attribute") or {}).get("items") or [])
+    titles = list((res.get("title") or {}).get("items") or [])
+    merged = {}
+    order = []
+
+    def slot(pid, name=""):
+        if pid not in merged:
+            merged[pid] = {"id": pid, "name": name or "", "category": [], "attributes": [],
+                           "title": [], "changes": [], "layers": [], "confidence": 0.0,
+                           "autoAdopted": False, "review": []}
+            order.append(pid)
+        if name and not merged[pid]["name"]:
+            merged[pid]["name"] = name
+        return merged[pid]
+
+    for it in cat_auto + cat_pending:
+        pid = str(it.get("id", "")).strip()
+        if not pid:
+            continue
+        rec = slot(pid, str(it.get("name", "")))
+        rec["category"].append(it)
+        if "category" not in rec["changes"]:
+            rec["changes"].append("category")
+        layer = str(it.get("sourceLayer") or "rule")
+        if layer not in rec["layers"]:
+            rec["layers"].append(layer)
+        rec["confidence"] = max(rec["confidence"], float(it.get("confidence") or 0))
+        if it.get("bucket") == "auto":
+            rec["autoAdopted"] = True
+        else:
+            rec["review"].append(str(it.get("reason") or "类目待人工确认"))
+    for it in attrs:
+        pid = str(it.get("id", "")).strip()
+        if not pid:
+            continue
+        rec = slot(pid, str(it.get("name", "")))
+        rec["attributes"].append(it)
+        if "attribute" not in rec["changes"]:
+            rec["changes"].append("attribute")
+        layer = str(it.get("sourceLayer") or ("model" if it.get("source") == "AI预填" else "rule"))
+        if layer not in rec["layers"]:
+            rec["layers"].append(layer)
+        rec["confidence"] = max(rec["confidence"], float(it.get("confidence") or 0))
+        if layer == "model" or (float(it.get("confidence") or 0) < 0.8):
+            rec["review"].append("%s：低置信/模型补全，建议复核" % str(it.get("attrName") or "属性"))
+    for it in titles:
+        pid = str(it.get("id", "")).strip()
+        if not pid:
+            continue
+        rec = slot(pid, str(it.get("name", "")))
+        rec["title"].append(it)
+        if "title" not in rec["changes"]:
+            rec["changes"].append("title")
+        layer = str(it.get("sourceLayer") or "rule")
+        if layer not in rec["layers"]:
+            rec["layers"].append(layer)
+        rec["confidence"] = max(rec["confidence"], float(it.get("confidence") or 0))
+        if it.get("selfCheck") != "通过":
+            rec["review"].append("标题自检未通过")
+
+    out = []
+    for pid in order:
+        rec = merged[pid]
+        before, after = {}, {}
+        if rec["category"]:
+            it = rec["category"][0]
+            before["category"] = {"code": it.get("fromCode", ""), "path": it.get("fromPath", "")}
+            after["category"] = {"code": it.get("toCode", ""), "path": it.get("toPath", ""),
+                                 "bucket": it.get("bucket", ""), "reason": it.get("reason", "")}
+        if rec["attributes"]:
+            before["attrs"] = {str(x.get("attrName", "")): str(x.get("rawValue", ""))
+                               for x in rec["attributes"]}
+            after["attrs"] = {str(x.get("attrName", "")): str(x.get("standardValue", ""))
+                              for x in rec["attributes"]}
+        if rec["title"]:
+            it = rec["title"][0]
+            before["title"] = it.get("originalTitle", "")
+            after["title"] = it.get("candidate", "")
+            after["selfCheck"] = it.get("selfCheck", "")
+        out.append({
+            "product_id": pid, "name": rec["name"][:255],
+            "change_type": ",".join(rec["changes"]),
+            "before_json": json.dumps(before, ensure_ascii=False),
+            "after_json": json.dumps(after, ensure_ascii=False),
+            "source_layer": ",".join(rec["layers"])[:32],
+            "confidence": float(rec["confidence"] or 0),
+            "auto_adopted": 1 if rec["autoAdopted"] else 0,
+            "review_hint": "；".join(dict.fromkeys(rec["review"]))[:255],
+            "payload": json.dumps(rec, ensure_ascii=False),
+        })
+    return out
+
+
+def load_governance_tasks():
+    """读取治理批次文档；未启用 MySQL 返回 None，由调用方回退 JSON 文件。"""
+    if not mysql_enabled():
+        return None
+    _ensure_governance_schema()
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT `id`, `payload` FROM governance_batch ORDER BY `created_at`, `id`")
+            tasks = []
+            seq = 0
+            for tid, payload in cur.fetchall():
+                try:
+                    obj = json.loads(payload) if isinstance(payload, str) else payload
+                except Exception:
+                    continue
+                if not isinstance(obj, dict):
+                    continue
+                tasks.append(obj)
+                try:
+                    seq = max(seq, int(str(tid).rsplit("-", 1)[-1]))
+                except Exception:
+                    pass
+            return {"seq": seq, "tasks": tasks}
+    finally:
+        conn.close()
+
+
+def save_governance_tasks(doc):
+    """把治理批次文档同步到 MySQL 五张过程表；未启用 MySQL 返回 False。"""
+    if not mysql_enabled():
+        return False
+    _ensure_governance_schema()
+    doc = doc if isinstance(doc, dict) else {}
+    tasks = list(doc.get("tasks") or [])
+    now = _now_text()
+    conn = _connect()
+    try:
+        conn.autocommit(False)
+        with conn.cursor() as cur:
+            for task in tasks:
+                if not isinstance(task, dict):
+                    continue
+                tid = str(task.get("id") or "").strip()
+                if not tid:
+                    continue
+                sample = list(task.get("sample") or [])
+                total = len(sample)
+                qualified = sum(1 for s in sample if s.get("conclusion") == "合格")
+                pass_rate = (qualified / float(total)) if total else 0.0
+                cur.execute(
+                    "INSERT INTO governance_batch (`id`, `name`, `status`, `scope_type`, `scope_label`, "
+                    "`dimensions`, `sample_rate`, `rule_version`, `total`, `processed`, `progress`, "
+                    "`sample_pass_rate`, `result_summary`, `created_at`, `executed_at`, `accepted_at`, "
+                    "`rolled_back_at`, `rollback_reason`, `termination_reason`, `payload`, `updated_at`) "
+                    "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
+                    "ON DUPLICATE KEY UPDATE `name`=VALUES(`name`), `status`=VALUES(`status`), "
+                    "`scope_type`=VALUES(`scope_type`), `scope_label`=VALUES(`scope_label`), "
+                    "`dimensions`=VALUES(`dimensions`), `sample_rate`=VALUES(`sample_rate`), "
+                    "`rule_version`=VALUES(`rule_version`), `total`=VALUES(`total`), "
+                    "`processed`=VALUES(`processed`), `progress`=VALUES(`progress`), "
+                    "`sample_pass_rate`=VALUES(`sample_pass_rate`), `result_summary`=VALUES(`result_summary`), "
+                    "`executed_at`=VALUES(`executed_at`), `accepted_at`=VALUES(`accepted_at`), "
+                    "`rolled_back_at`=VALUES(`rolled_back_at`), `rollback_reason`=VALUES(`rollback_reason`), "
+                    "`termination_reason`=VALUES(`termination_reason`), `payload`=VALUES(`payload`), "
+                    "`updated_at`=VALUES(`updated_at`)",
+                    (
+                        tid, str(task.get("name") or "")[:255], str(task.get("status") or "")[:16],
+                        str(task.get("scopeType") or "")[:16], str(task.get("scopeLabel") or "")[:255],
+                        json.dumps(task.get("dimensions") or [], ensure_ascii=False),
+                        float(task.get("sampleRate") or 5), str(task.get("ruleVersion") or "")[:32],
+                        int(task.get("total") or 0), int(task.get("processed") or 0),
+                        float(task.get("progress") or 0), float(pass_rate),
+                        json.dumps(task.get("resultSummary"), ensure_ascii=False),
+                        str(task.get("createdAt") or "")[:32], str(task.get("executedAt") or "")[:32],
+                        str(task.get("acceptedAt") or "")[:32], str(task.get("rolledBackAt") or "")[:32],
+                        str(task.get("rollbackReason") or "")[:500],
+                        str(task.get("terminationReason") or "")[:500],
+                        json.dumps(task, ensure_ascii=False), now[:32],
+                    ),
+                )
+                for tbl in ("governance_batch_item", "governance_sample",
+                            "governance_snapshot", "governance_log"):
+                    cur.execute("DELETE FROM %s WHERE `batch_id`=%%s" % tbl, (tid,))
+                for it in _gov_task_items(task):
+                    cur.execute(
+                        "INSERT INTO governance_batch_item (`batch_id`, `product_id`, `name`, "
+                        "`change_type`, `before_json`, `after_json`, `source_layer`, `confidence`, "
+                        "`auto_adopted`, `review_hint`, `payload`) "
+                        "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                        (tid, it["product_id"], it["name"], it["change_type"], it["before_json"],
+                         it["after_json"], it["source_layer"], it["confidence"], it["auto_adopted"],
+                         it["review_hint"], it["payload"]),
+                    )
+                for s in sample:
+                    pid = str(s.get("id") or "").strip()
+                    if not pid:
+                        continue
+                    cur.execute(
+                        "INSERT INTO governance_sample (`batch_id`, `product_id`, `dimensions`, "
+                        "`conclusion`, `note`, `judged_at`, `judged_by`, `payload`) "
+                        "VALUES (%s,%s,%s,%s,%s,%s,%s,%s) "
+                        "ON DUPLICATE KEY UPDATE `dimensions`=VALUES(`dimensions`), "
+                        "`conclusion`=VALUES(`conclusion`), `note`=VALUES(`note`), "
+                        "`judged_at`=VALUES(`judged_at`), `judged_by`=VALUES(`judged_by`), "
+                        "`payload`=VALUES(`payload`)",
+                        (tid, pid, json.dumps(s.get("dimensions") or [], ensure_ascii=False),
+                         str(s.get("conclusion") or "待判定")[:16], str(s.get("note") or "")[:255],
+                         str(s.get("judgedAt") or "")[:32], str(s.get("judgedBy") or "")[:64],
+                         json.dumps(s, ensure_ascii=False)),
+                    )
+                for snap in list(task.get("snapshot") or []):
+                    pid = str(snap.get("id") or "").strip()
+                    if not pid:
+                        continue
+                    cur.execute(
+                        "INSERT INTO governance_snapshot (`batch_id`, `product_id`, `snapshot_json`) "
+                        "VALUES (%s,%s,%s)",
+                        (tid, pid, json.dumps(snap, ensure_ascii=False)),
+                    )
+                for log in list(task.get("logs") or []):
+                    if not isinstance(log, dict):
+                        continue
+                    cur.execute(
+                        "INSERT INTO governance_log (`batch_id`, `at`, `text`) VALUES (%s,%s,%s)",
+                        (tid, str(log.get("at") or "")[:32], str(log.get("text") or "")),
+                    )
+        conn.commit()
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        raise
+    finally:
+        conn.close()
+    return True
 
 
 if __name__ == "__main__":

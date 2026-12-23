@@ -38,6 +38,16 @@ export const api = {
   ontologyList: (page, size, q) =>
     getJson('/api/ontology/list?page=' + page + '&size=' + size + '&q=' + encodeURIComponent(q)),
   ontologySearch: (q) => getJson('/api/ontology/search?q=' + encodeURIComponent(q)),
+  ontologyImportPreview: (fileId) =>
+    postJson('/api/products/ontology/import/preview', { fileId }),
+  ontologyImportCommit: (fileId) =>
+    postJson('/api/products/ontology/import/commit', { fileId }),
+  ontologyImportRecords: (page = 1, size = 10) =>
+    getJson('/api/products/ontology/import/records?' + qs({ page, size })),
+  ontologyImportRecordDetail: (batchNo) =>
+    getJson('/api/products/ontology/import/records/detail?id=' + encodeURIComponent(batchNo)),
+  ontologyImportRollback: (batchNo) =>
+    postJson('/api/products/ontology/import/rollback', { batchNo }),
 products: (page, size, q, extra = {}) => {
     const params = new URLSearchParams({ page, size, q })
     if (extra.bound) params.set('bound', extra.bound)

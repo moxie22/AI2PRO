@@ -30,7 +30,8 @@ import embedding
 import migrate
 
 ROOT = Path(FILE_DIR)
-BIZ_DIRS = {"product": "products", "product_import": "product_imports", "doc": "docs", "chat": "chat"}
+BIZ_DIRS = {"product": "products", "product_import": "product_imports",
+            "ontology_import": "ontology_imports", "doc": "docs", "chat": "chat"}
 BIZ_TYPES = set(BIZ_DIRS)
 ALLOWED_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".pdf", ".docx", ".xlsx",
                ".mp4", ".webm"}
@@ -39,7 +40,8 @@ IMAGE_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
 CHAT_ALLOWED_EXT = (IMAGE_EXT - {".svg"}) | {".mp4", ".webm", ".pdf", ".docx", ".xlsx"}
 CHAT_INLINE_EXT = IMAGE_EXT - {".svg"} | {".mp4", ".webm", ".pdf"}
 CHAT_MAX_SIZE = 20 * 1024 * 1024
-MAX_SIZES = {"product": 5 * 1024 * 1024, "product_import": 10 * 1024 * 1024}
+MAX_SIZES = {"product": 5 * 1024 * 1024, "product_import": 10 * 1024 * 1024,
+             "ontology_import": 30 * 1024 * 1024}
 
 
 def _ensure_dirs():
@@ -86,6 +88,8 @@ def upload(payload):
         return 400, {"error": "invalid extension", "allowed": sorted(ALLOWED_EXT)}
     if biz_type == "product_import" and ext != ".xlsx":
         return 400, {"error": "product_import only accepts .xlsx"}
+    if biz_type == "ontology_import" and ext != ".xlsx":
+        return 400, {"error": "ontology_import only accepts .xlsx"}
     if biz_type == "product" and ext not in IMAGE_EXT:
         return 400, {"error": "product only accepts image files"}
     raw_b64 = payload.get("data") or payload.get("content_base64") or ""

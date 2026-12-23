@@ -1,7 +1,8 @@
 <template>
   <section class="view" id="view-ontology">
     <div class="view-scroll view-col">
-      <ActionBar back back-label="返回编排中心" back-view="ontology" title="本体标准" />
+<ActionBar back back-label="返回编排中心" back-view="ontology" title="本体标准"
+        :actions="[{ key: 'import', label: '导入本体', kind: 'primary' }]" @action="onAction" />
       <div class="card flex-card">
         <div class="ui-filter">
           <input type="text" id="ontSearch" v-model="kw" placeholder="搜索品类 / 别名 / 编码" @keydown.enter="doSearch">
@@ -38,6 +39,7 @@
           @page="onPage" @size="onSize" />
       </div>
     </div>
+    <OntologyImportModal :visible="showImport" @update:visible="showImport = $event" @updated="onImported" />
   </section>
 </template>
 
@@ -47,12 +49,14 @@ import { store } from '../../store'
 import { api } from '../../api'
 import Pager from '../../components/Pager.vue'
 import ActionBar from '../../components/dash/ActionBar.vue'
+import OntologyImportModal from '../../components/OntologyImportModal.vue'
 
 const o = computed(() => store.ont)
 const items = computed(() => o.value.items || [])
 const kw = ref('')
 const loaded = ref(false)
 const openIdx = ref(-1)
+const showImport = ref(false)
 
 function syns(it) { return (it.synonyms || []).filter(Boolean) }
 function vals(a) { return (a.values || []).concat(a.examples || []) }
@@ -80,6 +84,8 @@ async function loadOntology() {
 function doSearch() { o.value.q = kw.value.trim(); o.value.page = 1; loadOntology() }
 function onPage(pg) { o.value.page = pg; loadOntology() }
 function onSize(sz) { o.value.size = sz; o.value.page = 1; loadOntology() }
+function onAction(key) { if (key === 'import') showImport.value = true }
+function onImported() { o.value.page = 1; loadOntology() }
 
 watch(() => o.value.items.length, (n) => { if (n === 0 && !loaded.value) loadOntology() }, { immediate: true })
 </script>

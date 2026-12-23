@@ -24,6 +24,7 @@ import product_center
 import product_open_api
 import governance_center
 import product_import
+import ontology_import
 
 
 class _Unavailable(Exception):
@@ -103,6 +104,124 @@ def _load_import_meta(file_id):
     if meta_size > product_import.MAX_FILE_SIZE:
         raise ValueError("文件超过 10MB 上限")
     return fid, meta
+
+
+def _load_ontology_import_meta(file_id):
+    try:
+        fid = int(file_id)
+    except Exception:
+        raise ValueError("fileId 无效")
+    if fid <= 0:
+        raise ValueError("fileId 无效")
+    meta = db.get_file_by_id(fid)
+    if not meta:
+        raise _NotFound("文件不存在：fileId=%d" % fid)
+    if str(meta.get("biz_type") or "") != "ontology_import":
+        raise ValueError("文件业务类型不是 ontology_import")
+    filename = str(meta.get("original_name") or "")
+    if not filename.lower().endswith(".xlsx"):
+        raise ValueError("原文件不是 .xlsx")
+    try:
+        meta_size = int(meta.get("size") or 0)
+    except (TypeError, ValueError):
+        meta_size = 0
+    if meta_size > ontology_import.MAX_FILE_SIZE:
+        raise ValueError("文件超过 30MB 上限")
+    return fid, meta
+
+
+def _ontology_preview_data(data):
+    if not db.mysql_enabled():
+        raise _Unavailable("MySQL 不可用，请先配置并启动 MySQL")
+    fid, meta = _load_ontology_import_meta(data.get("fileId"))
+    content, err = _download_uploaded_content(fid)
+    if err:
+        return (404 if "不存在" in err else 400), {"ok": False, "error": err}
+    filename = meta.get("original_name", "")
+    try:
+        old_items = db.load_ontology()
+    except Exception as e:
+        raise _Unavailable("读取当前本体失败：" + str(e)[:120])
+    parsed = ontology_import.parse_workbook(content, filename, old_items)
+    categories = parsed.get("categories") or []
+    old_items = old_items if isinstance(old_items, list) else []
+    diff = ontology_import.build_diff(categories, old_items)
+    products = []
+    try:
+        doc = db.load_products()
+        products = doc.get("items") or []
+    except Exception:
+        products = []
+    impact = ontology_import.build_impact(categories, old_items, products)
+    parse_ok = bool(parsed.get("ok"))
+    can_commit = parse_ok and int(parsed.get("errorTotal") or 0) == 0 and len(categories) > 0
+    return 200, {
+        "ok": True, "fileId": fid, "filename": filename,
+        "size": len(content), "parseOk": parse_ok, "canCommit": can_commit,
+        "summary": parsed.get("summary") or {},
+        "diff": diff, "impact": impact,
+        "errors": parsed.get("errors") or [],
+        "errorTotal": int(parsed.get("errorTotal") or 0),
+        "warnings": parsed.get("warnings") or [],
+        "warningTotal": int(parsed.get("warningTotal") or 0),
+    }
+
+
+def _ontology_commit_data(data):
+    if not db.mysql_enabled():
+        raise _Unavailable("MySQL 不可用，请先配置并启动 MySQL")
+    fid, meta = _load_ontology_import_meta(data.get("fileId"))
+    content, err = _download_uploaded_content(fid)
+    if err:
+        return (404 if "不存在" in err else 400), {"ok": False, "error": err}
+    filename = meta.get("original_name", "")
+    try:
+        old_items = db.load_ontology()
+    except Exception as e:
+        raise _Unavailable("读取当前本体失败：" + str(e)[:120])
+    old_items = old_items if isinstance(old_items, list) else []
+    parsed = ontology_import.parse_workbook(content, filename, old_items)
+    if not parsed.get("ok") or int(parsed.get("errorTotal") or 0) > 0:
+        return 400, {
+            "ok": False, "error": "预检存在错误，不能更新",
+            "errors": parsed.get("errors") or [],
+            "errorTotal": int(parsed.get("errorTotal") or 0),
+        }
+    categories = parsed.get("categories") or []
+    if not categories:
+        return 400, {"ok": False, "error": "没有解析到任何类目"}
+    categories = ontology_import.merge_old_extras(categories, old_items)
+    old_categories = old_items
+    diff = ontology_import.build_diff(categories, old_categories)
+    products = []
+    try:
+        products = db.load_products().get("items") or []
+    except Exception:
+        products = []
+    impact = ontology_import.build_impact(categories, old_categories, products)
+    summary = parsed.get("summary") or {}
+    meta_payload = {
+        "filename": filename, "fileId": fid, "fileHash": meta.get("content_hash", ""),
+        "categoryCount": summary.get("categories", len(categories)),
+        "attrCount": summary.get("attrs", 0),
+        "unitCount": summary.get("units", 0), "brandCount": summary.get("brands", 0),
+        "added": diff.get("added", 0), "updated": diff.get("updated", 0),
+        "removed": diff.get("removed", 0),
+        "summary": summary, "diff": diff, "impact": impact,
+    }
+    res = db.commit_ontology_import(meta_payload, categories)
+    if not res.get("ok"):
+        return 500, {"ok": False, "error": res.get("error", "本体更新失败")}
+    return 200, {
+        "ok": True, "batchNo": res.get("batchNo"), "filename": filename,
+        "fileId": fid, "fileUrl": "/api/file/download?id=%d" % fid,
+        "categoryCount": res.get("categoryCount", 0),
+        "attrCount": summary.get("attrs", 0),
+        "unitCount": summary.get("units", 0), "brandCount": summary.get("brands", 0),
+        "added": diff.get("added", 0), "updated": diff.get("updated", 0),
+        "removed": diff.get("removed", 0), "diff": diff, "impact": impact,
+        "backupCount": res.get("backupCount", 0),
+    }
 
 
 def _load_import_context():
@@ -438,6 +557,33 @@ class Handler(ServiceHandler):
                 severity=qs.get("severity", ["all"])[0], status=qs.get("status", ["all"])[0],
                 page=qs.get("page", ["1"])[0], size=qs.get("size", ["10"])[0]))
             return
+        if path == "/api/products/ontology/import/records":
+            try:
+                if not db.mysql_enabled():
+                    raise _Unavailable("MySQL 不可用，请先配置并启动 MySQL")
+                data = db.list_ontology_import_records(
+                    page=qs.get("page", ["1"])[0], size=qs.get("size", ["10"])[0])
+                self._send(200, data)
+            except _Unavailable as e:
+                self._send(503, {"ok": False, "error": str(e)})
+            except Exception as e:
+                self._send(503, {"ok": False, "error": "MySQL 不可用：" + str(e)[:120]})
+            return
+        if path == "/api/products/ontology/import/records/detail":
+            try:
+                if not db.mysql_enabled():
+                    raise _Unavailable("MySQL 不可用，请先配置并启动 MySQL")
+                batch_no = unquote(qs.get("id", [""])[0])
+                detail = db.get_ontology_import_detail(batch_no)
+                if not detail.get("ok"):
+                    self._send(404 if "不存在" in str(detail.get("error", "")) else 400, detail)
+                else:
+                    self._send(200, detail)
+            except _Unavailable as e:
+                self._send(503, {"ok": False, "error": str(e)})
+            except Exception as e:
+                self._send(503, {"ok": False, "error": "MySQL 不可用：" + str(e)[:120]})
+            return
         if path == "/api/products/import/records":
             try:
                 if not db.mysql_enabled():
@@ -478,6 +624,49 @@ class Handler(ServiceHandler):
         data = self._read_json()
         if data is None:
             self._send(400, {"error": "invalid json"})
+            return
+        if path == "/api/products/ontology/import/preview":
+            if data.get("fileId") in (None, ""):
+                self._send(400, {"ok": False, "error": "缺少 fileId"})
+                return
+            try:
+                status, body = _ontology_preview_data(data)
+                self._send(status, body)
+            except _Unavailable as e:
+                self._send(503, {"ok": False, "error": str(e)})
+            except _NotFound as e:
+                self._send(404, {"ok": False, "error": str(e)})
+            except ValueError as e:
+                self._send(400, {"ok": False, "error": str(e)})
+            except Exception as e:
+                self._send(500, {"ok": False, "error": "预检失败：" + str(e)[:160]})
+            return
+        if path == "/api/products/ontology/import/commit":
+            if data.get("fileId") in (None, ""):
+                self._send(400, {"ok": False, "error": "缺少 fileId"})
+                return
+            try:
+                status, body = _ontology_commit_data(data)
+                self._send(status, body)
+            except _Unavailable as e:
+                self._send(503, {"ok": False, "error": str(e)})
+            except _NotFound as e:
+                self._send(404, {"ok": False, "error": str(e)})
+            except ValueError as e:
+                self._send(400, {"ok": False, "error": str(e)})
+            except Exception as e:
+                self._send(500, {"ok": False, "error": "更新失败：" + str(e)[:160]})
+            return
+        if path == "/api/products/ontology/import/rollback":
+            try:
+                if not db.mysql_enabled():
+                    raise _Unavailable("MySQL 不可用，请先配置并启动 MySQL")
+                result = db.rollback_ontology_import(data.get("batchNo"))
+                self._send(200 if result.get("ok") else 400, result)
+            except _Unavailable as e:
+                self._send(503, {"ok": False, "error": str(e)})
+            except Exception as e:
+                self._send(500, {"ok": False, "error": "回滚失败：" + str(e)[:160]})
             return
         if path == "/api/products/import/preview":
             if data.get("fileId") in (None, ""):

@@ -41,6 +41,21 @@ def extract_options(text):
     return body, opts
 
 
+_PHANTOM_CARD_RE = re.compile(
+    r"(商品卡片|下方卡片|已为您找到|已找到符合|已找到该商品|已找到.*?商品)"
+)
+
+
+def strip_phantom_card_claims(text):
+    """没有商品卡片产出时，移除声称已找到商品或指向卡片的句子。"""
+    text = str(text or "")
+    if not text or not _PHANTOM_CARD_RE.search(text):
+        return text
+    kept = [line for line in text.splitlines()
+            if not _PHANTOM_CARD_RE.search(line)]
+    return "\n".join(kept).strip()
+
+
 def handle_chat(data, send):
     """处理一次 /api/chat 请求。send 为 (status, body) -> None 的响应回调。"""
     if not DEEPSEEK_KEY:
@@ -137,11 +152,14 @@ def handle_chat(data, send):
                        "等规格，你需要哪一种？'的方式给出规格并反问客户；客户问具体型号、价格、推荐时，"
                        "明确说明本体只有品类共性、具体商品以商品页为准，但仍要把查到的品类规格列出来，"
                        "不要只回一句没有资料。没有的信息不要编造。")
-    if "query_products" in enabled:
-        system += ("\n\n【商品卡片】命中的具体商品会以商品卡片展示主图、标题、编码、品牌、类目等信息。"
-                   "回答正文禁止复述商品编码、商品标题、品牌、类目或规格名称，也不要写'信息如下'后逐条列字段；"
-                   "只用一句话说明已找到商品并请见下方卡片，其余篇幅只补充卡片之外的归纳或选购建议。"
-                   "没有卡片外的新信息时，就只回这一句话。")
+    if "query_products" in enabled and schemas:
+        system += ("\n\n【商品卡片】仅当本轮实际调用 query_products 且返回具体商品时，"
+                   "这些商品才会以卡片展示主图、标题、编码、品牌、类目等信息。"
+                   "此时回答正文禁止复述商品编码、商品标题、品牌、类目或规格名称，"
+                   "也不要写'信息如下'后逐条列字段；只用一句话说明已找到商品并请见下方卡片，"
+                   "其余篇幅只补充卡片之外的归纳或选购建议，没有卡片外的新信息时只回这一句话。"
+                   "未调用 query_products 或工具未返回商品时，严禁说'已找到商品'或'请见下方商品卡片'，"
+                   "必须如实说明未查到匹配商品，并请用户补充品牌、型号或预算等条件。")
     if attachments:
         names = "、".join(a["name"] or "未命名文件" for a in attachments)
         system += ("\n\n【用户附件】用户本轮附带了 %d 个文件：%s。"
@@ -182,6 +200,11 @@ def handle_chat(data, send):
                 final_options = options
         else:
             final_options = []
+        # 没有实际商品卡片时，剔除模型凭空宣称已找到商品或指向卡片的句子
+        if not collected_cards:
+            reply = strip_phantom_card_claims(reply)
+            if not reply.strip():
+                reply = "暂时没有查到匹配的具体商品，请补充品牌、型号或预算等条件。"
         # 落库只服务统计看板与对话管理，失败静默忽略，不影响应答
         visitlog.log_chat(session_id, visitor_id, last_user, bool(hits),
                           kb_source, total_ms, calls_log, scene=scene, intent=rec["intent"])

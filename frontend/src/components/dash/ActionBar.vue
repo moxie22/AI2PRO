@@ -1,6 +1,6 @@
 <template>
   <div class="action-bar">
-    <button v-if="back" class="ui-btn ab-back" @click="onBack">
+    <button v-if="back || useEmitBack" class="ui-btn ab-back" @click="onBack">
       <span class="ab-arrow">‹</span>{{ backLabel }}
     </button>
     <div v-if="showClock" class="ab-clock">

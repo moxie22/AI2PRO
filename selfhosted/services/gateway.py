@@ -119,7 +119,7 @@ class Gateway(BaseHTTPRequestHandler):
             headers["X-Forwarded-Host"] = incoming_host
         req = urllib.request.Request(url, data=body, headers=headers, method=self.command)
         try:
-            with urllib.request.urlopen(req, timeout=120) as resp:
+            with urllib.request.urlopen(req, timeout=600) as resp:
                 payload = resp.read()
                 ctype = resp.headers.get("Content-Type", "application/json; charset=utf-8")
                 self._send(resp.status, payload, ctype)

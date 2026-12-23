@@ -886,6 +886,7 @@ def govern_attributes_for_product(product, onto, budget=None, ai_first=False):
                 items.append(got)
                 used_values.add(got["standardValue"])
         return items
+    items = []
     remaining = []
     used_values = set()
     for spec in missing_specs:

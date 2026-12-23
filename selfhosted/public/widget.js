@@ -297,6 +297,7 @@
   // 面板相对所属入口定位：浮在入口上方并右对齐，空间不足时自动翻转，与客服聊天窗口一致
   function anchorPanel(entry, panel) {
     if (!entry || !panel) return;
+    if (panel.dataset && panel.dataset.gwManualPos === '1') return;
     var r = entry.getBoundingClientRect();
     var pw = panel.offsetWidth || parseFloat(panel.style.width) || 360;
     var ph = panel.offsetHeight || parseFloat(panel.style.height) || 520;

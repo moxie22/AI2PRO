@@ -9,6 +9,7 @@
   var PANEL_ID = 'gw-panel';
   var STYLE_ID = 'gw-style';
   var VISITOR_KEY = 'cw_visitor_id';
+  var PANEL_POS_KEY = 'gw_panel_pos';
   var POLL_MS = 1500;
   var SIZE = 19;
   var CELL = 30;
@@ -44,7 +45,8 @@
       '#' + PANEL_ID + '.hidden{opacity:0;transform:scale(.94) translateY(10px);pointer-events:none;visibility:hidden}',
       '#' + PANEL_ID + '.gw-shake{animation:gw-shake .45s ease}',
       '@keyframes gw-shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}',
-      '.gw-head{padding:12px 16px;border-bottom:1px solid #eff0f1;display:flex;align-items:center;gap:10px;flex:0 0 auto;background:#fafbfc}',
+      '.gw-head{padding:12px 16px;border-bottom:1px solid #eff0f1;display:flex;align-items:center;gap:10px;flex:0 0 auto;background:#fafbfc;cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}',
+      '.gw-head.gw-dragging{cursor:grabbing}',
       '.gw-title{font-size:15px;font-weight:600;flex:1}',
       '.gw-count{font-size:12px;color:#646a73;background:#f2f3f5;border-radius:12px;padding:3px 9px}',
       '.gw-close{border:0;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:#646a73;padding:2px 6px;border-radius:4px}',
@@ -93,9 +95,42 @@
 
   function panel() { return document.getElementById(PANEL_ID); }
 
+  function loadPanelPos() {
+    try {
+      var raw = window.localStorage.getItem(PANEL_POS_KEY);
+      if (!raw) return null;
+      var v = JSON.parse(raw);
+      if (v && typeof v.left === 'number' && typeof v.top === 'number') return v;
+    } catch (e) {}
+    return null;
+  }
+
+  function savePanelPos(left, top) {
+    try { window.localStorage.setItem(PANEL_POS_KEY, JSON.stringify({ left: Math.round(left), top: Math.round(top) })); } catch (e) {}
+  }
+
+  function clampPanelPos(left, top, p) {
+    var pw = p.offsetWidth || 760, ph = p.offsetHeight || 660;
+    return {
+      left: Math.max(8, Math.min(left, window.innerWidth - pw - 8)),
+      top: Math.max(8, Math.min(top, window.innerHeight - ph - 8))
+    };
+  }
+
   function positionPanel() {
     var p = panel(), entry = document.getElementById(ENTRY_ID);
     if (!p || !entry) return;
+    var saved = loadPanelPos();
+    if (saved) {
+      var fixed = clampPanelPos(saved.left, saved.top, p);
+      p.style.left = fixed.left + 'px';
+      p.style.top = fixed.top + 'px';
+      p.style.right = 'auto';
+      p.style.bottom = 'auto';
+      p.dataset.gwManualPos = '1';
+      return;
+    }
+    p.dataset.gwManualPos = '';
     if (window.ChatWidget && window.ChatWidget.anchorPanel) {
       window.ChatWidget.anchorPanel(entry, p);
       return;
@@ -110,6 +145,46 @@
     p.style.right = 'auto';
     p.style.bottom = 'auto';
     p.style.transformOrigin = (flipY ? 'top' : 'bottom') + ' ' + (flipX ? 'left' : 'right');
+  }
+
+  function startPanelDrag(e) {
+    if (e.button != null && e.button !== 0) return;
+    if (e.target && e.target.closest && e.target.closest('.gw-close')) return;
+    var p = panel(), head = e.currentTarget;
+    if (!p) return;
+    var sx = e.clientX, sy = e.clientY;
+    var r = p.getBoundingClientRect();
+    var ox = r.left, oy = r.top;
+    var handle = head;
+    var moved = false;
+
+    function onMove(ev) {
+      var dx = ev.clientX - sx, dy = ev.clientY - sy;
+      if (!moved) {
+        if (Math.abs(dx) <= 3 && Math.abs(dy) <= 3) return;
+        moved = true;
+        handle.classList.add('gw-dragging');
+        try { handle.setPointerCapture(ev.pointerId); } catch (err) {}
+        p.dataset.gwManualPos = '1';
+      }
+      ev.preventDefault();
+      var next = clampPanelPos(ox + dx, oy + dy, p);
+      p.style.left = next.left + 'px';
+      p.style.top = next.top + 'px';
+      p.style.right = 'auto';
+      p.style.bottom = 'auto';
+    }
+    function onEnd(ev) {
+      handle.classList.remove('gw-dragging');
+      try { handle.releasePointerCapture(ev.pointerId); } catch (err) {}
+      handle.removeEventListener('pointermove', onMove);
+      handle.removeEventListener('pointerup', onEnd);
+      handle.removeEventListener('pointercancel', onEnd);
+      if (moved) savePanelPos(parseFloat(p.style.left), parseFloat(p.style.top));
+    }
+    handle.addEventListener('pointermove', onMove);
+    handle.addEventListener('pointerup', onEnd);
+    handle.addEventListener('pointercancel', onEnd);
   }
 
   function toast(msg) {
@@ -444,6 +519,7 @@
         '<div id="gw-toast" class="hidden"></div>' +
       '</section>');
     var p = panel();
+    p.querySelector('.gw-head').addEventListener('pointerdown', startPanelDrag);
     document.getElementById('gw-close').addEventListener('click', close);
     p.querySelectorAll('[data-act]').forEach(function (b) {
       b.addEventListener('click', function () { act(b.getAttribute('data-act')); });

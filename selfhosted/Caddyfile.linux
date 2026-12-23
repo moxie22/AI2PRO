@@ -1,0 +1,28 @@
+# Linux 容器编排专用入口：对外单端口 8000。
+# 静态文件走挂载的 frontend/dist，/api/* 反代到同网络内的 gateway 容器。
+:8000 {
+	root * /srv/dist
+	encode gzip
+
+	handle /api/* {
+		reverse_proxy gateway:8000
+	}
+
+	handle /widget.js {
+		file_server
+	}
+	handle /earth.gif {
+		file_server
+	}
+	handle /hero.mp4 {
+		file_server
+	}
+	handle /hero-poster.jpg {
+		file_server
+	}
+
+	handle {
+		try_files {path} /index.html
+		file_server
+	}
+}

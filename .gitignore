@@ -45,3 +45,6 @@ frontend/serve_dist.py
 frontend/.dbg/
 frontend/.dom*/
 frontend/.shot*/
+
+# 更新日志数据：每次部署按 GitHub 提交实时刷新，属运行态产物，不进账本
+selfhosted/services/changelog_data.json

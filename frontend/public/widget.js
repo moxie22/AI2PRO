@@ -2,17 +2,18 @@
 (function () {
   'use strict';
   if (window.ChatWidget) return;
-  window.ChatWidget = { mount: mount };
+  window.ChatWidget = { mount: mount, anchorPanel: anchorPanel, close: close };
 
   var STYLE_ID = 'cw-style';
   var ROOT_ID = 'chat-widget-root';
   var SIZE_KEY = 'cw_panel_size';
   var POS_KEY = 'cw_widget_pos';
+  var POS_KEY_GO = 'gw_widget_pos';
   var DRAFT_KEY = 'cw_input_draft';
   var MIN_W = 300, MIN_H = 360;
   var history = [];
   var busy = false;
-  var suppressClick = false;
+  var suppressClick = { chat: false, go: false };
   var botName = '客服';
   var welcome = '你好，有什么可以帮你？';
   var pendingFiles = [];
@@ -24,13 +25,12 @@
   function css() {
     return [
       '#' + ROOT_ID + ' *{box-sizing:border-box;font-family:var(--ant-font,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Arial,sans-serif)}',
-      '#' + ROOT_ID + '{position:fixed;right:24px;bottom:24px;z-index:1000;display:flex;flex-direction:column;align-items:flex-end;gap:14px;will-change:transform}',
-      '#' + ROOT_ID + '.cw-flip-x{align-items:flex-start}',
-      '#' + ROOT_ID + '.cw-flip-y{flex-direction:column-reverse}',
-      '.cw-panel{--cw-h:520px;width:360px;height:520px;max-width:calc(100vw - 32px);max-height:calc(100vh - 96px);background:#fff;border:1px solid var(--color-border-light,#eff0f1);border-radius:10px;overflow:hidden;box-shadow:0 8px 24px -8px rgba(0,0,0,.10);display:flex;flex-direction:column;position:relative;transform-origin:bottom right;transition:opacity .18s,transform .18s}',
-      '.cw-panel.hidden{opacity:0;transform:scale(.92) translateY(10px);pointer-events:none;position:absolute;bottom:60px;right:0}',
-      '#' + ROOT_ID + '.cw-flip-x .cw-panel.hidden{right:auto;left:0}',
-      '#' + ROOT_ID + '.cw-flip-y .cw-panel.hidden{bottom:auto;top:60px}',
+      '#' + ROOT_ID + '{position:fixed;inset:0;z-index:1000;pointer-events:none}',
+      '.cw-entry{position:fixed;right:24px;bottom:24px;pointer-events:auto;touch-action:none;cursor:grab;will-change:transform}',
+      '#cw-entry{right:24px;bottom:24px}',
+      '#gw-entry{right:86px;bottom:24px}',
+      '.cw-panel{--cw-h:520px;width:360px;height:520px;max-width:calc(100vw - 32px);max-height:calc(100vh - 96px);background:#fff;border:1px solid var(--color-border-light,#eff0f1);border-radius:10px;overflow:hidden;box-shadow:0 8px 24px -8px rgba(0,0,0,.10);display:flex;flex-direction:column;position:fixed;pointer-events:auto;transform-origin:bottom right;transition:opacity .18s,transform .18s}',
+      '.cw-panel.hidden{opacity:0;transform:scale(.92) translateY(10px);pointer-events:none;visibility:hidden}',
       '.cw-rz{position:absolute;z-index:5;touch-action:none}',
       '.cw-rz.n{top:0;left:14px;right:14px;height:7px;cursor:ns-resize}',
       '.cw-rz.s{bottom:0;left:14px;right:14px;height:7px;cursor:ns-resize}',
@@ -93,12 +93,11 @@
       '.cw-lightbox.show{display:flex}',
       '.cw-lightbox img,.cw-lightbox iframe{max-width:92vw;max-height:88vh;border:0;border-radius:6px;background:#fff}',
       '.cw-lightbox-close{position:absolute;right:20px;top:16px;border:0;background:rgba(255,255,255,.18);color:#fff;width:34px;height:34px;border-radius:50%;font-size:20px;line-height:1;cursor:pointer}',
-      '.cw-dock{display:flex;align-items:center;gap:10px;touch-action:none;cursor:grab}',
       '.gw-fab{background:rgba(24,92,64,.72)!important}',
       '.gw-fab:hover{background:rgba(24,92,64,.9)!important}',
-      '.cw-fab.off{display:none!important}',
+      '.cw-entry.off{display:none!important}',
       '.cw-fab{width:52px;height:52px;border-radius:50%;background:rgba(0,0,0,.38);border:1px solid rgba(255,255,255,.55);cursor:grab;touch-action:none;box-shadow:0 6px 16px -8px rgba(0,0,0,.32);display:flex;align-items:center;justify-content:center;position:relative;color:#fff;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);transition:background .18s,transform .18s}',
-      '.cw-fab.cw-dragging{cursor:grabbing}',
+      '.cw-entry.cw-dragging,.cw-entry.cw-dragging .cw-fab{cursor:grabbing}',
       '.cw-fab:hover{background:rgba(0,0,0,.55)}',
       '.cw-fab:active{transform:scale(.94)}',
       '.cw-fab svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}',
@@ -262,22 +261,31 @@
     try { window.localStorage.setItem(SIZE_KEY, JSON.stringify({ w: Math.round(w), h: Math.round(h) })); } catch (e) {}
   }
 
-  function loadPos() {
+  function loadPos(key) {
     try {
-      var raw = window.localStorage.getItem(POS_KEY);
+      var raw = window.localStorage.getItem(key);
       if (!raw) return { x: 0, y: 0 };
       var p = JSON.parse(raw);
-      if (p && typeof p.x === 'number' && typeof p.y === 'number') return p;
+      if (p && typeof p.x === 'number' && typeof p.y === 'number') return { x: p.x, y: p.y };
     } catch (e) {}
     return { x: 0, y: 0 };
   }
 
-  function savePos() {
-    var next = { x: Math.round(pos.x), y: Math.round(pos.y) };
-    try { window.localStorage.setItem(POS_KEY, JSON.stringify(next)); } catch (e) {}
+  var pos = { chat: loadPos(POS_KEY), go: loadPos(POS_KEY_GO) };
+  var ENTRY_IDS = { chat: 'cw-entry', go: 'gw-entry' };
+
+  function savePosLocal(key) {
+    var next = { x: Math.round(pos[key].x), y: Math.round(pos[key].y) };
+    try { window.localStorage.setItem(key === 'chat' ? POS_KEY : POS_KEY_GO, JSON.stringify(next)); } catch (e) {}
+    return next;
+  }
+
+  function savePos(key) {
+    var next = savePosLocal(key);
     fetch('/api/config').then(function (r) { return r.json(); }).then(function (cfg) {
       cfg.entries = cfg.entries || {};
-      cfg.entries.pos = next;
+      cfg.entries.pos = cfg.entries.pos || {};
+      cfg.entries.pos[key] = next;
       return fetch('/api/config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -286,34 +294,39 @@
     }).catch(function () {});
   }
 
-  var pos = loadPos();
-
-  function updateFlip(root) {
-    var fab = document.getElementById('cw-dock');
-    var panel = document.getElementById('cw-panel');
-    if (!fab || !panel) return;
-    var fr = fab.getBoundingClientRect();
-    var pw = parseFloat(panel.style.width) || 360;
-    var ph = parseFloat(panel.style.height) || 520;
-    root.classList.toggle('cw-flip-x', fr.right - pw < 8);
-    root.classList.toggle('cw-flip-y', fr.top - ph - 14 < 8);
+  // 面板相对所属入口定位：浮在入口上方并右对齐，空间不足时自动翻转，与客服聊天窗口一致
+  function anchorPanel(entry, panel) {
+    if (!entry || !panel) return;
+    var r = entry.getBoundingClientRect();
+    var pw = panel.offsetWidth || parseFloat(panel.style.width) || 360;
+    var ph = panel.offsetHeight || parseFloat(panel.style.height) || 520;
+    var flipX = (r.right - pw < 8);
+    var flipY = (r.top - ph - 14 < 8);
+    var left = flipX ? r.left : (r.right - pw);
+    var top = flipY ? (r.bottom + 14) : (r.top - ph - 14);
+    left = Math.max(8, Math.min(left, window.innerWidth - pw - 8));
+    top = Math.max(8, Math.min(top, window.innerHeight - ph - 8));
+    panel.style.left = left + 'px';
+    panel.style.top = top + 'px';
+    panel.style.right = 'auto';
+    panel.style.bottom = 'auto';
+    panel.style.transformOrigin = (flipY ? 'top' : 'bottom') + ' ' + (flipX ? 'left' : 'right');
   }
 
-  function applyPos(root) {
-    root.style.transform = 'translate3d(' + pos.x + 'px,' + pos.y + 'px,0)';
-    updateFlip(root);
-  }
-
-  function clampPos(root) {
-    var fab = document.getElementById('cw-dock');
-    if (!fab) return;
-    var fr = fab.getBoundingClientRect();
+  function applyPos(key) {
+    var entry = document.getElementById(ENTRY_IDS[key]);
+    if (!entry) return;
+    entry.style.transform = 'translate3d(' + pos[key].x + 'px,' + pos[key].y + 'px,0)';
+    var fr = entry.getBoundingClientRect();
     var left = Math.min(Math.max(fr.left, 8), window.innerWidth - fr.width - 8);
     var top = Math.min(Math.max(fr.top, 8), window.innerHeight - fr.height - 8);
-    pos.x += left - fr.left;
-    pos.y += top - fr.top;
-    root.style.transform = 'translate3d(' + pos.x + 'px,' + pos.y + 'px,0)';
-    updateFlip(root);
+    if (left !== fr.left || top !== fr.top) {
+      pos[key].x += left - fr.left;
+      pos[key].y += top - fr.top;
+      entry.style.transform = 'translate3d(' + pos[key].x + 'px,' + pos[key].y + 'px,0)';
+    }
+    var panel = document.getElementById(key === 'chat' ? 'cw-panel' : 'gw-panel');
+    if (panel) anchorPanel(entry, panel);
   }
 
   function clampSize(panel, w, h) {
@@ -363,55 +376,54 @@
       var finalW = panel.getBoundingClientRect().width;
       var finalH = panel.getBoundingClientRect().height;
       saveSize(finalW, finalH);
-      var root = document.getElementById(ROOT_ID);
-      if (root) updateFlip(root);
+      anchorPanel(document.getElementById('cw-entry'), panel);
     }
     handle.addEventListener('pointermove', onMove);
     handle.addEventListener('pointerup', onEnd);
     handle.addEventListener('pointercancel', onEnd);
   }
 
-  function startDrag(e) {
+  function startDrag(e, key) {
     if (e.button != null && e.button !== 0) return;
-    var fab = e.currentTarget;
-    var root = document.getElementById(ROOT_ID);
-    if (!root) return;
+    var entry = e.currentTarget;
+    var panel = document.getElementById(key === 'chat' ? 'cw-panel' : 'gw-panel');
+    var p = pos[key];
     var sx = e.clientX, sy = e.clientY;
-    var ox = pos.x, oy = pos.y;
-    var fr = fab.getBoundingClientRect();
+    var ox = p.x, oy = p.y;
+    var fr = entry.getBoundingClientRect();
     var moved = false;
-    fab.classList.add('cw-dragging');
+    entry.classList.add('cw-dragging');
 
     function onMove(ev) {
       var dx = ev.clientX - sx, dy = ev.clientY - sy;
       if (!moved) {
         if (Math.abs(dx) <= 3 && Math.abs(dy) <= 3) return;
         moved = true;
-        try { fab.setPointerCapture(ev.pointerId); } catch (err) {}
+        try { entry.setPointerCapture(ev.pointerId); } catch (err) {}
       }
       ev.preventDefault();
       var left = Math.min(Math.max(fr.left + dx, 8), window.innerWidth - fr.width - 8);
       var top = Math.min(Math.max(fr.top + dy, 8), window.innerHeight - fr.height - 8);
-      pos.x = ox + (left - fr.left);
-      pos.y = oy + (top - fr.top);
-      root.style.transform = 'translate3d(' + pos.x + 'px,' + pos.y + 'px,0)';
-      updateFlip(root);
+      p.x = ox + (left - fr.left);
+      p.y = oy + (top - fr.top);
+      entry.style.transform = 'translate3d(' + p.x + 'px,' + p.y + 'px,0)';
+      if (panel) anchorPanel(entry, panel);
     }
     function onEnd(ev) {
-      fab.classList.remove('cw-dragging');
-      try { fab.releasePointerCapture(ev.pointerId); } catch (err) {}
-      fab.removeEventListener('pointermove', onMove);
-      fab.removeEventListener('pointerup', onEnd);
-      fab.removeEventListener('pointercancel', onEnd);
+      entry.classList.remove('cw-dragging');
+      try { entry.releasePointerCapture(ev.pointerId); } catch (err) {}
+      entry.removeEventListener('pointermove', onMove);
+      entry.removeEventListener('pointerup', onEnd);
+      entry.removeEventListener('pointercancel', onEnd);
       if (moved) {
-        suppressClick = true;
-        setTimeout(function () { suppressClick = false; }, 120);
-        savePos();
+        suppressClick[key] = true;
+        setTimeout(function () { suppressClick[key] = false; }, 120);
+        savePos(key);
       }
     }
-    fab.addEventListener('pointermove', onMove);
-    fab.addEventListener('pointerup', onEnd);
-    fab.addEventListener('pointercancel', onEnd);
+    entry.addEventListener('pointermove', onMove);
+    entry.addEventListener('pointerup', onEnd);
+    entry.addEventListener('pointercancel', onEnd);
   }
 
   var ICON_PATHS = {
@@ -1040,12 +1052,16 @@
     });
   }
 
+  function close() {
+    var panel = document.getElementById('cw-panel');
+    if (panel) panel.classList.add('hidden');
+  }
+
   function toggle() {
     var panel = document.getElementById('cw-panel');
     var hidden = panel.classList.toggle('hidden');
-    var root = document.getElementById(ROOT_ID);
-    if (root) updateFlip(root);
     if (!hidden) {
+      anchorPanel(document.getElementById('cw-entry'), panel);
       if (window.GoWidget) window.GoWidget.close();
       var badge = document.getElementById('cw-badge');
       if (badge) badge.classList.remove('show');
@@ -1053,30 +1069,29 @@
     }
   }
 
-  function applyEntries(entries, root) {
+  function applyEntries(entries) {
     if (!entries) return;
-    var chatFab = document.getElementById('cw-fab');
-    var goFab = document.getElementById('gw-fab');
-    if (chatFab) chatFab.classList.toggle('off', entries.chat === false);
-    if (goFab) goFab.classList.toggle('off', entries.go === false);
-    if (entries.chat === false) {
-      var panel = document.getElementById('cw-panel');
-      if (panel && !panel.classList.contains('hidden')) panel.classList.add('hidden');
-    }
+    var chatEntry = document.getElementById('cw-entry');
+    var goEntry = document.getElementById('gw-entry');
+    if (chatEntry) chatEntry.classList.toggle('off', entries.chat === false);
+    if (goEntry) goEntry.classList.toggle('off', entries.go === false);
+    if (entries.chat === false) close();
     if (entries.go === false && window.GoWidget) window.GoWidget.close();
-    if (entries.pos && typeof entries.pos.x === 'number' && typeof entries.pos.y === 'number' && root) {
-      pos = { x: entries.pos.x, y: entries.pos.y };
-      savePosLocal();
-      applyPos(root);
+    var saved = entries.pos || {};
+    var chatPos = saved.chat || (typeof saved.x === 'number' && typeof saved.y === 'number' ? saved : null);
+    if (chatPos && typeof chatPos.x === 'number' && typeof chatPos.y === 'number') {
+      pos.chat = { x: chatPos.x, y: chatPos.y };
+      savePosLocal('chat');
+      applyPos('chat');
     }
-  }
-
-  function savePosLocal() {
-    try { window.localStorage.setItem(POS_KEY, JSON.stringify({ x: Math.round(pos.x), y: Math.round(pos.y) })); } catch (e) {}
+    if (saved.go && typeof saved.go.x === 'number' && typeof saved.go.y === 'number') {
+      pos.go = { x: saved.go.x, y: saved.go.y };
+      savePosLocal('go');
+      applyPos('go');
+    }
   }
 
   function loadConfig() {
-    var root = document.getElementById(ROOT_ID);
     fetch('/api/config').then(function (r) { return r.json(); }).then(function (cfg) {
       if (cfg.bot_name) {
         botName = cfg.bot_name;
@@ -1089,7 +1104,7 @@
         if (input) input.placeholder = welcome;
         if (history.length === 0) addMsg('bot', welcome);
       }
-      applyEntries(cfg.entries, root);
+      applyEntries(cfg.entries);
     }).catch(function () {});
   }
 
@@ -1135,18 +1150,21 @@
         '<div class="cw-rz sw" data-rz="sw"></div>' +
         '<div class="cw-rz se" data-rz="se"></div>' +
       '</section>' +
-      '<div class="cw-dock" id="cw-dock" title="按住拖动移动入口">' +
+      '<div class="cw-entry" id="cw-entry" title="按住拖动移动客服入口">' +
         '<button class="cw-fab" id="cw-fab" title="按住拖动，点击联系客服" aria-label="按住拖动，点击联系客服">' +
           '<svg viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5 8 8 0 0 1-3.4-.8L4 20l1.6-4.6a7.5 7.5 0 1 1 14.4-3.9z"/><circle cx="9" cy="11.5" r=".7" fill="currentColor" stroke="none"/><circle cx="12.5" cy="11.5" r=".7" fill="currentColor" stroke="none"/><circle cx="16" cy="11.5" r=".7" fill="currentColor" stroke="none"/></svg>' +
           '<span class="cw-badge" id="cw-badge"></span>' +
         '</button>' +
-        '<button class="cw-fab gw-fab" id="gw-fab" title="围棋对战" aria-label="围棋对战">' +
+      '</div>' +
+      '<div class="cw-entry" id="gw-entry" title="按住拖动移动围棋入口">' +
+        '<button class="cw-fab gw-fab" id="gw-fab" title="按住拖动，点击围棋对战" aria-label="按住拖动，点击围棋对战">' +
           '<svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM9 4v16M15 4v16M4 9h16M4 15h16"/><circle cx="9" cy="9" r="1.6" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.6" fill="#fff" stroke="currentColor"/></svg>' +
         '</button>' +
       '</div>' +
       '<div class="cw-lightbox" id="cw-lightbox"></div>';
     document.body.appendChild(root);
-    applyPos(root);
+    applyPos('chat');
+    applyPos('go');
 
     var panel = document.getElementById('cw-panel');
     var saved = loadSize();
@@ -1157,21 +1175,22 @@
     window.addEventListener('resize', function () {
       var r = panel.getBoundingClientRect();
       applySize(panel, r.width, r.height);
-      clampPos(root);
+      applyPos('chat');
+      applyPos('go');
     });
 
-    var dock = document.getElementById('cw-dock');
-    dock.addEventListener('pointerdown', startDrag);
-    dock.addEventListener('click', function (e) {
-      if (suppressClick) return;
-      var t = e.target;
-      if (t && t.closest && t.closest('#cw-fab')) {
-        toggle();
-      } else if (t && t.closest && t.closest('#gw-fab')) {
-        var p = document.getElementById('cw-panel');
-        if (p) p.classList.add('hidden');
-        if (window.GoWidget) window.GoWidget.toggle();
-      }
+    var chatEntry = document.getElementById('cw-entry');
+    var goEntry = document.getElementById('gw-entry');
+    chatEntry.addEventListener('pointerdown', function (e) { startDrag(e, 'chat'); });
+    goEntry.addEventListener('pointerdown', function (e) { startDrag(e, 'go'); });
+    document.getElementById('cw-fab').addEventListener('click', function () {
+      if (suppressClick.chat) return;
+      toggle();
+    });
+    document.getElementById('gw-fab').addEventListener('click', function () {
+      if (suppressClick.go) return;
+      close();
+      if (window.GoWidget) window.GoWidget.toggle();
     });
     document.getElementById('cw-close').addEventListener('click', toggle);
     document.getElementById('cw-send').addEventListener('click', function () {

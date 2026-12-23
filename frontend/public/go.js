@@ -5,6 +5,7 @@
   window.GoWidget = { mount: mount, toggle: toggle, close: close };
 
   var ROOT_ID = 'chat-widget-root';
+  var ENTRY_ID = 'gw-entry';
   var PANEL_ID = 'gw-panel';
   var STYLE_ID = 'gw-style';
   var VISITOR_KEY = 'cw_visitor_id';
@@ -39,8 +40,8 @@
 
   function css() {
     return [
-      '#' + PANEL_ID + '{position:fixed;z-index:1001;width:min(760px,calc(100vw - 24px));height:min(660px,calc(100vh - 24px));background:#fff;border:1px solid #e5e6eb;border-radius:12px;box-shadow:0 14px 40px -12px rgba(0,0,0,.22);display:flex;flex-direction:column;overflow:hidden;transform-origin:bottom right;transition:opacity .18s,transform .18s;font-family:var(--ant-font,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Arial,sans-serif);color:#1f2329}',
-      '#' + PANEL_ID + '.hidden{opacity:0;transform:scale(.94) translateY(10px);pointer-events:none}',
+      '#' + PANEL_ID + '{position:fixed;pointer-events:auto;z-index:1001;width:min(760px,calc(100vw - 24px));height:min(660px,calc(100vh - 24px));background:#fff;border:1px solid var(--color-border-light,#eff0f1);border-radius:10px;box-shadow:0 8px 24px -8px rgba(0,0,0,.10);display:flex;flex-direction:column;overflow:hidden;transform-origin:bottom right;transition:opacity .18s,transform .18s;font-family:var(--ant-font,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Arial,sans-serif);color:#1f2329}',
+      '#' + PANEL_ID + '.hidden{opacity:0;transform:scale(.94) translateY(10px);pointer-events:none;visibility:hidden}',
       '#' + PANEL_ID + '.gw-shake{animation:gw-shake .45s ease}',
       '@keyframes gw-shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}',
       '.gw-head{padding:12px 16px;border-bottom:1px solid #eff0f1;display:flex;align-items:center;gap:10px;flex:0 0 auto;background:#fafbfc}',
@@ -93,15 +94,22 @@
   function panel() { return document.getElementById(PANEL_ID); }
 
   function positionPanel() {
-    var p = panel(), root = document.getElementById(ROOT_ID);
-    if (!p || !root) return;
-    var r = root.getBoundingClientRect();
-    var right = Math.max(8, Math.min(window.innerWidth - p.offsetWidth - 8, window.innerWidth - r.right));
-    var bottom = Math.max(8, Math.min(window.innerHeight - p.offsetHeight - 8, window.innerHeight - r.bottom - 58));
-    p.style.right = right + 'px';
-    p.style.bottom = bottom + 'px';
-    p.style.left = 'auto';
-    p.style.top = 'auto';
+    var p = panel(), entry = document.getElementById(ENTRY_ID);
+    if (!p || !entry) return;
+    if (window.ChatWidget && window.ChatWidget.anchorPanel) {
+      window.ChatWidget.anchorPanel(entry, p);
+      return;
+    }
+    var r = entry.getBoundingClientRect();
+    var pw = p.offsetWidth || 360, ph = p.offsetHeight || 520;
+    var flipX = (r.right - pw < 8), flipY = (r.top - ph - 14 < 8);
+    var left = Math.max(8, Math.min(flipX ? r.left : (r.right - pw), window.innerWidth - pw - 8));
+    var top = Math.max(8, Math.min(flipY ? (r.bottom + 14) : (r.top - ph - 14), window.innerHeight - ph - 8));
+    p.style.left = left + 'px';
+    p.style.top = top + 'px';
+    p.style.right = 'auto';
+    p.style.bottom = 'auto';
+    p.style.transformOrigin = (flipY ? 'top' : 'bottom') + ' ' + (flipX ? 'left' : 'right');
   }
 
   function toast(msg) {
@@ -455,6 +463,7 @@
       positionPanel();
       drawBoard();
     });
+    positionPanel();
     drawBoard();
   }
 

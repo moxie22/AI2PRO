@@ -213,7 +213,7 @@ function entryLabel(key) {
   return entries.value[key] === false ? '启动' + name : '关闭' + name
 }
 async function toggleEntry(key) {
-  if (!store.cfg.entries) store.cfg.entries = { chat: true, go: true, pos: { right: 24, bottom: 24 } }
+  if (!store.cfg.entries) store.cfg.entries = { chat: true, go: true, pos: { chat: { x: 0, y: 0 }, go: { x: 0, y: 0 } } }
   store.cfg.entries[key] = store.cfg.entries[key] === false
   await saveConfig()
   showToast((key === 'chat' ? '客服入口' : '围棋入口') +

@@ -170,7 +170,7 @@ DEFAULT_CONFIG = {
     "entries": {
         "chat": True,
         "go": True,
-        "pos": {"right": 24, "bottom": 24},
+        "pos": {"chat": {"x": 0, "y": 0}, "go": {"x": 0, "y": 0}},
     },
 }
 

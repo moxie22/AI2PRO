@@ -1,5 +1,6 @@
 import { reactive, ref, onBeforeUnmount } from 'vue'
 
+
 // 控件四周留白（与 DashControl 定位层一致），吸附换算需扣掉它
 export const CTRL_GAP = 6
 // 控件布局的固定画布基准（px）：控件位置/尺寸始终按此基准换算，
@@ -19,9 +20,11 @@ const GRID_PX = 8        // 无智能目标时兜底的最小网格
  */
 export function useDragResize(storageKey) {
   const layout = reactive({})          // { [ctrlId]: { x, y, w, h } }
+  const removed = reactive([])         // 已删除的控件 id
   const dragging = ref(null)           // 当前拖动的控件 id
   const snap = reactive({ v: [], h: [] })  // 吸附参考线（px，相对画布）
   const STORAGE = 'dash:layout:' + storageKey
+  const STORAGE_REMOVED = STORAGE + ':removed'
   let boardEl = null                   // 画布 DOM，由 setBoard 注入
   let suppressClickUntil = 0
   let lastPtr = null
@@ -41,14 +44,30 @@ export function useDragResize(storageKey) {
         h: numOr(s && s.h, d.h)
       }
     })
+    let savedRemoved = []
+    try { savedRemoved = JSON.parse(localStorage.getItem(STORAGE_REMOVED) || '[]') } catch (e) {}
+    const ids = Array.isArray(savedRemoved)
+      ? savedRemoved.filter(id => Object.prototype.hasOwnProperty.call(defaults, id))
+      : []
+    removed.splice(0, removed.length, ...ids)
   }
   function numOr(v, fb) { return (typeof v === 'number' && isFinite(v)) ? v : fb }
   function saveLayout() {
     try { localStorage.setItem(STORAGE, JSON.stringify(layout)) } catch (e) {}
   }
+  function saveRemoved() {
+    try { localStorage.setItem(STORAGE_REMOVED, JSON.stringify(removed)) } catch (e) {}
+  }
+  function remove(id) {
+    if (!Object.prototype.hasOwnProperty.call(layout, id) || removed.includes(id)) return
+    removed.push(id)
+    saveRemoved()
+  }
   function resetLayout(defaults) {
     Object.keys(defaults).forEach(id => Object.assign(layout[id], defaults[id]))
+    removed.splice(0, removed.length)
     saveLayout()
+    saveRemoved()
   }
   function shouldSuppressClick() { return Date.now() < suppressClickUntil }
 
@@ -199,5 +218,5 @@ export function useDragResize(storageKey) {
     }
   })
 
-  return { layout, dragging, snap, setBoard, loadLayout, resetLayout, shouldSuppressClick, onPointerDown }
+  return { layout, removed, dragging, snap, setBoard, loadLayout, resetLayout, remove, shouldSuppressClick, onPointerDown }
 }

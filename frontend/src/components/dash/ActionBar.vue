@@ -5,7 +5,6 @@
     </button>
     <div v-if="showClock" class="ab-clock">
       <span class="ab-datetime">{{ nowText }}</span>
-      <span class="ab-welcome">{{ welcome }}</span>
     </div>
     <div v-else class="ab-title">
       <span class="ab-title-main">{{ title }}</span>
@@ -29,7 +28,6 @@ const props = defineProps({
   useEmitBack: { type: Boolean, default: false },
   title: { type: String, default: '' },
   showClock: { type: Boolean, default: false },
-  welcome: { type: String, default: '欢迎进入工作台' },
   actions: { type: Array, default: () => [] }
 })
 const emit = defineEmits(['action', 'back'])
@@ -67,7 +65,6 @@ function onBack() {
 .ab-arrow{font-size:var(--font-size-page);line-height:0;margin-right:2px}
 .ab-clock{display:flex;align-items:baseline;gap:14px;min-width:0}
 .ab-datetime{font-family:var(--font-mono);font-size:var(--font-size-body);color:var(--color-text);font-weight:600;white-space:nowrap}
-.ab-welcome{font-size:var(--font-size-aux);color:var(--color-text-secondary);white-space:nowrap}
 .ab-title{display:flex;align-items:baseline;gap:8px;min-width:0}
 .ab-title-main{font-size:var(--font-size-body);font-weight:600;color:var(--color-text)}
 .ab-spacer{flex:1}

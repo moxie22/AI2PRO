@@ -9,6 +9,7 @@
         <h4 class="dc-title">{{ title }}</h4>
       </span>
       <span v-if="sub" class="dc-sub">{{ sub }}</span>
+      <button v-if="editing" class="dc-del" title="删除控件" @pointerdown.stop @click.stop="$emit('delete')">×</button>
     </div>
 
     <div class="dc-body" ref="bodyEl">
@@ -118,7 +119,7 @@ const props = defineProps({
   goto: { type: String, default: '' },           // 点击穿透目标，空则不穿透
   suppressClick: { type: Function, default: () => false }
 })
-const emit = defineEmits(['move', 'resize', 'navigate'])
+const emit = defineEmits(['move', 'resize', 'navigate', 'delete'])
 
 const bodyEl = ref(null)
 const size = ref('md')
@@ -196,6 +197,9 @@ watch(() => props.pos, () => requestAnimationFrame(measure), { deep: true })
 .dc-title{font-size:var(--font-size-aux);font-weight:600;color:var(--color-text);
   margin:0;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dc-sub{font-size:var(--font-size-aux);color:var(--color-text-tertiary);white-space:nowrap}
+.dc-del{flex:0 0 auto;margin-left:auto;width:18px;height:18px;padding:0;border:0;border-radius:var(--radius);
+  background:transparent;color:var(--color-text-tertiary);font-size:var(--font-size-page);line-height:1;cursor:pointer}
+.dc-del:hover{color:var(--color-danger);background:rgba(227,77,89,.08)}
 .dc-body{flex:1;min-height:0;min-width:0;padding:8px 10px;display:flex;align-items:center;justify-content:center}
 .dc-resize{position:absolute;right:0;bottom:0;width:16px;height:16px;display:flex;align-items:flex-end;justify-content:flex-end;
   padding:2px;color:var(--color-text-tertiary);cursor:nwse-resize;user-select:none;opacity:.55}
@@ -231,9 +235,9 @@ watch(() => props.pos, () => requestAnimationFrame(measure), { deep: true })
 
 /* 条形 */
 .c-bar{width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;gap:7px;overflow:hidden}
-.cb-row{display:flex;align-items:center;gap:8px;font-size:var(--font-size-aux)}
-.cb-name{width:56px;flex:0 0 56px;color:var(--color-text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cb-track{flex:1;height:6px;background:var(--color-border-light);border-radius:var(--radius-pill);overflow:hidden}
+.cb-row{display:flex;align-items:center;justify-content:flex-start;gap:8px;font-size:var(--font-size-aux)}
+.cb-name{flex:0 1 auto;min-width:0;max-width:136px;color:var(--color-text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cb-track{flex:1 1 120px;max-width:120px;height:6px;background:var(--color-border-light);border-radius:var(--radius-pill);overflow:hidden}
 .cb-fill{height:100%;border-radius:var(--radius-pill);transition:width .3s}
 .cb-val{width:26px;flex:0 0 26px;text-align:right;font-family:var(--font-mono);color:var(--color-text)}
 
@@ -271,7 +275,8 @@ watch(() => props.pos, () => requestAnimationFrame(measure), { deep: true })
 .sz-xs .cs-orb{height:54px;width:54px}
 .sz-xs .cs-core b{font-size:var(--font-size-body)}
 .sz-xs .ca-cell b{font-size:var(--font-size-body)}
-.sz-xs .cb-name{width:42px;flex-basis:42px}
+.sz-xs .cb-name{max-width:96px}
+.sz-xs .cb-track{max-width:72px}
 .sz-sm .cm-val{font-size:var(--font-size-metric-sm)}
 .sz-sm .cs-orb{height:64px;width:64px}
 .sz-lg .cm-val{font-size:var(--font-size-metric)}

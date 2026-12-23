@@ -1,6 +1,6 @@
 <template>
   <section id="view-overview" class="view active dash-screen">
-    <ActionBar showClock welcome="欢迎进入工作台" :actions="barActions" @action="onBarAction">
+    <ActionBar showClock :actions="barActions" @action="onBarAction">
       <template v-if="editing"><span class="ab-editing">编辑中</span></template>
     </ActionBar>
 
@@ -8,18 +8,21 @@
       <!-- 系统用户看板 -->
       <div class="board-card" :style="boardStyle('users')" :class="{ 'board-editing': editing }">
         <h4 class="board-title" :class="{ 'bt-movable': editing }" @pointerdown="onBoardPointer($event,'users','move')">
-          <span class="bt-ico">◈</span>系统用户看板
+          系统用户
           <span v-if="editing" class="board-grip">⠿</span>
         </h4>
         <div class="board-canvas" :ref="el => setBoard('users', el)">
           <template v-if="editing"><span v-for="(x,i) in boards.users.snap.v" :key="'v'+i" class="snap-line snap-v" :style="{ left: x + 'px' }"></span><span v-for="(y,i) in boards.users.snap.h" :key="'h'+i" class="snap-line snap-h" :style="{ top: y + 'px' }"></span></template>
-          <DashControl v-for="c in usersControls" :key="c.id" v-bind="c.props" :pos="pos.users[c.id]"
-            :dragging="dragging === 'users:' + c.id"
-            :editing="editing"
-            :suppress-click="shouldSuppressClick"
-            @move="e => onPointerDown(e, 'users', c.id, 'move', c.min)"
-            @resize="e => onPointerDown(e, 'users', c.id, 'resize', c.min)"
-            @navigate="goto" />
+          <template v-for="c in usersControls" :key="c.id">
+            <DashControl v-if="!boards.users.removed.includes(c.id)" v-bind="c.props" :pos="pos.users[c.id]"
+              :dragging="dragging === 'users:' + c.id"
+              :editing="editing"
+              :suppress-click="shouldSuppressClick"
+              @move="e => onPointerDown(e, 'users', c.id, 'move', c.min)"
+              @resize="e => onPointerDown(e, 'users', c.id, 'resize', c.min)"
+              @delete="boards.users.remove(c.id)"
+              @navigate="goto" />
+          </template>
         </div>
         <div v-if="editing" class="board-resize" @pointerdown="onBoardPointer($event,'users','resize')" title="拖动调整看板尺寸"><svg viewBox="0 0 12 12"><path d="M11 1 L11 4 L4 11 L1 11 L1 8 Z" fill="currentColor"/></svg></div>
       </div>
@@ -27,18 +30,21 @@
       <!-- 客服中心看板 -->
       <div class="board-card" :style="boardStyle('service')" :class="{ 'board-editing': editing }">
         <h4 class="board-title" :class="{ 'bt-movable': editing }" @pointerdown="onBoardPointer($event,'service','move')">
-          <span class="bt-ico">✦</span>客服中心看板
+          客服中心
           <span v-if="editing" class="board-grip">⠿</span>
         </h4>
         <div class="board-canvas" :ref="el => setBoard('service', el)">
           <template v-if="editing"><span v-for="(x,i) in boards.service.snap.v" :key="'v'+i" class="snap-line snap-v" :style="{ left: x + 'px' }"></span><span v-for="(y,i) in boards.service.snap.h" :key="'h'+i" class="snap-line snap-h" :style="{ top: y + 'px' }"></span></template>
-          <DashControl v-for="c in serviceControls" :key="c.id" v-bind="c.props" :pos="pos.service[c.id]"
-            :dragging="dragging === 'service:' + c.id"
-            :editing="editing"
-            :suppress-click="shouldSuppressClick"
-            @move="e => onPointerDown(e, 'service', c.id, 'move', c.min)"
-            @resize="e => onPointerDown(e, 'service', c.id, 'resize', c.min)"
-            @navigate="goto" />
+          <template v-for="c in serviceControls" :key="c.id">
+            <DashControl v-if="!boards.service.removed.includes(c.id)" v-bind="c.props" :pos="pos.service[c.id]"
+              :dragging="dragging === 'service:' + c.id"
+              :editing="editing"
+              :suppress-click="shouldSuppressClick"
+              @move="e => onPointerDown(e, 'service', c.id, 'move', c.min)"
+              @resize="e => onPointerDown(e, 'service', c.id, 'resize', c.min)"
+              @delete="boards.service.remove(c.id)"
+              @navigate="goto" />
+          </template>
         </div>
         <div v-if="editing" class="board-resize" @pointerdown="onBoardPointer($event,'service','resize')" title="拖动调整看板尺寸"><svg viewBox="0 0 12 12"><path d="M11 1 L11 4 L4 11 L1 11 L1 8 Z" fill="currentColor"/></svg></div>
       </div>
@@ -46,18 +52,21 @@
       <!-- 商品中心看板 -->
       <div class="board-card" :style="boardStyle('products')" :class="{ 'board-editing': editing }">
         <h4 class="board-title" :class="{ 'bt-movable': editing }" @pointerdown="onBoardPointer($event,'products','move')">
-          <span class="bt-ico">▦</span>商品中心看板
+          商品中心
           <span v-if="editing" class="board-grip">⠿</span>
         </h4>
         <div class="board-canvas" :ref="el => setBoard('products', el)">
           <template v-if="editing"><span v-for="(x,i) in boards.products.snap.v" :key="'v'+i" class="snap-line snap-v" :style="{ left: x + 'px' }"></span><span v-for="(y,i) in boards.products.snap.h" :key="'h'+i" class="snap-line snap-h" :style="{ top: y + 'px' }"></span></template>
-          <DashControl v-for="c in productsControls" :key="c.id" v-bind="c.props" :pos="pos.products[c.id]"
-            :dragging="dragging === 'products:' + c.id"
-            :editing="editing"
-            :suppress-click="shouldSuppressClick"
-            @move="e => onPointerDown(e, 'products', c.id, 'move', c.min)"
-            @resize="e => onPointerDown(e, 'products', c.id, 'resize', c.min)"
-            @navigate="goto" />
+          <template v-for="c in productsControls" :key="c.id">
+            <DashControl v-if="!boards.products.removed.includes(c.id)" v-bind="c.props" :pos="pos.products[c.id]"
+              :dragging="dragging === 'products:' + c.id"
+              :editing="editing"
+              :suppress-click="shouldSuppressClick"
+              @move="e => onPointerDown(e, 'products', c.id, 'move', c.min)"
+              @resize="e => onPointerDown(e, 'products', c.id, 'resize', c.min)"
+              @delete="boards.products.remove(c.id)"
+              @navigate="goto" />
+          </template>
         </div>
         <div v-if="editing" class="board-resize" @pointerdown="onBoardPointer($event,'products','resize')" title="拖动调整看板尺寸"><svg viewBox="0 0 12 12"><path d="M11 1 L11 4 L4 11 L1 11 L1 8 Z" fill="currentColor"/></svg></div>
       </div>
@@ -65,18 +74,21 @@
       <!-- 编排中心看板 -->
       <div class="board-card" :style="boardStyle('orch')" :class="{ 'board-editing': editing }">
         <h4 class="board-title" :class="{ 'bt-movable': editing }" @pointerdown="onBoardPointer($event,'orch','move')">
-          <span class="bt-ico">◇</span>编排中心看板
+          编排中心
           <span v-if="editing" class="board-grip">⠿</span>
         </h4>
         <div class="board-canvas" :ref="el => setBoard('orch', el)">
           <template v-if="editing"><span v-for="(x,i) in boards.orch.snap.v" :key="'v'+i" class="snap-line snap-v" :style="{ left: x + 'px' }"></span><span v-for="(y,i) in boards.orch.snap.h" :key="'h'+i" class="snap-line snap-h" :style="{ top: y + 'px' }"></span></template>
-          <DashControl v-for="c in orchControls" :key="c.id" v-bind="c.props" :pos="pos.orch[c.id]"
-            :dragging="dragging === 'orch:' + c.id"
-            :editing="editing"
-            :suppress-click="shouldSuppressClick"
-            @move="e => onPointerDown(e, 'orch', c.id, 'move', c.min)"
-            @resize="e => onPointerDown(e, 'orch', c.id, 'resize', c.min)"
-            @navigate="goto" />
+          <template v-for="c in orchControls" :key="c.id">
+            <DashControl v-if="!boards.orch.removed.includes(c.id)" v-bind="c.props" :pos="pos.orch[c.id]"
+              :dragging="dragging === 'orch:' + c.id"
+              :editing="editing"
+              :suppress-click="shouldSuppressClick"
+              @move="e => onPointerDown(e, 'orch', c.id, 'move', c.min)"
+              @resize="e => onPointerDown(e, 'orch', c.id, 'resize', c.min)"
+              @delete="boards.orch.remove(c.id)"
+              @navigate="goto" />
+          </template>
         </div>
         <div v-if="editing" class="board-resize" @pointerdown="onBoardPointer($event,'orch','resize')" title="拖动调整看板尺寸"><svg viewBox="0 0 12 12"><path d="M11 1 L11 4 L4 11 L1 11 L1 8 Z" fill="currentColor"/></svg></div>
       </div>
@@ -100,11 +112,8 @@ const sv = computed(() => d.value.service || {})
 const p = computed(() => d.value.products || {})
 const o = computed(() => d.value.orchestration || {})
 
-const C = 2 * Math.PI * 36
-const entryColors = ['#3370ff', '#00a870', '#ff8800', '#e34d59', '#8e56ff']
 function dv(v) { return (v === null || v === undefined || v === '') ? '—' : v }
 function dpct(v) { return (v === null || v === undefined) ? '—' : (v + '%') }
-function sharePct(count, total) { return total ? Math.round((count || 0) / total * 100) : 0 }
 function pctOfMax(count, list) { return (count || 0) / Math.max(1, ...(list || []).map(x => x.count || 0)) * 100 }
 
 /* ---------- 默认布局（百分比坐标） ---------- */
@@ -114,8 +123,7 @@ const defaults = {
     u2: { x: 25, y: 0,  w: 25, h: 24 },
     u3: { x: 50, y: 0,  w: 25, h: 24 },
     u4: { x: 75, y: 0,  w: 25, h: 24 },
-    u5: { x: 0,  y: 26, w: 100, h: 42 },
-    u6: { x: 0,  y: 70, w: 100, h: 30 }
+    u5: { x: 0,  y: 26, w: 100, h: 42 }
   },
   service: {
     v1: { x: 0,  y: 0,  w: 33.3, h: 24 },
@@ -177,8 +185,6 @@ const BOARD_DEFAULT = {
   users: { w: 50, h: 400 }, service: { w: 50, h: 400 },
   products: { w: 50, h: 400 }, orch: { w: 50, h: 400 }
 }
-// 同排搭档：users/service 一排，products/orch 一排
-const PAIR = { users: 'service', service: 'users', products: 'orch', orch: 'products' }
 const BOARD_STORE = 'dash:board-size'
 const boardSizes = reactive(JSON.parse(JSON.stringify(BOARD_DEFAULT)))
 function loadBoardSizes() {
@@ -196,7 +202,10 @@ function saveBoardSizes() { try { localStorage.setItem(BOARD_STORE, JSON.stringi
 // 这样缩小看板只裁掉空白，不会压缩/裁切控件。
 const BOARD_CHROME = 72  // 标题栏 + 上下 padding（约 37 + 26）
 function minBoardHeight(key) {
-  const maxBottom = Math.max(...Object.values(pos[key]).map(c => c.y + c.h))
+  const visible = Object.keys(pos[key])
+    .filter(id => !boards[key].removed.includes(id))
+    .map(id => pos[key][id])
+  const maxBottom = Math.max(0, ...visible.map(c => c.y + c.h))
   return Math.max(160, Math.ceil(LAYOUT_BASE.h * maxBottom / 100) + BOARD_CHROME)
 }
 function boardStyle(key) {
@@ -212,14 +221,10 @@ function onBoardPointer(e, key, mode) {
   const origin = { w: boardSizes[key].w, h: boardSizes[key].h }
   const grid = card.parentElement
   const gridW = grid ? grid.clientWidth : card.clientWidth
-  const mate = PAIR[key]
   const move = ev => {
     const dxPct = (ev.clientX - startX) / gridW * 100
     if (mode === 'move' || mode === 'resize') {
-      // 同排两列此消彼长，合计恒为 100%，避免宽度和超过 100% 被挤成单列
-      const nw = clamp(origin.w + dxPct, 25, 75)
-      boardSizes[key].w = nw
-      if (mate) boardSizes[mate].w = 100 - nw
+      boardSizes[key].w = clamp(origin.w + dxPct, 25, 100)
     }
     if (mode === 'resize') {
       boardSizes[key].h = clamp(origin.h + (ev.clientY - startY), minBoardHeight(key), 900)
@@ -238,18 +243,19 @@ function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)) }
 const showChangelog = ref(false)
 const barActions = computed(() => {
   const acts = [
-    { key: 'changelog', label: '更新日志', kind: 'other', icon: '☰' },
-    { key: 'edit', label: editing.value ? '完成编辑' : '编辑布局', kind: 'secondary', icon: '⠿' }
+    { key: 'changelog', label: '更新日志', kind: 'other', icon: '☰' }
   ]
-  if (editing.value) {
+  if (!editing.value) {
+    acts.push({ key: 'edit', label: '编辑布局', kind: 'secondary', icon: '⠿' })
+  } else {
     acts.push({ key: 'save', label: '保存布局', kind: 'primary', icon: '✓' })
     acts.push({ key: 'reset', label: '恢复默认布局', kind: 'danger-plain', icon: '↺' })
   }
   return acts
 })
 function onBarAction(key) {
-  if (key === 'save') { saveBoardSizes(); showToast('布局已保存', 'ok') }
-  else if (key === 'edit') editing.value = !editing.value
+  if (key === 'save') { saveBoardSizes(); editing.value = false; showToast('布局已保存', 'ok') }
+  else if (key === 'edit') editing.value = true
   else if (key === 'reset') { resetAll(); showToast('已恢复默认布局', 'ok') }
   else if (key === 'changelog') showChangelog.value = true
 }
@@ -268,10 +274,6 @@ const trendPts = computed(() => {
     v, date: pts[i].date
   }))
 })
-const entryItems = computed(() => (u.value.entries || []).map((it, i) => ({
-  name: it.entry, value: it.count,
-  pct: sharePct(it.count, u.value.total_visitors), color: entryColors[i % entryColors.length]
-})))
 const toolItems = computed(() => {
   const tc = sv.value.tool_calls || {}
   const entries = Object.entries(tc.by_tool || {}).map(([k, v]) => ({ k, v }))
@@ -283,8 +285,7 @@ const usersControls = computed(() => [
   { id: 'u2', min: minSize, props: { type: 'metric', title: '累计访客', value: dv(u.value.total_visitors) } },
   { id: 'u3', min: minSize, props: { type: 'metric', title: '今日会话', value: dv(u.value.today_sessions) } },
   { id: 'u4', min: minSize, props: { type: 'metric', title: '进行中', value: dv(u.value.active_sessions), tone: 'warn' } },
-  { id: 'u5', min: minSize, props: { type: 'line', title: '活跃趋势', points: trendPts.value } },
-  { id: 'u6', min: minSize, props: { type: 'bar', title: '入口分布', items: entryItems.value } }
+  { id: 'u5', min: minSize, props: { type: 'line', title: '活跃趋势', points: trendPts.value } }
 ])
 
 const hitGrade = computed(() => sv.value.hit_rate == null ? '' : (sv.value.hit_rate >= 90 ? 'ok' : 'err'))
@@ -333,8 +334,20 @@ const orchControls = computed(() => [
 ])
 
 function goto(view) { window.dispatchEvent(new CustomEvent('cs-goto', { detail: view })) }
+function migrateOldLayout() {
+  try {
+    const key = 'dash:layout:users'
+    const raw = localStorage.getItem(key)
+    if (!raw) return
+    const saved = JSON.parse(raw)
+    if (!saved || !('u6' in saved)) return
+    delete saved.u6
+    localStorage.setItem(key, JSON.stringify(saved))
+  } catch (e) {}
+}
 onMounted(() => {
   // 画布在模板 ref 回调中已注入
+  migrateOldLayout()
   loadBoardSizes()
 })
 </script>
@@ -364,7 +377,6 @@ onMounted(() => {
 .board-title.bt-movable{cursor:grab}
 .board-title.bt-movable:active{cursor:grabbing}
 .board-grip{margin-left:auto;color:var(--color-text-tertiary);font-size:var(--font-size-aux);line-height:1}
-.bt-ico{color:var(--color-primary);font-size:var(--font-size-aux);line-height:1}
 .board-canvas{position:relative;width:100%;flex:1;min-height:0}
 .board-resize{position:absolute;right:0;bottom:0;width:18px;height:18px;display:flex;align-items:flex-end;
   justify-content:flex-end;padding:3px;color:var(--color-text-tertiary);cursor:nwse-resize;z-index:12}

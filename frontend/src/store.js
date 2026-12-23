@@ -47,16 +47,28 @@ export function showToast(msg, type) {
 export function markDirty() { store.dirty = true }
 export function markClean() { store.dirty = false }
 
-export async function saveConfig() {
+function normalizeConfig() {
   const cfg = JSON.parse(JSON.stringify(store.cfg || {}))
+  for (const row of ((cfg.entity_recognizer || {}).dict || [])) delete row.aliasesText
+  for (const row of ((cfg.ner || {}).type_map || [])) delete row.keywordsText
+  for (const row of ((cfg.intent_classifier || {}).intents || [])) delete row.examplesText
   cfg.temperature = parseFloat(cfg.temperature)
   cfg.max_tokens = parseInt(cfg.max_tokens)
   cfg.tools_enabled = store.tools.filter(t => t.enabled).map(t => t.name)
+  return cfg
+}
+
+export async function saveConfig() {
+  const cfg = normalizeConfig()
   try {
     const res = await api.saveConfig(cfg)
     if (res.ok) {
+      if (!res.changed) {
+        showToast('当前配置无变化，请检查提交的配置信息')
+        return
+      }
       markClean()
-      showToast('已保存 · 访客下次提问生效', 'ok')
+      showToast('配置已更新', 'ok')
       await loadAll()
     } else {
       showToast('保存失败：' + (res.data.error || res.status), 'err')

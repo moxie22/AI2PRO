@@ -151,8 +151,11 @@ class Handler(ServiceHandler):
             except ValueError as e:
                 self._send(400, {"error": "invalid agent config", "path": str(e)})
                 return
-            save_config(cfg)
-            self._send(200, {"ok": True, "config": cfg})
+            old = load_config()
+            changed = json.dumps(cfg, sort_keys=True, ensure_ascii=False) != json.dumps(old, sort_keys=True, ensure_ascii=False)
+            if changed:
+                save_config(cfg)
+            self._send(200, {"ok": True, "changed": changed, "config": cfg})
             return
         self._send(404, {"error": "not found", "service": "admin"})
 

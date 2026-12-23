@@ -42,6 +42,8 @@ products: (page, size, q, extra = {}) => {
     const params = new URLSearchParams({ page, size, q })
     if (extra.bound) params.set('bound', extra.bound)
     if (extra.status) params.set('status', extra.status)
+    if (extra.batchId) params.set('batchId', extra.batchId)
+    if (extra.change) params.set('change', extra.change)
     return getJson('/api/products?' + params.toString())
   },
   productDetail: (id) => getJson('/api/products/detail?id=' + encodeURIComponent(id)),

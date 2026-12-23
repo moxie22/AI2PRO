@@ -845,6 +845,9 @@ def _task_scope(task, doc):
             if kw in hay:
                 out.append(r)
         return out
+    if stype == "pending":
+        onto_map = pc._ontology_by_code()
+        return [r for r in raw_items if pc._gov_status(pc._normalize(r), onto_map) != "done"]
     return raw_items
 
 
@@ -868,7 +871,7 @@ def create_task(payload):
     if not dims:
         return {"ok": False, "error": "至少选择一个治理维度（类目/属性/标题）"}
     scope_type = str(payload.get("scopeType", "all")).strip()
-    if scope_type not in ("all", "category", "ids"):
+    if scope_type not in ("all", "pending", "category", "ids"):
         return {"ok": False, "error": "未知商品范围类型"}
     category_filter = str(payload.get("categoryFilter", "")).strip()
     scope_ids_input = payload.get("ids") if isinstance(payload.get("ids"), list) else []
@@ -899,6 +902,8 @@ def create_task(payload):
     tid = "BAT-%s-%04d" % (datetime.now().strftime("%Y%m%d"), seq)
     if scope_type == "all":
         scope_label = "全部商品库"
+    elif scope_type == "pending":
+        scope_label = "全部待治理商品"
     elif scope_type == "category":
         scope_label = "类目：" + category_filter
     else:
@@ -951,6 +956,75 @@ def _task_summary(task):
 
 def _task_by_id(docs, tid):
     return next((t for t in docs.get("tasks", []) if t.get("id") == tid), None)
+
+
+def product_governance_map():
+    """已落库治理结果按商品汇总：最近一次治理批次及前后变化，只读。"""
+    docs = _load_tasks_doc()
+    out = {}
+    for task in docs.get("tasks", []):
+        if task.get("status") != "已落库":
+            continue
+        accepted = str(task.get("acceptedAt") or task.get("executedAt") or "")
+        results = task.get("results") or {}
+        per = {}
+
+        def ensure(pid, item):
+            rec = per.get(pid)
+            if rec is None:
+                rec = {"id": pid, "name": item.get("name", ""), "image": item.get("image", ""),
+                       "changes": [], "attrs": [], "category": None, "title": None}
+                per[pid] = rec
+            return rec
+
+        for item in (results.get("category") or {}).get("auto", []):
+            pid = str(item.get("id", "")).strip()
+            if not pid:
+                continue
+            rec = ensure(pid, item)
+            rec["category"] = {
+                "before": item.get("fromPath") or item.get("fromCategory") or "—",
+                "after": item.get("toPath") or item.get("toName") or "—",
+            }
+            if "category" not in rec["changes"]:
+                rec["changes"].append("category")
+
+        for item in (results.get("attribute") or {}).get("items", []):
+            pid = str(item.get("id", "")).strip()
+            if not pid or not str(item.get("standardValue", "")).strip():
+                continue
+            rec = ensure(pid, item)
+            rec["attrs"].append({
+                "name": item.get("attrName", ""),
+                "before": item.get("rawValue") or "—",
+                "after": item.get("standardValue", ""),
+            })
+            if "attribute" not in rec["changes"]:
+                rec["changes"].append("attribute")
+
+        for item in (results.get("title") or {}).get("items", []):
+            pid = str(item.get("id", "")).strip()
+            if not pid or not str(item.get("candidate", "")).strip():
+                continue
+            if item.get("selfCheck") != "通过":
+                continue
+            rec = ensure(pid, item)
+            rec["title"] = {
+                "before": item.get("originalTitle") or "—",
+                "after": item.get("candidate") or "—",
+            }
+            if "title" not in rec["changes"]:
+                rec["changes"].append("title")
+
+        for pid, rec in per.items():
+            prev = out.get(pid)
+            if prev and str(prev.get("acceptedAt", "")) > accepted:
+                continue
+            rec["batchId"] = task.get("id", "")
+            rec["batchName"] = task.get("name", "")
+            rec["acceptedAt"] = accepted
+            out[pid] = rec
+    return out
 
 
 def _make_sample(task, results, scope_raws):

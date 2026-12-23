@@ -240,8 +240,8 @@ def _gov_status(item, onto_map):
     return "done"
 
 
-def list_products(page=1, size=20, q="", bound="all", status="all"):
-    """商品列表：支持关键词、是否挂类目、治理状态筛选。"""
+def list_products(page=1, size=20, q="", bound="all", status="all", allowed_ids=None):
+    """商品列表：支持关键词、是否挂类目、治理状态筛选（含 ungoverned 待治理）。"""
     doc = _load_doc()
     images = doc.get("images") or {}
     items = [_normalize(x) for x in doc.get("items", [])]
@@ -260,8 +260,14 @@ def list_products(page=1, size=20, q="", bound="all", status="all"):
         items = [it for it in items if not it["categoryCode"]]
 
     onto_map = _ontology_by_code()
-    if status != "all":
+    if status == "ungoverned":
+        items = [it for it in items if _gov_status(it, onto_map) != "done"]
+    elif status != "all":
         items = [it for it in items if _gov_status(it, onto_map) == status]
+
+    if allowed_ids is not None:
+        allowed = set(str(x) for x in allowed_ids)
+        items = [it for it in items if it["id"] in allowed]
 
     size = _to_int(size, 20)
     if size not in PAGE_SIZES:
@@ -273,19 +279,28 @@ def list_products(page=1, size=20, q="", bound="all", status="all"):
     rows = []
     for it in items[start:start + size]:
         onto = onto_map.get(it["categoryCode"]) if it["categoryCode"] else None
+        required_count = sum(
+            1 for a in ((onto or {}).get("attrs") or [])
+            if isinstance(a, dict) and a.get("required")
+        )
         row = {
             "id": it["id"], "name": it["name"], "brand": it["brand"],
             "category": it["category"], "title": it["title"],
             "image": _image_url(it["image"], images),
             "attrCount": len(it["attrs"]),
+            "filledAttrCount": sum(1 for a in it["attrs"] if str(a.get("value", "")).strip()),
+            "attrs": it["attrs"],
             "categoryCode": it["categoryCode"],
             "categoryName": it["categoryName"],
             "categoryPath": it["categoryPath"],
+            "stdTitle": it["stdTitle"],
+            "titleStatus": it["titleStatus"],
             "updatedAt": it["updatedAt"],
         }
         if onto_map:
             row["missingRequired"] = _missing_required(it, onto_map.get(it["categoryCode"]))
             row["govStatus"] = _gov_status(it, onto_map)
+            row["requiredCount"] = required_count
         rows.append(row)
     return {"items": rows, "total": total, "page": page, "size": size, "pages": pages}
 

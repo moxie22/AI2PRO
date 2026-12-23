@@ -344,8 +344,33 @@ class Handler(ServiceHandler):
             query = unquote(qs.get("q", [""])[0])
             bound = qs.get("bound", ["all"])[0]
             status = qs.get("status", ["all"])[0]
-            self._send(200, product_center.list_products(
-                page=page, size=size, q=query, bound=bound, status=status))
+            batch_id = unquote(qs.get("batchId", [""])[0])
+            change = qs.get("change", ["all"])[0]
+            gmap = {}
+            allowed_ids = None
+            if status == "done" or batch_id or (change and change != "all"):
+                try:
+                    gmap = governance_center.product_governance_map()
+                except Exception:
+                    gmap = {}
+                if batch_id or (change and change != "all"):
+                    allowed_ids = []
+                    for pid, info in gmap.items():
+                        if batch_id and info.get("batchId") != batch_id:
+                            continue
+                        if change and change != "all" and change not in (info.get("changes") or []):
+                            continue
+                        allowed_ids.append(pid)
+            data = product_center.list_products(
+                page=page, size=size, q=query, bound=bound, status=status,
+                allowed_ids=allowed_ids)
+            if gmap:
+                for row in data.get("items", []):
+                    row["governance"] = gmap.get(row.get("id"))
+            elif allowed_ids is not None:
+                for row in data.get("items", []):
+                    row["governance"] = None
+            self._send(200, data)
             return
         if path == "/api/products/detail":
             pid = unquote(qs.get("id", [""])[0])

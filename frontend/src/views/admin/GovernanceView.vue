@@ -504,16 +504,6 @@
             另有 {{ confirmPendingCategory }} 件商品的类目建议把握不足，本批次不会自动落库。
           </div>
 
-          <div class="gv-compare-head">
-            <h4>治理前后对比（{{ confirmRows.length }} 件）</h4>
-          </div>
-          <GovCompareTable :rows="confirmPagedRows" empty-text="本批次没有产生需要变更的治理建议，可直接确认完成，或稍后放弃。" />
-          <div v-if="confirmRows.length > confirmPageSize" class="gv-report-pager">
-            <span>共 {{ confirmRows.length }} 件，第 {{ confirmCurrentPage }} / {{ confirmTotalPages }} 页</span>
-            <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="confirmCurrentPage <= 1" @click="confirmPage = confirmCurrentPage - 1">上一页</button>
-            <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="confirmCurrentPage >= confirmTotalPages" @click="confirmPage = confirmCurrentPage + 1">下一页</button>
-          </div>
-
           <div v-if="confirmTask.sample && confirmTask.sample.length" class="gv-sample-section">
             <div class="gv-sample-head">
               <div>
@@ -537,6 +527,16 @@
             </div>
           </div>
           <div v-else class="gv-sub gv-sample-empty">本批次没有抽样样本，可直接确认落库。</div>
+
+          <div class="gv-compare-head">
+            <h4>治理前后对比（{{ confirmRows.length }} 件）</h4>
+          </div>
+          <GovCompareTable :rows="confirmPagedRows" empty-text="本批次没有产生需要变更的治理建议，可直接确认完成，或稍后放弃。" />
+          <div v-if="confirmRows.length > confirmPageSize" class="gv-report-pager">
+            <span>共 {{ confirmRows.length }} 件，第 {{ confirmCurrentPage }} / {{ confirmTotalPages }} 页</span>
+            <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="confirmCurrentPage <= 1" @click="confirmPage = confirmCurrentPage - 1">上一页</button>
+            <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="confirmCurrentPage >= confirmTotalPages" @click="confirmPage = confirmCurrentPage + 1">下一页</button>
+          </div>
         </div>
         <div class="gv-modal-foot">
           <button class="ui-btn ui-btn-default" :disabled="confirmBusy || !sampleDirtyCount" @click="saveSampleJudgments()">
@@ -1299,7 +1299,7 @@ select.gv-select { padding-right: 26px; min-width: 132px; }
 
 /* 弹窗 */
 .gv-modal-mask { position: fixed; inset: 0; background: rgba(31,35,41,.45); z-index: 180; display: flex; align-items: center; justify-content: center; padding: 20px; }
-.gv-modal { background: var(--color-bg); border-radius: 10px; box-shadow: var(--shadow-pop); display: flex; flex-direction: column; max-height: 90vh; width: min(720px, 94vw); }
+.gv-modal { background: var(--color-bg); border-radius: 10px; box-shadow: var(--shadow-pop); display: flex; flex-direction: column; max-height: 90vh; overflow: hidden; width: min(720px, 94vw); }
 .gv-modal.gv-modal-narrow { width: min(520px, 94vw); }
 .gv-modal.gv-modal-wide { width: min(1120px, 96vw); }
 .gv-modal-head { padding: 14px 18px; border-bottom: 1px solid var(--color-border-light); display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex: none; }
@@ -1307,7 +1307,8 @@ select.gv-select { padding-right: 26px; min-width: 132px; }
 .gv-modal-head p { margin: 0; font-size: var(--font-size-aux); color: var(--color-text-tertiary); line-height: 1.5; }
 .gv-close { flex: 0 0 auto; width: 28px; height: 28px; border: 0; background: transparent; color: var(--color-text-tertiary); font-size: var(--font-size-page); line-height: 1; cursor: pointer; border-radius: var(--radius); }
 .gv-close:hover { background: var(--color-bg-hover); color: var(--color-text); }
-.gv-modal-body { padding: 14px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.gv-modal-body { padding: 14px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; flex: 1 1 auto; min-height: 0; overscroll-behavior: contain; }
+.gv-modal-body > * { flex-shrink: 0; }
 .gv-modal-foot { padding: 12px 18px; border-top: 1px solid var(--color-border-light); display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex: none; }
 .gv-confirm-list { display: flex; flex-direction: column; gap: 8px; }
 .gv-confirm-list > div { display: grid; grid-template-columns: 76px 1fr; gap: 10px; align-items: baseline; font-size: var(--font-size-sm); }
@@ -1318,7 +1319,7 @@ select.gv-select { padding-right: 26px; min-width: 132px; }
 .gv-sample-head { background: var(--color-bg-layout); padding: 9px 12px; }
 .gv-sample-head h4 { margin: 0 0 2px; font-size: var(--font-size-sm); font-weight: 600; color: var(--color-text); }
 .gv-sample-head span { font-size: var(--font-size-aux); color: var(--color-text-tertiary); }
-.gv-sample-list { max-height: 180px; overflow-y: auto; }
+.gv-sample-list { max-height: none; overflow: visible; }
 .gv-sample-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--color-border-light); }
 .gv-sample-name { min-width: 0; }
 .gv-sample-name b { display: block; font-size: var(--font-size-sm); font-weight: 500; color: var(--color-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

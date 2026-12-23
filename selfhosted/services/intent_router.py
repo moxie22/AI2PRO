@@ -83,8 +83,8 @@ def classify(normalized, cfg):
         return {"intent": "clarify", "confidence": 0.0, "matched": []}
     # 含糊指代且未命中明确业务实体时，直接判澄清（spec 场景 C）
     vague = any(t in normalized for t in _VAGUE_TOKENS)
-    has_business = any(s["name"] in ("product_query", "knowledge_query")
-                       and s["confidence"] >= 0.75 for s in scores)
+    has_business = any(s["scene"] == "query" and s["confidence"] >= _HIT_BASE
+                       for s in scores)
     if vague and not has_business:
         return {"intent": "clarify", "confidence": 0.4,
                 "matched": [{"intent": s["name"], "confidence": s["confidence"],

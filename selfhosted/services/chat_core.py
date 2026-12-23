@@ -21,9 +21,9 @@ import intent_router
 import agent_prompt
 
 
-def extract_options(text):
+def extract_options(text, max_count=4):
     """从模型回复末尾解析「选项：标签」行，返回 (去掉选项行的正文, [{label,value}])。
-    模型生成的选项更贴合当前语境，优先于配置示例库。"""
+    选项数受配置上限约束，模型只给 1 个或 0 个时不再补齐。"""
     lines = str(text or "").split("\n")
     opts = []
     cut = len(lines)
@@ -35,9 +35,14 @@ def extract_options(text):
         if label not in [o["label"] for o in opts]:
             opts.append({"label": label, "value": label})
         cut -= 1
+    try:
+        limit = max(0, min(5, int(max_count)))
+    except (TypeError, ValueError):
+        limit = 4
+    opts.reverse()
+    opts = opts[:limit]
     if not opts:
         return str(text or ""), []
-    opts.reverse()
     body = "\n".join(lines[:cut]).rstrip()
     return body, opts
 
@@ -145,11 +150,8 @@ def handle_chat(data, send):
     kb_source = "知识库" if hits else "无"
     if SEMANTIC_SEARCH and not semantic_used:
         kb_source = "literal(fallback)"
-    if scene == "clarify":
-        options = intent_router.clarify_options(rec["intent"], cfg, rec["matched"])
-    else:
-        options = []
-    schemas = tools.schemas(enabled) if scene == "query" else []
+    options = []
+    schemas = tools.schemas(enabled)
     assembly = agent_prompt.assemble(
         cfg, scene, hits=hits,
         options_count=scene_cfg.get("options_count", 4),
@@ -183,15 +185,11 @@ def handle_chat(data, send):
         }
         if attachments:
             trace["attachments"] = attachments
-        # 澄清场景：优先用模型在回复末尾生成的「选项：xx」，更贴合当前语境；
-        # 解析不到再回退到配置示例库。选项行从回复正文中剥离，前端改以按钮呈现。
+        # 澄清场景：只呈现模型按当前工具能力生成的「选项：xx」，解析不到就不凑选项。
         if scene == "clarify":
-            clean_reply, parsed = extract_options(reply)
-            if parsed:
+            clean_reply, final_options = extract_options(reply, scene_cfg.get("options_count", 4))
+            if final_options:
                 reply = clean_reply
-                final_options = parsed
-            else:
-                final_options = options
         else:
             final_options = []
         # 没有实际商品卡片时，剔除模型凭空宣称已找到商品或指向卡片的句子
@@ -235,7 +233,8 @@ def handle_chat(data, send):
                 {"role": m.get("role", ""), "content": m.get("content", "")}
                 for m in full
             ]
-            assistant, usage, model_ms = call_model(full, schemas, scene_hit)
+            assistant, usage, model_ms = call_model(
+                full, schemas if scene == "query" else [], scene_hit)
             tool_calls = assistant.get("tool_calls") or []
 
             if usage.get("total") is not None:

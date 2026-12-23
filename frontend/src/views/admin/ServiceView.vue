@@ -161,7 +161,7 @@ const sceneLabel = { chitchat: 'A 闲聊', query: 'B 业务查询', clarify: 'C 
 const SCENE_DEFAULTS = {
   chitchat: { temperature: 2.0, max_tokens: 800, prompt: '你在和客户闲聊，语气自然、亲切、拟人，回答简短。' },
   query: { temperature: 0.3, max_tokens: 800, prompt: '你是一名产品咨询客服，只依据检索到的资料回答，资料外的内容说明不确定。' },
-  clarify: { temperature: 0.3, max_tokens: 400, options_count: 4, max_rounds: 3, prompt: '用户表达不够明确，请用一句话澄清他的需求，并给出可点击的选项。' }
+  clarify: { temperature: 0.3, max_tokens: 400, options_count: 4, max_rounds: 3, prompt: '用户表达不够明确，请用一句话澄清他的需求；只提供当前工具能力能够完成的可点击选项。' }
 }
 const INTENT_DEFAULTS = [
   { name: 'chitchat', scene: 'chitchat', description: '问候、寒暄、感谢、闲聊', examples: ['你好', '在吗', '谢谢', 'hi', '早上好', '你是谁'], priority: 1, enabled: true },

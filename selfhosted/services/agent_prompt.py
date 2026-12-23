@@ -27,16 +27,30 @@ CONDITIONS = {
 VARIABLES = {
     "bot_name": "客服名称",
     "kb_context": "知识库检索资料",
-    "options_count": "澄清选项卡数量",
+    "options_count": "澄清选项卡上限",
+    "tool_abilities": "当前可用工具及输入参数",
     "attachment_count": "附件数量",
     "attachment_names": "附件文件名",
 }
 
+_OLD_CLARIFY_PROMPT = "用户表达不够明确，请用一句话澄清他的需求，并给出可点击的选项。"
+_OLD_CLARIFY_OPTIONS_CONTENT = "请在回答末尾给出 {{options_count}} 个可点击的推荐选项，每项一行，格式为「选项：标签」，用中文回答。"
+_OLD_TOOL_CATALOG_CONTENT = ("【可用工具】你可以调用工具查询实时信息（天气、坐标、汇率、翻译、"
+                             "IP、时间、节假日），以及商品知识（品类、规格、品类区别）。"
+                             "遇到这类问题请调用工具，不要凭记忆回答；产品知识相关问题仍按上面的资料回答。")
+
 DEFAULT_MAIN_PROMPTS = {
     "chitchat": "你在和客户闲聊，语气自然、亲切、拟人，回答简短。",
     "query": "你是一名产品咨询客服，只依据检索到的资料回答，资料外的内容说明不确定。",
-    "clarify": "用户表达不够明确，请用一句话澄清他的需求，并给出可点击的选项。",
+    "clarify": "用户表达不够明确，请用一句话澄清他的需求；只提供当前工具能力能够完成的可点击选项。",
 }
+
+DEFAULT_CLARIFY_OPTIONS_CONTENT = (
+    "【选项生成】只根据下面当前可用工具说明及其输入参数生成可点击选项，"
+    "选项必须对应工具实际能完成的事，最多 {{options_count}} 个；"
+    "工具不支持的维度不要作为选项，没有需要补充的信息时只澄清、不凑选项。"
+    "选项每项一行，格式为「选项：标签」，用中文回答。\n{{tool_abilities}}"
+)
 
 DEFAULT_INJECTIONS = [
     {
@@ -68,11 +82,10 @@ DEFAULT_INJECTIONS = [
         "enabled": True,
         "scope": ["clarify"],
         "condition": "always_in_scene",
-        "vars": ["options_count"],
+        "vars": ["options_count", "tool_abilities"],
         "order": 20,
         "source": "builtin",
-        "content": ("请在回答末尾给出 {{options_count}} 个可点击的推荐选项，"
-                    "每项一行，格式为「选项：标签」，用中文回答。"),
+        "content": DEFAULT_CLARIFY_OPTIONS_CONTENT,
     },
     {
         "id": "tool_catalog",
@@ -80,12 +93,12 @@ DEFAULT_INJECTIONS = [
         "enabled": True,
         "scope": ["query"],
         "condition": "tool_schema_not_empty",
-        "vars": [],
+        "vars": ["tool_abilities"],
         "order": 30,
         "source": "builtin",
-        "content": ("【可用工具】你可以调用工具查询实时信息（天气、坐标、汇率、翻译、"
-                    "IP、时间、节假日），以及商品知识（品类、规格、品类区别）。"
-                    "遇到这类问题请调用工具，不要凭记忆回答；产品知识相关问题仍按上面的资料回答。"),
+        "content": ("【可用工具】以下是当前启用的工具及其可输入参数。遇到对应问题按参数调用工具，"
+                    "不要凭记忆回答；工具能力之外的内容如实说明，不要用实时结果冒充其他维度的结果。"
+                    "产品知识相关问题仍按上面的资料回答。\n{{tool_abilities}}"),
     },
     {
         "id": "business_capability",
@@ -170,6 +183,8 @@ def default_agent(saved=None, scenes=None):
                 prompts[key] = val
             elif val is not None:
                 prompts[key] = str(val)
+    if prompts.get("clarify") == _OLD_CLARIFY_PROMPT:
+        prompts["clarify"] = DEFAULT_MAIN_PROMPTS["clarify"]
 
     defaults_by_id = {item["id"]: item for item in DEFAULT_INJECTIONS}
     raw_injections = saved.get("injections") if isinstance(saved.get("injections"), list) else []
@@ -194,6 +209,13 @@ def default_agent(saved=None, scenes=None):
         for k in ("enabled", "order", "scope", "vars"):
             if k in item:
                 merged[k] = item[k]
+        if iid == "clarify_options_format" and merged.get("content") == _OLD_CLARIFY_OPTIONS_CONTENT:
+            merged["content"] = DEFAULT_CLARIFY_OPTIONS_CONTENT
+            merged["vars"] = ["options_count", "tool_abilities"]
+        if iid == "tool_catalog" and merged.get("content") == _OLD_TOOL_CATALOG_CONTENT:
+            base_catalog = defaults_by_id["tool_catalog"]
+            merged["content"] = base_catalog["content"]
+            merged["vars"] = list(base_catalog["vars"])
         injections.append(merged)
     for item in DEFAULT_INJECTIONS:
         if item["id"] not in seen:
@@ -207,6 +229,33 @@ def default_agent(saved=None, scenes=None):
         "main_prompts": prompts,
         "injections": injections,
     }
+
+
+def _format_tool_abilities(tool_schemas):
+    """把当前启用工具的说明与输入参数整理成澄清选项的事实依据。"""
+    lines = []
+    for item in (tool_schemas or []):
+        fn = item.get("function") if isinstance(item, dict) else None
+        if not isinstance(fn, dict):
+            continue
+        name = str(fn.get("name") or "").strip()
+        if not name:
+            continue
+        desc = str(fn.get("description") or "").strip()
+        params = fn.get("parameters") if isinstance(fn.get("parameters"), dict) else {}
+        props = params.get("properties") if isinstance(params.get("properties"), dict) else {}
+        required = set(params.get("required") or [])
+        args = "、".join(
+            "%s（%s%s）" % (
+                key,
+                "必填" if key in required else "可选",
+                "：" + str(prop.get("description") or "").strip()
+                if isinstance(prop, dict) and str(prop.get("description") or "").strip() else "",
+            )
+            for key, prop in props.items()
+        )
+        lines.append("- %s：%s；可输入参数：%s" % (name, desc, args or "无"))
+    return "\n".join(lines)
 
 
 def _condition_ok(condition, scene, intent, hits, tool_schemas, enabled_tools, attachments):
@@ -325,6 +374,7 @@ def assemble(cfg, scene, *, hits=None, options_count=None, tool_schemas=None,
         "kb_context": "",
         "options_count": options_count if options_count is not None else
                          (scene_cfg.get("options_count") or 4),
+        "tool_abilities": _format_tool_abilities(tool_schemas),
         "attachment_count": len(attachments or []),
         "attachment_names": "、".join(
             str(a.get("name") or "未命名文件") for a in (attachments or [])
@@ -425,7 +475,7 @@ def preview_agent(cfg, data):
             hits = rag.all_search(normalized, kb_items, top_k=3, doc_enabled=doc_enabled)
         else:
             hits = rag.search(normalized, kb_items, top_k=3)
-    schemas = tools.schemas(enabled) if scene == "query" else []
+    schemas = tools.schemas(enabled)
     options_count = ((cfg.get("scenes") or {}).get("clarify") or {}).get("options_count", 4)
     assembly = assemble(cfg, scene, hits=hits, options_count=options_count,
                         tool_schemas=schemas, enabled_tools=enabled,

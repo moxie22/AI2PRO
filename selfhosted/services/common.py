@@ -102,6 +102,8 @@ DEFAULT_CONFIG = {
              "examples": ["商品", "产品", "品牌", "价格", "规格", "型号", "推荐", "多少钱"], "priority": 5, "enabled": True},
             {"name": "knowledge_query", "scene": "query", "description": "查询业务知识、文档、知识库",
              "examples": ["知识", "文档", "政策", "流程", "怎么", "为什么", "资料"], "priority": 4, "enabled": True},
+            {"name": "weather_query", "scene": "query", "description": "查询城市实时天气、气温、雨雪",
+             "examples": ["天气", "气温", "冷不冷", "热不热", "下不下雨", "温度多少"], "priority": 5, "enabled": True},
             {"name": "clarify", "scene": "clarify", "description": "表达含糊、指代不明、需要澄清",
              "examples": ["那个", "这个怎么样", "帮我查一下", "嗯", "不确定"], "priority": 2, "enabled": True},
         ],
@@ -199,6 +201,15 @@ def merge_defaults(saved):
     for key in ("chitchat", "query", "clarify"):
         if isinstance(scenes.get(key), dict):
             scenes[key].pop("prompt", None)
+    clf = out.get("intent_classifier") if isinstance(out.get("intent_classifier"), dict) else {}
+    intents = clf.get("intents") if isinstance(clf.get("intents"), list) else None
+    if intents is not None:
+        intents = list(intents)
+        names = {str(i.get("name")) for i in intents if isinstance(i, dict)}
+        for item in (DEFAULT_CONFIG.get("intent_classifier") or {}).get("intents") or []:
+            if item["name"] not in names:
+                intents.append(dict(item))
+        clf["intents"] = intents
     saved_agents = saved.get("agents") if isinstance(saved, dict) and isinstance(saved.get("agents"), dict) else {}
     cs = saved_agents.get("customer_service") if isinstance(saved_agents.get("customer_service"), dict) else {}
     agents = dict(saved_agents)

@@ -1,6 +1,6 @@
 <template>
   <DrawerPanel :model-value="visible" @update:model-value="onVisibleChange"
-    title="更新日志" sub="GitHub 提交记录" width="560px" tip="数据来源 GitHub 提交记录">
+    title="更新日志" width="560px" tip="数据来源 GitHub 提交记录">
     <div ref="rootRef" class="cl-wrap">
       <div v-if="loading && !days.length" class="cl-hint">加载中…</div>
       <div v-else-if="!loading && !days.length" class="cl-hint">暂无更新日志</div>
@@ -13,6 +13,7 @@
         </button>
         <ul v-if="openMap[day.date]" class="cl-items">
           <li v-for="item in day.items" :key="item.sha" class="cl-item">
+            <span class="cl-author" :title="item.author">{{ item.author }}</span>
             <span class="cl-time">{{ item.time }}</span>
             <a class="cl-sha" :href="item.url" target="_blank" rel="noopener" :title="'查看提交 ' + item.sha">{{ item.sha }}</a>
             <span class="cl-msg">{{ item.message }}</span>
@@ -117,7 +118,8 @@ onBeforeUnmount(unbindScroll)
 .cl-count{margin-left:auto;font-size:var(--font-size-caption);font-weight:400;color:var(--color-text-tertiary)}
 .cl-items{list-style:none;margin:0;padding:0 12px 10px;border-top:1px solid var(--color-border-light)}
 .cl-item{display:flex;align-items:baseline;gap:8px;padding:6px 0;font-size:var(--font-size-aux);color:var(--color-text-secondary);line-height:1.5}
-.cl-time{flex:0 0 auto;font-family:var(--font-mono);font-size:var(--font-size-caption);color:var(--color-text-tertiary)}
+.cl-author{flex:0 0 50px;min-width:0;font-family:var(--font-mono);font-size:var(--font-size-caption);color:var(--color-text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cl-time{flex:0 0 34px;text-align:left;font-family:var(--font-mono);font-size:var(--font-size-caption);color:var(--color-text-tertiary)}
 .cl-sha{flex:0 0 auto;font-family:var(--font-mono);font-size:var(--font-size-caption);color:var(--color-primary);
   text-decoration:none;border-bottom:1px dotted transparent}
 .cl-sha:hover{border-bottom-color:var(--color-primary)}

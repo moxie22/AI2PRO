@@ -107,13 +107,14 @@ def build_status():
     if CONFIG_FILE.exists():
         updated = datetime.datetime.fromtimestamp(
             CONFIG_FILE.stat().st_mtime).strftime("%Y-%m-%d %H:%M:%S")
+    ontology_count = ontology_tool.count()
     status = {
         "ok": True,
         "now": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "uptime": int(time.time() - START_TIME),
         "key_ready": bool(DEEPSEEK_KEY),
         "kb": {"count": len(kb_items), "ready": len(kb_items) > 0},
-        "ontology": {"count": ontology_tool.count(), "ready": ontology_tool.count() > 0},
+        "ontology": {"count": ontology_count, "ready": ontology_count > 0},
         "config": {
             "checks": checks,
             "done": sum(1 for v in checks.values() if v),
@@ -180,7 +181,25 @@ class Handler(ServiceHandler):
         self._send(404, {"error": "not found", "service": "admin"})
 
 
+def _warmup():
+    """后台预热配置与运行快照依赖，避免重启后工作台首访撞上 MySQL 冷连接。"""
+    import threading
+    import time
+    import traceback
+
+    def run():
+        time.sleep(0.5)
+        try:
+            load_config()
+            build_status()
+        except Exception:
+            traceback.print_exc()
+
+    threading.Thread(target=run, daemon=True, name="admin-warmup").start()
+
+
 if __name__ == "__main__":
+    _warmup()
     port = SERVICE_PORTS["admin"]
     print("admin service on 127.0.0.1:%d" % port)
     ThreadingHTTPServer((SERVICE_BIND, port), Handler).serve_forever()

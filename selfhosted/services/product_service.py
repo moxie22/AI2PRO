@@ -16,13 +16,13 @@ from pathlib import Path
 from urllib.parse import urlparse, parse_qs, unquote
 from http.server import ThreadingHTTPServer
 
-# 商品服务以仓根 db.py 为准；在导入 common 前预载，避免 services/db.py 旧副本抢占同名模块
-_ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if _ROOT_DIR in sys.path:
-    sys.path.remove(_ROOT_DIR)
-sys.path.insert(0, _ROOT_DIR)
+# 统一使用挂载覆盖目录中的新版 db.py；在导入 common 前预载，避免旧副本抢占同名模块
+_SVC_DIR = os.path.dirname(os.path.abspath(__file__))
+if _SVC_DIR in sys.path:
+    sys.path.remove(_SVC_DIR)
+sys.path.insert(0, _SVC_DIR)
 import importlib.util as _importlib_util
-_db_path = os.path.join(_ROOT_DIR, "db.py")
+_db_path = os.path.join(_SVC_DIR, "db.py")
 _db_spec = _importlib_util.spec_from_file_location("db", _db_path)
 db = _importlib_util.module_from_spec(_db_spec)
 sys.modules["db"] = db
@@ -804,7 +804,29 @@ class Handler(ServiceHandler):
         self._send(404, {"error": "not found", "service": "product"})
 
 
+def _warmup_governance():
+    """后台预热治理全量计算结果，避免容器重启后的首次请求撞上长计算。"""
+    import time
+    import traceback
+    time.sleep(1.0)
+    try:
+        product_center._load_doc()
+        product_center.ontology_items()
+    except Exception:
+        traceback.print_exc()
+    for name in ("_title_dataset", "_category_dataset", "_attr_dataset",
+                 "_anomaly_dataset", "_tasks_dataset"):
+        try:
+            started = time.time()
+            getattr(governance_center, name)()
+            print("warmup %s %.2fs" % (name, time.time() - started), flush=True)
+        except Exception:
+            traceback.print_exc()
+
+
 if __name__ == "__main__":
+    import threading
+    threading.Thread(target=_warmup_governance, daemon=True, name="gov-warmup").start()
     port = SERVICE_PORTS["product"]
     print("product service on 127.0.0.1:%d" % port)
     ThreadingHTTPServer((SERVICE_BIND, port), Handler).serve_forever()

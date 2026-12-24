@@ -102,10 +102,25 @@ def _save_tasks_doc(d):
     db._bump_gov_version()
 
 
-def _public_raw(raw, images):
+def _public_raw(raw, images, expand_image=True):
     it = pc._normalize(raw)
-    it["image"] = pc._image_url(it["image"], images)
+    if expand_image:
+        it["image"] = pc._image_url(it["image"], images)
     return it
+
+
+def _expand_page_images(items, images):
+    """全量缓存只保留图片键，仅对当前页展开图片内容，避免 24MB base64 进入缓存与计算。"""
+    if not images:
+        return items
+    out = []
+    for row in items:
+        key = str(row.get("image") or "")
+        if key and not key.startswith(("data:", "http://", "https://", "/")):
+            row = dict(row)
+            row["image"] = pc._image_url(key, images)
+        out.append(row)
+    return out
 
 
 def _paginate(rows, page, size):
@@ -925,8 +940,8 @@ def govern_attributes_for_product(product, onto, budget=None, ai_first=False):
 # ==================== 商品标题治理 ====================
 
 
-def _title_row(raw, images):
-    prod = _public_raw(raw, images)
+def _title_row(raw, images, expand_image=True):
+    prod = _public_raw(raw, images, expand_image)
     built = build_title_candidate(raw)
     std = str(raw.get("stdTitle", "")).strip()
     saved_status = str(raw.get("titleStatus", "")).strip()
@@ -965,7 +980,7 @@ def _title_dataset():
     rows = []
     stats = {"candidate": 0, "active": 0, "pendingAttr": 0, "rolledBack": 0, "blocked": 0}
     for raw in doc.get("items", []):
-        row = _title_row(raw, images)
+        row = _title_row(raw, images, False)
         st = row["titleStatus"]
         if st == "候选":
             stats["candidate"] += 1
@@ -978,7 +993,7 @@ def _title_dataset():
         if row["selfCheck"] == "拦截":
             stats["blocked"] += 1
         rows.append(row)
-    out = {"rows": rows, "stats": stats}
+    out = {"rows": rows, "stats": stats, "images": images}
     calc_cache.set("gov:title_dataset", out)
     return out
 
@@ -998,7 +1013,8 @@ def title_list(q="", status="all", page=1, size=10):
                 continue
         rows.append(row)
     items, meta = _paginate(rows, page, size)
-    return {"items": items, "page": meta, "stats": ds["stats"], "status": status}
+    return {"items": _expand_page_images(items, ds.get("images")),
+            "page": meta, "stats": ds["stats"], "status": status}
 
 
 def title_generate(ids=None):
@@ -1128,7 +1144,7 @@ def _category_dataset():
         if not derived:
             continue
         top, sugg = derived
-        prod = _public_raw(raw, images)
+        prod = _public_raw(raw, images, False)
         b = _bucket_of(float(top.get("confidence") or 0))
         dec = reviews.get(prod["id"]) if isinstance(reviews.get(prod["id"]), dict) else None
         decision = str(dec.get("decision", "")) if dec else ""
@@ -1174,7 +1190,8 @@ def _category_dataset():
         })
         hays.append(" ".join([prod["id"], prod["name"], prod["category"], top["name"],
                               target.get("name", "")]).lower())
-    out = {"rows": rows, "hays": hays, "stats": stats, "ontologyCount": len(onto_items)}
+    out = {"rows": rows, "hays": hays, "stats": stats,
+           "ontologyCount": len(onto_items), "images": images}
     calc_cache.set("gov:category_dataset", out, ver0)
     return out
 
@@ -1201,7 +1218,8 @@ def category_list(q="", bucket="all", review="all", page=1, size=10):
             continue
         rows.append(row)
     items, meta = _paginate(rows, page, size)
-    return {"items": items, "page": meta, "stats": ds["stats"],
+    return {"items": _expand_page_images(items, ds.get("images")),
+            "page": meta, "stats": ds["stats"],
             "ontologyCount": ds["ontologyCount"]}
 
 
@@ -1471,12 +1489,12 @@ def _fmt_suggestion_from_fuzzy(v):
     return cleaned or "请改为标准数值+单位"
 
 
-def _detect_anomalies_raw(doc, onto_items=None):
+def _detect_anomalies_raw(doc, onto_items=None, expand_image=True):
     images = doc.get("images") or {}
     onto_items = onto_items if onto_items is not None else pc.ontology_items()
     out = []
     for raw in doc.get("items", []):
-        prod = _public_raw(raw, images)
+        prod = _public_raw(raw, images, expand_image)
         for a in prod["attrs"]:
             name = a["name"]
             v = str(a["value"] or "").strip()
@@ -1544,7 +1562,7 @@ def _anomaly_dataset():
         return hit
     ver0 = calc_cache.version()
     doc = pc._load_doc()
-    detected = _detect_anomalies_raw(doc)
+    detected = _detect_anomalies_raw(doc, expand_image=False)
     reviews = _load_reviews().get("anomaly", {})
     seen_keys = set()
     for item in detected:
@@ -1586,7 +1604,7 @@ def _anomaly_dataset():
     stats["falsePositiveRate"] = round(stats["falsePositive"] / decided, 2) if decided else 0
     stats["adoptRate"] = round(stats["fixed"] / decided, 2) if decided else 0
     stats["todayFalsePositive"] = today_fp
-    out = {"rows": detected, "stats": stats, "day": today}
+    out = {"rows": detected, "stats": stats, "day": today, "images": doc.get("images") or {}}
     calc_cache.set("gov:anomaly_dataset", out, ver0)
     return out
 
@@ -1612,7 +1630,8 @@ def anomaly_list(q="", atype="all", severity="all", status="all", page=1, size=1
                 continue
         rows.append(item)
     items, meta = _paginate(rows, page, size)
-    return {"items": items, "page": meta, "stats": ds["stats"]}
+    return {"items": _expand_page_images(items, ds.get("images")),
+            "page": meta, "stats": ds["stats"]}
 
 
 def anomaly_action(pid, key, action, value=""):

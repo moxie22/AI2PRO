@@ -11,13 +11,16 @@ import re
 DATA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "changelog_data.json")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _cache = None
+_cache_mtime = None
 
 
 def load_all():
-    global _cache
-    if _cache is None:
+    global _cache, _cache_mtime
+    mtime = os.path.getmtime(DATA_FILE)
+    if _cache is None or mtime != _cache_mtime:
         with open(DATA_FILE, encoding="utf-8") as f:
             _cache = json.load(f)
+        _cache_mtime = mtime
     return _cache
 
 

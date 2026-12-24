@@ -105,6 +105,30 @@ def _public_raw(raw, images):
     return it
 
 
+def _result_image(raw, images):
+    """治理结果只保留可复用 URL，不把 base64 图片重复存进批次 payload。"""
+    it = pc._normalize(raw)
+    url = pc._image_url(it["image"], images)
+    if str(url).startswith("data:image/"):
+        return ""
+    return url
+
+
+def _strip_inline_images(obj):
+    """递归清理历史结果中的 base64 图片字段，避免报告接口返回几十 MB。"""
+    if isinstance(obj, dict):
+        img = obj.get("image")
+        if isinstance(img, str) and img.startswith("data:image/"):
+            obj["image"] = ""
+        for v in obj.values():
+            if isinstance(v, (dict, list)):
+                _strip_inline_images(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            if isinstance(v, (dict, list)):
+                _strip_inline_images(v)
+
+
 def _paginate(rows, page, size):
     page = max(1, pc._to_int(page, 1))
     size = max(1, min(100, pc._to_int(size, 10)))
@@ -1898,7 +1922,7 @@ def run_task(tid):
                     bucket = "auto" if cand.get("bucket") == "auto" else "pending"
                     decision = cand.get("decision") or ("自动采纳" if bucket == "auto" else "建议确认")
                     entry = {
-                        "id": pid, "name": prod["name"], "image": prod["image"],
+                        "id": pid, "name": prod["name"], "image": _result_image(raw, images),
                         "fromCategory": prod["category"],
                         "fromPath": cur_path or prod["category"],
                         "fromCode": cur_code,
@@ -1928,7 +1952,7 @@ def run_task(tid):
             items = govern_attributes_for_product(prod, onto, budget, ai_first=ai_first)
             for a in items:
                 results["attribute"]["items"].append({
-                    "id": pid, "name": prod["name"], "image": prod["image"],
+                    "id": pid, "name": prod["name"], "image": _result_image(raw, images),
                     "attrName": a["attrName"], "rawValue": a.get("rawValue", "—"),
                     "standardValue": a["standardValue"],
                     "route": a.get("route", "归一"), "source": a.get("source", "规则"),
@@ -1954,7 +1978,7 @@ def run_task(tid):
             if cand == str(prod.get("title") or "").strip() or cand == str(prod.get("stdTitle") or "").strip():
                 continue
             results["title"]["items"].append({
-                "id": pid, "name": prod["name"], "image": pc._image_url(prod["image"], images),
+                "id": pid, "name": prod["name"], "image": _result_image(raw, images),
                 "originalTitle": prod["title"], "candidate": cand,
                 "evidence": built.get("evidence") or [], "reason": built.get("reason", ""),
                 "selfCheck": built.get("selfCheck", "拦截"),
@@ -1993,7 +2017,10 @@ def _task_detail_payload(task):
         "attribute": res.get("attribute") or {"items": []},
         "title": res.get("title") or {"items": []},
     } if task.get("results") else None
+    if d["results"]:
+        _strip_inline_images(d["results"])
     d["sample"] = task.get("sample") or []
+    _strip_inline_images(d["sample"])
     d["logs"] = task.get("logs") or []
     d["snapshotCount"] = len(task.get("snapshot") or [])
     return d

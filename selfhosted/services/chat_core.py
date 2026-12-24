@@ -167,11 +167,24 @@ def handle_chat(data, send):
     scene_hit = dict(cfg)
     scene_hit["temperature"] = scene_cfg.get("temperature", cfg.get("temperature", 0.3))
     scene_hit["max_tokens"] = scene_cfg.get("max_tokens", cfg.get("max_tokens", 800))
-    # 闲聊/澄清不检索知识库、不传工具；业务查询沿用原检索与工具链路
+    if scene == "chitchat":
+        try:
+            # 工具下发后高温度闲聊容易输出失稳文本，限制上限
+            scene_hit["temperature"] = min(float(scene_hit["temperature"]), 0.8)
+        except (TypeError, ValueError):
+            scene_hit["temperature"] = 0.8
+    if scene == "clarify":
+        try:
+            # 澄清场景原先按 400  tokens 配置；开放工具后需要留出多轮工具调用与回答空间
+            scene_hit["max_tokens"] = max(int(scene_hit["max_tokens"]), 600)
+        except (TypeError, ValueError):
+            scene_hit["max_tokens"] = 800
+    # 场景只决定回复风格与是否输出澄清选项；知识库检索与工具下发不做场景截断，
+    # 由模型依据当前工具能力自主判断该查什么、是否组合多个工具。
     kb_items = rag.load(KB_FILE)
     semantic_used = False
     doc_enabled = bool(FILE_SERVICE and SEMANTIC_SEARCH)
-    if scene == "query" and normalized.strip():
+    if scene != "chitchat" and normalized.strip():
         if SEMANTIC_SEARCH:
             hits = rag.all_search(normalized, kb_items, top_k=3, doc_enabled=doc_enabled)
             semantic_used = any(h.get("source") in ("semantic", "both") for h in hits)
@@ -217,10 +230,13 @@ def handle_chat(data, send):
         }
         if attachments:
             trace["attachments"] = attachments
-        # 澄清场景：只呈现模型按当前工具能力生成的「选项：xx」，解析不到就不凑选项。
+        # 澄清场景：只呈现模型按当前工具能力生成的「选项：xx」，解析不到就不凑选项；
+        # 已经查出商品卡片时不再抛回选项，由答案本身收尾。
         if scene == "clarify":
             clean_reply, final_options = extract_options(reply, scene_cfg.get("options_count", 4))
-            if final_options:
+            if collected_cards:
+                final_options = []
+            if final_options or collected_cards:
                 reply = clean_reply
         else:
             final_options = []
@@ -231,7 +247,9 @@ def handle_chat(data, send):
             stripped = cleaned != reply
             reply = cleaned
             if not reply.strip():
-                reply = "暂时没有查到匹配的具体商品，请补充品牌、型号或预算等条件。"
+                reply = ("暂时没有查到匹配的具体商品，可以换个品牌、型号或类目再试。"
+                         if calls_log else
+                         "暂时没有查到匹配的具体商品，请补充品牌、型号或预算等条件。")
                 stripped = True
         trace["output_guard"] = {"phantom_card_claim_stripped": stripped}
         # 落库只服务统计看板与对话管理，失败静默忽略，不影响应答
@@ -265,8 +283,7 @@ def handle_chat(data, send):
                 {"role": m.get("role", ""), "content": m.get("content", "")}
                 for m in full
             ]
-            assistant, usage, model_ms = call_model(
-                full, schemas if scene == "query" else [], scene_hit)
+            assistant, usage, model_ms = call_model(full, schemas, scene_hit)
             tool_calls = assistant.get("tool_calls") or []
 
             if usage.get("total") is not None:

@@ -39,6 +39,9 @@ _OLD_TOOL_CATALOG_CONTENT = ("【可用工具】你可以调用工具查询实�
                              "IP、时间、节假日），以及商品知识（品类、规格、品类区别）。"
                              "遇到这类问题请调用工具，不要凭记忆回答；产品知识相关问题仍按上面的资料回答。")
 _OLD_QUERY_PROMPT = "你是一名产品咨询客服，只依据检索到的资料回答，资料外的内容说明不确定。"
+_OLD_QUERY_PROMPT_V2 = ("你是一名产品咨询客服，语气友好、简洁。客户询问具体商品、品牌型号或商品参数时，"
+                        "先用可用的商品查询工具读取商品中台资料；服务时间、配送、退换等政策问题依据知识库"
+                        "检索资料回答。工具与资料都没有的内容说明不确定，不要编造。")
 _OLD_TOOL_CATALOG_V2_CONTENT = ("【可用工具】以下是当前启用的工具及其可输入参数。遇到对应问题按参数调用工具，"
                                 "不要凭记忆回答；工具能力之外的内容如实说明，不要用实时结果冒充其他维度的结果。"
                                 "产品知识相关问题仍按上面的资料回答。\n{{tool_abilities}}")
@@ -49,20 +52,53 @@ _OLD_ONTOLOGY_CONSTRAINT_CONTENT = ("【商品品类问题】只要客户提到�
                                     "等规格，你需要哪一种？'的方式给出规格并反问客户；客户问具体型号、价格、推荐时，"
                                     "明确说明本体只有品类共性、具体商品以商品页为准，但仍要把查到的品类规格列出来，"
                                     "不要只回一句没有资料。没有的信息不要编造。")
-
-DEFAULT_MAIN_PROMPTS = {
-    "chitchat": "你在和客户闲聊，语气自然、亲切、拟人，回答简短。",
-    "query": ("你是一名产品咨询客服，语气友好、简洁。客户询问具体商品、品牌型号或商品参数时，"
-              "先用可用的商品查询工具读取商品中台资料；服务时间、配送、退换等政策问题依据知识库"
-              "检索资料回答。工具与资料都没有的内容说明不确定，不要编造。"),
-    "clarify": "用户表达不够明确，请用一句话澄清他的需求；只提供当前工具能力能够完成的可点击选项。",
-}
-
-DEFAULT_CLARIFY_OPTIONS_CONTENT = (
+_OLD_CHITCHAT_PROMPT = "你在和客户闲聊，语气自然、亲切、拟人，回答简短。"
+_OLD_CLARIFY_PROMPT_V2 = "用户表达不够明确，请用一句话澄清他的需求；只提供当前工具能力能够完成的可点击选项。"
+_OLD_CLARIFY_OPTIONS_V2_CONTENT = (
     "【选项生成】只根据下面当前可用工具说明及其输入参数生成可点击选项，"
     "选项必须对应工具实际能完成的事，最多 {{options_count}} 个；"
     "工具不支持的维度不要作为选项，没有需要补充的信息时只澄清、不凑选项。"
     "选项每项一行，格式为「选项：标签」，用中文回答。\n{{tool_abilities}}"
+)
+_OLD_CLARIFY_OPTIONS_V3_CONTENT = (
+    "【选项生成】先用当前可用工具尝试解决客户问题；只有确实需要客户补充信息且工具无法自行补齐时，"
+    "才在回答末尾给出最多 {{options_count}} 个可点击选项，每项一行，格式为「选项：标签」，用中文回答。"
+    "选项必须对应工具实际能完成的事，工具不支持的维度不要作为选项，没有需要补充的信息时只给答案、不凑选项。\n{{tool_abilities}}"
+)
+_OLD_TOOL_CATALOG_V3_CONTENT = ("【可用工具】以下是当前启用的工具及其可输入参数。遇到对应问题按参数调用工具，"
+                                "不要凭记忆回答；工具能力之外的内容如实说明，不要用实时结果冒充其他维度的结果。"
+                                "服务政策相关问题按知识库资料回答；具体商品问题按商品查询工具返回结果回答。\n{{tool_abilities}}")
+_OLD_ONTOLOGY_CONSTRAINT_V2_CONTENT = ("【商品品类问题】客户询问品类介绍、有哪些规格属性、相近品类区别时，调用 "
+                                       "query_ontology 获取品类共性规格，按'这个品类通常有 X/Y/Z 等规格，你需要哪一种？'"
+                                       "的方式给出规格并反问客户。它不提供具体商品、型号和价格；具体商品资料由商品查询工具负责。"
+                                       "没有的信息不要编造。")
+_OLD_PRODUCT_QUERY_GUIDANCE_CONTENT = ("【具体商品查询】客户提到具体商品、品牌型号、商品编码、商品参数，或问某类目下有哪些商品时，"
+                                       "必须先调用 query_products 读取商品中台资料，再依据返回结果回答；不要依据知识库资料或记忆"
+                                       "判断商品是否存在，也不要让用户自行提供商品页。工具未返回匹配商品时，如实说明未查到并请"
+                                       "用户补充品牌、型号或类目。")
+_OLD_PRODUCT_CARD_CONSTRAINT_CONTENT = ("【商品卡片】仅当本轮实际调用 query_products 且返回具体商品时，"
+                                        "这些商品才会以卡片展示主图、标题、编码、品牌、类目等信息。"
+                                        "此时回答正文禁止复述商品编码、商品标题、品牌、类目或规格名称，"
+                                        "也不要写'信息如下'后逐条列字段；只用一句话说明已找到商品并请见下方卡片，"
+                                        "其余篇幅只补充卡片之外的归纳或选购建议，没有卡片外的新信息时只回这一句话。"
+                                        "未调用 query_products 或工具未返回商品时，严禁说'已找到商品'或'请见下方商品卡片'，"
+                                        "必须如实说明未查到匹配商品，并请用户补充品牌、型号或预算等条件。")
+
+DEFAULT_MAIN_PROMPTS = {
+    "chitchat": ("你在和客户闲聊，语气自然、亲切、拟人，回答简短；"
+                 "客户提出具体查询时，先调用可用工具处理再回答。"),
+    "query": ("你是一名产品咨询客服，语气友好、简洁。客户的问题只要能用当前工具查证，"
+              "就先自主选择并调用对应工具，必要时组合多个工具、换关键词重试，再依据返回结果回答；"
+              "服务时间、配送、退换等政策问题依据知识库检索资料回答。"
+              "工具和资料都没有的内容说明不确定，不要编造。"),
+    "clarify": ("客户表述不够具体时，先判断当前可用工具能否直接查证；能查就调用工具回答，"
+                "只有确实缺少关键信息时才用一句话澄清，并在末尾给出可点击选项。"),
+}
+
+DEFAULT_CLARIFY_OPTIONS_CONTENT = (
+    "【选项生成】客户表达含糊、需要补充信息才能继续时，在回答末尾给出最多 {{options_count}} 个可点击选项，"
+    "每项一行，格式为「选项：标签」，用中文回答。选项必须对应当前可用工具实际能完成的事，"
+    "工具不支持的维度不要作为选项；不需要补充信息时只给答案、不凑选项。\n{{tool_abilities}}"
 )
 
 DEFAULT_INJECTIONS = [
@@ -81,7 +117,7 @@ DEFAULT_INJECTIONS = [
         "id": "kb_context",
         "name": "知识库检索资料",
         "enabled": True,
-        "scope": ["query"],
+        "scope": ["query", "clarify"],
         "condition": "kb_hits_not_empty",
         "vars": ["kb_context"],
         "order": 10,
@@ -104,20 +140,21 @@ DEFAULT_INJECTIONS = [
         "id": "tool_catalog",
         "name": "可用工具清单",
         "enabled": True,
-        "scope": ["query"],
+        "scope": ["query", "clarify"],
         "condition": "tool_schema_not_empty",
         "vars": ["tool_abilities"],
         "order": 30,
         "source": "builtin",
-        "content": ("【可用工具】以下是当前启用的工具及其可输入参数。遇到对应问题按参数调用工具，"
-                    "不要凭记忆回答；工具能力之外的内容如实说明，不要用实时结果冒充其他维度的结果。"
+        "content": ("【可用工具】以下是当前启用的工具及其可输入参数。遇到对应问题按参数自主调用工具，"
+                    "不要凭记忆回答；同一问题可组合多个工具，一次查询无结果时换更短的关键词（如品牌、型号、类目）"
+                    "或换工具再试，不要直接断言没有。工具能力之外的内容如实说明，不要用实时结果冒充其他维度的结果。"
                     "服务政策相关问题按知识库资料回答；具体商品问题按商品查询工具返回结果回答。\n{{tool_abilities}}"),
     },
     {
         "id": "business_capability",
         "name": "业务能力说明",
         "enabled": True,
-        "scope": ["query"],
+        "scope": ["query", "clarify"],
         "condition": "tool_schema_not_empty",
         "vars": [],
         "order": 40,
@@ -131,7 +168,7 @@ DEFAULT_INJECTIONS = [
         "id": "ontology_constraint",
         "name": "商品品类约束",
         "enabled": True,
-        "scope": ["query"],
+        "scope": ["query", "clarify"],
         "condition": "tool_enabled:query_ontology",
         "vars": [],
         "order": 50,
@@ -145,21 +182,21 @@ DEFAULT_INJECTIONS = [
         "id": "product_query_guidance",
         "name": "具体商品查询引导",
         "enabled": True,
-        "scope": ["query"],
+        "scope": ["query", "clarify"],
         "condition": "tool_enabled:query_products",
         "vars": [],
         "order": 45,
         "source": "builtin",
-        "content": ("【具体商品查询】客户提到具体商品、品牌型号、商品编码、商品参数，或问某类目下有哪些商品时，"
-                    "必须先调用 query_products 读取商品中台资料，再依据返回结果回答；不要依据知识库资料或记忆"
-                    "判断商品是否存在，也不要让用户自行提供商品页。工具未返回匹配商品时，如实说明未查到并请"
-                    "用户补充品牌、型号或类目。"),
+        "content": ("【具体商品查询】客户提到商品、类目、品牌型号、商品编码或商品参数，或表达购买、推荐意向时，"
+                    "先调用 query_products 读取商品中台资料；只有客户明确询问品类共性规格时才追加 query_ontology。"
+                    "整串关键词没有命中时，拆成品牌、型号或类目等更短的关键词重试，仍无结果再如实说明未查到"
+                    "并请用户补充条件。不要依据知识库资料或记忆判断商品是否存在，也不要让用户自行提供商品页。"),
     },
     {
         "id": "product_card_constraint",
         "name": "商品卡片约束",
         "enabled": True,
-        "scope": ["query"],
+        "scope": ["query", "clarify"],
         "condition": "tool_enabled:query_products",
         "vars": [],
         "order": 60,
@@ -169,8 +206,7 @@ DEFAULT_INJECTIONS = [
                     "此时回答正文禁止复述商品编码、商品标题、品牌、类目或规格名称，"
                     "也不要写'信息如下'后逐条列字段；只用一句话说明已找到商品并请见下方卡片，"
                     "其余篇幅只补充卡片之外的归纳或选购建议，没有卡片外的新信息时只回这一句话。"
-                    "未调用 query_products 或工具未返回商品时，严禁说'已找到商品'或'请见下方商品卡片'，"
-                    "必须如实说明未查到匹配商品，并请用户补充品牌、型号或预算等条件。"),
+                    "未调用 query_products 或工具未返回商品时，如实说明没有查到匹配商品，不要指向不存在的卡片。"),
     },
     {
         "id": "attachment_notice",
@@ -207,9 +243,11 @@ def default_agent(saved=None, scenes=None):
                 prompts[key] = val
             elif val is not None:
                 prompts[key] = str(val)
-    if prompts.get("clarify") == _OLD_CLARIFY_PROMPT:
+    if prompts.get("clarify") in (_OLD_CLARIFY_PROMPT, _OLD_CLARIFY_PROMPT_V2):
         prompts["clarify"] = DEFAULT_MAIN_PROMPTS["clarify"]
-    if prompts.get("query") == _OLD_QUERY_PROMPT:
+    if prompts.get("chitchat") == _OLD_CHITCHAT_PROMPT:
+        prompts["chitchat"] = DEFAULT_MAIN_PROMPTS["chitchat"]
+    if prompts.get("query") in (_OLD_QUERY_PROMPT, _OLD_QUERY_PROMPT_V2):
         prompts["query"] = DEFAULT_MAIN_PROMPTS["query"]
 
     defaults_by_id = {item["id"]: item for item in DEFAULT_INJECTIONS}
@@ -235,17 +273,28 @@ def default_agent(saved=None, scenes=None):
         for k in ("enabled", "order", "scope", "vars"):
             if k in item:
                 merged[k] = item[k]
-        if iid == "clarify_options_format" and merged.get("content") == _OLD_CLARIFY_OPTIONS_CONTENT:
+        if iid in ("kb_context", "tool_catalog", "business_capability",
+                   "ontology_constraint", "product_query_guidance",
+                   "product_card_constraint"):
+            merged["scope"] = list(defaults_by_id[iid]["scope"])
+        if iid == "clarify_options_format" and merged.get("content") in (
+                _OLD_CLARIFY_OPTIONS_CONTENT, _OLD_CLARIFY_OPTIONS_V2_CONTENT,
+                _OLD_CLARIFY_OPTIONS_V3_CONTENT):
             merged["content"] = DEFAULT_CLARIFY_OPTIONS_CONTENT
             merged["vars"] = ["options_count", "tool_abilities"]
         if iid == "tool_catalog" and merged.get("content") in (
-                _OLD_TOOL_CATALOG_CONTENT, _OLD_TOOL_CATALOG_V2_CONTENT):
+                _OLD_TOOL_CATALOG_CONTENT, _OLD_TOOL_CATALOG_V2_CONTENT,
+                _OLD_TOOL_CATALOG_V3_CONTENT):
             base_catalog = defaults_by_id["tool_catalog"]
             merged["content"] = base_catalog["content"]
             merged["vars"] = list(base_catalog["vars"])
-        if iid == "ontology_constraint" and merged.get("content") == _OLD_ONTOLOGY_CONSTRAINT_CONTENT:
-            base_ontology = defaults_by_id["ontology_constraint"]
-            merged["content"] = base_ontology["content"]
+        if iid == "ontology_constraint" and merged.get("content") in (
+                _OLD_ONTOLOGY_CONSTRAINT_CONTENT, _OLD_ONTOLOGY_CONSTRAINT_V2_CONTENT):
+            merged["content"] = defaults_by_id["ontology_constraint"]["content"]
+        if iid == "product_query_guidance" and merged.get("content") == _OLD_PRODUCT_QUERY_GUIDANCE_CONTENT:
+            merged["content"] = defaults_by_id["product_query_guidance"]["content"]
+        if iid == "product_card_constraint" and merged.get("content") == _OLD_PRODUCT_CARD_CONSTRAINT_CONTENT:
+            merged["content"] = defaults_by_id["product_card_constraint"]["content"]
         injections.append(merged)
     for item in DEFAULT_INJECTIONS:
         if item["id"] not in seen:
@@ -498,7 +547,7 @@ def preview_agent(cfg, data):
     scene = decision["scene"]
     enabled = set(cfg.get("tools_enabled", []))
     hits = []
-    if scene == "query" and normalized.strip():
+    if scene != "chitchat" and normalized.strip():
         kb_items = rag.load(KB_FILE)
         doc_enabled = bool(FILE_SERVICE and SEMANTIC_SEARCH)
         if SEMANTIC_SEARCH:

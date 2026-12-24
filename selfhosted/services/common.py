@@ -23,7 +23,7 @@ from http.server import BaseHTTPRequestHandler
 
 import tools
 import db
-from agent_prompt import default_agent
+from agent_prompt import default_agent, DEFAULT_MAIN_PROMPTS
 
 # agent_prompt 导入时把父目录插到搜索路径首位，使后续业务模块误加载镜像内旧文件；
 # 这里把挂载覆盖目录重新置顶，保证 services/ 下的新版始终优先。
@@ -81,14 +81,12 @@ DEFAULT_CONFIG = {
     "model": "deepseek-chat",
     "tools_enabled": [t["name"] for t in tools.TOOLS],
     "scenes": {
-        "chitchat": {"temperature": 2.0, "max_tokens": 800,
-                     "prompt": "你在和客户闲聊，语气自然、亲切、拟人，回答简短。"},
+        "chitchat": {"temperature": 0.8, "max_tokens": 800,
+                     "prompt": DEFAULT_MAIN_PROMPTS["chitchat"]},
         "query": {"temperature": 0.3, "max_tokens": 800,
-                  "prompt": ("你是一名产品咨询客服，语气友好、简洁。客户询问具体商品、品牌型号或商品参数时，"
-                             "先用可用的商品查询工具读取商品中台资料；服务时间、配送、退换等政策问题依据知识库"
-                             "检索资料回答。工具与资料都没有的内容说明不确定，不要编造。")},
-        "clarify": {"temperature": 0.3, "max_tokens": 400, "options_count": 4, "max_rounds": 3,
-                    "prompt": "用户表达不够明确，请用一句话澄清他的需求，并给出可点击的选项。"},
+                  "prompt": DEFAULT_MAIN_PROMPTS["query"]},
+        "clarify": {"temperature": 0.3, "max_tokens": 800, "options_count": 4, "max_rounds": 3,
+                    "prompt": DEFAULT_MAIN_PROMPTS["clarify"]},
     },
     "preprocessor": {
         "enabled": True,

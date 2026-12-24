@@ -37,6 +37,10 @@ export const api = {
   saveKb: (items) => postJson('/api/kb', { items }),
   ontologyList: (page, size, q) =>
     getJson('/api/ontology/list?page=' + page + '&size=' + size + '&q=' + encodeURIComponent(q)),
+  ontologyTree: (path = '', q = '') =>
+    getJson('/api/products/ontology/tree?' + qs({ path, q })),
+  ontologyDetail: (code) =>
+    getJson('/api/products/ontology/detail?code=' + encodeURIComponent(code)),
   ontologySearch: (q) => getJson('/api/ontology/search?q=' + encodeURIComponent(q)),
   ontologyImportPreview: (fileId) =>
     postJson('/api/products/ontology/import/preview', { fileId }),

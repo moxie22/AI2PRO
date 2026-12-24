@@ -40,6 +40,7 @@ CACHE_VER_PREFIX = CACHE_PREFIX + "ver:"
 # 进程内对象缓存：已反序列化的对象长期驻留，避免每个请求重复解析 26MB 本体 JSON。
 # Redis 存版本号，任一服务写入后递增版本号，其它服务据此立即失效本地对象。
 _L1 = {}
+_ONTOLOGY_NAV = None
 _L1_TTL = 3600
 _L2_TTL = 600
 _REDIS_RETRY = 30
@@ -145,6 +146,9 @@ def _cache_set(key, value):
 
 def _cache_del(key):
     """失效本地对象缓存与 Redis 数据，并递增版本号通知其它服务。"""
+    global _ONTOLOGY_NAV
+    if key == CACHE_ONTOLOGY:
+        _ONTOLOGY_NAV = None
     _L1.pop(key, None)
     client = _redis()
     if client is None:
@@ -1461,6 +1465,224 @@ def load_ontology():
             return out
     finally:
         conn.close()
+
+
+# ---------- 本体品类穿透（规格 036） ----------
+
+def _ontology_summary_rows():
+    """从已缓存的本体条目提取类目摘要，避免对 61MB payload 做逐行 JSON 解析。"""
+    rows = []
+    for it in load_ontology():
+        if not isinstance(it, dict):
+            continue
+        rows.append((
+            it.get("categoryCode") or it.get("ontologyId") or "",
+            it.get("name") or "",
+            it.get("categoryPath") or "",
+            it.get("modelingDepth") or "",
+            len(it.get("attrs") or []),
+            it.get("source") or "",
+            json.dumps(it.get("synonyms") or [], ensure_ascii=False),
+            json.dumps(it.get("terms") or [], ensure_ascii=False),
+        ))
+    return rows
+
+
+def _json_list(value):
+    if isinstance(value, list):
+        return value
+    try:
+        parsed = json.loads(value or "[]")
+        return parsed if isinstance(parsed, list) else []
+    except Exception:
+        return []
+
+
+def _ontology_nav_index():
+    """进程内缓存类目路径索引；本体导入/回滚后由 _cache_del 立即失效。"""
+    global _ONTOLOGY_NAV
+    ver = _cache_version(CACHE_ONTOLOGY)
+    if _ONTOLOGY_NAV is not None and _ONTOLOGY_NAV[0] == ver:
+        return _ONTOLOGY_NAV[1]
+    rows = _ontology_summary_rows()
+    nodes = {}
+    leaf_paths = []
+    for r in rows:
+        code = str(r[0] or "").strip()
+        name = str(r[1] or "").strip()
+        path = str(r[2] or "").strip() or name
+        modeling = str(r[3] or "").strip()
+        try:
+            attr_count = int(r[4] or 0)
+        except Exception:
+            attr_count = 0
+        source = str(r[5] or "").strip()
+        syns = [str(x) for x in _json_list(r[6]) if x]
+        terms = [str(x) for x in _json_list(r[7]) if x]
+        parts = [p.strip() for p in path.split(">") if p.strip()]
+        if not parts:
+            continue
+        norm_path = ">".join(parts)
+        for i in range(1, len(parts) + 1):
+            key = ">".join(parts[:i])
+            node = nodes.get(key)
+            if node is None:
+                node = {
+                    "name": parts[i - 1], "path": key, "level": i,
+                    "children": [], "_childSet": set(), "leafCount": 0,
+                    "code": "", "attrCount": 0, "modelingDepth": "",
+                    "source": "", "minCode": "", "search": [],
+                }
+                nodes[key] = node
+            if i > 1:
+                parent = nodes[">".join(parts[:i - 1])]
+                if key not in parent["_childSet"]:
+                    parent["_childSet"].add(key)
+                    parent["children"].append(key)
+        leaf = nodes[norm_path]
+        if not leaf.get("code"):
+            leaf["code"] = code
+            leaf["attrCount"] = attr_count
+            leaf["modelingDepth"] = modeling
+            leaf["source"] = source
+            leaf["search"] = [name or leaf["name"], norm_path, code] + syns + terms
+            leaf["leafCount"] = 1
+            leaf_paths.append(norm_path)
+    # 子级按类目编码升序，一级类目稳定呈现 01~13；倒序计算保证叶子先算、父级后汇总
+    for node in reversed(list(nodes.values())):
+        if node["children"]:
+            node["leafCount"] = sum(nodes[c]["leafCount"] for c in node["children"])
+        leaf_codes = []
+        if node["code"]:
+            leaf_codes.append(node["code"])
+        for child in node["children"]:
+            mc = nodes[child].get("minCode") or ""
+            if mc:
+                leaf_codes.append(mc)
+        node["minCode"] = min(leaf_codes) if leaf_codes else ""
+        node["children"].sort(key=lambda c: (nodes[c].get("minCode") or "", nodes[c]["name"]))
+    index = {
+        "nodes": nodes,
+        "leaves": leaf_paths,
+        "roots": sorted(
+            [k for k, n in nodes.items() if n["level"] == 1],
+            key=lambda k: (nodes[k].get("minCode") or "", nodes[k]["name"]),
+        ),
+        "totalCategories": len(leaf_paths),
+        "totalAttrs": sum(nodes[k]["attrCount"] for k in leaf_paths),
+    }
+    _ONTOLOGY_NAV = (ver, index)
+    return index
+
+
+def _ontology_node_out(node):
+    return {
+        "name": node["name"],
+        "path": node["path"],
+        "level": node["level"],
+        "code": node.get("code") or "",
+        "leafCount": int(node.get("leafCount") or 0),
+        "childCount": len(node.get("children") or []),
+        "attrCount": int(node.get("attrCount") or 0),
+        "modelingDepth": node.get("modelingDepth") or "",
+        "source": node.get("source") or "",
+        "hasChildren": bool(node.get("children")),
+    }
+
+
+def _ontology_crumbs(path):
+    parts = [p for p in str(path or "").split(">") if p]
+    return [{"name": name, "path": ">".join(parts[:i + 1])} for i, name in enumerate(parts)]
+
+
+def ontology_tree(path="", q=""):
+    """品类穿透接口：空路径返回 13 个一级类目，路径逐级返回下级，q 搜四级品类。"""
+    try:
+        idx = _ontology_nav_index()
+    except Exception as e:
+        return {"ok": False, "error": "本体目录加载失败：" + str(e)[:120], "items": []}
+    nodes = idx["nodes"]
+    kw = str(q or "").strip().lower()
+    base = {
+        "ok": True, "totalCategories": idx["totalCategories"],
+        "totalAttrs": idx["totalAttrs"], "rootCount": len(idx["roots"]),
+    }
+    if kw:
+        matched = []
+        for key in idx["leaves"]:
+            node = nodes[key]
+            hay = [str(x).lower() for x in (node.get("search") or [node["name"], key, node.get("code") or ""])]
+            if any(kw in h for h in hay):
+                matched.append(node)
+        # 品类名精确/前缀优先，其次路径包含；稳定排序
+        matched.sort(key=lambda n: (
+            0 if n["name"].lower().startswith(kw) else 1,
+            0 if kw in n["name"].lower() else 1,
+            n.get("minCode") or n.get("code") or "",
+        ))
+        items = [_ontology_node_out(n) for n in matched[:80]]
+        return {**base, "level": 0, "path": "", "crumbs": [], "isLeaf": False,
+                "search": True, "matched": len(matched), "items": items}
+    parent = str(path or "").strip()
+    if not parent:
+        items = [_ontology_node_out(nodes[k]) for k in idx["roots"]]
+        return {**base, "level": 0, "path": "", "crumbs": [], "isLeaf": False,
+                "search": False, "items": items}
+    node = nodes.get(parent)
+    if node is None:
+        return {**base, "ok": False, "error": "类目不存在或已更新", "level": 0,
+                "path": parent, "crumbs": _ontology_crumbs(parent), "items": []}
+    if not node["children"]:
+        return {**base, "level": node["level"], "path": parent,
+                "crumbs": _ontology_crumbs(parent), "isLeaf": True, "search": False,
+                "items": []}
+    items = [_ontology_node_out(nodes[k]) for k in node["children"]]
+    return {**base, "level": node["level"], "path": parent,
+            "crumbs": _ontology_crumbs(parent), "isLeaf": False, "search": False,
+            "items": items}
+
+
+def ontology_detail(code):
+    """按类目编码读取单个品类的完整属性和模板信息。"""
+    code = str(code or "").strip()
+    if not code:
+        return {"ok": False, "error": "缺少类目编码"}
+    item = None
+    if mysql_enabled():
+        conn = _connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT `payload` FROM ontology WHERE `category_code`=%s "
+                    "ORDER BY `id` DESC LIMIT 1", (code,))
+                row = cur.fetchone()
+            if row:
+                item = json.loads(row[0])
+        except Exception as e:
+            return {"ok": False, "error": "品类参数读取失败：" + str(e)[:120]}
+        finally:
+            conn.close()
+    else:
+        for it in load_ontology():
+            if isinstance(it, dict) and str(it.get("categoryCode") or it.get("ontologyId") or "") == code:
+                item = it
+                break
+    if not isinstance(item, dict):
+        return {"ok": False, "error": "品类不存在或已更新"}
+    attrs = item.get("attrs") if isinstance(item.get("attrs"), list) else []
+    path = str(item.get("categoryPath") or item.get("name") or "")
+    parts = [p for p in path.split(">") if p]
+    return {
+        "ok": True,
+        "item": {
+            **item,
+            "path": path,
+            "level": len(parts),
+            "crumbs": _ontology_crumbs(path),
+            "attrCount": len(attrs),
+            "requiredCount": sum(1 for a in attrs if isinstance(a, dict) and a.get("required")),
+        },
+    }
 
 
 # ---------- 本体导入（规格 035） ----------

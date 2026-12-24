@@ -318,7 +318,10 @@ import { showToast } from '../store'
 import { api } from '../api'
 import Pager from './Pager.vue'
 
-const props = defineProps({ visible: { type: Boolean, default: false } })
+const props = defineProps({
+  visible: { type: Boolean, default: false },
+  initialRecords: { type: Boolean, default: false }
+})
 const emit = defineEmits(['update:visible', 'updated'])
 
 const steps = ['上传文件', '核对预检', '更新结果']
@@ -348,7 +351,14 @@ const summary = computed(() => (preview.value && preview.value.summary) || {})
 const diff = computed(() => (preview.value && preview.value.diff) || {})
 const impact = computed(() => (preview.value && preview.value.impact) || {})
 
-watch(() => props.visible, (v) => { if (v) resetAll() })
+watch(() => props.visible, (v) => {
+  if (!v) return
+  resetAll()
+  if (props.initialRecords) {
+    recordsMode.value = true
+    loadRecords(1, recSize.value)
+  }
+})
 
 function close() {
   opSeq++

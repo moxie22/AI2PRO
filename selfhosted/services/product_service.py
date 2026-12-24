@@ -557,6 +557,28 @@ class Handler(ServiceHandler):
                 severity=qs.get("severity", ["all"])[0], status=qs.get("status", ["all"])[0],
                 page=qs.get("page", ["1"])[0], size=qs.get("size", ["10"])[0]))
             return
+        if path == "/api/products/ontology/tree":
+            try:
+                data = db.ontology_tree(
+                    path=unquote(qs.get("path", [""])[0]),
+                    q=unquote(qs.get("q", [""])[0]),
+                )
+                self._send(200 if data.get("ok") else 400, data)
+            except _Unavailable as e:
+                self._send(503, {"ok": False, "error": str(e), "items": []})
+            except Exception as e:
+                self._send(500, {"ok": False, "error": "品类目录读取失败：" + str(e)[:120], "items": []})
+            return
+        if path == "/api/products/ontology/detail":
+            try:
+                code = unquote(qs.get("code", [""])[0])
+                data = db.ontology_detail(code)
+                self._send(200 if data.get("ok") else 404, data)
+            except _Unavailable as e:
+                self._send(503, {"ok": False, "error": str(e)})
+            except Exception as e:
+                self._send(500, {"ok": False, "error": "品类参数读取失败：" + str(e)[:120]})
+            return
         if path == "/api/products/ontology/import/records":
             try:
                 if not db.mysql_enabled():

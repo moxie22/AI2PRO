@@ -57,6 +57,26 @@ def validate_config(data):
     retention["max_rows"] = int(_clamp(retention.get("max_rows"), 1, 1000000, 10000))
     retention["max_days"] = int(_clamp(retention.get("max_days"), 1, 3650, 90))
     cfg["conversation_retention"] = retention
+    entries = cfg.get("entries") or {}
+    for key in ("chat", "go"):
+        val = entries.get(key, True)
+        entries[key] = val if isinstance(val, bool) else str(val).strip().lower() not in ("0", "false", "off", "no")
+    pos = entries.get("pos") or {}
+
+    def _entry_pos(value):
+        if isinstance(value, dict) and isinstance(value.get("x"), (int, float)) and isinstance(value.get("y"), (int, float)):
+            return {
+                "x": int(_clamp(value.get("x"), -4000, 4000, 0)),
+                "y": int(_clamp(value.get("y"), -4000, 4000, 0)),
+            }
+        return {"x": 0, "y": 0}
+
+    legacy = pos if isinstance(pos.get("x"), (int, float)) and isinstance(pos.get("y"), (int, float)) else None
+    entries["pos"] = {
+        "chat": _entry_pos(pos.get("chat") if isinstance(pos.get("chat"), dict) else legacy),
+        "go": _entry_pos(pos.get("go") if isinstance(pos.get("go"), dict) else None),
+    }
+    cfg["entries"] = entries
     from agent_prompt import validate_agent
     agent = (cfg.get("agents") or {}).get("customer_service")
     ok, path = validate_agent(agent)

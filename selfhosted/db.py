@@ -7,7 +7,7 @@
 MySQL 连接参数：MYSQL_HOST、MYSQL_PORT、MYSQL_USER、MYSQL_PASSWORD、MYSQL_DB，
 五个齐全才启用 MySQL，缺任一个走 JSON 回退。
 Redis 连接参数：REDIS_HOST、REDIS_PORT、REDIS_PASSWORD、REDIS_DB，密码可空；
-Redis 只缓存本体、商品图库、配置三个热点，缺参数或连接失败时静默降级直读。
+Redis 缓存本体、商品、配置、知识库四类热点，进程内再缓存已解析对象；缺参数或连接失败时静默降级直读。
 运行态数据（口令、库名）不进仓库，只留在服务器环境变量。
 """
 import datetime
@@ -15,7 +15,8 @@ import json
 import os
 from pathlib import Path
 
-BASE = Path(__file__).resolve().parent
+_HERE = Path(__file__).resolve().parent
+BASE = _HERE.parent if _HERE.name == "services" else _HERE
 DATA = BASE / "data"
 
 CONFIG_FILE = DATA / "config.json"
@@ -25,18 +26,25 @@ PRODUCTS_EXAMPLE = DATA / "products.example.json"
 ONTOLOGY_FILE = DATA / "ontology.json"
 
 ENV_KEYS = ("MYSQL_HOST", "MYSQL_PORT", "MYSQL_USER", "MYSQL_PASSWORD", "MYSQL_DB")
-REDIS_KEYS = ("REDIS_HOST", "REDIS_PORT", "REDIS_DB")
+REDIS_KEYS = ("REDIS_PORT", "REDIS_DB")
 
 # 缓存键，统一前缀，避免与同实例其它应用冲突
 CACHE_PREFIX = "cs:"
 CACHE_CONFIG = CACHE_PREFIX + "config"
+CACHE_KB = CACHE_PREFIX + "kb"
 CACHE_ONTOLOGY = CACHE_PREFIX + "ontology"
+CACHE_PRODUCTS = CACHE_PREFIX + "products"
 CACHE_PRODUCT_IMAGES = CACHE_PREFIX + "product_images"
+CACHE_VER_PREFIX = CACHE_PREFIX + "ver:"
 
+# 进程内对象缓存：已反序列化的对象长期驻留，避免每个请求重复解析 26MB 本体 JSON。
+# Redis 存版本号，任一服务写入后递增版本号，其它服务据此立即失效本地对象。
+_L1 = {}
+_L1_TTL = 3600
+_L2_TTL = 600
+_REDIS_RETRY = 30
 _redis_client = None
-_redis_checked = False
-# 进程内缓存：线上未配置 Redis 时避免每次请求重复读取 61MB 本体大表。
-_memory_cache = {}
+_redis_checked_at = 0.0
 
 
 def mysql_enabled():
@@ -44,76 +52,127 @@ def mysql_enabled():
     return all(os.environ.get(k, "").strip() for k in ENV_KEYS)
 
 
+def _redis_host():
+    """Redis 与 MySQL 同在宿主机时，未单独配置地址则沿用 MYSQL_HOST（容器网关）。"""
+    return (os.environ.get("REDIS_HOST", "").strip()
+            or os.environ.get("MYSQL_HOST", "").strip())
+
+
 def redis_enabled():
     """Redis 地址齐全才尝试缓存；密码可空。只在 MySQL 模式下有意义。"""
-    return mysql_enabled() and all(os.environ.get(k, "").strip() for k in REDIS_KEYS)
+    return mysql_enabled() and bool(_redis_host()) and all(os.environ.get(k, "").strip() for k in REDIS_KEYS)
 
 
 def _redis():
-    """惰性建立 Redis 连接，连接失败返回 None，缓存静默降级。"""
-    global _redis_client, _redis_checked
-    if _redis_checked:
+    """惰性建立 Redis 连接；失败后间隔重试，缓存静默降级。"""
+    global _redis_client, _redis_checked_at
+    import time
+    if _redis_client is not None:
         return _redis_client
-    _redis_checked = True
+    if time.time() - _redis_checked_at < _REDIS_RETRY:
+        return None
+    _redis_checked_at = time.time()
     if not redis_enabled():
         return None
     try:
         import redis
-        _redis_client = redis.Redis(
-            host=os.environ["REDIS_HOST"],
+        client = redis.Redis(
+            host=_redis_host(),
             port=int(os.environ.get("REDIS_PORT", "6379")),
             db=int(os.environ.get("REDIS_DB", "0")),
             password=os.environ.get("REDIS_PASSWORD") or None,
             socket_connect_timeout=1,
-            socket_timeout=1,
+            socket_timeout=2,
             decode_responses=True,
+            protocol=2,
         )
-        _redis_client.ping()
-        return _redis_client
+        client.ping()
+        _redis_client = client
+        return client
     except Exception:
         _redis_client = None
         return None
 
 
+def _cache_version(key):
+    """返回 Redis 中的缓存版本号；Redis 不可用时返回 None。"""
+    client = _redis()
+    if client is None:
+        return None
+    try:
+        val = client.get(CACHE_VER_PREFIX + key)
+        return val if val is not None else "0"
+    except Exception:
+        return None
+
+
 def _cache_get(key):
-    """读缓存，未命中或缓存故障返回 None，由调用方回源。"""
-    if key in _memory_cache:
-        return _memory_cache.get(key)
+    """先查进程内对象缓存，再查 Redis；未命中或缓存故障返回 None。"""
+    import time
+    ver = _cache_version(key)
+    now = time.time()
+    hit = _L1.get(key)
+    if hit is not None and hit[0] > now and (ver is None or hit[1] == ver):
+        val = hit[2]
+        return list(val) if isinstance(val, list) else (dict(val) if isinstance(val, dict) else val)
     client = _redis()
     if client is None:
         return None
     try:
         raw = client.get(key)
-        val = json.loads(raw) if raw is not None else None
-        if val is not None:
-            _memory_cache[key] = val
+        if raw is None:
+            return None
+        val = json.loads(raw)
+        _L1[key] = (now + _L1_TTL, ver, val)
         return val
     except Exception:
         return None
 
 
 def _cache_set(key, value):
-    """写缓存，失败静默忽略。缓存是加速项，不是依赖项。"""
-    _memory_cache[key] = value
+    """写进程内对象缓存与 Redis；Redis 失败静默忽略。"""
+    import time
     client = _redis()
+    ver = _cache_version(key) if client is not None else "0"
+    _L1[key] = (time.time() + _L1_TTL, ver if ver is not None else "0", value)
     if client is None:
         return
     try:
-        client.set(key, json.dumps(value, ensure_ascii=False))
+        client.set(key, json.dumps(value, ensure_ascii=False), ex=_L2_TTL)
     except Exception:
         pass
 
 
 def _cache_del(key):
-    """失效缓存，失败静默忽略。"""
-    _memory_cache.pop(key, None)
+    """失效本地对象缓存与 Redis 数据，并递增版本号通知其它服务。"""
+    _L1.pop(key, None)
     client = _redis()
     if client is None:
         return
     try:
         client.delete(key)
+        client.incr(CACHE_VER_PREFIX + key)
     except Exception:
         pass
+
+
+def _l1_get(key):
+    """仅读进程内对象缓存，靠 Redis 版本号跨服务失效（用于超大对象）。"""
+    import time
+    ver = _cache_version(key)
+    now = time.time()
+    hit = _L1.get(key)
+    if hit is not None and hit[0] > now and (ver is None or hit[1] == ver):
+        val = hit[2]
+        return list(val) if isinstance(val, list) else (dict(val) if isinstance(val, dict) else val)
+    return None
+
+
+def _l1_set(key, value):
+    """仅写进程内对象缓存并记录当前版本号。"""
+    import time
+    ver = _cache_version(key) or "0"
+    _L1[key] = (time.time() + _L1_TTL, ver, value)
 
 
 def _connect():
@@ -569,6 +628,7 @@ def init_db():
                     pass
     finally:
         conn.close()
+    _cache_del(CACHE_PRODUCTS)
     return True
 
 
@@ -634,11 +694,16 @@ def load_kb():
         except Exception:
             return []
         return data if isinstance(data, list) else []
+    cached = _cache_get(CACHE_KB)
+    if cached is not None:
+        return cached
     conn = _connect()
     try:
         with conn.cursor() as cur:
             cur.execute("SELECT `id`, `title`, `content` FROM kb ORDER BY `id`")
-            return [{"id": i, "title": t, "content": c} for i, t, c in cur.fetchall()]
+            out = [{"id": i, "title": t, "content": c} for i, t, c in cur.fetchall()]
+            _cache_set(CACHE_KB, out)
+            return out
     finally:
         conn.close()
 
@@ -659,6 +724,7 @@ def save_kb(items):
                 )
     finally:
         conn.close()
+    _cache_del(CACHE_KB)
 
 
 # ---------- products ----------
@@ -675,6 +741,9 @@ def load_products():
                 except Exception:
                     continue
         return {"items": [], "images": {}}
+    cached = _cache_get(CACHE_PRODUCTS)
+    if cached is not None:
+        return cached
     conn = _connect()
     try:
         with conn.cursor() as cur:
@@ -745,7 +814,9 @@ def load_products():
                 cur.execute("SELECT `key`, `data_url` FROM product_images")
                 images = {k: v for k, v in cur.fetchall()}
                 _cache_set(CACHE_PRODUCT_IMAGES, images)
-            return {"items": items, "images": images}
+            out = {"items": items, "images": images}
+            _cache_set(CACHE_PRODUCTS, out)
+            return out
     finally:
         conn.close()
 
@@ -1137,6 +1208,7 @@ def commit_product_import(payload):
                 )
         conn.commit()
         _cache_del(CACHE_PRODUCT_IMAGES)
+        _cache_del(CACHE_PRODUCTS)
         return True, {
             "batch_no": batch_no,
             "importId": batch_no,
@@ -1357,6 +1429,7 @@ def save_products_doc(doc):
     finally:
         conn.close()
     _cache_del(CACHE_PRODUCT_IMAGES)
+    _cache_del(CACHE_PRODUCTS)
 
 
 # ---------- ontology ----------
@@ -1371,7 +1444,7 @@ def load_ontology():
         except Exception:
             return []
         return data.get("items") if isinstance(data, dict) else (data if isinstance(data, list) else [])
-    cached = _cache_get(CACHE_ONTOLOGY)
+    cached = _l1_get(CACHE_ONTOLOGY)
     if cached is not None:
         return cached
     conn = _connect()
@@ -1384,7 +1457,7 @@ def load_ontology():
                     out.append(json.loads(payload))
                 except Exception:
                     continue
-            _cache_set(CACHE_ONTOLOGY, out)
+            _l1_set(CACHE_ONTOLOGY, out)
             return out
     finally:
         conn.close()
@@ -2282,3 +2355,4 @@ if __name__ == "__main__":
     print("kb 条数:", len(load_kb()))
     print("products 条数:", len(load_products()["items"]))
     print("ontology 条数:", len(load_ontology()))
+

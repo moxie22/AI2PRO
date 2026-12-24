@@ -2,45 +2,35 @@
 (function () {
   'use strict';
   if (window.ChatWidget) return;
-  window.ChatWidget = { mount: mount };
+  window.ChatWidget = { mount: mount, anchorPanel: anchorPanel, close: close };
 
   var STYLE_ID = 'cw-style';
   var ROOT_ID = 'chat-widget-root';
   var SIZE_KEY = 'cw_panel_size';
-  var VISITOR_KEY = 'cw_visitor_id';
+  var POS_KEY = 'cw_widget_pos';
+  var POS_KEY_GO = 'gw_widget_pos';
+  var DRAFT_KEY = 'cw_input_draft';
   var MIN_W = 300, MIN_H = 360;
   var history = [];
   var busy = false;
+  var suppressClick = { chat: false, go: false };
   var botName = '客服';
   var welcome = '你好，有什么可以帮你？';
-
-  function visitorId() {
-    try {
-      var id = window.localStorage.getItem(VISITOR_KEY);
-      if (id) return id;
-      id = (window.crypto && window.crypto.randomUUID)
-        ? window.crypto.randomUUID()
-        : ('v-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10));
-      window.localStorage.setItem(VISITOR_KEY, id);
-      return id;
-    } catch (e) {
-      return 'v-anon-' + Math.random().toString(36).slice(2, 10);
-    }
-  }
-
-  function entryName() {
-    var p = (window.location.pathname || '').toLowerCase();
-    if (p.indexOf('home') !== -1) return '首页';
-    if (p.indexOf('index') !== -1 || p === '/' || p === '') return '客服页';
-    return '其他';
-  }
+  var pendingFiles = [];
+  var recognition = null;
+  var inputSource = 'text';
+  var stopTyping = false;
+  var abortCtrl = null;
 
   function css() {
     return [
       '#' + ROOT_ID + ' *{box-sizing:border-box;font-family:var(--ant-font,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Arial,sans-serif)}',
-      '#' + ROOT_ID + '{position:fixed;right:24px;bottom:24px;z-index:1000;display:flex;flex-direction:column;align-items:flex-end;gap:14px}',
-      '.cw-panel{--cw-h:520px;width:360px;height:520px;max-width:calc(100vw - 32px);max-height:calc(100vh - 96px);background:#fff;border:1px solid var(--color-border-light,#eff0f1);border-radius:10px;overflow:hidden;box-shadow:0 8px 24px -8px rgba(0,0,0,.10);display:flex;flex-direction:column;position:relative;transform-origin:bottom right;transition:opacity .18s,transform .18s}',
-      '.cw-panel.hidden{opacity:0;transform:scale(.92) translateY(10px);pointer-events:none;position:absolute;bottom:60px;right:0}',
+      '#' + ROOT_ID + '{position:fixed;inset:0;z-index:1000;pointer-events:none}',
+      '.cw-entry{position:fixed;right:24px;bottom:24px;pointer-events:auto;touch-action:none;cursor:grab;will-change:transform}',
+      '#cw-entry{right:24px;bottom:24px}',
+      '#gw-entry{right:86px;bottom:24px}',
+      '.cw-panel{--cw-h:520px;width:360px;height:520px;max-width:calc(100vw - 32px);max-height:calc(100vh - 96px);background:#fff;border:1px solid var(--color-border-light,#eff0f1);border-radius:10px;overflow:hidden;box-shadow:0 8px 24px -8px rgba(0,0,0,.10);display:flex;flex-direction:column;position:fixed;pointer-events:auto;transform-origin:bottom right;transition:opacity .18s,transform .18s}',
+      '.cw-panel.hidden{opacity:0;transform:scale(.92) translateY(10px);pointer-events:none;visibility:hidden}',
       '.cw-rz{position:absolute;z-index:5;touch-action:none}',
       '.cw-rz.n{top:0;left:14px;right:14px;height:7px;cursor:ns-resize}',
       '.cw-rz.s{bottom:0;left:14px;right:14px;height:7px;cursor:ns-resize}',
@@ -67,14 +57,47 @@
       '.cw-send{border:0;background:var(--color-primary,#3370ff);color:#fff;border-radius:6px;padding:0 16px;font-size:13.5px;cursor:pointer;font-weight:500}',
       '.cw-send:hover{background:var(--color-primary-hover,#4e83fd)}',
       '.cw-send:disabled{opacity:.55;cursor:not-allowed}',
-      '.cw-mic{border:1px solid var(--color-border,#dee0e3);background:#fff;color:var(--color-text-secondary,#646a73);border-radius:6px;width:36px;flex:0 0 36px;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}',
-      '.cw-mic svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}',
-      '.cw-mic.on{color:var(--color-danger,#f54a45);border-color:var(--color-danger,#f54a45)}',
-      '.cw-mic:disabled{opacity:.4;cursor:not-allowed}',
-      '.cw-options{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}',
-      '.cw-opt{padding:5px 10px;border:1px solid var(--color-primary,#3370ff);border-radius:var(--radius-pill,999px);background:var(--color-primary-bg,rgba(51,112,255,.08));color:var(--color-primary,#3370ff);font-size:12.5px;cursor:pointer}',
-      '.cw-opt:hover{background:var(--color-primary,#3370ff);color:#fff}',
-      '.cw-fab{width:52px;height:52px;border-radius:50%;background:rgba(0,0,0,.38);border:1px solid rgba(255,255,255,.55);cursor:pointer;box-shadow:0 6px 16px -8px rgba(0,0,0,.32);display:flex;align-items:center;justify-content:center;position:relative;color:#fff;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);transition:background .18s,transform .18s}',
+      '.cw-send.stop{background:var(--color-text-secondary,#646a73)}',
+      '.cw-send.stop:hover{background:var(--color-text,#1f2329)}',
+      '.cw-foot{flex-wrap:wrap;gap:8px}',
+      '.cw-tools{display:flex;gap:4px;flex:0 0 auto;align-items:center}',
+      '.cw-tool{border:1px solid var(--color-border,#dee0e3);background:#fff;color:var(--color-text-secondary,#646a73);border-radius:6px;width:34px;height:34px;padding:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:background .15s,color .15s,border-color .15s}',
+      '.cw-tool:hover:not(:disabled){background:var(--color-bg-layout,#f5f6f7);color:var(--color-primary,#3370ff);border-color:var(--color-primary,#3370ff)}',
+      '.cw-tool:disabled{opacity:.45;cursor:not-allowed}',
+      '.cw-tool.rec{background:var(--color-danger,#f54a45);border-color:var(--color-danger,#f54a45);color:#fff;animation:cwRec 1.2s infinite ease-in-out}',
+      '@keyframes cwRec{0%,100%{box-shadow:0 0 0 0 rgba(245,74,69,.4)}50%{box-shadow:0 0 0 5px rgba(245,74,69,0)}}',
+      '.cw-tool svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}',
+      '.cw-tip{width:100%;font-size:11.5px;color:var(--color-text-tertiary,#8f959e);display:none;line-height:1.5}',
+      '.cw-tip.show{display:block}',
+      '.cw-draft-atts{width:100%;display:none;flex-wrap:wrap;gap:6px}',
+      '.cw-draft-atts.show{display:flex}',
+      '.cw-draft-att{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:4px 7px;border:1px solid var(--color-border,#dee0e3);border-radius:5px;background:var(--color-bg-layout,#f5f6f7);font-size:11.5px;color:var(--color-text,#1f2329)}',
+      '.cw-draft-att span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:170px}',
+      '.cw-draft-att em{font-style:normal;color:var(--color-text-tertiary,#8f959e);flex:0 0 auto}',
+      '.cw-draft-att b{border:0;background:transparent;cursor:pointer;color:var(--color-text-tertiary,#8f959e);font-size:14px;line-height:1;padding:0 2px}',
+      '.cw-draft-att b:hover{color:var(--color-danger,#f54a45)}',
+      '.cw-atts{display:flex;flex-direction:column;gap:6px;margin-top:6px;max-width:82%}',
+      '.cw-row.user .cw-atts{align-items:flex-end}',
+      '.cw-att-img{display:block;max-width:210px;max-height:180px;border-radius:7px;cursor:zoom-in;border:1px solid var(--color-border-light,#eff0f1)}',
+      '.cw-att-video{max-width:230px;max-height:190px;border-radius:7px;display:block;background:#000}',
+      '.cw-att-pdf{width:230px;height:170px;border:1px solid var(--color-border,#dee0e3);border-radius:7px;background:#fff}',
+      '.cw-att-wrap{position:relative;display:inline-block}',
+      '.cw-att-zoom{position:absolute;right:5px;top:5px;border:0;border-radius:4px;padding:2px 6px;font-size:11px;background:rgba(0,0,0,.55);color:#fff;cursor:pointer}',
+      '.cw-att-file{display:flex;align-items:center;gap:9px;min-width:190px;max-width:240px;padding:8px 10px;border:1px solid var(--color-border,#dee0e3);border-radius:7px;background:#fff;text-decoration:none;color:var(--color-text,#1f2329)}',
+      '.cw-att-file:hover{border-color:var(--color-primary,#3370ff)}',
+      '.cw-att-ico{flex:0 0 auto;width:28px;height:30px;border-radius:4px;background:var(--color-primary-bg,rgba(51,112,255,.1));color:var(--color-primary,#3370ff);font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center}',
+      '.cw-att-meta{min-width:0;flex:1}',
+      '.cw-att-name{font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '.cw-att-size{font-size:11px;color:var(--color-text-tertiary,#8f959e);margin-top:2px}',
+      '.cw-lightbox{position:fixed;inset:0;z-index:1100;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;padding:24px}',
+      '.cw-lightbox.show{display:flex}',
+      '.cw-lightbox img,.cw-lightbox iframe{max-width:92vw;max-height:88vh;border:0;border-radius:6px;background:#fff}',
+      '.cw-lightbox-close{position:absolute;right:20px;top:16px;border:0;background:rgba(255,255,255,.18);color:#fff;width:34px;height:34px;border-radius:50%;font-size:20px;line-height:1;cursor:pointer}',
+      '.gw-fab{background:rgba(24,92,64,.72)!important}',
+      '.gw-fab:hover{background:rgba(24,92,64,.9)!important}',
+      '.cw-entry.off{display:none!important}',
+      '.cw-fab{width:52px;height:52px;border-radius:50%;background:rgba(0,0,0,.38);border:1px solid rgba(255,255,255,.55);cursor:grab;touch-action:none;box-shadow:0 6px 16px -8px rgba(0,0,0,.32);display:flex;align-items:center;justify-content:center;position:relative;color:#fff;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);transition:background .18s,transform .18s}',
+      '.cw-entry.cw-dragging,.cw-entry.cw-dragging .cw-fab{cursor:grabbing}',
       '.cw-fab:hover{background:rgba(0,0,0,.55)}',
       '.cw-fab:active{transform:scale(.94)}',
       '.cw-fab svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}',
@@ -107,6 +130,13 @@
       '@keyframes cwBlink{0%,60%,100%{opacity:.3}30%{opacity:1}}',
       '.cw-caret{display:inline-block;width:2px;height:1.05em;vertical-align:-2px;margin-left:2px;background:var(--color-primary,#3370ff);animation:cwCaret .8s steps(1) infinite}',
       '@keyframes cwCaret{0%,50%{opacity:1}51%,100%{opacity:0}}',
+      '.cw-options{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px;max-width:82%}',
+      '.cw-option{border:1px solid var(--color-primary,#3370ff);background:var(--color-bg,#fff);color:var(--color-primary,#3370ff);border-radius:14px;padding:7px 13px;font-size:13px;line-height:1.4;cursor:pointer;max-width:100%;text-align:left;transition:background .15s,color .15s,border-color .15s}',
+      '.cw-option:hover{background:var(--color-primary,#3370ff);color:#fff}',
+      '.cw-option:active{transform:scale(.97)}',
+      '.cw-option:disabled{opacity:.5;cursor:default;border-color:var(--color-border,#dee0e3);color:var(--color-text-tertiary,#8f959e)}',
+      '.cw-option:disabled:hover{background:var(--color-bg,#fff);color:var(--color-text-tertiary,#8f959e)}',
+      '.cw-option.chosen,.cw-option.chosen:disabled,.cw-option.chosen:disabled:hover{background:var(--color-primary,#3370ff);color:#fff;border-color:var(--color-primary,#3370ff);opacity:1}',
       '.cw-actions{display:flex;gap:2px;margin-top:6px;align-self:flex-start}',
       '.cw-act{border:0;background:transparent;cursor:pointer;padding:5px;border-radius:5px;color:var(--color-text-tertiary,#8f959e);line-height:1;display:inline-flex;align-items:center;justify-content:center}',
       '.cw-act:hover{background:var(--color-bg-hover,rgba(31,35,41,.06));color:var(--color-text-secondary,#646a73)}',
@@ -117,6 +147,15 @@
       '.cw-card-hd svg{width:15px;height:15px;fill:none;stroke:var(--color-primary,#3370ff);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}',
       '.cw-card-bd{padding:10px 12px}',
       '.cw-card-note{font-size:11px;color:var(--color-text-tertiary,#8f959e);margin-bottom:9px}',
+      '.cw-card.cw-prod{padding:10px 12px;display:flex;gap:11px;align-items:flex-start}',
+      '.cw-prod-img{width:66px;height:66px;flex:0 0 auto;border-radius:6px;object-fit:cover;background:var(--color-bg-layout,#f5f6f7);border:1px solid var(--color-border-light,#eff0f1)}',
+      '.cw-prod-img.ph{display:flex;align-items:center;justify-content:center;color:var(--color-text-disabled,#bbbfc4);font-size:20px}',
+      '.cw-prod-main{flex:1;min-width:0}',
+      '.cw-prod-title{font-size:13px;font-weight:600;line-height:1.45;color:var(--color-text,#1f2329);word-break:break-word}',
+      '.cw-prod-code{display:inline-block;margin-top:5px;font-size:11px;color:var(--color-text-tertiary,#8f959e);cursor:pointer;border:0;background:transparent;padding:0}',
+      '.cw-prod-code:hover{color:var(--color-primary,#3370ff)}',
+      '.cw-prod-meta{margin-top:4px;font-size:11px;color:var(--color-text-secondary,#646a73);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '.cw-prod-price{margin-top:4px;font-size:13px;font-weight:600;color:var(--color-danger,#f54a45)}',
       '.cw-flow-step{display:flex;align-items:center;gap:9px;padding:6px 0;font-size:12px;color:var(--color-text,#1f2329)}',
       '.cw-flow-step+.cw-flow-step{border-top:1px solid var(--color-border-light,#eff0f1)}',
       '.cw-flow-dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto;background:var(--color-text-disabled,#bbbfc4)}',
@@ -222,6 +261,75 @@
     try { window.localStorage.setItem(SIZE_KEY, JSON.stringify({ w: Math.round(w), h: Math.round(h) })); } catch (e) {}
   }
 
+  function loadPos(key) {
+    try {
+      var raw = window.localStorage.getItem(key);
+      if (!raw) return { x: 0, y: 0 };
+      var p = JSON.parse(raw);
+      if (p && typeof p.x === 'number' && typeof p.y === 'number') return { x: p.x, y: p.y };
+    } catch (e) {}
+    return { x: 0, y: 0 };
+  }
+
+  var pos = { chat: loadPos(POS_KEY), go: loadPos(POS_KEY_GO) };
+  var ENTRY_IDS = { chat: 'cw-entry', go: 'gw-entry' };
+
+  function savePosLocal(key) {
+    var next = { x: Math.round(pos[key].x), y: Math.round(pos[key].y) };
+    try { window.localStorage.setItem(key === 'chat' ? POS_KEY : POS_KEY_GO, JSON.stringify(next)); } catch (e) {}
+    return next;
+  }
+
+  function savePos(key) {
+    var next = savePosLocal(key);
+    fetch('/api/config').then(function (r) { return r.json(); }).then(function (cfg) {
+      cfg.entries = cfg.entries || {};
+      cfg.entries.pos = cfg.entries.pos || {};
+      cfg.entries.pos[key] = next;
+      return fetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cfg)
+      });
+    }).catch(function () {});
+  }
+
+  // 面板相对所属入口定位：浮在入口上方并右对齐，空间不足时自动翻转，与客服聊天窗口一致
+  function anchorPanel(entry, panel) {
+    if (!entry || !panel) return;
+    if (panel.dataset && panel.dataset.gwManualPos === '1') return;
+    var r = entry.getBoundingClientRect();
+    var pw = panel.offsetWidth || parseFloat(panel.style.width) || 360;
+    var ph = panel.offsetHeight || parseFloat(panel.style.height) || 520;
+    var flipX = (r.right - pw < 8);
+    var flipY = (r.top - ph - 14 < 8);
+    var left = flipX ? r.left : (r.right - pw);
+    var top = flipY ? (r.bottom + 14) : (r.top - ph - 14);
+    left = Math.max(8, Math.min(left, window.innerWidth - pw - 8));
+    top = Math.max(8, Math.min(top, window.innerHeight - ph - 8));
+    panel.style.left = left + 'px';
+    panel.style.top = top + 'px';
+    panel.style.right = 'auto';
+    panel.style.bottom = 'auto';
+    panel.style.transformOrigin = (flipY ? 'top' : 'bottom') + ' ' + (flipX ? 'left' : 'right');
+  }
+
+  function applyPos(key) {
+    var entry = document.getElementById(ENTRY_IDS[key]);
+    if (!entry) return;
+    entry.style.transform = 'translate3d(' + pos[key].x + 'px,' + pos[key].y + 'px,0)';
+    var fr = entry.getBoundingClientRect();
+    var left = Math.min(Math.max(fr.left, 8), window.innerWidth - fr.width - 8);
+    var top = Math.min(Math.max(fr.top, 8), window.innerHeight - fr.height - 8);
+    if (left !== fr.left || top !== fr.top) {
+      pos[key].x += left - fr.left;
+      pos[key].y += top - fr.top;
+      entry.style.transform = 'translate3d(' + pos[key].x + 'px,' + pos[key].y + 'px,0)';
+    }
+    var panel = document.getElementById(key === 'chat' ? 'cw-panel' : 'gw-panel');
+    if (panel) anchorPanel(entry, panel);
+  }
+
   function clampSize(panel, w, h) {
     var maxW = Math.max(MIN_W, window.innerWidth - 32);
     var maxH = Math.max(MIN_H, window.innerHeight - 96);
@@ -269,10 +377,54 @@
       var finalW = panel.getBoundingClientRect().width;
       var finalH = panel.getBoundingClientRect().height;
       saveSize(finalW, finalH);
+      anchorPanel(document.getElementById('cw-entry'), panel);
     }
     handle.addEventListener('pointermove', onMove);
     handle.addEventListener('pointerup', onEnd);
     handle.addEventListener('pointercancel', onEnd);
+  }
+
+  function startDrag(e, key) {
+    if (e.button != null && e.button !== 0) return;
+    var entry = e.currentTarget;
+    var panel = document.getElementById(key === 'chat' ? 'cw-panel' : 'gw-panel');
+    var p = pos[key];
+    var sx = e.clientX, sy = e.clientY;
+    var ox = p.x, oy = p.y;
+    var fr = entry.getBoundingClientRect();
+    var moved = false;
+    entry.classList.add('cw-dragging');
+
+    function onMove(ev) {
+      var dx = ev.clientX - sx, dy = ev.clientY - sy;
+      if (!moved) {
+        if (Math.abs(dx) <= 3 && Math.abs(dy) <= 3) return;
+        moved = true;
+        try { entry.setPointerCapture(ev.pointerId); } catch (err) {}
+      }
+      ev.preventDefault();
+      var left = Math.min(Math.max(fr.left + dx, 8), window.innerWidth - fr.width - 8);
+      var top = Math.min(Math.max(fr.top + dy, 8), window.innerHeight - fr.height - 8);
+      p.x = ox + (left - fr.left);
+      p.y = oy + (top - fr.top);
+      entry.style.transform = 'translate3d(' + p.x + 'px,' + p.y + 'px,0)';
+      if (panel) anchorPanel(entry, panel);
+    }
+    function onEnd(ev) {
+      entry.classList.remove('cw-dragging');
+      try { entry.releasePointerCapture(ev.pointerId); } catch (err) {}
+      entry.removeEventListener('pointermove', onMove);
+      entry.removeEventListener('pointerup', onEnd);
+      entry.removeEventListener('pointercancel', onEnd);
+      if (moved) {
+        suppressClick[key] = true;
+        setTimeout(function () { suppressClick[key] = false; }, 120);
+        savePos(key);
+      }
+    }
+    entry.addEventListener('pointermove', onMove);
+    entry.addEventListener('pointerup', onEnd);
+    entry.addEventListener('pointercancel', onEnd);
   }
 
   var ICON_PATHS = {
@@ -282,8 +434,7 @@
     retry: '<path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/>',
     flow: '<rect x="2" y="3" width="7" height="5" rx="1"/><rect x="15" y="3" width="7" height="5" rx="1"/><rect x="15" y="16" width="7" height="5" rx="1"/><path d="M5.5 8v7a4 4 0 0 0 4 4H15M9 3h6"/>',
     result: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6"/>',
-    binding: '<path d="M9 12H5a4 4 0 0 1 0-8h4M15 20h4a4 4 0 0 0 0-8h-4M8 16h8"/>',
-    mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/>'
+    binding: '<path d="M9 12H5a4 4 0 0 1 0-8h4M15 20h4a4 4 0 0 0 0-8h-4M8 16h8"/>'
   };
 
   function icon(name) {
@@ -294,7 +445,64 @@
     return svg;
   }
 
+  function renderProductCard(card) {
+    var wrap = document.createElement('div');
+    wrap.className = 'cw-card cw-prod';
+    var ph = document.createElement('div');
+    ph.className = 'cw-prod-img ph';
+    ph.textContent = '▧';
+    if (card.image) {
+      var img = document.createElement('img');
+      img.className = 'cw-prod-img';
+      img.src = card.image;
+      img.alt = card.title || '商品主图';
+      img.onerror = function () { img.parentNode.replaceChild(ph, img); };
+      wrap.appendChild(img);
+    } else {
+      wrap.appendChild(ph);
+    }
+    var main = document.createElement('div');
+    main.className = 'cw-prod-main';
+    var t = document.createElement('div');
+    t.className = 'cw-prod-title';
+    t.textContent = card.title || '未命名商品';
+    main.appendChild(t);
+    if (card.code) {
+      var code = document.createElement('button');
+      code.type = 'button';
+      code.className = 'cw-prod-code';
+      code.textContent = card.code;
+      code.title = '点击复制编码';
+      code.addEventListener('click', function () {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(card.code).then(function () {
+            var old = code.textContent;
+            code.textContent = '已复制';
+            setTimeout(function () { code.textContent = old; }, 1200);
+          }, function () {});
+        }
+      });
+      main.appendChild(code);
+    }
+    var meta = [card.brand, card.category].filter(Boolean).join(' · ');
+    if (meta) {
+      var m = document.createElement('div');
+      m.className = 'cw-prod-meta';
+      m.textContent = meta;
+      main.appendChild(m);
+    }
+    if (card.price != null && card.price !== '') {
+      var p = document.createElement('div');
+      p.className = 'cw-prod-price';
+      p.textContent = '¥' + card.price;
+      main.appendChild(p);
+    }
+    wrap.appendChild(main);
+    return wrap;
+  }
+
   function renderCard(card) {
+    if (card.type === 'product') return renderProductCard(card);
     var wrap = document.createElement('div');
     wrap.className = 'cw-card';
     var hd = document.createElement('div');
@@ -372,6 +580,265 @@
     return wrap;
   }
 
+  // ---------- 语音、附件与预览 ----------
+  function fmtSize(n) {
+    n = Number(n) || 0;
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+    return (n / 1024 / 1024).toFixed(1) + ' MB';
+  }
+
+  function showTip(msg) {
+    var tip = document.getElementById('cw-tip');
+    if (!tip) return;
+    tip.textContent = msg || '';
+    tip.classList.toggle('show', !!msg);
+  }
+
+  function saveDraft() {
+    try {
+      var v = document.getElementById('cw-input').value;
+      if (v) localStorage.setItem(DRAFT_KEY, v);
+      else localStorage.removeItem(DRAFT_KEY);
+    } catch (e) {}
+  }
+
+  function loadDraft() {
+    try {
+      var v = localStorage.getItem(DRAFT_KEY) || '';
+      var el = document.getElementById('cw-input');
+      if (el) el.value = v;
+    } catch (e) {}
+  }
+
+  function openLightbox(src, kind) {
+    var box = document.getElementById('cw-lightbox');
+    if (!box) return;
+    box.textContent = '';
+    var close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'cw-lightbox-close';
+    close.textContent = '×';
+    close.setAttribute('aria-label', '关闭预览');
+    var view = document.createElement(kind === 'pdf' ? 'iframe' : 'img');
+    if (kind === 'pdf') view.src = src;
+    else { view.src = src; view.alt = '附件预览'; }
+    close.addEventListener('click', function () { box.classList.remove('show'); box.textContent = ''; });
+    box.addEventListener('click', function (e) {
+      if (e.target === box) { box.classList.remove('show'); box.textContent = ''; }
+    });
+    box.appendChild(close);
+    box.appendChild(view);
+    box.classList.add('show');
+  }
+
+  function fileCard(att) {
+    var a = document.createElement('a');
+    a.className = 'cw-att-file';
+    a.href = att.url || '#';
+    a.setAttribute('download', att.name || 'file');
+    var ico = document.createElement('span');
+    ico.className = 'cw-att-ico';
+    ico.textContent = (att.name.split('.').pop() || 'FILE').slice(0, 4).toUpperCase();
+    var meta = document.createElement('span');
+    meta.className = 'cw-att-meta';
+    var nm = document.createElement('div');
+    nm.className = 'cw-att-name';
+    nm.textContent = att.name || '未命名文件';
+    var sz = document.createElement('div');
+    sz.className = 'cw-att-size';
+    sz.textContent = fmtSize(att.size);
+    meta.appendChild(nm); meta.appendChild(sz);
+    a.appendChild(ico); a.appendChild(meta);
+    return a;
+  }
+
+  function renderAttachment(att) {
+    var name = String(att.name || '').toLowerCase();
+    var mime = String(att.mime || '').toLowerCase();
+    var url = att.url || '';
+    var kind = /\.png$|\.jpg$|\.jpeg$|\.gif$|\.webp$/.test(name) || mime.indexOf('image/') === 0
+      ? 'image'
+      : /\.mp4$|\.webm$/.test(name) || mime.indexOf('video/') === 0
+        ? 'video'
+        : /\.pdf$/.test(name) || mime === 'application/pdf' ? 'pdf' : 'file';
+    if (kind === 'file' || !url) return fileCard(att);
+    var wrap = document.createElement('div');
+    wrap.className = 'cw-att-wrap';
+    var view;
+    if (kind === 'image') {
+      view = document.createElement('img');
+      view.className = 'cw-att-img';
+      view.addEventListener('click', function () { openLightbox(url, 'image'); });
+    } else if (kind === 'video') {
+      view = document.createElement('video');
+      view.className = 'cw-att-video';
+      view.controls = true;
+      view.preload = 'metadata';
+    } else {
+      view = document.createElement('iframe');
+      view.className = 'cw-att-pdf';
+      view.title = att.name || 'PDF 预览';
+      var zoom = document.createElement('button');
+      zoom.type = 'button';
+      zoom.className = 'cw-att-zoom';
+      zoom.textContent = '放大';
+      zoom.addEventListener('click', function () { openLightbox(url, 'pdf'); });
+      wrap.appendChild(zoom);
+    }
+    view.src = url;
+    view.onerror = function () {
+      if (wrap.parentNode) wrap.parentNode.replaceChild(fileCard(att), wrap);
+    };
+    wrap.insertBefore(view, wrap.firstChild);
+    return wrap;
+  }
+
+  function appendAttachments(row, atts) {
+    if (!atts || !atts.length) return;
+    var box = document.createElement('div');
+    box.className = 'cw-atts';
+    atts.forEach(function (a) { box.appendChild(renderAttachment(a)); });
+    row.appendChild(box);
+    var msgs = document.getElementById('cw-msgs');
+    if (msgs) msgs.scrollTop = msgs.scrollHeight;
+  }
+
+  var CHAT_EXT = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.mp4', '.webm', '.pdf', '.docx', '.xlsx'];
+
+  function handleFiles(list) {
+    if (!list || !list.length) return;
+    Array.prototype.forEach.call(list, function (f) {
+      var ext = ('.' + (f.name.split('.').pop() || '')).toLowerCase();
+      if (CHAT_EXT.indexOf(ext) < 0 || f.size > 20 * 1024 * 1024) {
+        showTip('不支持的文件或超过 20MB：' + f.name);
+        return;
+      }
+      pendingFiles.push(f);
+    });
+    renderDraftAtts();
+  }
+
+  function renderDraftAtts() {
+    var wrap = document.getElementById('cw-draft-atts');
+    if (!wrap) return;
+    wrap.textContent = '';
+    pendingFiles.forEach(function (f, idx) {
+      var chip = document.createElement('div');
+      chip.className = 'cw-draft-att';
+      var nm = document.createElement('span');
+      nm.textContent = f.name;
+      var sz = document.createElement('em');
+      sz.textContent = fmtSize(f.size);
+      var rm = document.createElement('b');
+      rm.textContent = '×';
+      rm.title = '移除';
+      rm.addEventListener('click', function () { pendingFiles.splice(idx, 1); renderDraftAtts(); });
+      chip.appendChild(nm); chip.appendChild(sz); chip.appendChild(rm);
+      wrap.appendChild(chip);
+    });
+    wrap.classList.toggle('show', pendingFiles.length > 0);
+  }
+
+  function uploadAttachment(file) {
+    var fd = new FormData();
+    fd.append('file', file);
+    return fetch('/api/chat/file/upload', { method: 'POST', body: fd })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+      .then(function (res) {
+        if (!res.ok || res.data.error) throw new Error(res.data.error || '上传失败');
+        return res.data;
+      });
+  }
+
+  function stopVoice() {
+    var btn = document.getElementById('cw-mic');
+    if (btn) { btn.classList.remove('rec'); btn.title = '语音输入'; }
+  }
+
+  function initVoice() {
+    var btn = document.getElementById('cw-mic');
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      btn.disabled = true;
+      showTip('当前浏览器不支持语音输入，请使用文字输入');
+      return;
+    }
+    recognition = new SR();
+    recognition.lang = 'zh-CN';
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    recognition.onstart = function () {
+      btn.classList.add('rec');
+      btn.title = '点击停止录音';
+      inputSource = 'voice';
+      showTip('正在聆听，请说话…');
+    };
+    recognition.onresult = function (e) {
+      var finalText = '', interim = '';
+      for (var i = 0; i < e.results.length; i++) {
+        if (e.results[i].isFinal) finalText += e.results[i][0].transcript;
+        else interim += e.results[i][0].transcript;
+      }
+      var input = document.getElementById('cw-input');
+      input.value = (finalText + interim).trim();
+      saveDraft();
+    };
+    recognition.onerror = function (e) {
+      stopVoice();
+      var msg = (e.error === 'not-allowed' || e.error === 'service-not-allowed')
+        ? '麦克风权限被拒绝，请使用文字输入' : '语音识别失败，请使用文字输入';
+      showTip(msg);
+    };
+    recognition.onend = function () {
+      stopVoice();
+      if (document.getElementById('cw-input').value.trim()) showTip('语音已转为文字，可编辑后发送');
+    };
+    btn.addEventListener('click', function () {
+      if (btn.classList.contains('rec')) {
+        try { recognition.stop(); } catch (e) {}
+        stopVoice();
+      } else {
+        try { recognition.start(); } catch (e) { showTip('无法启动语音识别'); }
+      }
+    });
+  }
+
+  // 剥离回复文本末尾的「选项：标签」行（逐项一行），选项改由按钮呈现
+  function stripOptionLines(text) {
+    var lines = String(text || '').split('\n');
+    while (lines.length) {
+      var t = lines[lines.length - 1].trim();
+      if (/^选项\s*[:：]/.test(t)) lines.pop();
+      else break;
+    }
+    return lines.join('\n').replace(/\n+$/, '');
+  }
+
+  // 结构化选项渲染为可点击按钮，点击即作为用户消息发送
+  function appendOptions(row, options, slice) {
+    if (!options.length) return;
+    var wrap = document.createElement('div');
+    wrap.className = 'cw-options';
+    options.forEach(function (opt) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'cw-option';
+      b.textContent = opt.label || opt.value || '';
+      b.addEventListener('click', function () {
+        if (busy || !b.textContent.trim()) return;
+        Array.prototype.forEach.call(wrap.querySelectorAll('.cw-option'), function (x) { x.disabled = true; });
+        b.classList.add('chosen');
+        var text = b.textContent;
+        addMsg('user', text);
+        history.push({ role: 'user', content: text });
+        runChat(history.slice());
+      });
+      wrap.appendChild(b);
+    });
+    row.appendChild(wrap);
+  }
+
   function appendActions(row, text, slice) {
     var act = document.createElement('div');
     act.className = 'cw-actions';
@@ -411,6 +878,10 @@
     el.textContent = '';
     var msgs = document.getElementById('cw-msgs');
     var timer = setInterval(function () {
+      if (stopTyping) {
+        clearInterval(timer);
+        return;
+      }
       i += 3;
       el.textContent = text.slice(0, i);
       if (i < text.length) el.appendChild(caret);
@@ -422,7 +893,7 @@
     }, 24);
   }
 
-  function addMsg(role, text, trace) {
+  function addMsg(role, text, trace, atts) {
     var msgs = document.getElementById('cw-msgs');
     var row = document.createElement('div');
     row.className = 'cw-row ' + (role === 'user' ? 'user' : 'bot');
@@ -430,6 +901,7 @@
     b.className = 'cw-bubble';
     b.textContent = text;
     row.appendChild(b);
+    if (atts && atts.length) appendAttachments(row, atts);
     if (role !== 'user') {
       var tr = renderTrace(trace);
       if (tr) { row.classList.add('with-trace'); row.appendChild(tr); }
@@ -476,126 +948,147 @@
     return row;
   }
 
-  function runChat(slice, selectedOption, inputSource) {
+  function stopGeneration() {
+    stopTyping = true;
+    if (abortCtrl) { try { abortCtrl.abort(); } catch (e) {} }
+    busy = false;
+    var btn = document.getElementById('cw-send');
+    if (btn) { btn.disabled = false; btn.textContent = '发送'; btn.classList.remove('stop'); }
+    showTip('已停止生成');
+  }
+
+  function runChat(slice) {
     if (busy) return;
     busy = true;
+    stopTyping = false;
     var btn = document.getElementById('cw-send');
     btn.disabled = true;
+    btn.textContent = '停止';
+    btn.classList.add('stop');
     var msgs = document.getElementById('cw-msgs');
     var pending = waitBubble(msgs);
-    var body = { messages: slice, visitor_id: visitorId(), entry: entryName(),
-      input_source: inputSource || 'text', selected_option: selectedOption || '' };
-    fetch('/api/chat', {
+    var source = inputSource;
+    abortCtrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var opts = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    }).then(function (r) { return r.json(); }).then(function (data) {
+      body: JSON.stringify({ messages: slice, input_source: source })
+    };
+    if (abortCtrl) opts.signal = abortCtrl.signal;
+    fetch('/api/chat', opts).then(function (r) { return r.json(); }).then(function (data) {
       pending.remove();
+      if (stopTyping) return;
       if (data.error) {
         msgs.appendChild(errorCard('出错了：' + data.error, slice));
         msgs.scrollTop = msgs.scrollHeight;
         return;
       }
       var reply = data.reply || '';
+      // 选项由后端以结构化数据下发，回复文本末尾的「选项：xx」行只作兜底展示，这里剥离避免重复
+      var options = (data.route && data.route.options) || [];
+      var cleanReply = stripOptionLines(reply);
       var row = document.createElement('div');
       row.className = 'cw-row bot';
       var bub = document.createElement('div');
       bub.className = 'cw-bubble';
       row.appendChild(bub);
       msgs.appendChild(row);
-      typeText(bub, reply, function () {
+      typeText(bub, cleanReply, function () {
+        if (stopTyping) return;
+        appendOptions(row, options, slice);
         appendActions(row, reply, slice);
         var tr = renderTrace(data.trace);
         if (tr) { row.classList.add('with-trace'); row.appendChild(tr); }
         (data.cards || []).forEach(function (c) { row.appendChild(renderCard(c)); });
-        var opts = (data.route && data.route.options) || [];
-        if (opts.length) {
-          var box = document.createElement('div');
-          box.className = 'cw-options';
-          opts.forEach(function (o) {
-            var b = document.createElement('button');
-            b.type = 'button';
-            b.className = 'cw-opt';
-            b.textContent = o.label || o.value || '';
-            b.addEventListener('click', function () {
-              if (busy) return;
-              var val = o.value || o.label || '';
-              var input = document.getElementById('cw-input');
-              input.value = '';
-              addMsg('user', val);
-              history.push({ role: 'user', content: val });
-              runChat(history.slice(), val);
-            });
-            box.appendChild(b);
-          });
-          row.appendChild(box);
-        }
         msgs.scrollTop = msgs.scrollHeight;
       });
       history.push({ role: 'assistant', content: reply });
     }).catch(function (e) {
+      if (stopTyping) return;
       pending.remove();
       msgs.appendChild(errorCard('连接失败：' + e.message, slice));
       msgs.scrollTop = msgs.scrollHeight;
     }).finally(function () {
       busy = false;
+      abortCtrl = null;
       btn.disabled = false;
-      document.getElementById('cw-input').focus();
+      btn.textContent = '发送';
+      btn.classList.remove('stop');
+      inputSource = 'text';
+      if (!stopTyping) document.getElementById('cw-input').focus();
     });
   }
 
-  var voiceState = { rec: null, supported: false };
-
-  function send(source) {
+  function send() {
     if (busy) return;
     var input = document.getElementById('cw-input');
     var text = input.value.trim();
-    if (!text) return;
+    var files = pendingFiles.slice();
+    if (!text && !files.length) return;
+    var source = inputSource;
     input.value = '';
-    addMsg('user', text);
-    history.push({ role: 'user', content: text });
-    runChat(history.slice(), '', source || 'text');
+    saveDraft();
+    pendingFiles = [];
+    renderDraftAtts();
+    showTip('');
+    function proceed(atts) {
+      var msg = { role: 'user', content: text };
+      if (atts && atts.length) msg.attachments = atts;
+      addMsg('user', text, null, atts);
+      history.push(msg);
+      inputSource = source;
+      runChat(history.slice());
+    }
+    if (!files.length) { proceed([]); return; }
+    showTip('正在上传附件…');
+    Promise.all(files.map(uploadAttachment)).then(function (items) {
+      showTip('');
+      proceed(items.map(function (x) {
+        return { fileId: x.fileId, name: x.filename, size: x.size, mime: x.mime, url: x.url };
+      }));
+    }).catch(function (e) {
+      showTip('附件上传失败：' + e.message);
+      pendingFiles = files;
+      renderDraftAtts();
+    });
   }
 
-  function toggleVoice() {
-    var btn = document.getElementById('cw-mic');
-    if (!btn || !voiceState.supported) return;
-    if (voiceState.rec) {
-      voiceState.rec.stop();
-      voiceState.rec = null;
-      btn.classList.remove('on');
-      return;
-    }
-    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) return;
-    var rec = new SR();
-    rec.lang = 'zh-CN';
-    rec.interimResults = false;
-    rec.maxAlternatives = 1;
-    var input = document.getElementById('cw-input');
-    rec.onresult = function (e) {
-      var text = e.results[0][0].transcript || '';
-      input.value = text;
-      input.focus();
-    };
-    rec.onerror = function () { btn.classList.remove('on'); voiceState.rec = null; };
-    rec.onend = function () { btn.classList.remove('on'); voiceState.rec = null; };
-    try {
-      rec.start();
-      voiceState.rec = rec;
-      btn.classList.add('on');
-    } catch (e) {
-      btn.classList.remove('on');
-    }
+  function close() {
+    var panel = document.getElementById('cw-panel');
+    if (panel) panel.classList.add('hidden');
   }
 
   function toggle() {
     var panel = document.getElementById('cw-panel');
     var hidden = panel.classList.toggle('hidden');
     if (!hidden) {
+      anchorPanel(document.getElementById('cw-entry'), panel);
+      if (window.GoWidget) window.GoWidget.close();
       var badge = document.getElementById('cw-badge');
       if (badge) badge.classList.remove('show');
       document.getElementById('cw-input').focus();
+    }
+  }
+
+  function applyEntries(entries) {
+    if (!entries) return;
+    var chatEntry = document.getElementById('cw-entry');
+    var goEntry = document.getElementById('gw-entry');
+    if (chatEntry) chatEntry.classList.toggle('off', entries.chat === false);
+    if (goEntry) goEntry.classList.toggle('off', entries.go === false);
+    if (entries.chat === false) close();
+    if (entries.go === false && window.GoWidget) window.GoWidget.close();
+    var saved = entries.pos || {};
+    var chatPos = saved.chat || (typeof saved.x === 'number' && typeof saved.y === 'number' ? saved : null);
+    if (chatPos && typeof chatPos.x === 'number' && typeof chatPos.y === 'number') {
+      pos.chat = { x: chatPos.x, y: chatPos.y };
+      savePosLocal('chat');
+      applyPos('chat');
+    }
+    if (saved.go && typeof saved.go.x === 'number' && typeof saved.go.y === 'number') {
+      pos.go = { x: saved.go.x, y: saved.go.y };
+      savePosLocal('go');
+      applyPos('go');
     }
   }
 
@@ -612,6 +1105,7 @@
         if (input) input.placeholder = welcome;
         if (history.length === 0) addMsg('bot', welcome);
       }
+      applyEntries(cfg.entries);
     }).catch(function () {});
   }
 
@@ -634,9 +1128,19 @@
         '</div>' +
         '<div class="cw-msgs" id="cw-msgs"></div>' +
         '<div class="cw-foot">' +
+          '<div class="cw-draft-atts" id="cw-draft-atts"></div>' +
+          '<div class="cw-tip" id="cw-tip"></div>' +
+          '<div class="cw-tools">' +
+            '<button class="cw-tool" id="cw-mic" type="button" title="语音输入" aria-label="语音输入">' +
+              '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></svg>' +
+            '</button>' +
+            '<button class="cw-tool" id="cw-attach" type="button" title="发送文件" aria-label="发送文件">' +
+              '<svg viewBox="0 0 24 24"><path d="M21 11.5l-8.5 8.5a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8"/></svg>' +
+            '</button>' +
+          '</div>' +
           '<input class="cw-input" id="cw-input" placeholder="输入你的问题" aria-label="输入消息">' +
-          '<button class="cw-mic" id="cw-mic" title="语音输入" aria-label="语音输入" disabled>' + icon('mic') + '</button>' +
           '<button class="cw-send" id="cw-send">发送</button>' +
+          '<input type="file" id="cw-file-input" multiple accept=".png,.jpg,.jpeg,.gif,.webp,.mp4,.webm,.pdf,.docx,.xlsx" style="display:none">' +
         '</div>' +
         '<div class="cw-rz n" data-rz="n"></div>' +
         '<div class="cw-rz s" data-rz="s"></div>' +
@@ -647,11 +1151,21 @@
         '<div class="cw-rz sw" data-rz="sw"></div>' +
         '<div class="cw-rz se" data-rz="se"></div>' +
       '</section>' +
-      '<button class="cw-fab" id="cw-fab" title="联系客服" aria-label="联系客服">' +
-        '<svg viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5 8 8 0 0 1-3.4-.8L4 20l1.6-4.6a7.5 7.5 0 1 1 14.4-3.9z"/><circle cx="9" cy="11.5" r=".7" fill="currentColor" stroke="none"/><circle cx="12.5" cy="11.5" r=".7" fill="currentColor" stroke="none"/><circle cx="16" cy="11.5" r=".7" fill="currentColor" stroke="none"/></svg>' +
-        '<span class="cw-badge" id="cw-badge"></span>' +
-      '</button>';
+      '<div class="cw-entry" id="cw-entry" title="按住拖动移动客服入口">' +
+        '<button class="cw-fab" id="cw-fab" title="按住拖动，点击联系客服" aria-label="按住拖动，点击联系客服">' +
+          '<svg viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5 8 8 0 0 1-3.4-.8L4 20l1.6-4.6a7.5 7.5 0 1 1 14.4-3.9z"/><circle cx="9" cy="11.5" r=".7" fill="currentColor" stroke="none"/><circle cx="12.5" cy="11.5" r=".7" fill="currentColor" stroke="none"/><circle cx="16" cy="11.5" r=".7" fill="currentColor" stroke="none"/></svg>' +
+          '<span class="cw-badge" id="cw-badge"></span>' +
+        '</button>' +
+      '</div>' +
+      '<div class="cw-entry" id="gw-entry" title="按住拖动移动围棋入口">' +
+        '<button class="cw-fab gw-fab" id="gw-fab" title="按住拖动，点击围棋对战" aria-label="按住拖动，点击围棋对战">' +
+          '<svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM9 4v16M15 4v16M4 9h16M4 15h16"/><circle cx="9" cy="9" r="1.6" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.6" fill="#fff" stroke="currentColor"/></svg>' +
+        '</button>' +
+      '</div>' +
+      '<div class="cw-lightbox" id="cw-lightbox"></div>';
     document.body.appendChild(root);
+    applyPos('chat');
+    applyPos('go');
 
     var panel = document.getElementById('cw-panel');
     var saved = loadSize();
@@ -662,28 +1176,55 @@
     window.addEventListener('resize', function () {
       var r = panel.getBoundingClientRect();
       applySize(panel, r.width, r.height);
+      applyPos('chat');
+      applyPos('go');
     });
 
-    document.getElementById('cw-fab').addEventListener('click', toggle);
+    var chatEntry = document.getElementById('cw-entry');
+    var goEntry = document.getElementById('gw-entry');
+    chatEntry.addEventListener('pointerdown', function (e) { startDrag(e, 'chat'); });
+    goEntry.addEventListener('pointerdown', function (e) { startDrag(e, 'go'); });
+    document.getElementById('cw-fab').addEventListener('click', function () {
+      if (suppressClick.chat) return;
+      toggle();
+    });
+    document.getElementById('gw-fab').addEventListener('click', function () {
+      if (suppressClick.go) return;
+      close();
+      if (window.GoWidget) window.GoWidget.toggle();
+    });
     document.getElementById('cw-close').addEventListener('click', toggle);
-    document.getElementById('cw-send').addEventListener('click', function () { send('text'); });
-    document.getElementById('cw-input').addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') send('text');
+    document.getElementById('cw-send').addEventListener('click', function () {
+      if (busy) stopGeneration(); else send();
     });
-    var mic = document.getElementById('cw-mic');
-    voiceState.supported = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
-    if (voiceState.supported) {
-      mic.disabled = false;
-      mic.addEventListener('click', toggleVoice);
-    } else {
-      mic.title = '浏览器不支持语音输入';
-    }
+    var input = document.getElementById('cw-input');
+    input.addEventListener('input', saveDraft);
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') send();
+    });
+    var fileInput = document.getElementById('cw-file-input');
+    document.getElementById('cw-attach').addEventListener('click', function () { fileInput.click(); });
+    fileInput.addEventListener('change', function () {
+      handleFiles(fileInput.files);
+      fileInput.value = '';
+    });
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') {
-        var panel = document.getElementById('cw-panel');
-        if (panel && !panel.classList.contains('hidden')) panel.classList.add('hidden');
-      }
+      if (e.key !== 'Escape') return;
+      var box = document.getElementById('cw-lightbox');
+      if (box && box.classList.contains('show')) { box.classList.remove('show'); box.textContent = ''; return; }
+      var panel = document.getElementById('cw-panel');
+      if (panel && !panel.classList.contains('hidden')) panel.classList.add('hidden');
     });
+    initVoice();
+    loadDraft();
     loadConfig();
+    if (!window.GoWidget) {
+      var gs = document.createElement('script');
+      gs.src = '/go.js';
+      gs.onload = function () { if (window.GoWidget) window.GoWidget.mount(); };
+      document.head.appendChild(gs);
+    } else {
+      window.GoWidget.mount();
+    }
   }
 })();

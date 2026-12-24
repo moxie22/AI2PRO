@@ -9,7 +9,9 @@ import sys
 from pathlib import Path
 
 # 服务以 services/ 为工作目录运行，业务模块在父目录；加入搜索路径。
+# services 目录由宿主机挂载覆盖镜像，同名模块优先于镜像内旧文件。
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import os
 import json
@@ -167,15 +169,21 @@ DEFAULT_CONFIG = {
     "voice": {"enabled": True, "language": "zh-CN"},
     "conversation_retention": {"max_rows": 10000, "max_days": 90},
     "agents": {"customer_service": default_agent()},
+    "entries": {
+        "chat": True,
+        "go": True,
+        "pos": {"chat": {"x": 0, "y": 0}, "go": {"x": 0, "y": 0}},
+    },
 }
 
-# 服务端口：四个业务服务由网关对外暴露。
+# 服务端口：业务服务由网关对外暴露。
 SERVICE_PORTS = {
     "chat": int(os.environ.get("CHAT_PORT", "8101")),
     "kb": int(os.environ.get("KB_PORT", "8102")),
     "product": int(os.environ.get("PRODUCT_PORT", "8103")),
     "admin": int(os.environ.get("ADMIN_PORT", "8104")),
     "file": int(os.environ.get("FILE_PORT", "8105")),
+    "go": int(os.environ.get("GO_PORT", "8106")),
 }
 
 # 监听地址：本地默认回环（无回归）；容器编排时设 SERVICE_BIND=0.0.0.0 供网关跨容器访问。
@@ -202,6 +210,7 @@ API_ROUTES = (
     ("/api/ontology/list", "kb"),
     ("/api/products/detail", "product"),
     ("/api/products", "product"),
+    ("/api/go", "go"),
     ("/api/file", "file"),
     ("/api/changelog", "admin"),
     ("/api/config", "admin"),

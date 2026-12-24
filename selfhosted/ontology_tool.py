@@ -14,7 +14,8 @@ import re
 from pathlib import Path
 import db
 
-DATA = Path(__file__).resolve().parent / "data" / "ontology.json"
+_HERE = Path(__file__).resolve().parent
+DATA = (_HERE.parent if _HERE.name == "services" else _HERE) / "data" / "ontology.json"
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+|[\u4e00-\u9fff]", re.I)
 _ZH_RUN_RE = re.compile(r"[\u4e00-\u9fff]+")
@@ -58,7 +59,18 @@ def load():
 
 
 def count():
-    """后台状态显示用：本体条目数。"""
+    """后台状态显示用：本体条目数。MySQL 模式只读行数，不加载 26MB 本体内容。"""
+    if db.mysql_enabled():
+        try:
+            conn = db._connect()
+            try:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT COUNT(*) FROM ontology")
+                    return int(cur.fetchone()[0])
+            finally:
+                conn.close()
+        except Exception:
+            pass
     return len(load())
 
 
@@ -68,8 +80,62 @@ def paginate(page=1, size=20, q=""):
     q 为空时按原顺序；非空时按名称/别名/术语/编码做子串匹配。
     返回 {total, page, size, pages, items}。
     """
-    items = load()
     kw = (q or "").strip().lower()
+    try:
+        psize = max(1, min(100, int(size)))
+    except (TypeError, ValueError):
+        psize = 20
+    # 直接按库分页或粗筛，避免为 20 条展示传输并解析全部 26MB 本体
+    if db.mysql_enabled():
+        try:
+            conn = db._connect()
+            try:
+                with conn.cursor() as cur:
+                    if kw:
+                        cur.execute("SELECT `payload` FROM ontology WHERE LOWER(`payload`) LIKE %s",
+                                    ("%" + kw + "%",))
+                        matched = []
+                        for (payload,) in cur.fetchall():
+                            try:
+                                it = json.loads(payload)
+                            except Exception:
+                                continue
+                            fields = [it.get("name", ""), it.get("ontologyId", ""),
+                                      it.get("categoryCode", "")]
+                            fields += list(it.get("synonyms") or []) + list(it.get("terms") or [])
+                            if any(kw in str(f).lower() for f in fields):
+                                matched.append(it)
+                        total = len(matched)
+                        pages = max(1, (total + psize - 1) // psize)
+                        try:
+                            pnum = max(1, min(pages, int(page)))
+                        except (TypeError, ValueError):
+                            pnum = 1
+                        return {"total": total, "page": pnum, "size": psize,
+                                "pages": pages,
+                                "items": matched[(pnum - 1) * psize:pnum * psize]}
+                    cur.execute("SELECT COUNT(*) FROM ontology")
+                    total = int(cur.fetchone()[0])
+                    pages = max(1, (total + psize - 1) // psize)
+                    try:
+                        pnum = max(1, min(pages, int(page)))
+                    except (TypeError, ValueError):
+                        pnum = 1
+                    cur.execute("SELECT `payload` FROM ontology ORDER BY `id` LIMIT %s OFFSET %s",
+                                (psize, (pnum - 1) * psize))
+                    items = []
+                    for (payload,) in cur.fetchall():
+                        try:
+                            items.append(json.loads(payload))
+                        except Exception:
+                            continue
+                    return {"total": total, "page": pnum, "size": psize,
+                            "pages": pages, "items": items}
+            finally:
+                conn.close()
+        except Exception:
+            pass
+    items = load()
     if kw:
         def match(it):
             fields = [it.get("name", ""), it.get("ontologyId", ""),

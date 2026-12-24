@@ -36,6 +36,8 @@ CACHE_ONTOLOGY = CACHE_PREFIX + "ontology"
 CACHE_PRODUCTS = CACHE_PREFIX + "products"
 CACHE_PRODUCT_IMAGES = CACHE_PREFIX + "product_images"
 CACHE_VER_PREFIX = CACHE_PREFIX + "ver:"
+# 治理计算结果缓存的统一版本键：任一影响计算的数据写入后递增，跨服务即时失效
+CACHE_GOV_ALL = CACHE_PREFIX + "gov_all"
 
 # 进程内对象缓存：已反序列化的对象长期驻留，避免每个请求重复解析 26MB 本体 JSON。
 # Redis 存版本号，任一服务写入后递增版本号，其它服务据此立即失效本地对象。
@@ -150,6 +152,7 @@ def _cache_del(key):
     if key == CACHE_ONTOLOGY:
         _ONTOLOGY_NAV = None
     _L1.pop(key, None)
+    _bump_gov_version()
     client = _redis()
     if client is None:
         return
@@ -158,6 +161,31 @@ def _cache_del(key):
         client.incr(CACHE_VER_PREFIX + key)
     except Exception:
         pass
+
+
+def _bump_gov_version():
+    """递增治理计算缓存版本，并清空当前进程的计算结果。"""
+    try:
+        import calc_cache
+        calc_cache.clear()
+    except Exception:
+        pass
+    client = _redis()
+    if client is None:
+        return
+    try:
+        client.incr(CACHE_VER_PREFIX + CACHE_GOV_ALL)
+    except Exception:
+        pass
+
+
+def _gov_version():
+    """治理计算数据版本；Redis 不可用时按 60 秒时间片失效，避免长期返回旧结果。"""
+    ver = _cache_version(CACHE_GOV_ALL)
+    if ver is not None:
+        return ver
+    import time
+    return "local:%d" % (int(time.time()) // 60)
 
 
 def _l1_get(key):

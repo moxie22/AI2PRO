@@ -12,6 +12,7 @@
 import json
 import re
 from pathlib import Path
+import calc_cache
 import db
 
 _HERE = Path(__file__).resolve().parent
@@ -267,7 +268,16 @@ def query(query_text, top_k=RECALL_TOP):
     qt = (query_text or "").strip()
     if not qt:
         return {"ok": False, "error": "缺少查询内容"}
+    ck = "onto:query:%s:%s" % (top_k, qt)
+    hit = calc_cache.get(ck)
+    if hit is not None:
+        return hit
+    out = _query_uncached(qt, top_k)
+    calc_cache.set(ck, out)
+    return out
 
+
+def _query_uncached(qt, top_k):
     items = load()
     if not items:
         return {"ok": False, "error": "本体知识未加载"}

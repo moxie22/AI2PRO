@@ -25,6 +25,13 @@ import tools
 import db
 from agent_prompt import default_agent
 
+# agent_prompt 导入时把父目录插到搜索路径首位，使后续业务模块误加载镜像内旧文件；
+# 这里把挂载覆盖目录重新置顶，保证 services/ 下的新版始终优先。
+_SERVICES_DIR = str(Path(__file__).resolve().parent)
+while _SERVICES_DIR in sys.path:
+    sys.path.remove(_SERVICES_DIR)
+sys.path.insert(0, _SERVICES_DIR)
+
 # 容器（nanoserver 精简系统）缺少部分公共根证书，urllib 默认校验外网 HTTPS 会报
 # "self-signed certificate in certificate chain"。统一改用 certifi 公共根证书包建
 # SSL context；certifi 未安装时回退系统默认，单机/宿主机行为不变。

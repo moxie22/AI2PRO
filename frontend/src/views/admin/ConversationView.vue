@@ -3,20 +3,17 @@
     <div class="cv-wrap">
       <ActionBar back back-label="返回客服配置" back-view="service" title="对话管理" />
 
-      <div class="cv-card cv-filter-card">
-        <div class="cv-card-head"><h4 class="cv-card-title">筛选条件</h4></div>
-        <div class="cv-filter">
-          <input v-model="f.start" type="date" title="开始日期">
-          <input v-model="f.end" type="date" title="结束日期">
-          <input v-model="f.visitor_id" placeholder="访客 ID">
-          <input v-model="f.session_id" placeholder="会话 ID">
-          <select v-model="f.scene"><option value="">全部场景</option><option value="chitchat">闲聊</option><option value="query">业务查询</option><option value="clarify">澄清</option></select>
-          <select v-model="f.intent"><option value="">全部意图</option><option value="chitchat">闲聊</option><option value="product_query">商品查询</option><option value="knowledge_query">知识查询</option><option value="clarify">澄清</option></select>
-          <input v-model="f.q" placeholder="关键词">
-          <button class="ui-btn ui-btn-secondary ui-btn-sm" :disabled="loading" @click="load(1)">查询</button>
-          <button class="ui-btn ui-btn-other ui-btn-sm" :disabled="loading" @click="reset">重置</button>
-        </div>
-      </div>
+      <FilterCard title="筛选条件">
+        <input v-model="f.start" type="date" title="开始日期">
+        <input v-model="f.end" type="date" title="结束日期">
+        <input v-model="f.visitor_id" placeholder="访客 ID">
+        <input v-model="f.session_id" placeholder="会话 ID">
+        <select v-model="f.scene"><option value="">全部场景</option><option value="chitchat">闲聊</option><option value="query">业务查询</option><option value="clarify">澄清</option></select>
+        <select v-model="f.intent"><option value="">全部意图</option><option value="chitchat">闲聊</option><option value="product_query">商品查询</option><option value="knowledge_query">知识查询</option><option value="clarify">澄清</option></select>
+        <input v-model="f.q" placeholder="关键词">
+        <button class="ui-btn ui-btn-secondary ui-btn-sm" :disabled="loading" @click="load(1)">查询</button>
+        <button class="ui-btn ui-btn-other ui-btn-sm" :disabled="loading" @click="reset">重置</button>
+      </FilterCard>
 
       <div v-if="data.available === false" class="cv-unavailable">MySQL 不可用，无法读取对话记录。请检查数据库服务。</div>
 
@@ -144,6 +141,7 @@
 import { reactive, ref, onMounted } from 'vue'
 import { api } from '../../api'
 import Pager from '../../components/Pager.vue'
+import FilterCard from '../../components/FilterCard.vue'
 import ActionBar from '../../components/dash/ActionBar.vue'
 
 const f = reactive({ start: '', end: '', visitor_id: '', session_id: '', scene: '', intent: '', q: '', page: 1, size: 10 })
@@ -201,18 +199,12 @@ onMounted(() => load(1))
 
 <style scoped>
 .cv-wrap{height:100%;display:flex;flex-direction:column;min-height:0;overflow:auto;padding:var(--page-pad-top) var(--page-pad-x) var(--page-pad-bottom)}
-/* 卡片化：筛选区与表格区各自成卡，灰底留白划分区域（与客服配置卡片一致） */
+/* 表格区卡片；筛选区统一使用 FilterCard 标准控件 */
 .cv-card{background:var(--color-bg);border:1px solid var(--color-border);border-radius:var(--radius-lg);
   box-shadow:var(--shadow-card);margin-bottom:12px;display:flex;flex-direction:column;overflow:hidden}
 .cv-card-head{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--color-border-light)}
 .cv-card-title{font-size:var(--font-size-aux);font-weight:600;color:var(--color-text);margin:0;line-height:1.4}
-.cv-filter-card .cv-filter{margin:0;padding:12px}
 .cv-table-scroll{overflow:auto;max-height:520px}
-.cv-filter{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
-.cv-filter input,.cv-filter select{height:30px;padding:0 8px;border:1px solid var(--color-border);border-radius:var(--radius);font-size:var(--font-size-aux);background:var(--color-bg);color:var(--color-text);flex:0 0 auto;white-space:nowrap}
-.cv-filter input{width:130px}
-.cv-filter input[type=date]{width:140px}
-.cv-filter select{min-width:110px;max-width:140px}
 .cv-unavailable{padding:12px;background:rgba(227,77,89,.08);color:var(--color-danger);border-radius:var(--radius);margin-bottom:8px}
 .cv-table{width:100%;font-size:var(--font-size-aux)}
 .cv-table td,.cv-table th{padding:7px 8px;text-align:left;white-space:nowrap}

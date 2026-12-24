@@ -3,6 +3,12 @@
     <div class="view-scroll view-col cs-page">
       <ActionBar title="品类标准" :actions="[{ key: 'import', label: '导入类目属性表', kind: 'primary' }, { key: 'records', label: '导入记录' }]" @action="onAction" />
 
+      <FilterCard title="筛选条件">
+        <input v-model="keyword" type="text" class="grow" placeholder="搜索品类名称、编码或路径，回车查询" @keydown.enter="doSearch">
+        <button class="ui-btn ui-btn-secondary ui-btn-sm" @click="doSearch">查询</button>
+        <button class="ui-btn ui-btn-other ui-btn-sm" @click="clearSearch">重置</button>
+      </FilterCard>
+
       <div class="cs-hero">
         <div class="cs-hero-main">
           <h2>本体品类标准</h2>
@@ -14,11 +20,6 @@
             <i></i>
             <span><b>{{ totalAttrs }}</b> 项标准属性</span>
           </div>
-        </div>
-        <div class="cs-search">
-          <input v-model="keyword" type="text" placeholder="搜索品类名称、编码或路径" @keydown.enter="doSearch">
-          <button class="ui-btn ui-btn-primary" @click="doSearch">搜索</button>
-          <button v-if="searchMode" class="ui-btn" @click="clearSearch">清除</button>
         </div>
       </div>
 
@@ -178,6 +179,7 @@ import { computed, onMounted, ref } from 'vue'
 import { api } from '../../api'
 import { showToast } from '../../store'
 import ActionBar from '../../components/dash/ActionBar.vue'
+import FilterCard from '../../components/FilterCard.vue'
 import OntologyImportModal from '../../components/OntologyImportModal.vue'
 
 const rootCount = ref(0)
@@ -396,7 +398,9 @@ onMounted(() => loadTree(''))
 </script>
 
 <style scoped>
-.cs-page { gap: 12px; }
+.cs-page { gap: 0; }
+.cs-page > .ui-filter-card { margin-bottom: 0; }
+.cs-page > :not(.action-bar):not(.ui-filter-card) { margin-top: 12px; }
 .cs-hero { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 20px 22px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
 .cs-hero-main { min-width: 0; }
 .cs-hero h2 { font-size: var(--font-size-lead); font-weight: 650; color: var(--txt); margin-bottom: 4px; }
@@ -404,9 +408,6 @@ onMounted(() => loadTree(''))
 .cs-stats { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: var(--font-size-sm); flex-wrap: wrap; }
 .cs-stats b { font-family: var(--font-mono); color: var(--brand); font-size: var(--font-size-section); font-weight: 650; margin-right: 2px; }
 .cs-stats i { width: 1px; height: 14px; background: var(--line); }
-.cs-search { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
-.cs-search input { width: 260px; height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--txt); font-size: var(--font-size-body); outline: none; }
-.cs-search input:focus { border-color: var(--brand); box-shadow: 0 0 0 2px var(--color-primary-bg); }
 .cs-crumbs { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-height: 28px; padding: 2px 2px 0; }
 .cs-crumb { border: 0; background: none; padding: 2px 4px; color: var(--muted); font-size: var(--font-size-sm); cursor: pointer; border-radius: var(--radius-sm); }
 .cs-crumb:hover { color: var(--brand); background: var(--color-primary-bg); }
@@ -475,7 +476,6 @@ onMounted(() => loadTree(''))
 
 @media (max-width: 980px) {
   .cs-hero { flex-direction: column; align-items: stretch; }
-  .cs-search input { width: 100%; flex: 1; }
   .cs-child-row, .cs-leaf-row { align-items: flex-start; flex-direction: column; }
   .cs-child-meta, .cs-leaf-meta { flex-wrap: wrap; }
 }

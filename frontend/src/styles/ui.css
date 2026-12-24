@@ -292,6 +292,23 @@
 .ui-filter .ui-btn { height: 34px; padding: 0 14px; }
 .ui-filter-count { margin-left: auto; font-size: var(--font-size-aux); font-family: var(--font-mono); color: var(--color-text-tertiary); white-space: nowrap; }
 
+/* 标准筛选卡片：以对话管理筛选条件为基准，全站筛选与搜索统一使用 */
+.ui-filter-card { background: var(--color-bg); border: 1px solid var(--color-border); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card); display: flex; flex-direction: column; overflow: hidden;
+  flex: 0 0 auto; margin-bottom: 12px; }
+.ui-filter-card-head { display: flex; align-items: center; gap: 8px; padding: 9px 12px;
+  border-bottom: 1px solid var(--color-border-light); }
+.ui-filter-card-head h4 { font-size: var(--font-size-aux); font-weight: 600; color: var(--color-text); margin: 0; line-height: 1.4; }
+.ui-filter-card .ui-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 12px; margin: 0; }
+.ui-filter-card .ui-filter-row input, .ui-filter-card .ui-filter-row select { height: 30px; padding: 0 8px;
+  border: 1px solid var(--color-border); border-radius: var(--radius); font-size: var(--font-size-aux);
+  background: var(--color-bg); color: var(--color-text); flex: 0 0 auto; white-space: nowrap; }
+.ui-filter-card .ui-filter-row input { width: 130px; }
+.ui-filter-card .ui-filter-row input[type=date] { width: 140px; }
+.ui-filter-card .ui-filter-row input.grow { flex: 1; width: auto; min-width: 180px; }
+.ui-filter-card .ui-filter-row select { min-width: 110px; max-width: 140px; }
+.ui-filter-card .ui-filter-row .ui-btn { height: 30px; padding: 0 10px; }
+
 /* 页面级构件：表单区域 */
 .ui-form { display: grid; gap: 14px; }
 .ui-form.c2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }

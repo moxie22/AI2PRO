@@ -27,6 +27,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['move', 'resize'])
 
+// 与 useDragResize 的 CTRL_GAP 保持一致；客服配置画布用负边距吸收此偏移，保证贴边卡片与页面左边界对齐
 const GAP = 6
 const posStyle = computed(() => ({
   left: `calc(${props.pos.x}% + ${GAP}px)`,

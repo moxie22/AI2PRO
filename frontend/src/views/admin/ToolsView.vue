@@ -3,12 +3,13 @@
     <div class="view-scroll view-col">
       <ActionBar back back-label="返回工作台" back-view="overview" title="工具中心"
         :actions="[{ key: 'save', label: '保存配置', kind: 'primary', icon: '✓' }]" @action="onBarAction" />
-      <div class="ui-filter">
-        <input type="text" id="toolSearch" v-model="store.search" placeholder="搜索工具名 / 说明 / 来源">
+      <FilterCard title="筛选条件">
+        <input type="text" id="toolSearch" class="grow" v-model="store.search" placeholder="搜索工具名 / 说明 / 来源">
         <div class="chips" id="catChips">
           <button v-for="c in cats" :key="c" class="chip" :class="{ active: store.filterCat === c }" @click="setCat(c)">{{ c }}</button>
         </div>
-      </div>
+        <button class="ui-btn ui-btn-other ui-btn-sm" @click="reset">重置</button>
+      </FilterCard>
       <div class="list-scroll"><div class="toolgrid" id="toolGrid">
         <div class="tool" v-for="t in pageTools" :key="t.name" :class="{ off: !t.enabled }">
           <div class="tool-head">
@@ -43,6 +44,7 @@ import { computed, reactive, ref } from 'vue'
 import { store, markDirty, saveConfig, showToast } from '../../store'
 import { api } from '../../api'
 import Pager from '../../components/Pager.vue'
+import FilterCard from '../../components/FilterCard.vue'
 import ActionBar from '../../components/dash/ActionBar.vue'
 
 const cats = computed(() => ['全部'].concat(Array.from(new Set(store.tools.map(t => t.category)))))
@@ -67,6 +69,7 @@ const testResults = reactive({})
 function propNames(t) { return Object.keys((t.parameters && t.parameters.properties) || {}) }
 function isRequired(t, k) { return ((t.parameters && t.parameters.required) || []).includes(k) }
 function setCat(c) { store.filterCat = c; store.toolPage = 1 }
+function reset() { store.search = ''; store.filterCat = '全部'; store.toolPage = 1 }
 function onPage(pg) { store.toolPage = pg }
 function onSize(sz) { store.toolSize = sz; store.toolPage = 1 }
 function toggleTool(t, e) { t.enabled = e.target.checked; markDirty() }

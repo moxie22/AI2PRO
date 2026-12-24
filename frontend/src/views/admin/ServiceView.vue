@@ -353,7 +353,8 @@ watch(() => store.cfg, () => hydrateText(), { deep: true })
 <style scoped>
 .sv-wrap{height:100%;display:flex;flex-direction:column;min-height:0;padding:var(--page-pad-top) var(--page-pad-x) var(--page-pad-bottom)}
 .sv-editing{font-size:var(--font-size-aux);color:var(--color-primary)}
-.sv-canvas{flex:1;min-height:0;position:relative;overflow:hidden;background:var(--color-bg-layout);border-radius:var(--radius)}
+/* 画布左右外扩 6px，抵消 ConfigControl 的 CTRL_GAP，使 x=0 的卡片左边缘与页面内容左边界（对话管理筛选卡片）对齐 */
+.sv-canvas{flex:1;min-height:0;position:relative;overflow:hidden;background:var(--color-bg-layout);border-radius:var(--radius);margin:0 -6px}
 .snap-line{position:absolute;background:var(--color-primary);opacity:.5;pointer-events:none;z-index:9}
 .snap-v{top:0;bottom:0;width:1px}.snap-h{left:0;right:0;height:1px}
 .f-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px 10px}

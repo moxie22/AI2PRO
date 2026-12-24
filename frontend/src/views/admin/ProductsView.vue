@@ -195,16 +195,17 @@
       </ActionBar>
       <div class="flex-card">
 
-        <div class="ui-filter">
-          <input type="text" id="prodSearch" v-model="kw" placeholder="搜索编码 / 品名 / 品牌 / 类目 / 属性，回车搜索" @keydown.enter="doSearch">
-          <select v-model="bound" class="prod-select" @change="doSearch">
+        <FilterCard title="筛选条件">
+          <input type="text" id="prodSearch" class="grow" v-model="kw" placeholder="搜索编码 / 品名 / 品牌 / 类目 / 属性，回车查询" @keydown.enter="doSearch">
+          <select v-model="bound" @change="doSearch">
             <option value="all">全部类目状态</option>
             <option value="bound">已挂本体类目</option>
             <option value="unbound">未挂本体类目</option>
           </select>
-          <button class="ui-btn ui-btn-default ui-btn-sm" @click="doSearch">搜索</button>
+          <button class="ui-btn ui-btn-secondary ui-btn-sm" @click="doSearch">查询</button>
+          <button class="ui-btn ui-btn-other ui-btn-sm" @click="reset">重置</button>
           <span class="ui-filter-count">{{ loading ? '加载中…' : '' }}</span>
-        </div>
+        </FilterCard>
 
         <div class="list-scroll">
           <table class="ui-table">
@@ -253,6 +254,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../../api'
 import Pager from '../../components/Pager.vue'
+import FilterCard from '../../components/FilterCard.vue'
 import ProductImportModal from '../../components/ProductImportModal.vue'
 import ActionBar from '../../components/dash/ActionBar.vue'
 import { showToast } from '../../store'
@@ -295,6 +297,7 @@ async function loadList() {
   }
 }
 function doSearch() { page.value = 1; if (routeId.value) backToList(); else loadList() }
+function reset() { kw.value = ''; bound.value = 'all'; doSearch() }
 function onPage(pg) { page.value = pg; loadList() }
 function onSize(sz) { size.value = sz; page.value = 1; loadList() }
 
@@ -397,7 +400,6 @@ watch(routeId, (id) => {
 
 <style scoped>
 .flex-card { display: flex; flex-direction: column; min-height: 0; flex: 1; }
-.prod-select { width: 150px; height: 34px; padding: 0 10px; }
 .mono { font-family: var(--font-mono); }
 
 /* ===== 商品详情 ===== */

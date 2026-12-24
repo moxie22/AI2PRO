@@ -11,6 +11,8 @@ const routes = [
   { path: '/index.html', redirect: '/' },
   { path: '/admin', redirect: '/admin/overview' },
   { path: '/admin.html', redirect: '/admin/overview' },
+  // 原「编排中心 → 本体标准」已并入「商品中心 → 品类标准」，旧链接跳转到新页面
+  { path: '/admin/ontology', redirect: '/admin/category-standards' },
   // 商品详情独立路由，必须在通用 /admin/:view/:extra 之前
   { path: '/admin/products/:id', name: 'product-detail', component: AdminView, props: true },
   {

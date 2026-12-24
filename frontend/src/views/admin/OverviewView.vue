@@ -310,7 +310,7 @@ const productsControls = computed(() => [
   { id: 'g1', min: minSize, props: { type: 'metric', title: '商品总数', value: dv(p.value.total), goto: 'products' } },
   { id: 'g2', min: minSize, props: { type: 'metric', title: '品牌数', value: dv(p.value.brands), goto: 'products' } },
   { id: 'g3', min: minSize, props: { type: 'metric', title: '类目数', value: dv(p.value.categories), goto: 'products' } },
-  { id: 'g4', min: minSize, props: { type: 'metric', title: '本体条目', value: dv(p.value.ontology_count), goto: 'ontology' } },
+  { id: 'g4', min: minSize, props: { type: 'metric', title: '本体条目', value: dv(p.value.ontology_count), goto: 'category-standards' } },
   { id: 'g5', min: minSize, props: { type: 'ring', title: '图片覆盖率', percent: p.value.image_rate, display: dpct(p.value.image_rate), stroke: 'var(--color-primary)', goto: 'products' } },
   { id: 'g6', min: minSize, props: { type: 'ring', title: '向量覆盖率', percent: p.value.vector_rate, display: dpct(p.value.vector_rate), grade: 'ok', stroke: 'var(--color-success)', goto: 'products' } }
 ])

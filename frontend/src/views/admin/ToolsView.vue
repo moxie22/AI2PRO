@@ -1,7 +1,7 @@
 <template>
   <section class="view active" id="view-tools">
     <div class="view-scroll view-col">
-      <ActionBar back back-label="返回编排中心" back-view="ontology" title="工具中心"
+      <ActionBar back back-label="返回工作台" back-view="overview" title="工具中心"
         :actions="[{ key: 'save', label: '保存配置', kind: 'primary', icon: '✓' }]" @action="onBarAction" />
       <div class="ui-filter">
         <input type="text" id="toolSearch" v-model="store.search" placeholder="搜索工具名 / 说明 / 来源">

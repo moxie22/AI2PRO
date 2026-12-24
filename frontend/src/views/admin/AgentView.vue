@@ -1,7 +1,7 @@
 <template>
   <section class="view active" id="view-agents">
     <div class="ag-wrap">
-      <ActionBar back back-label="返回编排中心" back-view="ontology" title="智能体管理"
+      <ActionBar back back-label="返回工作台" back-view="overview" title="智能体管理"
         :actions="barActions" @action="onBarAction" />
 
       <div class="ag-main">

@@ -9,17 +9,28 @@ import datetime
 import hmac
 import json
 import os
+import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs, unquote
 from http.server import ThreadingHTTPServer
 
+# 商品服务以仓根 db.py 为准；在导入 common 前预载，避免 services/db.py 旧副本抢占同名模块
+_ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _ROOT_DIR in sys.path:
+    sys.path.remove(_ROOT_DIR)
+sys.path.insert(0, _ROOT_DIR)
+import importlib.util as _importlib_util
+_db_path = os.path.join(_ROOT_DIR, "db.py")
+_db_spec = _importlib_util.spec_from_file_location("db", _db_path)
+db = _importlib_util.module_from_spec(_db_spec)
+sys.modules["db"] = db
+_db_spec.loader.exec_module(db)
 from common import (
     ServiceHandler, SERVICE_PORTS, SERVICE_BIND,
     service_host, tls_context,
 )
-import db
 import product_center
 import product_open_api
 import governance_center

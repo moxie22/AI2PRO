@@ -35,6 +35,8 @@ CACHE_PRODUCT_IMAGES = CACHE_PREFIX + "product_images"
 
 _redis_client = None
 _redis_checked = False
+# 进程内缓存：线上未配置 Redis 时避免每次请求重复读取 61MB 本体大表。
+_memory_cache = {}
 
 
 def mysql_enabled():
@@ -75,18 +77,24 @@ def _redis():
 
 def _cache_get(key):
     """读缓存，未命中或缓存故障返回 None，由调用方回源。"""
+    if key in _memory_cache:
+        return _memory_cache.get(key)
     client = _redis()
     if client is None:
         return None
     try:
         raw = client.get(key)
-        return json.loads(raw) if raw is not None else None
+        val = json.loads(raw) if raw is not None else None
+        if val is not None:
+            _memory_cache[key] = val
+        return val
     except Exception:
         return None
 
 
 def _cache_set(key, value):
     """写缓存，失败静默忽略。缓存是加速项，不是依赖项。"""
+    _memory_cache[key] = value
     client = _redis()
     if client is None:
         return
@@ -98,6 +106,7 @@ def _cache_set(key, value):
 
 def _cache_del(key):
     """失效缓存，失败静默忽略。"""
+    _memory_cache.pop(key, None)
     client = _redis()
     if client is None:
         return
@@ -340,6 +349,7 @@ DDL = (
         `progress` FLOAT NOT NULL DEFAULT 0,
         `sample_pass_rate` FLOAT NOT NULL DEFAULT 0,
         `result_summary` LONGTEXT NOT NULL,
+        `summary_json` LONGTEXT NULL,
         `created_at` VARCHAR(32) NOT NULL DEFAULT '',
         `executed_at` VARCHAR(32) NOT NULL DEFAULT '',
         `accepted_at` VARCHAR(32) NOT NULL DEFAULT '',
@@ -399,6 +409,7 @@ _MIGRATIONS = (
     "ALTER TABLE chat_log ADD COLUMN `scene` VARCHAR(24) NOT NULL DEFAULT ''",
     "ALTER TABLE chat_log ADD COLUMN `intent` VARCHAR(48) NOT NULL DEFAULT ''",
     "ALTER TABLE chat_log ADD INDEX `idx_log_scene_intent` (`scene`, `intent`)",
+    "ALTER TABLE governance_batch ADD COLUMN `summary_json` LONGTEXT NULL",
 )
 
 
@@ -735,6 +746,138 @@ def load_products():
                 images = {k: v for k, v in cur.fetchall()}
                 _cache_set(CACHE_PRODUCT_IMAGES, images)
             return {"items": items, "images": images}
+    finally:
+        conn.close()
+
+
+def _like_term(text):
+    s = str(text or "")
+    s = s.replace("!", "!!").replace("%", "!%").replace("_", "!_")
+    return "%" + s + "%"
+
+
+def query_products_page(page=1, size=10, q="", bound="all", allowed_ids=None,
+                        brand="", category="", category_code="",
+                        updated_since="", updated_before=""):
+    """按数据库分页查询商品列表；SQL 完成筛选与 LIMIT，仅取当前页属性。"""
+    if not mysql_enabled():
+        return None
+    page = max(1, int(page or 1))
+    size = max(1, int(size or 10))
+    where, args = [], []
+    kw = str(q or "").strip()
+    if kw:
+        pat = _like_term(kw)
+        where.append(
+            "("
+            "p.`id` LIKE %s ESCAPE '!' OR p.`name` LIKE %s ESCAPE '!' OR "
+            "p.`category` LIKE %s ESCAPE '!' OR p.`category_name` LIKE %s ESCAPE '!' OR "
+            "p.`category_path` LIKE %s ESCAPE '!' OR p.`title` LIKE %s ESCAPE '!' OR "
+            "p.`std_title` LIKE %s ESCAPE '!' OR EXISTS ("
+            "SELECT 1 FROM `product_attrs` qa WHERE qa.`product_id`=p.`id` AND ("
+            "qa.`attr_name` LIKE %s ESCAPE '!' OR qa.`attr_value` LIKE %s ESCAPE '!')"
+            ")"
+            ")"
+        )
+        args.extend([pat] * 9)
+    if bound == "bound":
+        where.append("p.`category_code` <> ''")
+    elif bound == "unbound":
+        where.append("p.`category_code` = ''")
+    if allowed_ids is not None:
+        ids = [str(x) for x in allowed_ids if str(x or "").strip()]
+        if not ids:
+            return {"items": [], "total": 0, "images": {}}
+        ph = ",".join(["%s"] * len(ids))
+        where.append("p.`id` IN (" + ph + ")")
+        args.extend(ids)
+    if brand:
+        where.append(
+            "EXISTS (SELECT 1 FROM `product_attrs` ba WHERE ba.`product_id`=p.`id` "
+            "AND ba.`attr_name`='品牌' AND LOWER(ba.`attr_value`)=LOWER(%s))"
+        )
+        args.append(str(brand).strip())
+    if category:
+        where.append("LOWER(p.`category`)=LOWER(%s)")
+        args.append(str(category).strip())
+    if category_code:
+        where.append("LOWER(p.`category_code`)=LOWER(%s)")
+        args.append(str(category_code).strip())
+    if updated_since:
+        where.append("p.`updated_at` >= %s")
+        args.append(str(updated_since))
+    if updated_before:
+        where.append("p.`updated_at` <= %s")
+        args.append(str(updated_before))
+    where_sql = (" WHERE " + " AND ".join(where)) if where else ""
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT COUNT(*) FROM `products` p" + where_sql, args)
+            total = int((cur.fetchone() or [0])[0] or 0)
+            offset = (page - 1) * size
+            cols = (
+                "p.`id`, p.`name`, p.`category`, p.`title`, p.`image_file_id`, p.`image_url`, "
+                "p.`category_code`, p.`category_name`, p.`category_path`, p.`std_title`, "
+                "p.`title_status`, p.`title_version`, p.`title_updated_at`, "
+                "p.`created_at`, p.`updated_at`, "
+                "p.`system_spu`, p.`source_product_id`, p.`source`, p.`supplier`, p.`supplier_sku`, "
+                "p.`upstream_spu`, p.`upstream_sku`"
+            )
+            cur.execute(
+                "SELECT " + cols + " FROM `products` p" + where_sql +
+                " ORDER BY p.`id` LIMIT %s OFFSET %s",
+                args + [size, offset],
+            )
+            base_rows = cur.fetchall()
+            attrs_map = {}
+            ids = [str(r[0]) for r in base_rows]
+            if ids:
+                ph = ",".join(["%s"] * len(ids))
+                cur.execute(
+                    "SELECT `product_id`, `attr_name`, `attr_value`, `source` "
+                    "FROM `product_attrs` WHERE `product_id` IN (" + ph + ") "
+                    "ORDER BY `product_id`, `sort_order`, `id`",
+                    ids,
+                )
+                for pid, name, value, source in cur.fetchall():
+                    item = {"name": name, "value": value}
+                    if source:
+                        item["source"] = source
+                    attrs_map.setdefault(str(pid), []).append(item)
+            items = []
+            for (pid, name, cat, title, image_file_id, image_url,
+                 c_code, c_name, c_path, std_title,
+                 title_status, title_version, title_updated_at,
+                 created_at, updated_at,
+                 system_spu, source_product_id, source, supplier, supplier_sku,
+                 upstream_spu, upstream_sku) in base_rows:
+                attrs_val = attrs_map.get(str(pid), [])
+                brand_val = ""
+                for a in attrs_val:
+                    if a.get("name") == "品牌":
+                        brand_val = str(a.get("value", ""))
+                        break
+                image = ("/api/file/download?id=%d" % int(image_file_id)) if image_file_id else str(image_url or "")
+                items.append({
+                    "id": pid, "name": name, "brand": brand_val, "category": cat,
+                    "title": title, "image": image, "attrs": attrs_val,
+                    "categoryCode": c_code or "", "categoryName": c_name or "",
+                    "categoryPath": c_path or "", "stdTitle": std_title or "",
+                    "titleStatus": title_status or "", "titleVersion": int(title_version or 0),
+                    "titleUpdatedAt": title_updated_at or "",
+                    "systemSpu": system_spu or "", "sourceProductId": source_product_id or "",
+                    "source": source or "", "supplier": supplier or "",
+                    "supplierSku": supplier_sku or "", "upstreamSpu": upstream_spu or "",
+                    "upstreamSku": upstream_sku or "",
+                    "createdAt": created_at or "", "updatedAt": updated_at or "",
+                })
+            images = _cache_get(CACHE_PRODUCT_IMAGES)
+            if images is None:
+                cur.execute("SELECT `key`, `data_url` FROM `product_images`")
+                images = {k: v for k, v in cur.fetchall()}
+                _cache_set(CACHE_PRODUCT_IMAGES, images)
+            return {"items": items, "total": total, "images": images}
     finally:
         conn.close()
 
@@ -1875,6 +2018,119 @@ def _gov_task_items(task):
     return out
 
 
+def _governance_task_summary(task):
+    """轻量批次摘要，列表查询不必读取几十 MB 的完整 payload。"""
+    res = task.get("results") or {}
+    cat_res = res.get("category") or {"auto": [], "pending": []}
+    attr_res = res.get("attribute") or {"items": []}
+    title_res = res.get("title") or {"items": []}
+    return {
+        "id": task.get("id"), "name": task.get("name"),
+        "dimensions": task.get("dimensions", []),
+        "scopeType": task.get("scopeType"), "scopeLabel": task.get("scopeLabel"),
+        "total": task.get("total", 0), "processed": task.get("processed", 0),
+        "progress": task.get("progress", 0), "ruleVersion": task.get("ruleVersion"),
+        "window": task.get("window"), "sampleRate": task.get("sampleRate"),
+        "priority": task.get("priority"), "useLlm": task.get("useLlm", True),
+        "governMode": task.get("governMode", "rule"), "status": task.get("status"),
+        "createdAt": task.get("createdAt"), "executedAt": task.get("executedAt"),
+        "acceptedAt": task.get("acceptedAt"), "rolledBackAt": task.get("rolledBackAt"),
+        "terminationReason": task.get("terminationReason"),
+        "rollbackReason": task.get("rollbackReason"),
+        "resultSummary": task.get("resultSummary"),
+        "proposalCounts": {
+            "categoryAuto": len(cat_res.get("auto") or []),
+            "categoryPending": len(cat_res.get("pending") or []),
+            "attribute": len(attr_res.get("items") or []),
+            "title": len(title_res.get("items") or []),
+        } if task.get("results") else None,
+        "sampleCount": len(task.get("sample") or []),
+    }
+
+
+def load_governance_task_summaries():
+    """读取治理批次列表摘要，避免拉取完整 payload。"""
+    if not mysql_enabled():
+        return None
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT `id`, `name`, `status`, `scope_type`, `scope_label`, `dimensions`, "
+                "`sample_rate`, `rule_version`, `total`, `processed`, `progress`, "
+                "`result_summary`, `created_at`, `executed_at`, `accepted_at`, `rolled_back_at`, "
+                "`rollback_reason`, `termination_reason`, `summary_json` "
+                "FROM governance_batch ORDER BY `created_at`, `id`"
+            )
+            out, seq = [], 0
+            for (tid, name, status, scope_type, scope_label, dimensions, sample_rate,
+                 rule_version, total, processed, progress, result_summary, created_at,
+                 executed_at, accepted_at, rolled_back_at, rollback_reason,
+                 termination_reason, summary_json) in cur.fetchall():
+                try:
+                    seq = max(seq, int(str(tid).rsplit("-", 1)[-1]))
+                except Exception:
+                    pass
+                summary = None
+                if summary_json:
+                    try:
+                        summary = json.loads(summary_json)
+                    except Exception:
+                        summary = None
+                if not isinstance(summary, dict):
+                    try:
+                        dims = json.loads(dimensions) if isinstance(dimensions, str) else (dimensions or [])
+                    except Exception:
+                        dims = []
+                    try:
+                        result_sum = json.loads(result_summary) if isinstance(result_summary, str) else result_summary
+                    except Exception:
+                        result_sum = None
+                    summary = {
+                        "id": tid, "name": name, "dimensions": dims,
+                        "scopeType": scope_type, "scopeLabel": scope_label,
+                        "total": int(total or 0), "processed": int(processed or 0),
+                        "progress": float(progress or 0), "ruleVersion": rule_version,
+                        "window": "22:00-06:00", "sampleRate": float(sample_rate or 5),
+                        "priority": "P2", "useLlm": True, "governMode": "rule",
+                        "status": status, "createdAt": created_at, "executedAt": executed_at,
+                        "acceptedAt": accepted_at, "rolledBackAt": rolled_back_at,
+                        "terminationReason": termination_reason, "rollbackReason": rollback_reason,
+                        "resultSummary": result_sum, "proposalCounts": None, "sampleCount": 0,
+                    }
+                out.append(summary)
+            return {"seq": seq, "tasks": out}
+    finally:
+        conn.close()
+
+
+def backfill_governance_task_summaries():
+    """一次性把已有批次的 summary_json 补齐，不改动其他过程表。"""
+    if not mysql_enabled():
+        return 0
+    doc = load_governance_tasks() or {}
+    tasks = list(doc.get("tasks") or [])
+    if not tasks:
+        return 0
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            n = 0
+            for task in tasks:
+                tid = str((task or {}).get("id") or "").strip()
+                if not tid:
+                    continue
+                cur.execute(
+                    "UPDATE governance_batch SET `summary_json`=%s WHERE `id`=%s",
+                    (json.dumps(_governance_task_summary(task), ensure_ascii=False), tid),
+                )
+                n += 1
+            conn.commit()
+            return n
+    finally:
+        conn.close()
+
+
 def load_governance_tasks():
     """读取治理批次文档；未启用 MySQL 返回 None，由调用方回退 JSON 文件。"""
     if not mysql_enabled():
@@ -1928,15 +2184,16 @@ def save_governance_tasks(doc):
                 cur.execute(
                     "INSERT INTO governance_batch (`id`, `name`, `status`, `scope_type`, `scope_label`, "
                     "`dimensions`, `sample_rate`, `rule_version`, `total`, `processed`, `progress`, "
-                    "`sample_pass_rate`, `result_summary`, `created_at`, `executed_at`, `accepted_at`, "
+                    "`sample_pass_rate`, `result_summary`, `summary_json`, `created_at`, `executed_at`, `accepted_at`, "
                     "`rolled_back_at`, `rollback_reason`, `termination_reason`, `payload`, `updated_at`) "
-                    "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
+                    "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
                     "ON DUPLICATE KEY UPDATE `name`=VALUES(`name`), `status`=VALUES(`status`), "
                     "`scope_type`=VALUES(`scope_type`), `scope_label`=VALUES(`scope_label`), "
                     "`dimensions`=VALUES(`dimensions`), `sample_rate`=VALUES(`sample_rate`), "
                     "`rule_version`=VALUES(`rule_version`), `total`=VALUES(`total`), "
                     "`processed`=VALUES(`processed`), `progress`=VALUES(`progress`), "
                     "`sample_pass_rate`=VALUES(`sample_pass_rate`), `result_summary`=VALUES(`result_summary`), "
+                    "`summary_json`=VALUES(`summary_json`), "
                     "`executed_at`=VALUES(`executed_at`), `accepted_at`=VALUES(`accepted_at`), "
                     "`rolled_back_at`=VALUES(`rolled_back_at`), `rollback_reason`=VALUES(`rollback_reason`), "
                     "`termination_reason`=VALUES(`termination_reason`), `payload`=VALUES(`payload`), "
@@ -1949,6 +2206,7 @@ def save_governance_tasks(doc):
                         int(task.get("total") or 0), int(task.get("processed") or 0),
                         float(task.get("progress") or 0), float(pass_rate),
                         json.dumps(task.get("resultSummary"), ensure_ascii=False),
+                        json.dumps(_governance_task_summary(task), ensure_ascii=False),
                         str(task.get("createdAt") or "")[:32], str(task.get("executedAt") or "")[:32],
                         str(task.get("acceptedAt") or "")[:32], str(task.get("rolledBackAt") or "")[:32],
                         str(task.get("rollbackReason") or "")[:500],

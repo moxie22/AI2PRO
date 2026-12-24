@@ -240,8 +240,62 @@ def _gov_status(item, onto_map):
     return "done"
 
 
+def _list_row(it, images, onto_map):
+    onto = onto_map.get(it["categoryCode"]) if it["categoryCode"] else None
+    required_count = sum(
+        1 for a in ((onto or {}).get("attrs") or [])
+        if isinstance(a, dict) and a.get("required")
+    )
+    row = {
+        "id": it["id"], "name": it["name"], "brand": it["brand"],
+        "category": it["category"], "title": it["title"],
+        "image": _image_url(it["image"], images),
+        "attrCount": len(it["attrs"]),
+        "filledAttrCount": sum(1 for a in it["attrs"] if str(a.get("value", "")).strip()),
+        "attrs": it["attrs"],
+        "categoryCode": it["categoryCode"],
+        "categoryName": it["categoryName"],
+        "categoryPath": it["categoryPath"],
+        "stdTitle": it["stdTitle"],
+        "titleStatus": it["titleStatus"],
+        "updatedAt": it["updatedAt"],
+    }
+    if onto_map:
+        row["missingRequired"] = _missing_required(it, onto_map.get(it["categoryCode"]))
+        row["govStatus"] = _gov_status(it, onto_map)
+        row["requiredCount"] = required_count
+    return row
+
+
 def list_products(page=1, size=20, q="", bound="all", status="all", allowed_ids=None):
     """商品列表：支持关键词、是否挂类目、治理状态筛选（含 ungoverned 待治理）。"""
+    size = _to_int(size, 20)
+    if size not in PAGE_SIZES:
+        size = 20
+    # 常规列表走 MySQL 分页，避免每次请求把全量商品与属性读进内存。
+    if status == "all":
+        try:
+            import db
+            if db.mysql_enabled():
+                page_req = max(1, _to_int(page, 1))
+                res = db.query_products_page(
+                    page=page_req, size=size, q=q, bound=bound, allowed_ids=allowed_ids)
+                if res is not None:
+                    total = int(res.get("total") or 0)
+                    pages = max(1, (total + size - 1) // size)
+                    cur_page = max(1, min(page_req, pages))
+                    if cur_page != page_req:
+                        res = db.query_products_page(
+                            page=cur_page, size=size, q=q, bound=bound,
+                            allowed_ids=allowed_ids) or res
+                    onto_map = _ontology_by_code()
+                    images = res.get("images") or {}
+                    rows = [_list_row(_normalize(x), images, onto_map)
+                            for x in (res.get("items") or [])]
+                    return {"items": rows, "total": total, "page": cur_page,
+                            "size": size, "pages": pages}
+        except Exception:
+            raise
     doc = _load_doc()
     images = doc.get("images") or {}
     items = [_normalize(x) for x in doc.get("items", [])]
@@ -269,39 +323,11 @@ def list_products(page=1, size=20, q="", bound="all", status="all", allowed_ids=
         allowed = set(str(x) for x in allowed_ids)
         items = [it for it in items if it["id"] in allowed]
 
-    size = _to_int(size, 20)
-    if size not in PAGE_SIZES:
-        size = 20
     total = len(items)
     pages = max(1, (total + size - 1) // size)
     page = max(1, min(_to_int(page, 1), pages))
     start = (page - 1) * size
-    rows = []
-    for it in items[start:start + size]:
-        onto = onto_map.get(it["categoryCode"]) if it["categoryCode"] else None
-        required_count = sum(
-            1 for a in ((onto or {}).get("attrs") or [])
-            if isinstance(a, dict) and a.get("required")
-        )
-        row = {
-            "id": it["id"], "name": it["name"], "brand": it["brand"],
-            "category": it["category"], "title": it["title"],
-            "image": _image_url(it["image"], images),
-            "attrCount": len(it["attrs"]),
-            "filledAttrCount": sum(1 for a in it["attrs"] if str(a.get("value", "")).strip()),
-            "attrs": it["attrs"],
-            "categoryCode": it["categoryCode"],
-            "categoryName": it["categoryName"],
-            "categoryPath": it["categoryPath"],
-            "stdTitle": it["stdTitle"],
-            "titleStatus": it["titleStatus"],
-            "updatedAt": it["updatedAt"],
-        }
-        if onto_map:
-            row["missingRequired"] = _missing_required(it, onto_map.get(it["categoryCode"]))
-            row["govStatus"] = _gov_status(it, onto_map)
-            row["requiredCount"] = required_count
-        rows.append(row)
+    rows = [_list_row(it, images, onto_map) for it in items[start:start + size]]
     return {"items": rows, "total": total, "page": page, "size": size, "pages": pages}
 
 

@@ -2000,7 +2000,14 @@ def _task_detail_payload(task):
 
 
 def list_tasks(status="all", q="", page=1, size=10):
-    docs = _load_tasks_doc()
+    docs = None
+    try:
+        if db.mysql_enabled():
+            docs = db.load_governance_task_summaries()
+    except Exception:
+        docs = None
+    if docs is None:
+        docs = _load_tasks_doc()
     rows = []
     stats = {"total": len(docs.get("tasks", [])), "pending": 0, "running": 0, "accepting": 0,
              "done": 0, "terminated": 0, "rolledBack": 0}
@@ -2025,7 +2032,10 @@ def list_tasks(status="all", q="", page=1, size=10):
                             str(t.get("scopeLabel", "")), str(t.get("ruleVersion", ""))]).lower()
             if q.lower() not in hay:
                 continue
-        rows.append(_task_summary(t))
+        row = dict(t)
+        dims = row.get("dimensions") or []
+        row["dimensionLabels"] = [DIM_LABEL.get(d, d) for d in dims]
+        rows.append(row)
     rows.sort(key=lambda x: (str(x.get("createdAt", "")), str(x.get("id", ""))), reverse=True)
     items, meta = _paginate(rows, page, size)
     return {"items": items, "page": meta, "stats": stats}

@@ -171,6 +171,31 @@ def list_products(params=None, base_url=""):
     if status not in ("all", "unbound", "partial", "done"):
         raise ApiError(400, "参数错误：status 只能是 all、unbound、partial 或 done")
 
+    if status == "all":
+        try:
+            import db
+            if db.mysql_enabled():
+                res = db.query_products_page(
+                    page=page, size=size, q=q, bound=bound,
+                    brand=brand, category=category, category_code=category_code,
+                    updated_since=updated_since, updated_before=updated_before)
+                if res is not None:
+                    total = int(res.get("total") or 0)
+                    images = res.get("images") or {}
+                    rows = [
+                        _public_item(product_center._normalize(it), images,
+                                     base_url=base_url, include_attrs=include_attrs)
+                        for it in (res.get("items") or [])
+                    ]
+                    return {
+                        "items": rows,
+                        "total": total,
+                        "page": page,
+                        "size": size,
+                        "pages": (total + size - 1) // size,
+                    }
+        except ApiError:
+            raise
     doc = product_center._load_doc()
     images = doc.get("images") or {}
     items = [product_center._normalize(raw) for raw in doc.get("items", [])]

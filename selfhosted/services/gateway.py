@@ -20,10 +20,39 @@ from urllib.parse import urlparse
 
 from common import PUBLIC, SERVICE_PORTS, route_service, service_host
 import admin_view
+import auth
 
 PORT = int(os.environ.get("PORT", "8100"))
 # 静态回退开关：默认关闭（纯 API）；回滚时置 on 恢复原直出。
 STATIC_FALLBACK = os.environ.get("STATIC_FALLBACK", "off").strip().lower() == "on"
+
+# 非登录访客可访问的接口：仅首页视频页的客服与围棋所需，以及登录接口本身。
+PUBLIC_API = (
+    ("/api/auth/login", ("POST",)),
+    ("/api/config", ("GET",)),
+    ("/api/chat", ("POST",)),
+    ("/api/chat/file/upload", ("POST",)),
+    ("/api/go", ("GET", "POST", "PUT", "DELETE", "OPTIONS")),
+)
+
+
+def is_public_api(path, method):
+    for prefix, methods in PUBLIC_API:
+        if (path == prefix or path.startswith(prefix + "/")) and method in methods:
+            return True
+    return False
+
+
+def _bearer_token(headers):
+    value = headers.get("Authorization", "")
+    if value.lower().startswith("bearer "):
+        return value[7:].strip()
+    cookie = headers.get("Cookie", "")
+    for part in cookie.split(";"):
+        k, _, v = part.strip().partition("=")
+        if k == "cs_token":
+            return v.strip()
+    return ""
 
 
 class Gateway(BaseHTTPRequestHandler):
@@ -101,7 +130,7 @@ class Gateway(BaseHTTPRequestHandler):
                 pass
         self._send(200, fp.read_bytes(), ctype, cache_control=cache)
 
-    def _forward(self, service):
+    def _forward(self, service, user=None):
         """把当前请求原样转发到目标服务，并原样回传响应。"""
         port = SERVICE_PORTS[service]
         host = service_host(service)
@@ -114,6 +143,8 @@ class Gateway(BaseHTTPRequestHandler):
             v = self.headers.get(h)
             if v:
                 headers[h] = v
+        if user:
+            headers["X-Auth-User"] = user["username"]
         incoming_host = self.headers.get("Host")
         if incoming_host:
             headers["X-Forwarded-Host"] = incoming_host
@@ -162,10 +193,31 @@ class Gateway(BaseHTTPRequestHandler):
         else:
             self._send(404, {"error": "not found"})
 
+    def _auth_gate(self, path, method):
+        """后台接口统一验登录态与权限，返回 (user, error_response)。"""
+        if is_public_api(path, method):
+            return None, None
+        token = _bearer_token(self.headers)
+        user = auth.get_session(token)
+        if not user:
+            return None, {"error": "未登录或登录已过期", "code": "UNAUTHORIZED"}
+        needed = auth.required_permissions(path, method)
+        if needed and not (needed & set(user["permissions"])):
+            return None, {"error": "当前账号无权执行该操作", "code": "FORBIDDEN"}
+        return user, None
+
     def _dispatch(self, path):
-        service = route_service(path)
-        if service:
-            self._forward(service)
+        method = self.command.upper()
+        if path.startswith("/api/"):
+            user, err = self._auth_gate(path, method)
+            if err:
+                self._send(401 if err["code"] == "UNAUTHORIZED" else 403, err)
+                return
+            service = route_service(path)
+            if service:
+                self._forward(service, user)
+            else:
+                self._send(404, {"error": "not found"})
         elif STATIC_FALLBACK:
             self._static(path)
         else:
@@ -178,6 +230,12 @@ class Gateway(BaseHTTPRequestHandler):
         self._dispatch(urlparse(self.path).path)
 
     def do_POST(self):
+        self._dispatch(urlparse(self.path).path)
+
+    def do_PUT(self):
+        self._dispatch(urlparse(self.path).path)
+
+    def do_DELETE(self):
         self._dispatch(urlparse(self.path).path)
 
 

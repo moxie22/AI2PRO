@@ -1,8 +1,11 @@
 import { reactive } from 'vue'
-import { api } from './api'
+import { api, getToken, setToken } from './api'
 
 // 原 public/admin/app.js 的全局 state、toast、loadAll 迁到此处，单例共享。
 export const store = reactive({
+  user: null,
+  perms: [],
+  catalog: null,
   cfg: {},
   tools: [],
   status: {},
@@ -31,9 +34,9 @@ export const FIELDS = ['bot_name', 'welcome', 'model', 'temperature', 'max_token
 export const VIEW_MODULE = {
   overview: 'workspace', service: 'service', conversations: 'service', products: 'product',
   governance: 'product', 'category-standards': 'product', kb: 'orchestration', tools: 'orchestration',
-  agents: 'orchestration'
+  agents: 'orchestration', users: 'system', permissions: 'system'
 }
-export const VALID_VIEWS = ['overview', 'service', 'conversations', 'products', 'governance', 'category-standards', 'kb', 'tools', 'agents']
+export const VALID_VIEWS = ['overview', 'service', 'conversations', 'products', 'governance', 'category-standards', 'kb', 'tools', 'agents', 'users', 'permissions']
 
 let toastTimer = null
 export function showToast(msg, type) {
@@ -76,6 +79,41 @@ export async function saveConfig() {
   } catch (e) {
     showToast('保存失败：' + e.message, 'err')
   }
+}
+
+export function can(code) {
+  return !!code && store.perms.includes(code)
+}
+
+export async function loadMe() {
+  if (!getToken()) {
+    store.user = null
+    store.perms = []
+    return null
+  }
+  try {
+    const me = await api.me()
+    if (me && me.username && Array.isArray(me.permissions)) {
+      store.user = me
+      store.perms = me.permissions
+      return me
+    }
+    store.user = null
+    store.perms = []
+    setToken('')
+    return null
+  } catch (e) {
+    store.user = null
+    store.perms = []
+    return null
+  }
+}
+
+export async function logout() {
+  try { await api.logout() } catch (e) { /* ignore */ }
+  setToken('')
+  store.user = null
+  store.perms = []
 }
 
 export function fmtUptime(s) {

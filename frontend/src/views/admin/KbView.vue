@@ -2,10 +2,10 @@
   <section class="view" id="view-kb">
     <div class="view-scroll view-col">
       <ActionBar back back-label="返回工作台" back-view="overview" title="知识库"
-        :actions="[
+        :actions="can('btn:kb:save') ? [
           { key: 'save', label: '保存知识库', kind: 'secondary', icon: '✓' },
           { key: 'add', label: '新增一条', kind: 'primary', icon: '＋' }
-        ]" @action="a => a === 'save' ? saveKB() : addItem()" />
+        ] : []" @action="a => a === 'save' ? saveKB() : addItem()" />
       <div class="card">
         <h4>检索测试</h4>
         <div class="ui-filter tight">
@@ -28,7 +28,7 @@
             <div class="kbitem-head">
               <span class="kbnum">{{ pageStart + i + 1 }}</span>
               <input type="text" class="kb-title" v-model="it.title" placeholder="条目标题，例如：营业时间" @input="markKbDirty">
-              <button class="kb-del" title="删除这条" @click="delItem(it.id)">×</button>
+              <button v-perm="'btn:kb:delete'" class="kb-del" title="删除这条" @click="delItem(it.id)">×</button>
             </div>
             <textarea class="kb-content" rows="2" v-model="it.content" placeholder="这条知识的具体内容，写成明确的事实" @input="markKbDirty"></textarea>
           </div>
@@ -44,7 +44,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { store, showToast } from '../../store'
+import { store, can, showToast } from '../../store'
 import { api } from '../../api'
 import Pager from '../../components/Pager.vue'
 import ActionBar from '../../components/dash/ActionBar.vue'

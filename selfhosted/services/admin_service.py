@@ -20,6 +20,7 @@ import ontology_tool
 import baseline
 import visitlog
 import changelog_service
+import auth
 
 START_TIME = time.time()
 
@@ -131,11 +132,51 @@ def build_status():
     return status
 
 
+def _bearer(handler):
+    value = handler.headers.get("Authorization", "")
+    return value[7:].strip() if value.lower().startswith("bearer ") else ""
+
+
+def _body(handler):
+    length = int(handler.headers.get("Content-Length", "0"))
+    raw = handler.rfile.read(length) if length else b"{}"
+    try:
+        return json.loads(raw or b"{}")
+    except Exception:
+        return None
+
+
 class Handler(ServiceHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
         path = parsed.path
-        if path == "/api/config":
+        if path == "/api/auth/me":
+            token = _bearer(self)
+            user = auth.get_session(token)
+            self._send(200 if user else 401, user or {"error": "未登录或登录已过期"})
+            return
+        elif path == "/api/permissions/catalog":
+            self._send(200, {
+                "modules": auth.PERMISSION_CATALOG,
+                "all_permissions": sorted(auth.ALL_PERMS),
+                "view_menu_perm": auth.VIEW_MENU_PERM,
+            })
+            return
+        elif path == "/api/permissions":
+            from urllib.parse import parse_qs
+            qs = parse_qs(parsed.query)
+            username = qs.get("username", [""])[0]
+            try:
+                user = auth.get_user_permissions(username)
+                self._send(200, user)
+            except ValueError as e:
+                self._send(400, {"error": str(e)})
+            return
+        elif path == "/api/users":
+            items = auth.list_users()
+            self._send(200, {"items": items, "total": len(items)})
+            return
+        elif path == "/api/config":
             self._send(200, load_config())
         elif path == "/api/changelog":
             from urllib.parse import parse_qs
@@ -159,6 +200,60 @@ class Handler(ServiceHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path
+        if path == "/api/auth/login":
+            data = _body(self)
+            if data is None:
+                self._send(400, {"error": "invalid json"})
+                return
+            user = auth.authenticate(data.get("username"), data.get("password"))
+            if not user:
+                self._send(401, {"error": "账户名或密码错误，或账号已停用"})
+                return
+            token = auth.create_session(user["id"])
+            self._send(200, {"ok": True, "token": token, "user": user})
+            return
+        elif path == "/api/auth/logout":
+            auth.delete_session(_bearer(self))
+            self._send(200, {"ok": True})
+            return
+        elif path == "/api/users":
+            data = _body(self)
+            if data is None:
+                self._send(400, {"error": "invalid json"})
+                return
+            try:
+                user = auth.create_user(
+                    data.get("username"), data.get("password"),
+                    data.get("display_name"), data.get("status", 1),
+                    data.get("permissions"),
+                )
+                self._send(200, {"ok": True, "user": user})
+            except ValueError as e:
+                self._send(400, {"error": str(e)})
+            return
+        elif path == "/api/users/password":
+            data = _body(self)
+            if data is None:
+                self._send(400, {"error": "invalid json"})
+                return
+            try:
+                user = auth.update_user(data.get("id"), password=data.get("password"))
+                auth.invalidate_user_sessions(user["id"])
+                self._send(200, {"ok": True, "user": user})
+            except (ValueError, TypeError) as e:
+                self._send(400, {"error": str(e)})
+            return
+        elif path == "/api/permissions":
+            data = _body(self)
+            if data is None:
+                self._send(400, {"error": "invalid json"})
+                return
+            try:
+                user = auth.set_user_permissions(data.get("username"), data.get("permissions"))
+                self._send(200, {"ok": True, "user": user})
+            except ValueError as e:
+                self._send(400, {"error": str(e)})
+            return
         if path == "/api/config":
             length = int(self.headers.get("Content-Length", "0"))
             raw = self.rfile.read(length) if length else b"{}"
@@ -177,6 +272,43 @@ class Handler(ServiceHandler):
             if changed:
                 save_config(cfg)
             self._send(200, {"ok": True, "changed": changed, "config": cfg})
+            return
+        self._send(404, {"error": "not found", "service": "admin"})
+
+    def do_PUT(self):
+        path = urlparse(self.path).path
+        if path == "/api/users":
+            data = _body(self)
+            if data is None:
+                self._send(400, {"error": "invalid json"})
+                return
+            try:
+                user = auth.update_user(
+                    data.get("id"),
+                    display_name=data.get("display_name"),
+                    status=data.get("status"),
+                    password=data.get("password"),
+                )
+                if data.get("password") or data.get("status") == 0:
+                    auth.invalidate_user_sessions(user["id"])
+                self._send(200, {"ok": True, "user": user})
+            except (ValueError, TypeError) as e:
+                self._send(400, {"error": str(e)})
+            return
+        self._send(404, {"error": "not found", "service": "admin"})
+
+    def do_DELETE(self):
+        from urllib.parse import parse_qs
+        parsed = urlparse(self.path)
+        path = parsed.path
+        if path == "/api/users":
+            qs = parse_qs(parsed.query)
+            uid = qs.get("id", [""])[0]
+            try:
+                auth.delete_user(uid)
+                self._send(200, {"ok": True})
+            except (ValueError, TypeError) as e:
+                self._send(400, {"error": str(e)})
             return
         self._send(404, {"error": "not found", "service": "admin"})
 
@@ -199,6 +331,11 @@ def _warmup():
 
 
 if __name__ == "__main__":
+    try:
+        auth.init_auth()
+    except Exception:
+        import traceback
+        traceback.print_exc()
     _warmup()
     port = SERVICE_PORTS["admin"]
     print("admin service on 127.0.0.1:%d" % port)

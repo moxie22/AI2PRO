@@ -20,9 +20,17 @@
     <main class="main">
       <header class="topbar">
         <div class="version-pill"><code id="versionCode">{{ versionCode }}</code></div>
+        <div class="spacer"></div>
+        <div class="user-chip"><span class="avatar">{{ userInitial }}</span><b>{{ userName }}</b></div>
+        <button class="ui-btn ui-btn-other ui-btn-sm" @click="doLogout">退出登录</button>
       </header>
 
-      <component :is="activeComponent" />
+      <component :is="activeComponent" v-if="visibleModules.length" />
+      <div v-else class="empty-perm">
+        <h3>当前账号未分配任何菜单权限</h3>
+        <p>请联系管理员在「系统管理 → 权限管理」中勾选授权后重新登录。</p>
+        <button class="ui-btn ui-btn-primary ui-btn-sm" @click="doLogout">切换账号</button>
+      </div>
     </main>
   </div>
 </template>
@@ -30,7 +38,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { store, VIEW_MODULE, VALID_VIEWS, loadAll } from '../store'
+import { store, VIEW_MODULE, VALID_VIEWS, can, loadAll, loadMe, logout } from '../store'
 import { mountWidget } from '../widget'
 import OverviewView from './admin/OverviewView.vue'
 import ServiceView from './admin/ServiceView.vue'
@@ -41,20 +49,31 @@ import CategoryStandardsView from './admin/CategoryStandardsView.vue'
 import KbView from './admin/KbView.vue'
 import ToolsView from './admin/ToolsView.vue'
 import AgentView from './admin/AgentView.vue'
+import UsersView from './admin/UsersView.vue'
+import PermissionsView from './admin/PermissionsView.vue'
 
 const route = useRoute()
 const router = useRouter()
 
-const modules = [
+const allModules = [
   { key: 'workspace', label: '工作台', icon: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>', items: [{ view: 'overview', title: '工作台驾驶舱' }] },
   { key: 'service', label: '客服中心', icon: '<svg viewBox="0 0 24 24"><path d="M4 5h16v12H8l-4 4V5z"/><path d="M8 10h8M8 13h5"/></svg>', items: [{ view: 'service', title: '客服配置' }, { view: 'conversations', title: '对话管理' }] },
   { key: 'product', label: '商品中心', icon: '<svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/></svg>', items: [{ view: 'products', title: '商品库' }, { view: 'category-standards', title: '品类标准' }, { view: 'governance', title: '商品治理' }] },
-  { key: 'orchestration', label: '编排中心', icon: '<svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5M3 16l9 5 9-5"/></svg>', items: [{ view: 'kb', title: '知识库' }, { view: 'tools', title: '工具中心' }, { view: 'agents', title: '智能体管理' }] }
+  { key: 'orchestration', label: '编排中心', icon: '<svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5M3 16l9 5 9-5"/></svg>', items: [{ view: 'kb', title: '知识库' }, { view: 'tools', title: '工具中心' }, { view: 'agents', title: '智能体管理' }] },
+  { key: 'system', label: '系统管理', icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/><path d="M19 4h2v3M3 17h2"/></svg>', items: [{ view: 'users', title: '用户管理' }, { view: 'permissions', title: '权限管理' }] }
 ]
+const VIEW_PERM = { overview: 'menu:overview', service: 'menu:service', conversations: 'menu:conversations', products: 'menu:products', 'category-standards': 'menu:category-standards', governance: 'menu:governance', kb: 'menu:kb', tools: 'menu:tools', agents: 'menu:agents', users: 'menu:users', permissions: 'menu:permissions' }
+const modules = computed(() => allModules.map(m => Object.assign({}, m, {
+  items: m.items.filter(it => can(VIEW_PERM[it.view]))
+})).filter(m => m.items.length))
+const visibleModules = computed(() => modules.value.length)
+const userName = computed(() => (store.user && (store.user.display_name || store.user.username)) || '未登录')
+const userInitial = computed(() => userName.value.slice(0, 1).toUpperCase())
 
 const comps = {
   overview: OverviewView, service: ServiceView, conversations: ConversationView, products: ProductsView,
-  governance: GovernanceView, 'category-standards': CategoryStandardsView, kb: KbView, tools: ToolsView, agents: AgentView
+  governance: GovernanceView, 'category-standards': CategoryStandardsView, kb: KbView, tools: ToolsView, agents: AgentView,
+  users: UsersView, permissions: PermissionsView
 }
 
 const currentView = computed(() => {
@@ -75,18 +94,23 @@ function goView(view) {
   router.push('/admin/' + view)
 }
 function openFirst(modKey) {
-  const mod = modules.find(m => m.key === modKey)
+  const mod = modules.value.find(m => m.key === modKey)
   if (mod && mod.items.length) goView(mod.items[0].view)
 }
 function onGoto(e) { goView(e.detail) }
+async function doLogout() {
+  await logout()
+  router.replace('/login')
+}
 
 watch(currentView, (v) => {
   store.currentView = v
   document.title = '管理后台 · ' + v
 })
 
-onMounted(() => {
+onMounted(async () => {
   store.currentView = currentView.value
+  await loadMe()
   loadAll()
   mountWidget()
   window.addEventListener('cs-goto', onGoto)
@@ -99,4 +123,10 @@ onUnmounted(() => {
 <style scoped>
 .nav-mod :deep(svg) { width:17px; height:17px; flex:0 0 17px; stroke:var(--brand); fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .nav-mod :deep(*) { display:inline; }
+.user-chip{display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;border:1px solid var(--line);border-radius:20px;background:var(--card2);font-size:var(--font-size-aux);color:var(--muted)}
+.user-chip .avatar{width:24px;height:24px;border-radius:50%;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px}
+.user-chip b{color:var(--txt);font-weight:600}
+.empty-perm{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--muted)}
+.empty-perm h3{font-size:18px;color:var(--txt)}
+.empty-perm p{font-size:13px;color:var(--dim)}
 </style>

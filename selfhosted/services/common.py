@@ -205,6 +205,9 @@ def service_host(name):
 # 路径到服务的映射。静态资源不在此表，由网关直接处理。
 # 顺序敏感：前缀长的排前面，避免 /api/products 抢先匹配 /api/products/detail。
 API_ROUTES = (
+    ("/api/auth", "admin"),
+    ("/api/users", "admin"),
+    ("/api/permissions", "admin"),
     ("/api/agent/defaults", "chat"),
     ("/api/agent/preview", "chat"),
     ("/api/chat/file", "file"),

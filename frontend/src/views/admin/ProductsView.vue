@@ -189,8 +189,8 @@
     <!-- 商品库列表 -->
     <div v-else class="view-scroll view-col">
       <ActionBar back back-label="返回工作台" back-view="overview" title="商品中心">
-        <a class="ui-btn ui-btn-secondary ui-btn-sm" href="/api/products/template" download>下载Excel模板</a>
-        <button class="ui-btn ui-btn-primary ui-btn-sm" @click="showImport = true">导入Excel</button>
+        <a v-perm="'btn:products:import'" class="ui-btn ui-btn-secondary ui-btn-sm" href="/api/products/template" download>下载Excel模板</a>
+        <button v-perm="'btn:products:import'" class="ui-btn ui-btn-primary ui-btn-sm" @click="showImport = true">导入Excel</button>
         <button class="ui-btn ui-btn-other ui-btn-sm" @click="goGovernance">商品治理</button>
       </ActionBar>
       <div class="flex-card">

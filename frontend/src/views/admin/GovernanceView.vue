@@ -225,7 +225,7 @@
         </div>
 
         <div class="gv-config-foot">
-          <button class="ui-btn ui-btn-default" @click="saveConfig()">保存配置</button>
+          <button v-perm="'btn:governance:config'" class="ui-btn ui-btn-default" @click="saveConfig()">保存配置</button>
           <button class="ui-btn ui-btn-primary" :disabled="quickBusy || !cfg.dimensions.length || !scopeCount"
             @click="openConfigConfirm">{{ quickBusy ? '正在生成治理结果…' : '保存并执行治理' }}</button>
         </div>

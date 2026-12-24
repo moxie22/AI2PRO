@@ -1,6 +1,9 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from './views/HomeView.vue'
 import AdminView from './views/AdminView.vue'
+import LoginView from './views/LoginView.vue'
+import { getToken } from './api'
+import { store, loadMe, showToast } from './store'
 
 // 客服会话统一由悬浮组件承载（首页与后台均挂载），不再保留独立 /chat 页面。
 // /chat 与 /index.html 重定向到首页，保持旧链接可达。
@@ -9,6 +12,7 @@ const routes = [
   { path: '/home.html', redirect: '/' },
   { path: '/chat', redirect: '/' },
   { path: '/index.html', redirect: '/' },
+  { path: '/login', name: 'login', component: LoginView },
   { path: '/admin', redirect: '/admin/overview' },
   { path: '/admin.html', redirect: '/admin/overview' },
   // 原「编排中心 → 本体标准」已并入「商品中心 → 品类标准」，旧链接跳转到新页面
@@ -26,10 +30,55 @@ const routes = [
   { path: '/:pathMatch(.*)*', redirect: '/' }
 ]
 
-export default createRouter({
+// 视图 -> 菜单权限码，与后端 auth.VIEW_MENU_PERM 保持一致
+export const VIEW_PERM = {
+  overview: 'menu:overview',
+  service: 'menu:service',
+  conversations: 'menu:conversations',
+  products: 'menu:products',
+  'category-standards': 'menu:category-standards',
+  governance: 'menu:governance',
+  kb: 'menu:kb',
+  tools: 'menu:tools',
+  agents: 'menu:agents',
+  users: 'menu:users',
+  permissions: 'menu:permissions'
+}
+
+const router = createRouter({
   history: createWebHistory(),
   routes,
   scrollBehavior() {
     return { top: 0 }
   }
 })
+
+router.beforeEach(async (to) => {
+  const path = to.path
+  if (path === '/login') {
+    if (getToken()) {
+      const me = await loadMe()
+      if (me) return typeof to.query.redirect === 'string' && to.query.redirect.startsWith('/admin')
+        ? to.query.redirect : '/admin/overview'
+    }
+    return true
+  }
+  if (path === '/' || path === '/home.html' || path === '/chat' || path === '/index.html') return true
+
+  const me = store.user || await loadMe()
+  if (!me) {
+    return { path: '/login', query: { redirect: to.fullPath } }
+  }
+  const view = to.name === 'product-detail' ? 'products' : (to.params.view || '')
+  const need = VIEW_PERM[view]
+  if (need && !store.can(need)) {
+    const first = Object.keys(VIEW_PERM).find(v => store.can(VIEW_PERM[v]))
+    if (first && to.path !== '/admin/' + first) {
+      showToast('当前账号无该页面权限', 'err')
+      return '/admin/' + first
+    }
+  }
+  return true
+})
+
+export default router

@@ -103,7 +103,7 @@ import DashControl from '../../components/dash/DashControl.vue'
 import ActionBar from '../../components/dash/ActionBar.vue'
 import ChangelogDrawer from '../../components/dash/ChangelogDrawer.vue'
 import { useDragResize, LAYOUT_BASE } from '../../composables/useDragResize'
-import { store, fmtUptime, showToast } from '../../store'
+import { store, can, fmtUptime, showToast } from '../../store'
 
 const s = computed(() => store.status || {})
 const d = computed(() => s.value.dashboard || {})
@@ -243,7 +243,7 @@ function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)) }
 const showChangelog = ref(false)
 const barActions = computed(() => {
   const acts = [
-    { key: 'changelog', label: '更新日志', kind: 'other', icon: '☰' }
+    ...(can('btn:overview:changelog') ? [{ key: 'changelog', label: '更新日志', kind: 'other', icon: '☰' }] : [])
   ]
   if (!editing.value) {
     acts.push({ key: 'edit', label: '编辑布局', kind: 'secondary', icon: '⠿' })

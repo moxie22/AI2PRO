@@ -124,7 +124,7 @@
           <label class="dr-full">描述<input v-model="r.description" @input="touch" placeholder="这个意图解决什么"></label>
           <label class="dr-full">示例词（逗号分隔）<input :value="examplesText[i]" @input="syncExamples(r,i,$event)" placeholder="你好,在吗,谢谢"></label>
         </div>
-        <button class="ui-btn ui-btn-secondary ui-btn-sm" @click="addIntent">＋ 新增意图</button>
+        <button v-perm="'btn:service:intent'" class="ui-btn ui-btn-secondary ui-btn-sm" @click="addIntent">＋ 新增意图</button>
       </template>
       <template v-else-if="drawer.rows">
         <div v-for="(r,i) in drawer.rows" :key="i" class="dr-row">
@@ -144,7 +144,7 @@
 
 <script setup>
 import { computed, reactive, ref, onMounted, watch } from 'vue'
-import { store, markDirty, saveConfig, showToast } from '../../store'
+import { store, can, markDirty, saveConfig, showToast } from '../../store'
 import ConfigControl from '../../components/dash/ConfigControl.vue'
 import ActionBar from '../../components/dash/ActionBar.vue'
 import DrawerPanel from '../../components/dash/DrawerPanel.vue'
@@ -303,9 +303,9 @@ const barActions = computed(() => {
   const acts = [
     { key: 'conversations', label: '对话管理', kind: 'other', icon: '▤' },
     { key: 'agents', label: '提示词维护', kind: 'other', icon: '✎' },
-    { key: 'save', label: '保存配置', kind: 'primary', icon: '✓' },
     { key: 'edit', label: editing.value ? '完成编辑' : '编辑布局', kind: 'secondary', icon: '⠿' }
   ]
+  if (can('btn:service:save')) acts.splice(2, 0, { key: 'save', label: '保存配置', kind: 'primary', icon: '✓' })
   if (editing.value) acts.push({ key: 'reset', label: '恢复默认布局', kind: 'danger-plain', icon: '↺' })
   return acts
 })

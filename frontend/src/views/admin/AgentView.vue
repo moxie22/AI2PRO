@@ -80,7 +80,7 @@
               <div class="ag-panel-head"><h4 class="ag-card-title">组装预览</h4></div>
               <div class="ag-preview-input">
                 <textarea rows="2" v-model="sampleInput" placeholder="填写访客样例输入"></textarea>
-                <button class="ui-btn ui-btn-primary ui-btn-sm" @click="runPreview">生成预览</button>
+                <button v-perm="'btn:agents:preview'" class="ui-btn ui-btn-primary ui-btn-sm" @click="runPreview">生成预览</button>
               </div>
               <div v-if="preview" class="ag-preview">
                 <div class="ag-preview-left">
@@ -149,7 +149,7 @@
 
 <script setup>
 import { computed, reactive, ref } from 'vue'
-import { store, markDirty, saveConfig, showToast } from '../../store'
+import { store, can, markDirty, saveConfig, showToast } from '../../store'
 import { api } from '../../api'
 import ActionBar from '../../components/dash/ActionBar.vue'
 import DrawerPanel from '../../components/dash/DrawerPanel.vue'
@@ -205,7 +205,7 @@ const nameById = computed(() =>
   Object.fromEntries(sortedInjections.value.map(x => [x.id, x.name || x.id])))
 const barActions = computed(() => [
   { key: 'reset', label: '恢复默认', kind: 'secondary', icon: '↺' },
-  { key: 'save', label: '保存配置', kind: 'primary', icon: '✓' }
+  ...(can('btn:agents:save') ? [{ key: 'save', label: '保存配置', kind: 'primary', icon: '✓' }] : [])
 ])
 const entries = computed(() => (store.cfg && store.cfg.entries) || {})
 function entryLabel(key) {

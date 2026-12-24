@@ -1,4 +1,28 @@
-// 12 个后端接口统一封装。对外路径与拆分前一致，Caddy 把 /api/* 反代到后端网关。
+// 后端接口统一封装。对外路径与拆分前一致，Caddy 把 /api/* 反代到后端网关。
+const TOKEN_KEY = 'cs_auth_token'
+
+export function getToken() {
+  return localStorage.getItem(TOKEN_KEY) || ''
+}
+export function setToken(token) {
+  if (token) localStorage.setItem(TOKEN_KEY, token)
+  else localStorage.removeItem(TOKEN_KEY)
+}
+
+function authHeaders(extra = {}) {
+  const headers = Object.assign({}, extra)
+  const token = getToken()
+  if (token) headers.Authorization = 'Bearer ' + token
+  return headers
+}
+
+function onUnauthorized() {
+  setToken('')
+  if (window.location.pathname !== '/' && window.location.pathname !== '/login') {
+    window.location.href = '/login?redirect=' + encodeURIComponent(window.location.pathname + window.location.search)
+  }
+}
+
 function qs(params = {}) {
   const p = new URLSearchParams()
   Object.keys(params).forEach(k => {
@@ -9,19 +33,41 @@ function qs(params = {}) {
 }
 
 async function getJson(url) {
-  const r = await fetch(url)
+  const r = await fetch(url, { headers: authHeaders() })
+  if (r.status === 401 && !url.startsWith('/api/auth/login')) onUnauthorized()
   return r.json()
 }
 
-async function postJson(url, body) {
-  const headers = { 'Content-Type': 'application/json' }
-  const r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) })
+async function sendJson(url, method, body) {
+  const r = await fetch(url, {
+    method,
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: body === undefined ? undefined : JSON.stringify(body)
+  })
   let data = {}
   try { data = await r.json() } catch (e) { data = {} }
+  if (r.status === 401 && !url.startsWith('/api/auth/login')) onUnauthorized()
   return { ok: r.ok, status: r.status, data }
 }
 
+async function postJson(url, body) {
+  return sendJson(url, 'POST', body)
+}
+
 export const api = {
+  // ---- 系统管理：登录、用户与权限 ----
+  login: (username, password) => postJson('/api/auth/login', { username, password }),
+  logout: () => postJson('/api/auth/logout', {}),
+  me: () => getJson('/api/auth/me'),
+  permissionCatalog: () => getJson('/api/permissions/catalog'),
+  userPermissions: (username) => getJson('/api/permissions?username=' + encodeURIComponent(username)),
+  savePermissions: (username, permissions) => postJson('/api/permissions', { username, permissions }),
+  users: () => getJson('/api/users'),
+  createUser: (payload) => postJson('/api/users', payload),
+  updateUser: (payload) => sendJson('/api/users', 'PUT', payload),
+  resetPassword: (id, password) => postJson('/api/users/password', { id, password }),
+  deleteUser: (id) => sendJson('/api/users?id=' + encodeURIComponent(id), 'DELETE'),
+
   config: () => getJson('/api/config'),
   changelog: (before, size) => getJson('/api/changelog' + (before || size ? '?' + qs({ before, size }) : '')),
   agentDefaults: () => getJson('/api/agent/defaults'),

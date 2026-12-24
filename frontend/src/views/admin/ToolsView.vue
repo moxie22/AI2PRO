@@ -2,7 +2,7 @@
   <section class="view active" id="view-tools">
     <div class="view-scroll view-col">
       <ActionBar back back-label="返回工作台" back-view="overview" title="工具中心"
-        :actions="[{ key: 'save', label: '保存配置', kind: 'primary', icon: '✓' }]" @action="onBarAction" />
+        :actions="can('btn:tools:save') ? [{ key: 'save', label: '保存配置', kind: 'primary', icon: '✓' }] : []" @action="onBarAction" />
       <FilterCard title="筛选条件">
         <input type="text" id="toolSearch" class="grow" v-model="store.search" placeholder="搜索工具名 / 说明 / 来源">
         <div class="chips" id="catChips">
@@ -28,7 +28,7 @@
               <label>{{ k }}{{ isRequired(t, k) ? ' *' : '' }}</label>
               <input type="text" v-model="argValues[t.name + '.' + k]" :placeholder="t.parameters.properties[k].description || ''">
             </div>
-            <button class="ui-btn ui-btn-primary ui-btn-sm" @click="runTest(t)">运行测试</button>
+            <button v-perm="'btn:tools:test'" class="ui-btn ui-btn-primary ui-btn-sm" @click="runTest(t)">运行测试</button>
             <div class="test-result" v-text="testResults[t.name] || ''"></div>
           </div>
         </div>
@@ -41,7 +41,7 @@
 
 <script setup>
 import { computed, reactive, ref } from 'vue'
-import { store, markDirty, saveConfig, showToast } from '../../store'
+import { store, can, markDirty, saveConfig, showToast } from '../../store'
 import { api } from '../../api'
 import Pager from '../../components/Pager.vue'
 import FilterCard from '../../components/FilterCard.vue'

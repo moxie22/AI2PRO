@@ -1,7 +1,7 @@
 <template>
   <section class="view" id="view-category-standards">
     <div class="view-scroll view-col cs-page">
-      <ActionBar title="品类标准" :actions="[{ key: 'import', label: '导入类目属性表', kind: 'primary' }, { key: 'records', label: '导入记录' }]" @action="onAction" />
+      <ActionBar title="品类标准" :actions="can('btn:category-standards:import') ? [{ key: 'import', label: '导入类目属性表', kind: 'primary' }, { key: 'records', label: '导入记录' }] : [{ key: 'records', label: '导入记录' }]" @action="onAction" />
 
       <FilterCard title="筛选条件">
         <input v-model="keyword" type="text" class="grow" placeholder="搜索品类名称、编码或路径，回车查询" @keydown.enter="doSearch">
@@ -177,7 +177,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../../api'
-import { showToast } from '../../store'
+import { can, showToast } from '../../store'
 import ActionBar from '../../components/dash/ActionBar.vue'
 import FilterCard from '../../components/FilterCard.vue'
 import OntologyImportModal from '../../components/OntologyImportModal.vue'

@@ -75,17 +75,36 @@ def _intent_scores(normalized, cfg):
 # 指代不明：这类短表达优先进入澄清，避免被业务示例里的泛化词抢走
 _VAGUE_TOKENS = ("那个", "这个", "帮我查", "查一下", "嗯", "啥", "什么东西")
 
+# 具体型号指代（如 PH05、SKU1001、A1）：配合商品查询词时视为明确商品咨询
+_PRODUCT_MODEL_RE = re.compile(
+    r"(?<![A-Za-z0-9])[A-Za-z]{1,6}\d+[A-Za-z0-9-]*(?![A-Za-z0-9])"
+)
+_PRODUCT_QUERY_TOKENS = ("查", "资料", "参数", "规格", "这款", "型号",
+                         "商品", "产品", "品牌", "价格", "多少钱", "有没有")
+
 
 def classify(normalized, cfg):
     """意图分类：按 (置信度, 优先级) 排序取最高。返回 {intent, confidence, matched}。"""
     scores = _intent_scores(normalized, cfg)
+    # 具体型号 + 商品查询词是明确商品咨询，优先于"帮我查"这类含糊指代
+    has_model = bool(_PRODUCT_MODEL_RE.search(normalized))
+    product_hint = any(t in normalized for t in _PRODUCT_QUERY_TOKENS)
+    weather_hit = (any(s["name"] == "weather_query" for s in scores)
+                   or any(t in normalized for t in ("天气", "气温", "下雨", "温度")))
+    specific_product = has_model and product_hint and not weather_hit
     if not scores:
+        if specific_product:
+            return {"intent": "product_query", "confidence": _HIT_BASE, "matched": []}
         return {"intent": "clarify", "confidence": 0.0, "matched": []}
     # 含糊指代且未命中明确业务实体时，直接判澄清（spec 场景 C）
     vague = any(t in normalized for t in _VAGUE_TOKENS)
     has_business = any(s["scene"] == "query" and s["confidence"] >= _HIT_BASE
                        for s in scores)
     if vague and not has_business:
+        if specific_product:
+            return {"intent": "product_query", "confidence": _HIT_BASE,
+                    "matched": [{"intent": s["name"], "confidence": s["confidence"],
+                                 "hits": s["hits"]} for s in scores]}
         return {"intent": "clarify", "confidence": 0.4,
                 "matched": [{"intent": s["name"], "confidence": s["confidence"],
                              "hits": s["hits"]} for s in scores]}

@@ -38,10 +38,23 @@ _OLD_CLARIFY_OPTIONS_CONTENT = "请在回答末尾给出 {{options_count}} 个�
 _OLD_TOOL_CATALOG_CONTENT = ("【可用工具】你可以调用工具查询实时信息（天气、坐标、汇率、翻译、"
                              "IP、时间、节假日），以及商品知识（品类、规格、品类区别）。"
                              "遇到这类问题请调用工具，不要凭记忆回答；产品知识相关问题仍按上面的资料回答。")
+_OLD_QUERY_PROMPT = "你是一名产品咨询客服，只依据检索到的资料回答，资料外的内容说明不确定。"
+_OLD_TOOL_CATALOG_V2_CONTENT = ("【可用工具】以下是当前启用的工具及其可输入参数。遇到对应问题按参数调用工具，"
+                                "不要凭记忆回答；工具能力之外的内容如实说明，不要用实时结果冒充其他维度的结果。"
+                                "产品知识相关问题仍按上面的资料回答。\n{{tool_abilities}}")
+_OLD_ONTOLOGY_CONSTRAINT_CONTENT = ("【商品品类问题】只要客户提到某个商品品类，就必须先调用 query_ontology，"
+                                    "不管他问的是品类介绍、有哪些规格、相近品类区别，还是问这个品类的型号、价格、"
+                                    "推荐、怎么选购——涉及具体商品也要先查，不能因为本体没有具体商品就跳过调用。"
+                                    "它返回的是品类共性规格，不是具体商品参数和价格。回答时按'这个品类通常有 X/Y/Z "
+                                    "等规格，你需要哪一种？'的方式给出规格并反问客户；客户问具体型号、价格、推荐时，"
+                                    "明确说明本体只有品类共性、具体商品以商品页为准，但仍要把查到的品类规格列出来，"
+                                    "不要只回一句没有资料。没有的信息不要编造。")
 
 DEFAULT_MAIN_PROMPTS = {
     "chitchat": "你在和客户闲聊，语气自然、亲切、拟人，回答简短。",
-    "query": "你是一名产品咨询客服，只依据检索到的资料回答，资料外的内容说明不确定。",
+    "query": ("你是一名产品咨询客服，语气友好、简洁。客户询问具体商品、品牌型号或商品参数时，"
+              "先用可用的商品查询工具读取商品中台资料；服务时间、配送、退换等政策问题依据知识库"
+              "检索资料回答。工具与资料都没有的内容说明不确定，不要编造。"),
     "clarify": "用户表达不够明确，请用一句话澄清他的需求；只提供当前工具能力能够完成的可点击选项。",
 }
 
@@ -98,7 +111,7 @@ DEFAULT_INJECTIONS = [
         "source": "builtin",
         "content": ("【可用工具】以下是当前启用的工具及其可输入参数。遇到对应问题按参数调用工具，"
                     "不要凭记忆回答；工具能力之外的内容如实说明，不要用实时结果冒充其他维度的结果。"
-                    "产品知识相关问题仍按上面的资料回答。\n{{tool_abilities}}"),
+                    "服务政策相关问题按知识库资料回答；具体商品问题按商品查询工具返回结果回答。\n{{tool_abilities}}"),
     },
     {
         "id": "business_capability",
@@ -123,13 +136,24 @@ DEFAULT_INJECTIONS = [
         "vars": [],
         "order": 50,
         "source": "builtin",
-        "content": ("【商品品类问题】只要客户提到某个商品品类，就必须先调用 query_ontology，"
-                    "不管他问的是品类介绍、有哪些规格、相近品类区别，还是问这个品类的型号、价格、"
-                    "推荐、怎么选购——涉及具体商品也要先查，不能因为本体没有具体商品就跳过调用。"
-                    "它返回的是品类共性规格，不是具体商品参数和价格。回答时按'这个品类通常有 X/Y/Z "
-                    "等规格，你需要哪一种？'的方式给出规格并反问客户；客户问具体型号、价格、推荐时，"
-                    "明确说明本体只有品类共性、具体商品以商品页为准，但仍要把查到的品类规格列出来，"
-                    "不要只回一句没有资料。没有的信息不要编造。"),
+        "content": ("【商品品类问题】客户询问品类介绍、有哪些规格属性、相近品类区别时，调用 "
+                    "query_ontology 获取品类共性规格，按'这个品类通常有 X/Y/Z 等规格，你需要哪一种？'"
+                    "的方式给出规格并反问客户。它不提供具体商品、型号和价格；具体商品资料由商品查询工具负责。"
+                    "没有的信息不要编造。"),
+    },
+    {
+        "id": "product_query_guidance",
+        "name": "具体商品查询引导",
+        "enabled": True,
+        "scope": ["query"],
+        "condition": "tool_enabled:query_products",
+        "vars": [],
+        "order": 45,
+        "source": "builtin",
+        "content": ("【具体商品查询】客户提到具体商品、品牌型号、商品编码、商品参数，或问某类目下有哪些商品时，"
+                    "必须先调用 query_products 读取商品中台资料，再依据返回结果回答；不要依据知识库资料或记忆"
+                    "判断商品是否存在，也不要让用户自行提供商品页。工具未返回匹配商品时，如实说明未查到并请"
+                    "用户补充品牌、型号或类目。"),
     },
     {
         "id": "product_card_constraint",
@@ -185,6 +209,8 @@ def default_agent(saved=None, scenes=None):
                 prompts[key] = str(val)
     if prompts.get("clarify") == _OLD_CLARIFY_PROMPT:
         prompts["clarify"] = DEFAULT_MAIN_PROMPTS["clarify"]
+    if prompts.get("query") == _OLD_QUERY_PROMPT:
+        prompts["query"] = DEFAULT_MAIN_PROMPTS["query"]
 
     defaults_by_id = {item["id"]: item for item in DEFAULT_INJECTIONS}
     raw_injections = saved.get("injections") if isinstance(saved.get("injections"), list) else []
@@ -212,10 +238,14 @@ def default_agent(saved=None, scenes=None):
         if iid == "clarify_options_format" and merged.get("content") == _OLD_CLARIFY_OPTIONS_CONTENT:
             merged["content"] = DEFAULT_CLARIFY_OPTIONS_CONTENT
             merged["vars"] = ["options_count", "tool_abilities"]
-        if iid == "tool_catalog" and merged.get("content") == _OLD_TOOL_CATALOG_CONTENT:
+        if iid == "tool_catalog" and merged.get("content") in (
+                _OLD_TOOL_CATALOG_CONTENT, _OLD_TOOL_CATALOG_V2_CONTENT):
             base_catalog = defaults_by_id["tool_catalog"]
             merged["content"] = base_catalog["content"]
             merged["vars"] = list(base_catalog["vars"])
+        if iid == "ontology_constraint" and merged.get("content") == _OLD_ONTOLOGY_CONSTRAINT_CONTENT:
+            base_ontology = defaults_by_id["ontology_constraint"]
+            merged["content"] = base_ontology["content"]
         injections.append(merged)
     for item in DEFAULT_INJECTIONS:
         if item["id"] not in seen:

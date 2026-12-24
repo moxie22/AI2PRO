@@ -84,7 +84,9 @@ DEFAULT_CONFIG = {
         "chitchat": {"temperature": 2.0, "max_tokens": 800,
                      "prompt": "你在和客户闲聊，语气自然、亲切、拟人，回答简短。"},
         "query": {"temperature": 0.3, "max_tokens": 800,
-                  "prompt": "你是一名产品咨询客服，只依据检索到的资料回答，资料外的内容说明不确定。"},
+                  "prompt": ("你是一名产品咨询客服，语气友好、简洁。客户询问具体商品、品牌型号或商品参数时，"
+                             "先用可用的商品查询工具读取商品中台资料；服务时间、配送、退换等政策问题依据知识库"
+                             "检索资料回答。工具与资料都没有的内容说明不确定，不要编造。")},
         "clarify": {"temperature": 0.3, "max_tokens": 400, "options_count": 4, "max_rounds": 3,
                     "prompt": "用户表达不够明确，请用一句话澄清他的需求，并给出可点击的选项。"},
     },
@@ -153,7 +155,8 @@ DEFAULT_CONFIG = {
             {"name": "chitchat", "scene": "chitchat", "description": "问候、寒暄、感谢、闲聊",
              "examples": ["你好", "在吗", "谢谢", "hi", "早上好", "你是谁"], "priority": 1, "enabled": True},
             {"name": "product_query", "scene": "query", "description": "查询商品、品牌、品类、规格、价格",
-             "examples": ["商品", "产品", "品牌", "价格", "规格", "型号", "推荐", "多少钱"], "priority": 5, "enabled": True},
+             "examples": ["商品", "产品", "品牌", "价格", "规格", "型号", "推荐", "多少钱",
+                          "这款", "参数", "资料", "哪款", "有没有", "适合"], "priority": 5, "enabled": True},
             {"name": "knowledge_query", "scene": "query", "description": "查询业务知识、文档、知识库",
              "examples": ["知识", "文档", "政策", "流程", "怎么", "为什么", "资料"], "priority": 4, "enabled": True},
             {"name": "weather_query", "scene": "query", "description": "查询城市实时天气、气温、雨雪",
@@ -272,9 +275,20 @@ def merge_defaults(saved):
     if intents is not None:
         intents = list(intents)
         names = {str(i.get("name")) for i in intents if isinstance(i, dict)}
-        for item in (DEFAULT_CONFIG.get("intent_classifier") or {}).get("intents") or []:
+        default_intents = (DEFAULT_CONFIG.get("intent_classifier") or {}).get("intents") or []
+        for item in default_intents:
             if item["name"] not in names:
                 intents.append(dict(item))
+        # 已保存的商品查询示例词增量补齐，不覆盖运营自定义词
+        default_product = next((i for i in default_intents if i.get("name") == "product_query"), None)
+        if default_product:
+            for item in intents:
+                if isinstance(item, dict) and item.get("name") == "product_query":
+                    examples = item.get("examples")
+                    if isinstance(examples, list):
+                        for e in default_product["examples"]:
+                            if e not in examples:
+                                examples.append(e)
         clf["intents"] = intents
     saved_agents = saved.get("agents") if isinstance(saved, dict) and isinstance(saved.get("agents"), dict) else {}
     cs = saved_agents.get("customer_service") if isinstance(saved_agents.get("customer_service"), dict) else {}

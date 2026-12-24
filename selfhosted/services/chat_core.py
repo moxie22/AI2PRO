@@ -62,6 +62,38 @@ def strip_phantom_card_claims(text):
     return "\n".join(kept).strip()
 
 
+def execute_tool(name, params):
+    """执行工具；商品查询整串未命中时按词降级重试，返回 (结果, 实际参数)。"""
+    result = tools.execute(name, params)
+    if name != "query_products" or not isinstance(result, dict) or result.get("ok") is not True:
+        return result, params
+    if (result.get("total") or 0) > 0:
+        return result, params
+    q = str((params or {}).get("query") or (params or {}).get("q") or "").strip()
+    if not q:
+        return result, params
+    parts = re.findall(r"[A-Za-z0-9]+|[\u4e00-\u9fff]+", q)
+    models = [p for p in parts if re.search(r"\d", p)]
+    candidates = list(models)
+    for n in range(len(parts) - 1, 0, -1):
+        cand = " ".join(parts[:n])
+        if cand not in candidates:
+            candidates.append(cand)
+    for part in parts:
+        if part not in candidates:
+            candidates.append(part)
+    for cand in candidates:
+        if cand == q:
+            continue
+        probe = dict(params or {})
+        probe["query"] = cand
+        probe.pop("q", None)
+        retry = tools.execute(name, probe)
+        if isinstance(retry, dict) and retry.get("ok") and (retry.get("total") or 0) > 0:
+            return retry, probe
+    return result, params
+
+
 def handle_chat(data, send):
     """处理一次 /api/chat 请求。send 为 (status, body) -> None 的响应回调。"""
     if not DEEPSEEK_KEY:
@@ -269,7 +301,7 @@ def handle_chat(data, send):
                 except Exception:
                     params = {}
                 tool_started = time.time()
-                result = tools.execute(name, params)
+                result, params = execute_tool(name, params)
                 tool_ms = round((time.time() - tool_started) * 1000)
                 if isinstance(result, dict) and result.get("ok"):
                     data = result.get("data") if isinstance(result.get("data"), dict) else {}

@@ -22,21 +22,23 @@
 
       <!-- 折线：活跃趋势 -->
       <div v-else-if="type === 'line'" class="c-line">
-        <svg v-if="points.length" viewBox="0 0 320 92" preserveAspectRatio="none">
-          <defs>
-            <linearGradient :id="gid" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="var(--color-primary)" stop-opacity="0.16" />
-              <stop offset="100%" stop-color="var(--color-primary)" stop-opacity="0" />
-            </linearGradient>
-          </defs>
-          <path :d="area" :fill="'url(#' + gid + ')'" />
-          <path :d="line" fill="none" stroke="var(--color-primary)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
-          <g v-for="(pt, i) in points" :key="i">
-            <circle :cx="pt.x" :cy="pt.y" r="3" fill="var(--color-bg)" stroke="var(--color-primary)" stroke-width="1.8" />
-            <text :x="pt.x" :y="pt.y - 8" text-anchor="middle" class="c-axis">{{ pt.v }}</text>
-            <text :x="pt.x" y="91" text-anchor="middle" class="c-axis-dim">{{ pt.date }}</text>
-          </g>
-        </svg>
+        <div v-if="points.length" class="c-line-plot">
+          <svg viewBox="0 0 320 92" preserveAspectRatio="none">
+            <defs>
+              <linearGradient :id="gid" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="var(--color-primary)" stop-opacity="0.16" />
+                <stop offset="100%" stop-color="var(--color-primary)" stop-opacity="0" />
+              </linearGradient>
+            </defs>
+            <path :d="area" :fill="'url(#' + gid + ')'" />
+            <path :d="line" fill="none" stroke="var(--color-primary)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+            <circle v-for="(pt, i) in points" :key="i" :cx="pt.x" :cy="pt.y" r="3" fill="var(--color-bg)" stroke="var(--color-primary)" stroke-width="1.8" />
+          </svg>
+          <span v-for="(pt, i) in points" :key="'v' + i" class="c-line-val"
+            :style="{ left: (Number(pt.x) / 320 * 100) + '%', top: (Number(pt.y) / 92 * 100) + '%' }">{{ pt.v }}</span>
+          <span v-for="(pt, i) in points" :key="'d' + i" class="c-line-date"
+            :style="{ left: (Number(pt.x) / 320 * 100) + '%' }">{{ pt.date }}</span>
+        </div>
         <span v-else class="c-empty">暂无数据</span>
       </div>
 
@@ -218,9 +220,11 @@ watch(() => props.pos, () => requestAnimationFrame(measure), { deep: true })
 
 /* 折线 */
 .c-line{width:100%;height:100%;display:flex;align-items:stretch;justify-content:center}
+.c-line-plot{position:relative;width:100%;height:100%}
 .c-line svg{width:100%;height:100%;overflow:visible}
-.c-axis{font-size:var(--font-size-axis);fill:var(--color-text-secondary)}
-.c-axis-dim{font-size:var(--font-size-axis);fill:var(--color-text-tertiary)}
+.c-line-val,.c-line-date{position:absolute;transform:translateX(-50%);font-size:10px;line-height:1;white-space:nowrap;pointer-events:none;font-family:var(--font-mono)}
+.c-line-val{transform:translate(-50%,calc(-100% - 6px));color:var(--color-text-secondary)}
+.c-line-date{bottom:0;color:var(--color-text-tertiary)}
 
 /* 环形 */
 .c-ring{width:100%;height:100%;display:flex;align-items:center;justify-content:center}

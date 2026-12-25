@@ -2,21 +2,15 @@
   <div class="login-root">
     <canvas ref="matrix" class="cipher-bg"></canvas>
     <div class="grid-overlay"></div>
-    <div class="scanline"></div>
 
     <section ref="panel" class="auth-panel" :class="{ shaking: shake }" @click="focusInput">
       <div class="terminal-bar">
         <span class="dot red"></span><span class="dot amber"></span><span class="dot green"></span>
-        <span class="term-title">CIPHER_SHELL // AUTH_GATEWAY</span>
+        <span class="term-title">AI2PRO</span>
         <span class="term-clock">{{ clock }}</span>
       </div>
 
       <div ref="scrollBox" class="term-scroll" @click="focusInput">
-        <div class="term-banner">
-          <div class="banner-title">{{ decryptedTitle }}</div>
-          <div class="banner-sub">IDENTITY DECRYPTION &amp; PERMISSION MATRIX</div>
-        </div>
-
         <div v-for="(line, i) in lines" :key="i" class="term-line" :class="'k-' + line.kind">
           <span class="line-prompt" v-if="line.prompt">{{ line.prompt }}</span>
           <span class="line-text">{{ line.text }}</span>
@@ -30,20 +24,13 @@
             class="cmd-input"
             :type="phase === 'password' ? 'password' : 'text'"
             :disabled="phase === 'busy'"
-            :placeholder="placeholder"
             autocomplete="off"
             autocapitalize="off"
             spellcheck="false"
             @keydown="onKeydown"
             @keyup.enter="submitLine"
           />
-          <span class="caret-hint" v-if="phase !== 'busy'">↵</span>
         </div>
-      </div>
-
-      <div class="terminal-foot">
-        <span class="foot-left"><i class="pulse"></i>{{ phase === 'busy' ? 'DECRYPTING' : 'READY' }}</span>
-        <span class="foot-right">PBKDF2-SHA256 · BEARER SESSION · RBAC</span>
       </div>
     </section>
   </div>
@@ -58,7 +45,6 @@ import { loadMe, showToast } from '../store'
 const router = useRouter()
 const route = useRoute()
 const matrix = ref(null)
-const panel = ref(null)
 const scrollBox = ref(null)
 const cmdInput = ref(null)
 
@@ -70,30 +56,17 @@ const histIdx = ref(-1)
 const username = ref('')
 const shake = ref(false)
 const clock = ref('')
-const decryptedTitle = ref('系统解密接入')
 
-const CIPHER_CHARS = '01ABCDEF#@$%&*<>?/\\|=+~'
-const TARGET_TITLE = '系统解密接入'
 const PROMPT = 'guest@ai2pro:~$'
 
-let titleTimer = null
 let clockTimer = null
-let busyTimer = null
 let rafId = 0
 let cleanupMatrix = null
-const bootTimers = []
 
 const promptLabel = computed(() => {
   if (phase.value === 'username') return 'username:'
   if (phase.value === 'password') return 'password for ' + (username.value || '?') + ':'
-  if (phase.value === 'busy') return 'decrypting:'
   return PROMPT
-})
-const placeholder = computed(() => {
-  if (phase.value === 'username') return '输入系统账户名'
-  if (phase.value === 'password') return '输入访问口令'
-  if (phase.value === 'busy') return ''
-  return '输入 login 开始身份解密，或输入 help'
 })
 
 function push(kind, text, prompt = '') {
@@ -103,36 +76,6 @@ function push(kind, text, prompt = '') {
 
 function focusInput() {
   if (cmdInput.value && phase.value !== 'busy') cmdInput.value.focus()
-}
-
-function scrambleTitle() {
-  let round = 28
-  clearInterval(titleTimer)
-  titleTimer = setInterval(() => {
-    round--
-    const locked = TARGET_TITLE.length - Math.max(0, Math.ceil(round / 4))
-    let out = ''
-    for (let i = 0; i < TARGET_TITLE.length; i++) {
-      out += i < locked ? TARGET_TITLE[i] : CIPHER_CHARS[Math.floor(Math.random() * CIPHER_CHARS.length)]
-    }
-    decryptedTitle.value = out
-    if (round <= 0) {
-      clearInterval(titleTimer)
-      decryptedTitle.value = TARGET_TITLE
-    }
-  }, 45)
-}
-
-function boot() {
-  const seq = [
-    ['sys', '[BOOT] AI2PRO AUTH GATEWAY // SECURE SHELL'],
-    ['info', '[SYS] 安全隧道已建立 · PBKDF2-SHA256 凭据派生 · Bearer 会话'],
-    ['info', '[SYS] 权限矩阵就绪：菜单级 / 按钮级访问控制'],
-    ['ok', '[TIP] 输入 login 开始身份解密，也可直接输入 login <账户名>；输入 help 查看命令']
-  ]
-  seq.forEach(([kind, text], i) => {
-    bootTimers.push(setTimeout(() => push(kind, text), 160 + i * 260))
-  })
 }
 
 function startMatrix() {
@@ -205,24 +148,22 @@ function submitLine() {
     const parts = val.split(/\s+/)
     const cmd = (parts[0] || '').toLowerCase()
     if (cmd === 'help') {
-      push('info', '  login [账户名]   开始身份解密')
-      push('info', '  status           查看通道状态')
-      push('info', '  clear            清空终端输出')
+      push('info', '  login [账户名]   登录')
+      push('info', '  status           查看状态')
+      push('info', '  clear            清空终端')
     } else if (cmd === 'clear') {
       lines.value = []
     } else if (cmd === 'status') {
-      push('info', '  CHANNEL=ENCRYPTED  AUTH=PENDING  SCOPE=MENU/BUTTON RBAC')
+      push('info', '  CHANNEL=OK  AUTH=PENDING')
     } else if (cmd === 'login' || cmd === 'auth') {
       if (parts[1]) {
         username.value = parts[1]
         phase.value = 'password'
-        push('info', '> 账户已接收：' + username.value)
       } else {
         phase.value = 'username'
-        push('info', '> 请输入账户名 / USERNAME')
       }
     } else if (val) {
-      push('err', '[ERR] 未知命令：' + cmd + '（输入 help 查看可用命令）')
+      push('err', '[ERR] 未知命令：' + cmd)
     }
     return
   }
@@ -233,13 +174,12 @@ function submitLine() {
     }
     username.value = val
     phase.value = 'password'
-    push('info', '> 账户已接收：' + username.value)
     input.value = ''
     return
   }
   if (phase.value === 'password') {
     if (!val) {
-      push('err', '[ERR] 访问口令不能为空')
+      push('err', '[ERR] 密码不能为空')
       return
     }
     doLogin(val)
@@ -250,36 +190,23 @@ async function doLogin(pwd) {
   phase.value = 'busy'
   input.value = ''
   push('cmd', '•'.repeat(Math.min(Math.max(pwd.length, 1), 16)), 'password for ' + username.value + ':')
-  let pct = 0
-  let tick = 0
-  clearInterval(busyTimer)
-  busyTimer = setInterval(() => {
-    tick++
-    pct = Math.min(92, pct + 13)
-    const filled = Math.round(pct / 10)
-    push('sys', '> 解密身份与权限矩阵 [' + '█'.repeat(filled) + '░'.repeat(10 - filled) + '] ' + pct + '%')
-    if (tick >= 8) clearInterval(busyTimer)
-  }, 130)
+  push('info', '> 正在验证…')
 
   const res = await api.login(username.value, pwd).catch(() => ({ ok: false, data: {} }))
   if (res.ok && res.data && res.data.token) {
     setToken(res.data.token)
     const me = await loadMe()
     if (me) {
-      clearInterval(busyTimer)
-      push('ok', '[OK] 身份解密成功 · 权限矩阵已同步')
-      push('ok', '[OK] 欢迎回来，' + (me.display_name || me.username) + ' · 正在进入控制台…')
+      push('ok', '[OK] 登录成功，' + (me.display_name || me.username))
       showToast('欢迎回来，' + (me.display_name || me.username), 'ok')
       const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/admin')
         ? route.query.redirect : '/admin/overview'
-      setTimeout(() => router.replace(redirect), 620)
+      setTimeout(() => router.replace(redirect), 320)
       return
     }
   }
-  clearInterval(busyTimer)
   phase.value = 'cmd'
-  push('err', '[ERR] ' + ((res.data && res.data.error) || '身份解密失败，请检查账户名与口令'))
-  push('info', '> 会话已重置，输入 login 重新接入')
+  push('err', '[ERR] ' + ((res.data && res.data.error) || '登录失败，请检查账户名与密码'))
   shake.value = true
   setTimeout(() => { shake.value = false }, 420)
   focusInput()
@@ -294,8 +221,6 @@ watch(phase, () => nextTick(focusInput))
 
 onMounted(() => {
   cleanupMatrix = startMatrix()
-  scrambleTitle()
-  boot()
   clockTimer = setInterval(() => {
     clock.value = new Date().toLocaleTimeString('zh-CN', { hour12: false })
   }, 1000)
@@ -304,21 +229,16 @@ onMounted(() => {
 })
 onUnmounted(() => {
   cancelAnimationFrame(rafId)
-  clearInterval(titleTimer)
   clearInterval(clockTimer)
-  clearInterval(busyTimer)
-  bootTimers.forEach(clearTimeout)
   if (cleanupMatrix) cleanupMatrix()
 })
 </script>
 
 <style scoped>
 .login-root{position:fixed;inset:0;overflow:hidden;background:radial-gradient(circle at 50% 30%,#0b2430 0%,#050d16 54%,#03070d 100%);color:#e6f4f8;font-family:var(--font-family)}
-.cipher-bg{position:absolute;inset:0;opacity:.4;pointer-events:none}
+.cipher-bg{position:absolute;inset:0;opacity:.28;pointer-events:none}
 .grid-overlay{position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(rgba(45,212,191,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(45,212,191,.04) 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(circle at 50% 50%,#000 20%,transparent 78%)}
-.scanline{position:absolute;left:0;right:0;height:120px;pointer-events:none;background:linear-gradient(180deg,transparent,rgba(45,212,191,.07),transparent);animation:scan 7s linear infinite}
-@keyframes scan{0%{top:-130px}100%{top:100%}}
-.auth-panel{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(780px,92vw);height:min(560px,86vh);display:flex;flex-direction:column;border:1px solid rgba(45,212,191,.3);border-radius:12px;overflow:hidden;background:linear-gradient(160deg,rgba(7,23,32,.95),rgba(4,12,20,.97));box-shadow:0 30px 90px rgba(0,0,0,.65),0 0 50px rgba(45,212,191,.09);font-family:var(--font-mono)}
+.auth-panel{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(780px,92vw);height:min(480px,80vh);display:flex;flex-direction:column;border:1px solid rgba(45,212,191,.3);border-radius:12px;overflow:hidden;background:linear-gradient(160deg,rgba(7,23,32,.95),rgba(4,12,20,.97));box-shadow:0 30px 90px rgba(0,0,0,.65),0 0 50px rgba(45,212,191,.09);font-family:var(--font-mono)}
 .auth-panel::before{content:"";position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,#2dd4bf,#7c5cff,transparent);z-index:2}
 .auth-panel.shaking{animation:shake .4s}
 @keyframes shake{0%,100%{transform:translate(-50%,-50%)}20%{transform:translate(calc(-50% - 8px),-50%)}40%{transform:translate(calc(-50% + 7px),-50%)}60%{transform:translate(calc(-50% - 5px),-50%)}80%{transform:translate(calc(-50% + 4px),-50%)}}
@@ -327,9 +247,6 @@ onUnmounted(() => {
 .term-title{margin-left:8px;letter-spacing:.8px}.term-clock{margin-left:auto;color:#4e8f8d;font-variant-numeric:tabular-nums}
 .term-scroll{flex:1;overflow-y:auto;padding:22px 26px 26px;cursor:text;font-size:13px;line-height:1.75}
 .term-scroll::-webkit-scrollbar{width:6px}.term-scroll::-webkit-scrollbar-thumb{background:rgba(45,212,191,.22);border-radius:3px}
-.term-banner{margin-bottom:18px;padding-bottom:16px;border-bottom:1px dashed rgba(45,212,191,.2)}
-.banner-title{font-size:28px;font-weight:800;letter-spacing:4px;color:#8ff7ec;text-shadow:0 0 22px rgba(45,212,191,.45);white-space:nowrap}
-.banner-sub{margin-top:4px;font-size:10px;letter-spacing:2.4px;color:#4b9897}
 .term-line{display:flex;gap:10px;word-break:break-all;white-space:pre-wrap}
 .line-prompt{flex:none;color:#2dd4bf;opacity:.85}
 .term-line.k-sys .line-text{color:#5e9fa0}
@@ -340,12 +257,6 @@ onUnmounted(() => {
 .term-input-line{display:flex;align-items:center;gap:10px;margin-top:4px}
 .line-prompt.active{color:#7df9ff;opacity:1;text-shadow:0 0 10px rgba(125,249,255,.4)}
 .cmd-input{flex:1;min-width:0;height:28px;border:0;outline:0;background:transparent;color:#f0fbfc;font-family:var(--font-mono);font-size:13px;caret-color:#7df9ff;padding:0}
-.cmd-input::placeholder{color:#3b6568}
 .cmd-input:disabled{opacity:.5}
-.caret-hint{font-size:11px;color:#3d7575;flex:none}
-.terminal-foot{flex:none;display:flex;align-items:center;justify-content:space-between;padding:9px 16px;border-top:1px solid rgba(45,212,191,.16);background:rgba(6,20,28,.86);font-size:10px;letter-spacing:1.1px;color:#4e8f8d}
-.foot-left{display:flex;align-items:center;gap:7px;color:#2dd4bf}
-.pulse{width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor;animation:pulse 1.4s infinite}
-@keyframes pulse{50%{opacity:.25}}
-@media (max-width:640px){.auth-panel{height:90vh;width:94vw}.term-scroll{padding:16px}.banner-title{font-size:20px;letter-spacing:2px}.foot-right{display:none}}
+@media (max-width:640px){.auth-panel{height:90vh;width:94vw}.term-scroll{padding:16px}}
 </style>

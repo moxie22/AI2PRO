@@ -191,6 +191,7 @@
       <ActionBar back back-label="返回工作台" back-view="overview" title="商品中心">
         <a v-perm="'btn:products:import'" class="ui-btn ui-btn-secondary ui-btn-sm" href="/api/products/template" download>下载Excel模板</a>
         <button v-perm="'btn:products:import'" class="ui-btn ui-btn-primary ui-btn-sm" @click="showImport = true">导入Excel</button>
+        <button v-perm="'btn:products:import'" class="ui-btn ui-btn-default ui-btn-sm" :disabled="rebuilding" @click="rebuildEmbeddings">{{ rebuilding ? '重建中…' : '重建商品向量' }}</button>
         <button class="ui-btn ui-btn-other ui-btn-sm" @click="goGovernance">商品治理</button>
       </ActionBar>
       <div class="flex-card">
@@ -274,6 +275,7 @@ const bound = ref('all')
 const loading = ref(false)
 const error = ref('')
 const showImport = ref(false)
+const rebuilding = ref(false)
 
 let loadSeq = 0
 async function loadList() {
@@ -390,6 +392,19 @@ function backToList() { router.push('/admin/products'); }
 function goGovernance() {
   const id = routeId.value
   router.push(id ? { path: '/admin/governance', query: { productId: id } } : '/admin/governance')
+}
+async function rebuildEmbeddings() {
+  if (rebuilding.value) return
+  rebuilding.value = true
+  try {
+    const r = await api.rebuildEmbeddings('product')
+    if (r.ok && r.data && r.data.ok) showToast('商品向量已重建 ' + r.data.count + ' 条', 'ok')
+    else showToast((r.data && r.data.error) || '商品向量重建失败', 'err')
+  } catch (e) {
+    showToast('商品向量重建失败', 'err')
+  } finally {
+    rebuilding.value = false
+  }
 }
 
 watch(routeId, (id) => {

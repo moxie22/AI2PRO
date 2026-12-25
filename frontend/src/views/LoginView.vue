@@ -245,37 +245,56 @@ function submitLine() {
   }
 }
 
+const DECRYPT_STEPS = [
+  '校验访问凭据',
+  '派生会话密钥',
+  '读取权限矩阵',
+  '校验菜单授权',
+  '校验按钮授权',
+  '同步会话上下文',
+  '加载用户配置',
+  '建立安全通道',
+  '完成身份解密'
+]
+
 async function doLogin(pwd) {
   phase.value = 'busy'
   input.value = ''
   push('cmd', '•'.repeat(Math.min(Math.max(pwd.length, 1), 16)), 'password for ' + username.value + ':')
-  let pct = 0
   let tick = 0
   clearInterval(busyTimer)
-  busyTimer = setInterval(() => {
-    tick++
-    pct = Math.min(92, pct + 13)
-    const filled = Math.round(pct / 10)
-    push('sys', '> 解密身份与权限矩阵 [' + '█'.repeat(filled) + '░'.repeat(10 - filled) + '] ' + pct + '%')
-    if (tick >= 8) clearInterval(busyTimer)
-  }, 130)
+  const progressDone = new Promise(resolve => {
+    busyTimer = setInterval(() => {
+      tick++
+      const pct = Math.min(95, Math.round(tick * 100 / (DECRYPT_STEPS.length + 1)))
+      const filled = Math.round(pct / 10)
+      push('sys', '> ' + (DECRYPT_STEPS[tick - 1] || '解密身份与权限矩阵') +
+        ' [' + '█'.repeat(filled) + '░'.repeat(10 - filled) + '] ' + pct + '%')
+      if (tick >= DECRYPT_STEPS.length) {
+        clearInterval(busyTimer)
+        resolve()
+      }
+    }, 110)
+  })
 
-  const res = await api.login(username.value, pwd).catch(() => ({ ok: false, data: {} }))
-  if (res.ok && res.data && res.data.token) {
+  const authDone = (async () => {
+    const res = await api.login(username.value, pwd).catch(() => ({ ok: false, data: {} }))
+    if (!(res.ok && res.data && res.data.token)) return { res, me: null }
     setToken(res.data.token)
-    const me = await loadMe()
-    if (me) {
-      clearInterval(busyTimer)
-      push('ok', '[OK] 身份解密成功 · 权限矩阵已同步')
-      push('ok', '[OK] 欢迎回来，' + (me.display_name || me.username) + ' · 正在进入控制台…')
-      showToast('欢迎回来，' + (me.display_name || me.username), 'ok')
-      const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/admin')
-        ? route.query.redirect : '/admin/overview'
-      setTimeout(() => router.replace(redirect), 620)
-      return
-    }
+    return { res, me: await loadMe() }
+  })()
+
+  const { res, me } = await Promise.all([authDone, progressDone])
+  if (me) {
+    push('sys', '> 身份解密完成 [██████████] 100%')
+    push('ok', '[OK] 身份解密成功 · 权限矩阵已同步')
+    push('ok', '[OK] 欢迎回来，' + (me.display_name || me.username) + ' · 正在进入控制台…')
+    showToast('欢迎回来，' + (me.display_name || me.username), 'ok')
+    const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/admin')
+      ? route.query.redirect : '/admin/overview'
+    setTimeout(() => router.replace(redirect), 620)
+    return
   }
-  clearInterval(busyTimer)
   phase.value = 'cmd'
   push('err', '[ERR] ' + ((res.data && res.data.error) || '身份解密失败，请检查账户名与口令'))
   push('info', '> 会话已重置，输入 login 重新接入')

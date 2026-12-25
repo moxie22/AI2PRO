@@ -123,7 +123,7 @@ const defaults = {
     u2: { x: 25, y: 0,  w: 25, h: 24 },
     u3: { x: 50, y: 0,  w: 25, h: 24 },
     u4: { x: 75, y: 0,  w: 25, h: 24 },
-    u5: { x: 0,  y: 26, w: 100, h: 42 }
+    u5: { x: 0,  y: 26, w: 100, h: 74 }
   },
   service: {
     v1: { x: 0,  y: 0,  w: 33.3, h: 24 },
@@ -142,9 +142,9 @@ const defaults = {
     g6: { x: 50, y: 28, w: 50, h: 52 }
   },
   orch: {
-    o1: { x: 0, y: 0,  w: 100, h: 46 },
-    o2: { x: 0, y: 48, w: 100, h: 32 },
-    o3: { x: 0, y: 82, w: 100, h: 18 }
+    o1: { x: 0, y: 0, w: 50.6403955727444, h: 39.88095238095239 },
+    o2: { x: 0, y: 39.88095238095239, w: 100, h: 42.85714285714285 },
+    o3: { x: 50.64039557274442, y: 0, w: 49.35960442725558, h: 39.88095238095238 }
   }
 }
 const minSize = { w: 12, h: 12 }
@@ -183,7 +183,7 @@ function resetAll() {
 /* ---------- 看板自身尺寸（宽度% + 高度px），编辑态可整体拖动/缩放 ---------- */
 const BOARD_DEFAULT = {
   users: { w: 50, h: 400 }, service: { w: 50, h: 400 },
-  products: { w: 50, h: 400 }, orch: { w: 50, h: 400 }
+  products: { w: 49.99951046084649, h: 351 }, orch: { w: 50.00048953915351, h: 350 }
 }
 const BOARD_STORE = 'dash:board-size'
 const boardSizes = reactive(JSON.parse(JSON.stringify(BOARD_DEFAULT)))

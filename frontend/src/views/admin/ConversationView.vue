@@ -28,7 +28,7 @@
               <td class="mono">{{ fmtTime(row.created_at) }}</td>
               <td class="mono">{{ short(row.visitor_id) }}</td>
               <td class="mono">{{ short(row.session_id) }}</td>
-              <td><span class="tag">{{ sceneName(row.route_scene) }}</span></td>
+              <td><span class="ui-tag ui-tag-blue">{{ sceneName(row.route_scene) }}</span></td>
               <td>{{ row.intent || '—' }}</td>
               <td class="ellip">{{ row.raw_input || '—' }}</td>
               <td class="ellip">{{ row.reply || '—' }}</td>
@@ -73,12 +73,12 @@
                     <b>识别信息点</b>
                     <div class="sub-title">业务实体</div>
                     <div v-if="(detail.trace.recognize.entities || []).length" class="tags">
-                      <span v-for="(e,i) in detail.trace.recognize.entities" :key="'e'+i" class="tag">{{ e.type }}: {{ e.value }}</span>
+                      <span v-for="(e,i) in detail.trace.recognize.entities" :key="'e'+i" class="ui-tag ui-tag-blue">{{ e.type }}: {{ e.value }}</span>
                     </div>
                     <div v-else class="muted">未识别到业务实体</div>
                     <div class="sub-title">通用命名实体（NER）</div>
                     <div v-if="(detail.trace.recognize.ner || []).length" class="tags">
-                      <span v-for="(n,i) in detail.trace.recognize.ner" :key="'n'+i" class="tag tag-alt">{{ n.type }}: {{ n.value }}</span>
+                      <span v-for="(n,i) in detail.trace.recognize.ner" :key="'n'+i" class="ui-tag ui-tag-gray">{{ n.type }}: {{ n.value }}</span>
                     </div>
                     <div v-else class="muted">未识别到命名实体</div>
                   </div>
@@ -115,7 +115,7 @@
                     <b>回复输出</b>
                     <div class="quote">{{ detail.trace.reply.text }}</div>
                     <div v-if="(detail.trace.reply.options || []).length" class="tags">
-                      <span v-for="(o,i) in detail.trace.reply.options" :key="'o'+i" class="tag">{{ o.label }}</span>
+                      <span v-for="(o,i) in detail.trace.reply.options" :key="'o'+i" class="ui-tag ui-tag-blue">{{ o.label }}</span>
                     </div>
                     <div class="kv"><span>选中项</span><em>{{ detail.trace.reply.selected_option || '—' }}</em></div>
                     <div class="kv"><span>耗时</span><em>{{ detail.trace.reply.total_ms }}ms</em></div>
@@ -125,8 +125,8 @@
               </div>
             </td></tr>
           </template>
-          <tr v-if="loading"><td colspan="10" class="cv-empty">加载中…</td></tr>
-          <tr v-else-if="!data.items.length"><td colspan="10" class="cv-empty">暂无对话记录</td></tr>
+          <tr v-if="loading"><td colspan="10" class="ui-empty">加载中…</td></tr>
+          <tr v-else-if="!data.items.length"><td colspan="10" class="ui-empty">暂无对话记录</td></tr>
         </tbody>
       </table>
         </div>
@@ -212,8 +212,6 @@ onMounted(() => load(1))
 .cv-row:hover{background:var(--color-bg-hover)}
 .mono{font-family:var(--font-mono);color:var(--color-text-secondary)}
 .ellip{max-width:180px;overflow:hidden;text-overflow:ellipsis}
-.tag{display:inline-block;padding:2px 7px;border-radius:var(--radius-pill);background:var(--color-primary-bg);color:var(--color-primary);white-space:nowrap}
-.tag-alt{background:var(--color-bg-layout);color:var(--color-text-secondary)}
 .mini{padding:2px 8px;border:1px solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-bg);cursor:pointer;font-size:var(--font-size-aux);white-space:nowrap}
 .cv-detail-row td{white-space:normal;background:var(--color-bg-layout)}
 .chain-flow{padding:10px 14px 14px;max-width:860px}

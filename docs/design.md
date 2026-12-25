@@ -148,6 +148,28 @@
 
 客服消息圆角 10px，机器人气泡白底加 `--color-border-light` 边框、左上尖角，用户气泡蓝底白字、右上尖角。消息区底色 `--color-bg-layout`，输入区白底加顶部分割线。
 
+### 标准控件清单
+
+全站重复控件收敛到 `ui.css` 与 `frontend/src/components/` 下的标准实现，页面只引用标准类或标准组件，不另起私有外壳。
+
+| 控件 | 标准实现 | 收敛的重复实现 |
+|---|---|---|
+| 操作交互栏 | `dash/ActionBar.vue` | 页面内自建按钮栏 |
+| 表格 | `.ui-table`、`.ui-table-wrap`、`.ui-table-main/sub/tag/num` | `.gt-table`、`.pim-table`、`.gv-table` |
+| 筛选交互栏 | `components/FilterCard.vue`、`.ui-filter-row` | `.gt-filter`、页面内自建筛选行 |
+| 分页 | `components/Pager.vue`、`.ui-pager` | `.gt-pager`、`.gv-report-pager` |
+| 右侧抽屉 | `dash/DrawerPanel.vue` | 页面内自建抽屉 |
+| 模态框 | `components/ModalDialog.vue`、`.ui-modal*`、`.ui-close-btn` | `.gt-modal*`、`.gv-modal*`、`.pim-modal*`、`.pim-submask` |
+| 状态标签 | `.ui-tag`、`.ui-tag-blue/green/orange/red/gray`、`.ui-tag-pill`、`.ui-tag-dot` | `.gt-pill`、`.pim-pill`、`.gv-badge`、`.tag`、`.status-pill` |
+| 空状态 | `.ui-empty`、`.ui-empty-card`、`.ui-empty-sm` | `.gt-empty`、`.pim-empty`、`.gv-empty`、`.kb-empty`、`.pd-empty` |
+| 指标卡 | `.ui-stats`、`.ui-stat`、`.ui-stat-label/num/sub/dot`（含 `.clickable`、`.active`、`.ok` 态） | `.gt-stat*`、`.pim-stat*`、`.gv-stat`、`.gv-sum-item`、`.gv-sum-label`、`.stat-card` |
+| 提示条 | `.ui-alert`、`.ui-alert-error/info/warn/ok` | `.gt-note`、`.gt-error`、`.pim-alert`、`.pim-note`、`.gv-note`、`.cl-hint` |
+| 表单控件 | `.ui-input`、`.ui-select`、`.ui-textarea`、`.ui-check`、`.ui-switch`、`.ui-form-row`、`.ui-form-field` | `.gt-input/select/check/form-row/field`、`.gv-input/select/field`、`.pim-select` |
+| 链接按钮 | `.ui-link-btn` | `.gt-link-btn`、`.pim-link-btn`、`.gv-link` |
+| 卡片容器 | `.ui-card`、`.ui-card-head`、`.ui-panel-stack`、`.ui-section-title` | `.gt-card`、`.pim-card`、`.gv-config-card`、`.gt-panel` |
+
+按钮命名以 `.ui-btn-default` 为准，`.ui-btn-other` 保留为兼容别名。标签状态别名 `ok`、`warn`、`danger`、`info`、`muted` 供动态 `:class` 使用，视觉与对应 `.ui-tag-*` 一致。表单裸标签兜底样式与 `.ui-input` 取同一组令牌，筛选行控件统一 30px 高、12px 字号、6px 间距。页面专有结构（步骤条、差异对比、导入拖拽区）保留各自私有类名，样式值仍取自令牌。
+
 ## 后台布局
 
 - 侧栏固定 216px 宽、白底、右侧 `--color-border-light` 边框，模块导航与页面导航两级呈现。选中页使用主色浅底加主色文字，选中模块图标使用主色。两级导航不显示折叠箭头，子页面随模块切换展开。

@@ -1,11 +1,11 @@
 <template>
-  <div class="gt-panel">
-    <div class="gt-card">
-      <div class="gt-head">
+  <div class="ui-panel-stack">
+    <div class="ui-card">
+      <div class="ui-card-head">
         <div>
-          <h3 class="gt-title">属性合理性检测</h3>
+          <h3 class="ui-section-title">属性合理性检测</h3>
         </div>
-        <div class="gt-actions">
+        <div class="ui-row-actions">
           <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="loading" @click="load">刷新</button>
           <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="!exportList.length" @click="downloadExport">
             导出清单（{{ exportList.length }}）
@@ -13,28 +13,28 @@
         </div>
       </div>
 
-      <div class="gt-stats">
-        <div class="gt-stat"><span class="gt-stat-label"><i class="gt-stat-dot danger"></i>待处理</span><div class="gt-stat-num">{{ stats.pending }}</div><div class="gt-stat-sub">检测出的异常项共 {{ stats.total }}</div></div>
-        <div class="gt-stat"><span class="gt-stat-label"><i class="gt-stat-dot ok"></i>今日已修正</span><div class="gt-stat-num">{{ stats.todayFixed }}</div><div class="gt-stat-sub">累计已修正 {{ stats.fixed }}</div></div>
-        <div class="gt-stat"><span class="gt-stat-label"><i class="gt-stat-dot"></i>今日误报</span><div class="gt-stat-num">{{ stats.todayFalsePositive || 0 }}</div><div class="gt-stat-sub">累计误报 {{ stats.falsePositive }}</div></div>
-        <div class="gt-stat"><span class="gt-stat-label"><i class="gt-stat-dot ok"></i>建议采纳率</span><div class="gt-stat-num">{{ Math.round((stats.adoptRate || 0) * 100) }}%</div><div class="gt-stat-sub">已判定项中采纳建议占比</div></div>
-        <div class="gt-stat"><span class="gt-stat-label"><i class="gt-stat-dot warn"></i>误报率</span><div class="gt-stat-num">{{ Math.round((stats.falsePositiveRate || 0) * 100) }}%</div><div class="gt-stat-sub">误报数 / 已判定数</div></div>
+      <div class="ui-stats">
+        <div class="ui-stat"><span class="ui-stat-label"><i class="ui-stat-dot danger"></i>待处理</span><div class="ui-stat-num">{{ stats.pending }}</div><div class="ui-stat-sub">检测出的异常项共 {{ stats.total }}</div></div>
+        <div class="ui-stat"><span class="ui-stat-label"><i class="ui-stat-dot ok"></i>今日已修正</span><div class="ui-stat-num">{{ stats.todayFixed }}</div><div class="ui-stat-sub">累计已修正 {{ stats.fixed }}</div></div>
+        <div class="ui-stat"><span class="ui-stat-label"><i class="ui-stat-dot"></i>今日误报</span><div class="ui-stat-num">{{ stats.todayFalsePositive || 0 }}</div><div class="ui-stat-sub">累计误报 {{ stats.falsePositive }}</div></div>
+        <div class="ui-stat"><span class="ui-stat-label"><i class="ui-stat-dot ok"></i>建议采纳率</span><div class="ui-stat-num">{{ Math.round((stats.adoptRate || 0) * 100) }}%</div><div class="ui-stat-sub">已判定项中采纳建议占比</div></div>
+        <div class="ui-stat"><span class="ui-stat-label"><i class="ui-stat-dot warn"></i>误报率</span><div class="ui-stat-num">{{ Math.round((stats.falsePositiveRate || 0) * 100) }}%</div><div class="ui-stat-sub">误报数 / 已判定数</div></div>
       </div>
 
-      <div class="gt-filter">
-        <input class="gt-input wide" v-model="q" placeholder="搜索商品编码 / 品名 / 属性 / 异常值" @keydown.enter="doSearch">
-        <select class="gt-select" v-model="atype" @change="doSearch">
+      <div class="ui-filter-row">
+        <input class="ui-input wide" v-model="q" placeholder="搜索商品编码 / 品名 / 属性 / 异常值" @keydown.enter="doSearch">
+        <select class="ui-select" v-model="atype" @change="doSearch">
           <option value="all">全部异常类型</option>
           <option value="值范围">值范围</option>
           <option value="格式">格式</option>
           <option value="单位">单位</option>
           <option value="类目错配">类目错配</option>
         </select>
-        <select class="gt-select" v-model="severity" @change="doSearch">
+        <select class="ui-select" v-model="severity" @change="doSearch">
           <option value="all">全部严重度</option>
           <option value="高">高</option><option value="中">中</option><option value="低">低</option>
         </select>
-        <select class="gt-select" v-model="status" @change="doSearch">
+        <select class="ui-select" v-model="status" @change="doSearch">
           <option value="all">全部处理状态</option>
           <option value="待处理">待处理</option>
           <option value="已修正">已修正</option>
@@ -43,8 +43,8 @@
         <button class="ui-btn ui-btn-default ui-btn-sm" @click="doSearch">搜索</button>
       </div>
 
-      <div class="gt-table-wrap">
-        <table class="gt-table">
+      <div class="ui-table-wrap">
+        <table class="ui-table">
           <thead>
             <tr>
               <th>商品</th>
@@ -61,46 +61,46 @@
           <tbody>
             <tr v-for="r in items" :key="r.key">
               <td>
-                <div class="gt-cell-main">{{ r.name || r.id }}</div>
-                <div class="gt-code">{{ r.id }}</div>
+                <div class="ui-table-main">{{ r.name || r.id }}</div>
+                <div class="ui-code">{{ r.id }}</div>
               </td>
-              <td class="gt-cell-muted">{{ r.categoryName || '—' }}</td>
+              <td class="ui-code">{{ r.categoryName || '—' }}</td>
               <td>
-                <div><span class="gt-pill danger"><i></i>{{ r.type }}</span></div>
-                <div class="gt-cell-sub">{{ r.severity }}严重度</div>
+                <div><span class="ui-tag ui-tag-pill danger ui-tag-red"><i></i>{{ r.type }}</span></div>
+                <div class="ui-table-sub">{{ r.severity }}严重度</div>
               </td>
               <td>{{ r.attrName }}</td>
               <td>
-                <div class="gt-cell-muted">{{ r.currentValue }}</div>
+                <div class="ui-code">{{ r.currentValue }}</div>
                 <div>→ <b>{{ r.suggestValue }}</b></div>
               </td>
-              <td class="gt-cell-muted" style="max-width:220px">{{ r.evidence }}</td>
+              <td class="ui-code" style="max-width:220px">{{ r.evidence }}</td>
               <td>{{ r.source }}</td>
               <td>
-                <span class="gt-pill" :class="r.status === '已修正' ? 'ok' : (r.status === '已标误报' ? 'muted' : 'warn')"><i></i>{{ r.status }}</span>
-                <div v-if="r.handledAt" class="gt-cell-sub">{{ r.handledAt }}</div>
+                <span class="ui-tag ui-tag-pill" :class="r.status === '已修正' ? 'ok' : (r.status === '已标误报' ? 'muted' : 'warn')"><i></i>{{ r.status }}</span>
+                <div v-if="r.handledAt" class="ui-table-sub">{{ r.handledAt }}</div>
               </td>
               <td>
-                <div v-if="r.status === '待处理'" class="gt-actions">
-                  <button class="gt-link-btn" :disabled="acting" @click="adopt(r)">采纳建议</button>
-                  <button class="gt-link-btn" :disabled="acting" @click="openFix(r)">填写修正值</button>
-                  <button class="gt-link-btn danger" :disabled="acting" @click="falsePositive(r)">标记误报</button>
-                  <button class="gt-link-btn" @click="toggleExport(r)">{{ isExported(r) ? '移出导出' : '加入导出' }}</button>
+                <div v-if="r.status === '待处理'" class="ui-row-actions">
+                  <button class="ui-link-btn" :disabled="acting" @click="adopt(r)">采纳建议</button>
+                  <button class="ui-link-btn" :disabled="acting" @click="openFix(r)">填写修正值</button>
+                  <button class="ui-link-btn danger" :disabled="acting" @click="falsePositive(r)">标记误报</button>
+                  <button class="ui-link-btn" @click="toggleExport(r)">{{ isExported(r) ? '移出导出' : '加入导出' }}</button>
                 </div>
-                <div v-else class="gt-actions">
-                  <span class="gt-sub">{{ r.note || '已处理' }}</span>
-                  <button class="gt-link-btn" @click="toggleExport(r)">{{ isExported(r) ? '移出导出' : '加入导出' }}</button>
+                <div v-else class="ui-row-actions">
+                  <span class="ui-sub">{{ r.note || '已处理' }}</span>
+                  <button class="ui-link-btn" @click="toggleExport(r)">{{ isExported(r) ? '移出导出' : '加入导出' }}</button>
                 </div>
               </td>
             </tr>
           </tbody>
         </table>
-        <div v-if="!loading && !items.length" class="gt-empty">
+        <div v-if="!loading && !items.length" class="ui-empty">
           {{ error || (stats.total === 0 ? '当前商品库未检测到异常（示例商品属性均合规）；导入含异常值商品后会自动按规则检出。' : '当前筛选下没有匹配的异常项，可调整异常类型 / 严重度 / 处理状态。') }}
         </div>
       </div>
 
-      <div v-if="pageMeta.pages > 1" class="gt-pager">
+      <div v-if="pageMeta.pages > 1" class="ui-pager">
         <span>共 {{ pageMeta.total }} 条</span>
         <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="page <= 1" @click="goPage(page - 1)">上一页</button>
         <span>{{ page }} / {{ pageMeta.pages }}</span>
@@ -109,27 +109,21 @@
     </div>
 
     <!-- 修正值弹窗 -->
-    <div v-if="fixRow" class="gt-modal-mask" @click.self="fixRow = null">
-      <div class="gt-modal narrow">
-        <div class="gt-modal-head">
-          <div><b>填写修正值</b><span class="gt-sub"> · {{ fixRow.name }} / {{ fixRow.attrName }}</span></div>
-          <button class="gt-close" title="关闭" @click="fixRow = null">×</button>
-        </div>
-        <div class="gt-modal-body">
-          <div class="gt-note" style="margin-bottom:10px">
-            异常类型：<b>{{ fixRow.type }}</b> · 当前值：<b>{{ fixRow.currentValue }}</b><br>
-            建议值：<b>{{ fixRow.suggestValue }}</b><br>
-            证据：{{ fixRow.evidence }}
-          </div>
-          <input class="gt-input" style="width:100%" v-model="fixValue" placeholder="请输入修正后的属性值">
-          <div v-if="fixRow.type === '类目错配'" class="gt-sub" style="margin-top:8px">类目错配修正会改挂标准类目，此处填写值不生效，仅确认改挂建议类目。</div>
-          <div v-if="fixErr" class="gt-error" style="margin-top:8px">{{ fixErr }}</div>
-        </div>
-        <div class="gt-modal-foot">
-          <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="acting" @click="saveFix">{{ acting ? '保存中…' : '确认修正并回填' }}</button>
-        </div>
-      </div>
-    </div>
+    <ModalDialog :model-value="!!fixRow" title="填写修正值" :subtitle="`${fixRow?.name} / ${fixRow?.attrName}`" width="narrow" @update:model-value="fixRow = null">
+            <div class="ui-alert" style="margin-bottom:10px">
+              异常类型：<b>{{ fixRow.type }}</b> · 当前值：<b>{{ fixRow.currentValue }}</b><br>
+              建议值：<b>{{ fixRow.suggestValue }}</b><br>
+              证据：{{ fixRow.evidence }}
+            </div>
+            <input class="ui-input" style="width:100%" v-model="fixValue" placeholder="请输入修正后的属性值">
+            <div v-if="fixRow.type === '类目错配'" class="ui-sub" style="margin-top:8px">类目错配修正会改挂标准类目，此处填写值不生效，仅确认改挂建议类目。</div>
+            <div v-if="fixErr" class="ui-alert-error" style="margin-top:8px">{{ fixErr }}</div>
+    
+      <template #footer>
+              <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="acting" @click="saveFix">{{ acting ? '保存中…' : '确认修正并回填' }}</button>
+    
+      </template>
+    </ModalDialog>
   </div>
 </template>
 
@@ -237,4 +231,5 @@ function downloadExport() {
 }
 
 onMounted(load)
+import ModalDialog from './ModalDialog.vue'
 </script>

@@ -20,26 +20,26 @@
         </div>
 
         <div class="gv-summary">
-          <button class="gv-sum-item" :class="{ active: activeTab === 'before' }" @click="goTab('before')">
-            <span class="gv-sum-label">待治理商品</span>
-            <b>{{ pendingTotal.toLocaleString() }}</b>
-            <em>待挂类目 {{ overview.unbound.toLocaleString() }} · 待补属性 {{ overview.partial.toLocaleString() }}</em>
+          <button class="ui-stat clickable" :class="{ active: activeTab === 'before' }" @click="goTab('before')">
+            <span class="ui-stat-label"><i class="ui-stat-dot primary"></i>待治理商品</span>
+            <span class="ui-stat-num">{{ pendingTotal.toLocaleString() }}</span>
+            <span class="ui-stat-sub">待挂类目 {{ overview.unbound.toLocaleString() }} · 待补属性 {{ overview.partial.toLocaleString() }}</span>
           </button>
           <span class="gv-sum-arrow">→</span>
-          <button class="gv-sum-item ok" :class="{ active: activeTab === 'after' }" @click="goTab('after')">
-            <span class="gv-sum-label">已治理商品</span>
-            <b>{{ overview.done.toLocaleString() }}</b>
-            <em>标准类目与必填属性完整</em>
+          <button class="ui-stat clickable ok" :class="{ active: activeTab === 'after' }" @click="goTab('after')">
+            <span class="ui-stat-label"><i class="ui-stat-dot ok"></i>已治理商品</span>
+            <span class="ui-stat-num">{{ overview.done.toLocaleString() }}</span>
+            <span class="ui-stat-sub">标准类目与必填属性完整</span>
           </button>
-          <div class="gv-sum-latest">
-            <span class="gv-sum-label">最近一次治理</span>
+          <div class="ui-stat gv-sum-latest">
+            <span class="ui-stat-label">最近一次治理</span>
             <template v-if="latestTask">
               <b class="gv-latest-line">{{ latestTask.name || latestTask.id }}
-                <span class="gv-badge" :class="statusTone(latestTask.status)">{{ latestTask.status }}</span>
+                <span class="ui-tag ui-tag-pill" :class="statusTone(latestTask.status)">{{ latestTask.status }}</span>
               </b>
-              <em>{{ latestTask.id }} · {{ latestTask.acceptedAt || latestTask.executedAt || latestTask.createdAt || '—' }}</em>
+              <span class="ui-stat-sub">{{ latestTask.id }} · {{ latestTask.acceptedAt || latestTask.executedAt || latestTask.createdAt || '—' }}</span>
             </template>
-            <em v-else>尚未发起治理</em>
+            <span v-else class="ui-stat-sub">尚未发起治理</span>
           </div>
         </div>
       </div>
@@ -55,9 +55,9 @@
       <div v-show="activeTab === 'before'" class="gv-panel">
         <div class="gv-toolbar">
           <div class="gv-toolbar-left">
-            <input v-model.trim="beforeQ" class="gv-input gv-input-search" placeholder="搜索商品名称、编码、品牌、类目"
+            <input v-model.trim="beforeQ" class="ui-input" placeholder="搜索商品名称、编码、品牌、类目"
               @keydown.enter="searchBefore" />
-            <select v-model="beforeFilter" class="gv-select" @change="searchBefore">
+            <select v-model="beforeFilter" class="ui-select" @change="searchBefore">
               <option value="ungoverned">全部待治理</option>
               <option value="unbound">待挂类目</option>
               <option value="partial">待补属性</option>
@@ -71,8 +71,8 @@
           </div>
         </div>
 
-        <div class="gv-table-wrap">
-          <table class="gv-table">
+        <div class="ui-table-wrap">
+          <table class="ui-table">
             <thead>
               <tr>
                 <th class="gv-col-check">
@@ -111,18 +111,18 @@
                 <td class="gv-ellipsis" :title="attrSummary(p)">{{ attrSummary(p) }}</td>
                 <td class="gv-ellipsis" :title="p.title || ''">{{ p.title || '—' }}</td>
                 <td>
-                  <span class="gv-badge" :class="govStatusTone(p.govStatus)">{{ govStatusLabel(p.govStatus) }}</span>
-                  <div v-if="p.missingRequired && p.missingRequired.length" class="gv-sub">
+                  <span class="ui-tag ui-tag-pill" :class="govStatusTone(p.govStatus)">{{ govStatusLabel(p.govStatus) }}</span>
+                  <div v-if="p.missingRequired && p.missingRequired.length" class="ui-sub">
                     缺：{{ p.missingRequired.slice(0, 2).join('、') }}{{ p.missingRequired.length > 2 ? ' 等' : '' }}
                   </div>
                 </td>
-                <td><button class="gv-link" type="button" @click="openDetail(p.id)">查看详情</button></td>
+                <td><button class="ui-link-btn" type="button" @click="openDetail(p.id)">查看详情</button></td>
               </tr>
               <tr v-if="before.loading">
-                <td colspan="8" class="gv-empty">加载中…</td>
+                <td colspan="8" class="ui-empty">加载中…</td>
               </tr>
               <tr v-else-if="!before.items.length">
-                <td colspan="8" class="gv-empty">当前没有待治理商品，全部商品已完成治理。</td>
+                <td colspan="8" class="ui-empty">当前没有待治理商品，全部商品已完成治理。</td>
               </tr>
             </tbody>
           </table>
@@ -133,27 +133,27 @@
 
       <!-- 2. 治理配置 -->
       <div v-show="activeTab === 'config'" class="gv-panel">
-        <div class="gv-config-card">
-          <div class="gv-card-head">
+        <div class="ui-card">
+          <div class="ui-card-head">
             <h3>治理范围</h3>
             <p>选择本次要治理的商品范围。</p>
           </div>
           <div class="gv-radio-list">
-            <label class="gv-radio" :class="{ active: cfg.scopeMode === 'all' }">
+            <label class="ui-check" :class="{ active: cfg.scopeMode === 'all' }">
               <input type="radio" value="all" v-model="cfg.scopeMode" />
               <div>
                 <b>全部待治理商品</b>
                 <span>当前共 {{ pendingTotal.toLocaleString() }} 件商品未达到已治理状态</span>
               </div>
             </label>
-            <label class="gv-radio" :class="{ active: cfg.scopeMode === 'filtered' }">
+            <label class="ui-check" :class="{ active: cfg.scopeMode === 'filtered' }">
               <input type="radio" value="filtered" v-model="cfg.scopeMode" />
               <div>
                 <b>当前筛选结果</b>
                 <span>治理前商品库当前条件：{{ beforeFilterLabel }}{{ beforeQ ? ' · 关键词“' + beforeQ + '”' : '' }}，共 {{ before.total.toLocaleString() }} 件</span>
               </div>
             </label>
-            <label class="gv-radio" :class="{ active: cfg.scopeMode === 'ids', disabled: !selectedIds.length }">
+            <label class="ui-check" :class="{ active: cfg.scopeMode === 'ids', disabled: !selectedIds.length }">
               <input type="radio" value="ids" v-model="cfg.scopeMode" :disabled="!selectedIds.length" />
               <div>
                 <b>已选商品<span v-if="selectedIds.length">（{{ selectedIds.length }} 件）</span></b>
@@ -164,8 +164,8 @@
           </div>
         </div>
 
-        <div class="gv-config-card">
-          <div class="gv-card-head">
+        <div class="ui-card">
+          <div class="ui-card-head">
             <h3>治理内容</h3>
             <p>系统按标准生成治理建议，确认后才会落库。</p>
           </div>
@@ -194,7 +194,7 @@
           </div>
         </div>
 
-        <div class="gv-config-card">
+        <div class="ui-card">
           <button class="gv-fold-head" type="button" @click="cfgAdvancedOpen = !cfgAdvancedOpen">
             <div>
               <h3>高级设置</h3>
@@ -203,20 +203,20 @@
             <span class="gv-fold-toggle">{{ cfgAdvancedOpen ? '收起' : '展开' }}</span>
           </button>
           <div v-show="cfgAdvancedOpen" class="gv-advanced">
-            <label class="gv-field">
+            <label class="ui-form-field">
               <span>抽样比例</span>
-              <span class="gv-field-inline">
-                <input v-model.number="cfg.sampleRate" class="gv-input gv-input-num" type="number" min="1" max="100" />
+              <span class="ui-form-field">
+                <input v-model.number="cfg.sampleRate" class="ui-input" type="number" min="1" max="100" />
                 <em>%</em>
               </span>
             </label>
-            <label class="gv-field gv-field-wide">
+            <label class="ui-form-field">
               <span>批次名称</span>
-              <input v-model.trim="cfg.batchName" class="gv-input" placeholder="不填自动生成，如：一键治理-12月23日" />
+              <input v-model.trim="cfg.batchName" class="ui-input" placeholder="不填自动生成，如：一键治理-12月23日" />
             </label>
-            <label class="gv-field gv-field-check">
+            <label class="ui-form-field">
               <span>大模型兜底</span>
-              <span class="gv-field-inline">
+              <span class="ui-form-field">
                 <input type="checkbox" v-model="cfg.useLlm" />
                 <em>规则判断不了时再由大模型补充</em>
               </span>
@@ -235,13 +235,13 @@
       <div v-show="activeTab === 'after'" class="gv-panel">
         <div class="gv-toolbar">
           <div class="gv-toolbar-left">
-            <input v-model.trim="afterQ" class="gv-input gv-input-search" placeholder="搜索已治理商品名称、编码、类目"
+            <input v-model.trim="afterQ" class="ui-input" placeholder="搜索已治理商品名称、编码、类目"
               @keydown.enter="searchAfter" />
-            <select v-model="afterBatch" class="gv-select" @change="searchAfter">
+            <select v-model="afterBatch" class="ui-select" @change="searchAfter">
               <option value="">全部治理批次</option>
               <option v-for="t in doneBatches" :key="t.id" :value="t.id">{{ t.name || t.id }}（{{ t.id }}）</option>
             </select>
-            <select v-model="afterChange" class="gv-select" @change="searchAfter">
+            <select v-model="afterChange" class="ui-select" @change="searchAfter">
               <option value="all">全部变化项</option>
               <option value="category">类目变化</option>
               <option value="attribute">属性变化</option>
@@ -251,8 +251,8 @@
           </div>
         </div>
 
-        <div class="gv-table-wrap">
-          <table class="gv-table">
+        <div class="ui-table-wrap">
+          <table class="ui-table">
             <thead>
               <tr>
                 <th>商品</th>
@@ -289,12 +289,12 @@
                   </td>
                   <td>
                     <div v-if="p.governance && p.governance.attrs && p.governance.attrs.length">
-                      <span v-for="a in p.governance.attrs.slice(0, 2)" :key="a.name" class="gv-tag">
+                      <span v-for="a in p.governance.attrs.slice(0, 2)" :key="a.name" class="ui-tag">
                         {{ a.name }} <span class="gv-diff-before">{{ a.before || '—' }}</span> → <b>{{ a.after }}</b>
                       </span>
-                      <div v-if="p.governance.attrs.length > 2" class="gv-sub">另 {{ p.governance.attrs.length - 2 }} 项属性已补全</div>
+                      <div v-if="p.governance.attrs.length > 2" class="ui-sub">另 {{ p.governance.attrs.length - 2 }} 项属性已补全</div>
                     </div>
-                    <span v-else class="gv-muted">{{ p.filledAttrCount || 0 }} / {{ p.requiredCount || 0 }} 项必填属性完整</span>
+                    <span v-else class="ui-sub">{{ p.filledAttrCount || 0 }} / {{ p.requiredCount || 0 }} 项必填属性完整</span>
                   </td>
                   <td>
                     <div v-if="p.governance && p.governance.title" class="gv-diff-cell">
@@ -306,17 +306,17 @@
                   </td>
                   <td>
                     <template v-if="p.governance">
-                      <div class="gv-cell-main gv-batch-name" :title="p.governance.batchName || p.governance.batchId">{{ p.governance.batchName || p.governance.batchId }}</div>
-                      <div class="gv-sub">{{ p.governance.batchId }}</div>
+                      <div class="ui-table-main gv-batch-name" :title="p.governance.batchName || p.governance.batchId">{{ p.governance.batchName || p.governance.batchId }}</div>
+                      <div class="ui-sub">{{ p.governance.batchId }}</div>
                     </template>
-                    <span v-else class="gv-muted">暂无批次记录</span>
+                    <span v-else class="ui-sub">暂无批次记录</span>
                   </td>
                   <td class="gv-time">{{ (p.governance && p.governance.acceptedAt) || p.updatedAt || '—' }}</td>
                   <td>
-                    <button class="gv-link" type="button" @click="toggleAfterExpand(p.id)">
+                    <button class="ui-link-btn" type="button" @click="toggleAfterExpand(p.id)">
                       {{ expandedAfterId === p.id ? '收起对比' : '查看对比' }}
                     </button>
-                    <button class="gv-link" type="button" @click="openDetail(p.id)">详情</button>
+                    <button class="ui-link-btn" type="button" @click="openDetail(p.id)">详情</button>
                   </td>
                 </tr>
                 <tr v-if="expandedAfterId === p.id" class="gv-expand-row">
@@ -344,15 +344,15 @@
                         </div>
                       </div>
                     </div>
-                    <div v-else class="gv-expand-box gv-muted">该商品没有最近批次的治理对比记录。</div>
+                    <div v-else class="gv-expand-box ui-sub">该商品没有最近批次的治理对比记录。</div>
                   </td>
                 </tr>
               </template>
               <tr v-if="after.loading">
-                <td colspan="7" class="gv-empty">加载中…</td>
+                <td colspan="7" class="ui-empty">加载中…</td>
               </tr>
               <tr v-else-if="!after.items.length">
-                <td colspan="7" class="gv-empty">还没有已治理商品，先到治理前商品库执行一键治理。</td>
+                <td colspan="7" class="ui-empty">还没有已治理商品，先到治理前商品库执行一键治理。</td>
               </tr>
             </tbody>
           </table>
@@ -363,7 +363,7 @@
 
       <!-- 4. 治理报告 -->
       <div v-show="activeTab === 'report'" class="gv-panel">
-        <div v-if="!tasks.length" class="gv-empty-card">还没有治理批次，先到治理前商品库执行一键治理。</div>
+        <div v-if="!tasks.length" class="ui-empty-card">还没有治理批次，先到治理前商品库执行一键治理。</div>
         <div v-else class="gv-report-layout">
           <aside class="gv-report-history">
             <div class="gv-history-head">治理批次</div>
@@ -372,7 +372,7 @@
                 :class="{ active: selectedTaskId === t.id }" @click="selectReportTask(t.id)">
                 <div class="gv-history-top">
                   <b :title="t.name || t.id">{{ t.name || t.id }}</b>
-                  <span class="gv-badge" :class="statusTone(t.status)">{{ t.status }}</span>
+                  <span class="ui-tag ui-tag-pill" :class="statusTone(t.status)">{{ t.status }}</span>
                 </div>
                 <div class="gv-history-sub">{{ t.id }}</div>
                 <div class="gv-history-sub">{{ (t.dimensionLabels || []).join('、') || '—' }} · {{ (t.total || 0).toLocaleString() }} 件</div>
@@ -382,8 +382,8 @@
           </aside>
 
           <div class="gv-report-main">
-            <div v-if="reportLoading" class="gv-empty-card">报告加载中…</div>
-            <div v-else-if="!reportTask" class="gv-empty-card">请选择一个治理批次查看报告。</div>
+            <div v-if="reportLoading" class="ui-empty-card">报告加载中…</div>
+            <div v-else-if="!reportTask" class="ui-empty-card">请选择一个治理批次查看报告。</div>
             <template v-else>
               <div class="gv-report-head">
                 <div class="gv-report-title">
@@ -400,23 +400,23 @@
                 </div>
               </div>
 
-              <div v-if="reportTask.status === '已回退' || reportTask.status === '已终止'" class="gv-note warn">
+              <div v-if="reportTask.status === '已回退' || reportTask.status === '已终止'" class="ui-alert warn">
                 该批次已结束：{{ reportTask.rollbackReason || reportTask.terminationReason || '—' }}
                 （{{ reportTask.rolledBackAt || reportTask.acceptedAt || reportTask.createdAt || '—' }}）
               </div>
-              <div v-else-if="reportTask.status === '待验收'" class="gv-note info">
+              <div v-else-if="reportTask.status === '待验收'" class="ui-alert info">
                 该批次还在待确认状态，原商品数据尚未被修改；可继续查看前后对比并确认落库，或放弃批次。
               </div>
 
-              <div class="gv-report-stats">
-                <div class="gv-stat"><span>涉及商品</span><b>{{ reportStats.products.toLocaleString() }}</b></div>
-                <div class="gv-stat"><span>类目更新</span><b>{{ reportStats.category.toLocaleString() }}</b></div>
-                <div class="gv-stat"><span>属性补全</span><b>{{ reportStats.attribute.toLocaleString() }}</b></div>
-                <div class="gv-stat"><span>标题更新</span><b>{{ reportStats.title.toLocaleString() }}</b></div>
-                <div class="gv-stat"><span>抽样合格率</span><b>{{ reportStats.passRateText }}</b><em>{{ reportStats.sampleText }}</em></div>
+              <div class="ui-stats">
+                <div class="ui-stat"><span>涉及商品</span><b>{{ reportStats.products.toLocaleString() }}</b></div>
+                <div class="ui-stat"><span>类目更新</span><b>{{ reportStats.category.toLocaleString() }}</b></div>
+                <div class="ui-stat"><span>属性补全</span><b>{{ reportStats.attribute.toLocaleString() }}</b></div>
+                <div class="ui-stat"><span>标题更新</span><b>{{ reportStats.title.toLocaleString() }}</b></div>
+                <div class="ui-stat"><span>抽样合格率</span><b>{{ reportStats.passRateText }}</b><em>{{ reportStats.sampleText }}</em></div>
               </div>
 
-              <div v-if="reportPendingCategory" class="gv-note">
+              <div v-if="reportPendingCategory" class="ui-alert">
                 另有 {{ reportPendingCategory }} 件商品的类目建议把握不足，本批次不会自动落库，建议后续人工确认类目后再治理。
               </div>
 
@@ -431,7 +431,7 @@
               </div>
               <GovCompareTable :rows="reportPagedRows" :empty-text="reportChange === 'all' ? '本批次没有产生变化的商品。' : '该变化项下暂无商品。'" />
 
-              <div v-if="reportFiltered.length > reportPageSize" class="gv-report-pager">
+              <div v-if="reportFiltered.length > reportPageSize" class="ui-pager">
                 <span>共 {{ reportFiltered.length }} 件，第 {{ reportCurrentPage }} / {{ reportTotalPages }} 页</span>
                 <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="reportCurrentPage <= 1" @click="reportPage = reportCurrentPage - 1">上一页</button>
                 <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="reportCurrentPage >= reportTotalPages" @click="reportPage = reportCurrentPage + 1">下一页</button>
@@ -439,7 +439,7 @@
 
               <div v-if="reportTask.logs && reportTask.logs.length" class="gv-report-logs">
                 <div class="gv-report-logs-title">治理记录</div>
-                <div v-for="(log, idx) in reportTask.logs.slice(-4)" :key="idx" class="gv-log-line">
+                <div v-for="(log, idx) in reportTask.logs.slice(-4)" :key="idx" class="ui-code">
                   <span>{{ log.at || '—' }}</span>
                   <span>{{ log.text || '' }}</span>
                 </div>
@@ -451,127 +451,100 @@
     </div>
 
     <!-- 执行确认弹窗 -->
-    <div v-if="startConfirm.show" class="gv-modal-mask" @click.self="startConfirm.show = false">
-      <div class="gv-modal gv-modal-narrow" role="dialog" aria-label="确认执行治理">
-        <div class="gv-modal-head">
-          <div>
-            <h3>确认执行治理</h3>
-            <p>本次只生成治理结果，不会直接修改商品数据。</p>
-          </div>
-          <button class="gv-close" title="关闭" @click="startConfirm.show = false">×</button>
-        </div>
-        <div class="gv-modal-body">
-          <div class="gv-confirm-list">
-            <div><span>治理范围</span><b>{{ startConfirm.scopeText }}<template v-if="startConfirm.total">（{{ startConfirm.total.toLocaleString() }} 件）</template></b></div>
-            <div><span>治理内容</span><b>{{ startConfirm.dimText }}</b></div>
-            <div><span>抽样比例</span><b>{{ startConfirm.payload ? startConfirm.payload.sampleRate : cfg.sampleRate }}%</b></div>
-            <div><span>治理方式</span><b>{{ startConfirm.payload && startConfirm.payload.governMode === 'ai' ? 'AI 治理（大模型主导）' : '规则优先' }}</b></div>
-            <div><span>大模型兜底</span><b>{{ startConfirm.payload ? (startConfirm.payload.useLlm ? '开启' : '关闭') : (cfg.useLlm ? '开启' : '关闭') }}</b></div>
-            <div><span>执行后</span><b>进入治理结果确认，确认后才落库</b></div>
-          </div>
-          <div v-if="startConfirm.error" class="gv-error">{{ startConfirm.error }}</div>
-        </div>
-        <div class="gv-modal-foot">
-          <button class="ui-btn ui-btn-primary" :disabled="startConfirm.loading || quickBusy" @click="runGovern">
-            {{ startConfirm.loading ? '正在生成治理结果…' : '开始治理' }}
-          </button>
-        </div>
-      </div>
-    </div>
+    <ModalDialog :model-value="!!startConfirm.show" title="确认执行治理" subtitle="本次只生成治理结果，不会直接修改商品数据。" width="narrow" @update:model-value="startConfirm.show = false">
+            <div class="gv-confirm-list">
+              <div><span>治理范围</span><b>{{ startConfirm.scopeText }}<template v-if="startConfirm.total">（{{ startConfirm.total.toLocaleString() }} 件）</template></b></div>
+              <div><span>治理内容</span><b>{{ startConfirm.dimText }}</b></div>
+              <div><span>抽样比例</span><b>{{ startConfirm.payload ? startConfirm.payload.sampleRate : cfg.sampleRate }}%</b></div>
+              <div><span>治理方式</span><b>{{ startConfirm.payload && startConfirm.payload.governMode === 'ai' ? 'AI 治理（大模型主导）' : '规则优先' }}</b></div>
+              <div><span>大模型兜底</span><b>{{ startConfirm.payload ? (startConfirm.payload.useLlm ? '开启' : '关闭') : (cfg.useLlm ? '开启' : '关闭') }}</b></div>
+              <div><span>执行后</span><b>进入治理结果确认，确认后才落库</b></div>
+            </div>
+            <div v-if="startConfirm.error" class="ui-alert-error">{{ startConfirm.error }}</div>
+    
+      <template #footer>
+              <button class="ui-btn ui-btn-primary" :disabled="startConfirm.loading || quickBusy" @click="runGovern">
+                {{ startConfirm.loading ? '正在生成治理结果…' : '开始治理' }}
+              </button>
+    
+      </template>
+    </ModalDialog>
 
     <!-- 治理结果确认抽屉 -->
-    <div v-if="confirmTask" class="gv-modal-mask" @click.self="closeConfirm">
-      <div class="gv-modal gv-modal-wide" role="dialog" aria-label="治理结果确认">
-        <div class="gv-modal-head">
-          <div>
-            <h3>治理结果确认</h3>
-            <p>{{ confirmTask.id }} · {{ confirmTask.name }} · {{ confirmTask.scopeLabel || '—' }}</p>
-          </div>
-          <button class="gv-close" title="关闭" @click="closeConfirm">×</button>
-        </div>
-        <div class="gv-modal-body">
-          <div class="gv-note info">以下是系统生成的治理建议，确认后才会写入商品库；原商品数据在本步之前保持不变。</div>
+    <ModalDialog :model-value="!!confirmTask" title="治理结果确认" :subtitle="`${confirmTask?.id} · ${confirmTask?.name} · ${confirmTask?.scopeLabel || '—'}`" width="wide" @update:model-value="closeConfirm">
+            <div class="ui-alert info">以下是系统生成的治理建议，确认后才会写入商品库；原商品数据在本步之前保持不变。</div>
 
-          <div class="gv-report-stats">
-            <div class="gv-stat"><span>涉及商品</span><b>{{ confirmStats.products.toLocaleString() }}</b></div>
-            <div class="gv-stat"><span>类目建议</span><b>{{ confirmStats.category.toLocaleString() }}</b></div>
-            <div class="gv-stat"><span>属性补全</span><b>{{ confirmStats.attribute.toLocaleString() }}</b></div>
-            <div class="gv-stat"><span>标题优化</span><b>{{ confirmStats.title.toLocaleString() }}</b></div>
-            <div class="gv-stat"><span>抽样合格率</span><b>{{ confirmStats.passRateText }}</b><em>{{ confirmStats.sampleText }}</em></div>
-          </div>
-
-          <div v-if="confirmPendingCategory" class="gv-note">
-            另有 {{ confirmPendingCategory }} 件商品的类目建议把握不足，本批次不会自动落库。
-          </div>
-
-          <div v-if="confirmTask.sample && confirmTask.sample.length" class="gv-sample-section">
-            <div class="gv-sample-head">
-              <div>
-                <h4>抽样验收（{{ confirmSampleInfo.total }} 件）</h4>
-                <span>合格 {{ confirmSampleInfo.qualified }} · 不合格 {{ confirmSampleInfo.unqualified }} · 合格率 {{ (confirmSampleInfo.passRate * 100).toFixed(1) }}%（达标线 95%）</span>
-              </div>
+            <div class="ui-stats">
+              <div class="ui-stat"><span>涉及商品</span><b>{{ confirmStats.products.toLocaleString() }}</b></div>
+              <div class="ui-stat"><span>类目建议</span><b>{{ confirmStats.category.toLocaleString() }}</b></div>
+              <div class="ui-stat"><span>属性补全</span><b>{{ confirmStats.attribute.toLocaleString() }}</b></div>
+              <div class="ui-stat"><span>标题优化</span><b>{{ confirmStats.title.toLocaleString() }}</b></div>
+              <div class="ui-stat"><span>抽样合格率</span><b>{{ confirmStats.passRateText }}</b><em>{{ confirmStats.sampleText }}</em></div>
             </div>
-            <div class="gv-sample-list">
-              <div v-for="s in confirmTask.sample" :key="s.id" class="gv-sample-row">
-                <div class="gv-sample-name">
-                  <b>{{ s.name || s.id }}</b>
-                  <span>{{ s.id }} · {{ (s.dimensions || []).join(' / ') || '—' }}</span>
+
+            <div v-if="confirmPendingCategory" class="ui-alert">
+              另有 {{ confirmPendingCategory }} 件商品的类目建议把握不足，本批次不会自动落库。
+            </div>
+
+            <div v-if="confirmTask.sample && confirmTask.sample.length" class="gv-sample-section">
+              <div class="gv-sample-head">
+                <div>
+                  <h4>抽样验收（{{ confirmSampleInfo.total }} 件）</h4>
+                  <span>合格 {{ confirmSampleInfo.qualified }} · 不合格 {{ confirmSampleInfo.unqualified }} · 合格率 {{ (confirmSampleInfo.passRate * 100).toFixed(1) }}%（达标线 95%）</span>
                 </div>
-                <div class="gv-sample-actions">
-                  <button class="ui-btn ui-btn-sm" :class="s.conclusion === '合格' ? 'ui-btn-primary' : 'ui-btn-default'"
-                    @click="judgeSample(s, '合格')">合格</button>
-                  <button class="ui-btn ui-btn-sm" :class="s.conclusion === '不合格' ? 'ui-btn-primary' : 'ui-btn-default'"
-                    @click="judgeSample(s, '不合格')">不合格</button>
+              </div>
+              <div class="gv-sample-list">
+                <div v-for="s in confirmTask.sample" :key="s.id" class="gv-sample-row">
+                  <div class="gv-sample-name">
+                    <b>{{ s.name || s.id }}</b>
+                    <span>{{ s.id }} · {{ (s.dimensions || []).join(' / ') || '—' }}</span>
+                  </div>
+                  <div class="gv-sample-actions">
+                    <button class="ui-btn ui-btn-sm" :class="s.conclusion === '合格' ? 'ui-btn-primary' : 'ui-btn-default'"
+                      @click="judgeSample(s, '合格')">合格</button>
+                    <button class="ui-btn ui-btn-sm" :class="s.conclusion === '不合格' ? 'ui-btn-primary' : 'ui-btn-default'"
+                      @click="judgeSample(s, '不合格')">不合格</button>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-          <div v-else class="gv-sub gv-sample-empty">本批次没有抽样样本，可直接确认落库。</div>
+            <div v-else class="ui-sub gv-sample-empty">本批次没有抽样样本，可直接确认落库。</div>
 
-          <div class="gv-compare-head">
-            <h4>治理前后对比（{{ confirmRows.length }} 件）</h4>
-          </div>
-          <GovCompareTable :rows="confirmPagedRows" empty-text="本批次没有产生需要变更的治理建议，可直接确认完成，或稍后放弃。" />
-          <div v-if="confirmRows.length > confirmPageSize" class="gv-report-pager">
-            <span>共 {{ confirmRows.length }} 件，第 {{ confirmCurrentPage }} / {{ confirmTotalPages }} 页</span>
-            <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="confirmCurrentPage <= 1" @click="confirmPage = confirmCurrentPage - 1">上一页</button>
-            <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="confirmCurrentPage >= confirmTotalPages" @click="confirmPage = confirmCurrentPage + 1">下一页</button>
-          </div>
-        </div>
-        <div class="gv-modal-foot">
-          <button class="ui-btn ui-btn-default" :disabled="confirmBusy || !sampleDirtyCount" @click="saveSampleJudgments()">
-            保存判定{{ sampleDirtyCount ? '（' + sampleDirtyCount + '）' : '' }}
-          </button>
-          <button class="ui-btn ui-btn-primary" :disabled="confirmBusy || !confirmSampleInfo.passable" @click="confirmAccept">
-            {{ confirmBusy ? '正在落库…' : '确认采纳并落库' }}
-          </button>
-        </div>
-      </div>
-    </div>
+            <div class="gv-compare-head">
+              <h4>治理前后对比（{{ confirmRows.length }} 件）</h4>
+            </div>
+            <GovCompareTable :rows="confirmPagedRows" empty-text="本批次没有产生需要变更的治理建议，可直接确认完成，或稍后放弃。" />
+            <div v-if="confirmRows.length > confirmPageSize" class="ui-pager">
+              <span>共 {{ confirmRows.length }} 件，第 {{ confirmCurrentPage }} / {{ confirmTotalPages }} 页</span>
+              <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="confirmCurrentPage <= 1" @click="confirmPage = confirmCurrentPage - 1">上一页</button>
+              <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="confirmCurrentPage >= confirmTotalPages" @click="confirmPage = confirmCurrentPage + 1">下一页</button>
+            </div>
+    
+      <template #footer>
+              <button class="ui-btn ui-btn-default" :disabled="confirmBusy || !sampleDirtyCount" @click="saveSampleJudgments()">
+                保存判定{{ sampleDirtyCount ? '（' + sampleDirtyCount + '）' : '' }}
+              </button>
+              <button class="ui-btn ui-btn-primary" :disabled="confirmBusy || !confirmSampleInfo.passable" @click="confirmAccept">
+                {{ confirmBusy ? '正在落库…' : '确认采纳并落库' }}
+              </button>
+    
+      </template>
+    </ModalDialog>
 
     <!-- 回退弹窗 -->
-    <div v-if="rollbackModal.show" class="gv-modal-mask" @click.self="rollbackModal.show = false">
-      <div class="gv-modal gv-modal-narrow" role="dialog" aria-label="确认回退">
-        <div class="gv-modal-head">
-          <div>
-            <h3>{{ rollbackModal.task && rollbackModal.task.status === '待验收' ? '放弃这个批次？' : '整批回退？' }}</h3>
-            <p>{{ rollbackModal.task && rollbackModal.task.id }}。{{ rollbackModal.task && rollbackModal.task.status === '待验收' ? '待确认结果会被作废，原商品数据不受影响。' : '已落库的商品会恢复到本批次治理前的数据。' }}</p>
-          </div>
-          <button class="gv-close" title="关闭" @click="rollbackModal.show = false">×</button>
-        </div>
-        <div class="gv-modal-body">
-          <label class="gv-field gv-field-wide">
-            <span>原因</span>
-            <input v-model.trim="rollbackModal.reason" class="gv-input" placeholder="选填，例如：类目错挂 / 标题不合适" />
-          </label>
-        </div>
-        <div class="gv-modal-foot">
-          <button class="ui-btn ui-btn-primary" :disabled="rollbackModal.busy" @click="doRollback">
-            {{ rollbackModal.busy ? '处理中…' : (rollbackModal.task && rollbackModal.task.status === '待验收' ? '确认放弃' : '确认回退') }}
-          </button>
-        </div>
-      </div>
-    </div>
+    <ModalDialog :model-value="!!rollbackModal.show" :title="`${rollbackModal.task && rollbackModal.task.status === '待验收' ? '放弃这个批次？' : '整批回退？'}`" :subtitle="`${rollbackModal.task && rollbackModal.task.id}。${rollbackModal.task && rollbackModal.task.status === '待验收' ? '待确认结果会被作废，原商品数据不受影响。' : '已落库的商品会恢复到本批次治理前的数据。'}`" width="narrow" @update:model-value="rollbackModal.show = false">
+            <label class="ui-form-field">
+              <span>原因</span>
+              <input v-model.trim="rollbackModal.reason" class="ui-input" placeholder="选填，例如：类目错挂 / 标题不合适" />
+            </label>
+    
+      <template #footer>
+              <button class="ui-btn ui-btn-primary" :disabled="rollbackModal.busy" @click="doRollback">
+                {{ rollbackModal.busy ? '处理中…' : (rollbackModal.task && rollbackModal.task.status === '待验收' ? '确认放弃' : '确认回退') }}
+              </button>
+    
+      </template>
+    </ModalDialog>
   </section>
 </template>
 
@@ -1145,9 +1118,11 @@ onMounted(() => {
   loadOverview()
   loadBefore(1)
 })
+import ModalDialog from '../../components/ModalDialog.vue'
 </script>
 
 <style scoped>
+
 /* 顶部概览 */
 .gv-top { background: var(--color-bg); border: 1px solid var(--color-border-light); border-radius: var(--radius-lg); padding: 14px 18px; box-shadow: var(--shadow-card); margin-bottom: 12px; }
 .gv-top-main { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
@@ -1155,16 +1130,9 @@ onMounted(() => {
 .gv-desc { margin: 0; font-size: var(--font-size-sm); color: var(--color-text-secondary); line-height: 1.55; }
 .gv-top-actions { display: flex; gap: 8px; align-items: center; flex: none; }
 .gv-summary { display: flex; align-items: stretch; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--color-border-light); padding-top: 12px; }
-.gv-sum-item { flex: 1; min-width: 190px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; border: 1px solid transparent; background: transparent; border-radius: var(--radius); padding: 6px 8px; cursor: pointer; font-family: var(--font-family); }
-.gv-sum-item:hover { background: var(--color-bg-layout); }
-.gv-sum-item.active { border-color: var(--color-border); background: var(--color-bg-layout); }
-.gv-sum-label { font-size: var(--font-size-aux); color: var(--color-text-secondary); }
-.gv-sum-item b { font-size: 24px; line-height: 1.25; font-weight: 650; color: var(--color-text); }
-.gv-sum-item em { font-style: normal; font-size: var(--font-size-aux); color: var(--color-text-tertiary); }
-.gv-sum-item.ok b { color: var(--color-success); }
+.gv-summary > .ui-stat { flex: 1; min-width: 190px; }
 .gv-sum-arrow { display: flex; align-items: center; color: var(--color-text-tertiary); font-size: 18px; }
-.gv-sum-latest { flex: 1.4; min-width: 240px; padding: 6px 8px 6px 14px; border-left: 1px solid var(--color-border-light); display: flex; flex-direction: column; gap: 3px; justify-content: center; }
-.gv-sum-latest em { font-style: normal; font-size: var(--font-size-aux); color: var(--color-text-tertiary); }
+.gv-sum-latest { flex: 1.4; min-width: 240px; padding-left: 14px; border-left: 1px solid var(--color-border-light); justify-content: center; }
 .gv-latest-line { font-size: var(--font-size-body); font-weight: 600; color: var(--color-text); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
 /* 页签 */
@@ -1178,21 +1146,9 @@ onMounted(() => {
 .gv-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--color-bg); border: 1px solid var(--color-border-light); border-radius: var(--radius-lg); padding: 10px 12px; box-shadow: var(--shadow-card); }
 .gv-toolbar-left, .gv-toolbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .gv-toolbar-right { padding-left: 4px; }
-.gv-input, .gv-select, input.gv-input, select.gv-select { width: auto; height: 32px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-bg); color: var(--color-text); font-size: var(--font-size-sm); font-family: var(--font-family); padding: 0 9px; outline: none; }
-input.gv-input[type=text], input.gv-input[type=number], select.gv-select { width: auto; padding: 0 9px; background: var(--color-bg); }
-select.gv-select { padding-right: 26px; min-width: 132px; }
-.gv-input:focus, .gv-select:focus { border-color: var(--color-primary); }
-.gv-panel input.gv-input-search { width: 290px; }
-.gv-panel input.gv-input-num, input.gv-input-num[type=number] { width: 72px; }
 .gv-selected-text { font-size: var(--font-size-sm); color: var(--color-text-secondary); }
 
 /* 表格 */
-.gv-table-wrap { background: var(--color-bg); border: 1px solid var(--color-border-light); border-radius: var(--radius-lg); overflow-x: auto; box-shadow: var(--shadow-card); }
-.gv-table { width: 100%; border-collapse: collapse; font-size: var(--font-size-sm); }
-.gv-table th { text-align: left; padding: 9px 10px; background: var(--color-bg-layout); color: var(--color-text-secondary); font-weight: 500; white-space: nowrap; border-bottom: 1px solid var(--color-border-light); }
-.gv-table td { padding: 9px 10px; border-bottom: 1px solid var(--color-border-light); vertical-align: middle; color: var(--color-text); }
-.gv-table tr:last-child td { border-bottom: none; }
-.gv-table tbody tr:hover > td { background: #fafbfc; }
 .gv-col-check { width: 38px; text-align: center; }
 .gv-col-op { width: 128px; white-space: nowrap; }
 .gv-product { display: flex; align-items: center; gap: 9px; min-width: 170px; }
@@ -1201,25 +1157,10 @@ select.gv-select { padding-right: 26px; min-width: 132px; }
 .gv-prod-text { min-width: 0; }
 .gv-pname { font-weight: 500; color: var(--color-text); line-height: 1.4; max-width: 260px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .gv-sku { font-family: var(--font-mono); font-size: var(--font-size-aux); color: var(--color-text-tertiary); margin-top: 2px; }
-.gv-cell-main { font-weight: 500; }
 .gv-batch-name { max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gv-ellipsis { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gv-muted { color: var(--color-text-tertiary); }
-.gv-sub { font-size: var(--font-size-aux); color: var(--color-text-tertiary); line-height: 1.45; margin-top: 2px; }
 .gv-time { white-space: nowrap; color: var(--color-text-secondary); font-family: var(--font-mono); font-size: var(--font-size-aux); }
-.gv-link { appearance: none; border: none; background: transparent; color: var(--color-primary); cursor: pointer; padding: 2px 4px; font-size: var(--font-size-sm); font-family: var(--font-family); white-space: nowrap; }
-.gv-link + .gv-link { margin-left: 4px; }
-.gv-link:hover { text-decoration: underline; }
-.gv-empty { text-align: center; color: var(--color-text-tertiary); padding: 32px 12px !important; }
-.gv-empty-card { background: var(--color-bg); border: 1px solid var(--color-border-light); border-radius: var(--radius-lg); padding: 34px 16px; text-align: center; color: var(--color-text-tertiary); font-size: var(--font-size-sm); }
-.gv-badge { display: inline-flex; align-items: center; padding: 1px 7px; line-height: 19px; border-radius: var(--radius-pill); font-size: 11px; white-space: nowrap; background: var(--color-bg-layout); color: var(--color-text-secondary); }
-.gv-badge.ok { background: color-mix(in srgb, var(--color-success) 12%, transparent); color: var(--color-success); }
-.gv-badge.warn { background: color-mix(in srgb, var(--color-warning) 14%, transparent); color: var(--color-warning); }
-.gv-badge.danger { background: color-mix(in srgb, var(--color-danger) 12%, transparent); color: var(--color-danger); }
-.gv-badge.info { background: var(--color-primary-bg); color: var(--color-primary); }
-.gv-badge.muted { background: var(--color-bg-layout); color: var(--color-text-tertiary); }
-.gv-tag { display: inline-block; margin: 0 4px 3px 0; padding: 1px 6px; border-radius: var(--radius-sm); background: var(--color-bg-layout); color: var(--color-text-secondary); font-size: 11px; line-height: 18px; }
-.gv-tag b { color: var(--color-text); font-weight: 600; }
 .gv-diff-cell { display: flex; align-items: baseline; gap: 5px; flex-wrap: wrap; line-height: 1.45; }
 .gv-diff-before { color: var(--color-text-tertiary); text-decoration: line-through; text-decoration-color: rgba(143,149,158,.55); }
 .gv-diff-arrow { color: var(--color-text-tertiary); font-size: 12px; }
@@ -1233,7 +1174,6 @@ select.gv-select { padding-right: 26px; min-width: 132px; }
 .gv-expand-attrs { margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--color-border-light); }
 
 /* 配置 */
-.gv-config-card { background: var(--color-bg); border: 1px solid var(--color-border-light); border-radius: var(--radius-lg); padding: 14px 16px; box-shadow: var(--shadow-card); }
 .gv-card-head h3 { margin: 0 0 3px; font-size: var(--font-size-section); font-weight: 600; color: var(--color-text); }
 .gv-card-head p { margin: 0 0 10px; font-size: var(--font-size-aux); color: var(--color-text-tertiary); }
 .gv-radio-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -1250,9 +1190,8 @@ select.gv-select { padding-right: 26px; min-width: 132px; }
 .gv-fold-head p { margin: 0; font-size: var(--font-size-aux); color: var(--color-text-tertiary); }
 .gv-fold-toggle { color: var(--color-primary); font-size: var(--font-size-sm); }
 .gv-advanced { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--color-border-light); }
-.gv-field { display: flex; flex-direction: column; gap: 5px; font-size: var(--font-size-aux); color: var(--color-text-secondary); }
 .gv-field-wide { flex: 1; min-width: 260px; }
-.gv-field-wide input.gv-input { width: 100%; }
+.gv-field-wide input.ui-input { width: 100%; }
 .gv-field-inline { display: flex; align-items: center; gap: 5px; }
 .gv-field-inline em { font-style: normal; color: var(--color-text-secondary); font-size: var(--font-size-sm); }
 .gv-field-check .gv-field-inline { min-height: 34px; }
@@ -1277,44 +1216,22 @@ select.gv-select { padding-right: 26px; min-width: 132px; }
 .gv-report-title p { margin: 0; font-size: var(--font-size-aux); color: var(--color-text-tertiary); line-height: 1.55; }
 .gv-report-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .gv-danger-btn { color: var(--color-danger) !important; border-color: color-mix(in srgb, var(--color-danger) 30%, var(--color-border)) !important; }
-.gv-note { background: var(--color-bg-layout); border-radius: var(--radius); padding: 8px 10px; font-size: var(--font-size-aux); color: var(--color-text-secondary); line-height: 1.55; }
-.gv-note.info { background: var(--color-primary-bg); color: var(--color-text-secondary); }
-.gv-note.warn { background: color-mix(in srgb, var(--color-warning) 10%, transparent); }
-.gv-report-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-.gv-stat { border: 1px solid var(--color-border-light); background: var(--color-bg-layout); border-radius: var(--radius); padding: 9px 11px; min-width: 0; }
-.gv-stat span { display: block; font-size: var(--font-size-aux); color: var(--color-text-secondary); }
-.gv-stat b { display: block; font-size: var(--font-size-lead); font-weight: 650; color: var(--color-text); line-height: 1.35; margin-top: 2px; }
-.gv-stat em { display: block; font-style: normal; font-size: var(--font-size-aux); color: var(--color-text-tertiary); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gv-compare-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .gv-compare-head h4 { margin: 0; font-size: var(--font-size-body); font-weight: 600; color: var(--color-text); }
 .gv-filter-chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .gv-chip { appearance: none; border: 1px solid var(--color-border-light); background: var(--color-bg); color: var(--color-text-secondary); border-radius: var(--radius-pill); padding: 3px 10px; font-size: var(--font-size-aux); cursor: pointer; font-family: var(--font-family); }
 .gv-chip:hover { border-color: var(--color-border); color: var(--color-text); }
 .gv-chip.active { border-color: var(--color-primary); background: var(--color-primary-bg); color: var(--color-primary); }
-.gv-report-pager { display: flex; justify-content: flex-end; align-items: center; gap: 8px; font-size: var(--font-size-aux); color: var(--color-text-secondary); flex-wrap: wrap; }
 .gv-report-logs { border-top: 1px solid var(--color-border-light); padding-top: 10px; }
 .gv-report-logs-title { font-size: var(--font-size-aux); font-weight: 600; color: var(--color-text-secondary); margin-bottom: 4px; }
 .gv-log-line { display: flex; gap: 10px; font-size: var(--font-size-aux); color: var(--color-text-tertiary); line-height: 1.65; }
 .gv-log-line span:first-child { flex: none; font-family: var(--font-mono); }
 
 /* 弹窗 */
-.gv-modal-mask { position: fixed; inset: 0; background: rgba(31,35,41,.45); z-index: 180; display: flex; align-items: center; justify-content: center; padding: 20px; }
-.gv-modal { background: var(--color-bg); border-radius: 10px; box-shadow: var(--shadow-pop); display: flex; flex-direction: column; max-height: 90vh; overflow: hidden; width: min(720px, 94vw); }
-.gv-modal.gv-modal-narrow { width: min(520px, 94vw); }
-.gv-modal.gv-modal-wide { width: min(1120px, 96vw); }
-.gv-modal-head { padding: 14px 18px; border-bottom: 1px solid var(--color-border-light); display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex: none; }
-.gv-modal-head h3 { margin: 0 0 3px; font-size: var(--font-size-section); font-weight: 650; color: var(--color-text); }
-.gv-modal-head p { margin: 0; font-size: var(--font-size-aux); color: var(--color-text-tertiary); line-height: 1.5; }
-.gv-close { flex: 0 0 auto; width: 28px; height: 28px; border: 0; background: transparent; color: var(--color-text-tertiary); font-size: var(--font-size-page); line-height: 1; cursor: pointer; border-radius: var(--radius); }
-.gv-close:hover { background: var(--color-bg-hover); color: var(--color-text); }
-.gv-modal-body { padding: 14px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; flex: 1 1 auto; min-height: 0; overscroll-behavior: contain; }
-.gv-modal-body > * { flex-shrink: 0; }
-.gv-modal-foot { padding: 12px 18px; border-top: 1px solid var(--color-border-light); display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex: none; }
 .gv-confirm-list { display: flex; flex-direction: column; gap: 8px; }
 .gv-confirm-list > div { display: grid; grid-template-columns: 76px 1fr; gap: 10px; align-items: baseline; font-size: var(--font-size-sm); }
 .gv-confirm-list span { color: var(--color-text-secondary); }
 .gv-confirm-list b { color: var(--color-text); font-weight: 500; line-height: 1.55; }
-.gv-error { color: var(--color-danger); font-size: var(--font-size-sm); line-height: 1.5; }
 .gv-sample-section { border: 1px solid var(--color-border-light); border-radius: var(--radius); overflow: hidden; }
 .gv-sample-head { background: var(--color-bg-layout); padding: 9px 12px; }
 .gv-sample-head h4 { margin: 0 0 2px; font-size: var(--font-size-sm); font-weight: 600; color: var(--color-text); }
@@ -1333,6 +1250,6 @@ select.gv-select { padding-right: 26px; min-width: 132px; }
   .gv-report-history { position: static; }
   .gv-history-list { max-height: 180px; }
   .gv-report-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .gv-input-search { width: 220px; }
+  .gv-toolbar-left .ui-input { width: 220px; }
 }
 </style>

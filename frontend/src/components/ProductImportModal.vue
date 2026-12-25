@@ -1,17 +1,9 @@
 <template>
-  <div v-if="visible" class="pim-mask" @click.self="close">
-    <div class="pim-modal" role="dialog" aria-modal="true" aria-label="导入商品 Excel">
-      <div class="pim-head">
-        <div class="pim-head-title">
-          <b>{{ recordsMode ? '导入记录' : '导入商品 Excel' }}</b>
-          <span v-if="!recordsMode" class="pim-version">模板版本 PRODUCT_IMPORT_V1</span>
-        </div>
-        <div class="pim-head-actions">
-          <button class="pim-link-btn" @click="toggleRecords">{{ recordsMode ? '返回导入' : '导入记录' }}</button>
-          <button class="pim-close" aria-label="关闭" @click="close">×</button>
-        </div>
-      </div>
-
+  <ModalDialog :model-value="visible" :title="`${recordsMode ? '导入记录' : '导入商品 Excel'}`" subtitle="模板版本 PRODUCT_IMPORT_V1" @update:model-value="close" width="wide">
+    <template #head-actions>
+      <button class="ui-link-btn" @click="toggleRecords">{{ recordsMode ? '返回导入' : '导入记录' }}</button>
+    </template>
+    <template #after-head>
       <div v-if="!recordsMode" class="pim-steps">
         <div v-for="(name, idx) in steps" :key="name" class="pim-step"
           :class="{ active: step === idx + 1, done: step > idx + 1 }">
@@ -20,15 +12,14 @@
           <span v-if="idx < steps.length - 1" class="pim-step-arrow">→</span>
         </div>
       </div>
-
-      <div class="pim-body">
+    </template>
         <!-- ===== 导入记录 ===== -->
         <template v-if="recordsMode">
-          <div v-if="recError" class="pim-alert err">{{ recError }}</div>
-          <div v-else-if="recLoading && !records.length" class="pim-empty">加载中…</div>
+          <div v-if="recError" class="ui-alert-error err">{{ recError }}</div>
+          <div v-else-if="recLoading && !records.length" class="ui-empty">加载中…</div>
           <template v-else>
-            <div class="pim-table-wrap">
-              <table class="pim-table">
+            <div class="ui-table-wrap ui-table-wrap-scroll">
+              <table class="ui-table">
                 <thead>
                   <tr>
                     <th>时间</th>
@@ -40,30 +31,30 @@
                 </thead>
                 <tbody>
                   <tr v-for="row in records" :key="row.importId">
-                    <td class="pim-mono">{{ row.createdAt || '—' }}</td>
+                    <td class="ui-code">{{ row.createdAt || '—' }}</td>
                     <td>
-                      <div class="pim-cell-main">{{ row.filename || '—' }}</div>
-                      <div class="pim-cell-sub">{{ row.importId }}</div>
+                      <div class="ui-table-main">{{ row.filename || '—' }}</div>
+                      <div class="ui-table-sub">{{ row.importId }}</div>
                     </td>
                     <td>
                       <span class="pim-num">{{ row.total }}</span>
-                      <span class="pim-cell-sub"> / </span>
+                      <span class="ui-table-sub"> / </span>
                       <span class="pim-num ok">{{ row.created }}</span>
-                      <span class="pim-cell-sub"> / </span>
+                      <span class="ui-table-sub"> / </span>
                       <span class="pim-num info">{{ row.updated }}</span>
-                      <span class="pim-cell-sub"> / </span>
+                      <span class="ui-table-sub"> / </span>
                       <span class="pim-num" :class="{ danger: row.failed > 0 }">{{ row.failed }}</span>
                     </td>
-                    <td><span class="pim-pill" :class="statusClass(row.status)"><i></i>{{ statusLabel(row.status) }}</span></td>
+                    <td><span class="ui-tag ui-tag-pill" :class="statusClass(row.status)"><i></i>{{ statusLabel(row.status) }}</span></td>
                     <td>
-                      <button class="pim-link-btn" @click="openRecordDetail(row.importId)">查看详情</button>
-                      <button v-if="row.fileId" class="pim-link-btn" @click="downloadFile(row.fileId)">下载原文件</button>
-                      <span v-else class="pim-disabled-text">原文件已删除</span>
+                      <button class="ui-link-btn" @click="openRecordDetail(row.importId)">查看详情</button>
+                      <button v-if="row.fileId" class="ui-link-btn" @click="downloadFile(row.fileId)">下载原文件</button>
+                      <span v-else class="ui-sub">原文件已删除</span>
                     </td>
                   </tr>
                 </tbody>
               </table>
-              <div v-if="!records.length" class="pim-empty">暂无导入记录。</div>
+              <div v-if="!records.length" class="ui-empty">暂无导入记录。</div>
             </div>
             <Pager :page="recPage" :pages="recPages" :total="recTotal" :size="recSize"
               @page="onRecPage" @size="onRecSize" />
@@ -97,74 +88,74 @@
               <div class="pim-file-row">
                 <div>
                   <div class="pim-file-name">{{ selectedFile.name }}</div>
-                  <div class="pim-cell-sub">{{ formatSize(selectedFile.size) }} · 已选择</div>
+                  <div class="ui-table-sub">{{ formatSize(selectedFile.size) }} · 已选择</div>
                 </div>
-                <button class="pim-link-btn danger" @click.stop="clearFile">移除</button>
+                <button class="ui-link-btn danger" @click.stop="clearFile">移除</button>
               </div>
             </template>
           </div>
 
-          <div v-if="uploadError" class="pim-alert err">{{ uploadError }}</div>
-          <div class="pim-note">先预览，确认后再保存。</div>
+          <div v-if="uploadError" class="ui-alert-error err">{{ uploadError }}</div>
+          <div class="ui-alert">先预览，确认后再保存。</div>
         </template>
 
         <!-- ===== 第二步 预览 ===== -->
         <template v-else-if="step === 2 && preview">
-          <div class="pim-card">
-            <div class="pim-card-head">
+          <div class="ui-card">
+            <div class="ui-card-head">
               <b>表格检查</b>
-              <span class="pim-pill ok"><i></i>{{ (preview.headers && preview.headers.matched ? preview.headers.matched.length : 0) }} 列</span>
-              <span class="pim-cell-sub" style="margin-left:auto">{{ preview.filename }} · {{ formatSize(preview.size) }}</span>
+              <span class="ui-tag ui-tag-pill ok ui-tag-green"><i></i>{{ (preview.headers && preview.headers.matched ? preview.headers.matched.length : 0) }} 列</span>
+              <span class="ui-table-sub" style="margin-left:auto">{{ preview.filename }} · {{ formatSize(preview.size) }}</span>
             </div>
             <div class="pim-chips">
               <span v-for="h in (preview.headers && preview.headers.matched) || []" :key="h" class="pim-chip">{{ h }}</span>
             </div>
           </div>
 
-          <div class="pim-stats">
-            <div class="pim-stat"><div class="lab">总行数</div><div class="val">{{ preview.totalRows }}</div></div>
-            <div class="pim-stat ok"><div class="lab">可新增</div><div class="val">{{ preview.creatable }}</div></div>
-            <div class="pim-stat info"><div class="lab">可更新</div><div class="val">{{ preview.updatable }}</div></div>
-            <div class="pim-stat" :class="{ danger: preview.invalidRows > 0 }">
-              <div class="lab">异常行</div><div class="val">{{ preview.invalidRows }}</div>
+          <div class="ui-stats">
+            <div class="ui-stat"><div class="ui-stat-label">总行数</div><div class="ui-stat-num">{{ preview.totalRows }}</div></div>
+            <div class="ui-stat ok"><div class="ui-stat-label">可新增</div><div class="ui-stat-num">{{ preview.creatable }}</div></div>
+            <div class="ui-stat info"><div class="ui-stat-label">可更新</div><div class="ui-stat-num">{{ preview.updatable }}</div></div>
+            <div class="ui-stat" :class="{ danger: preview.invalidRows > 0 }">
+              <div class="ui-stat-label">异常行</div><div class="ui-stat-num">{{ preview.invalidRows }}</div>
             </div>
           </div>
 
-          <div class="pim-card">
-            <div class="pim-card-head">
+          <div class="ui-card">
+            <div class="ui-card-head">
               <b>异常明细</b>
-              <span class="pim-pill" :class="preview.errorTotal ? 'danger' : 'ok'"><i></i>
+              <span class="ui-tag ui-tag-pill" :class="preview.errorTotal ? 'danger' : 'ok'"><i></i>
                 {{ preview.errorTotal ? `共 ${preview.errorTotal} 条错误` : '无异常' }}
               </span>
-              <span v-if="preview.errorTotal > (preview.errors || []).length" class="pim-cell-sub" style="margin-left:auto">
+              <span v-if="preview.errorTotal > (preview.errors || []).length" class="ui-table-sub" style="margin-left:auto">
                 仅展示前 {{ (preview.errors || []).length }} 条
               </span>
             </div>
-            <div v-if="(preview.errors || []).length" class="pim-table-wrap">
-              <table class="pim-table">
+            <div v-if="(preview.errors || []).length" class="ui-table-wrap ui-table-wrap-scroll">
+              <table class="ui-table">
                 <thead><tr><th style="width:70px">行号</th><th style="width:110px">字段</th><th>错误信息</th></tr></thead>
                 <tbody>
                   <tr v-for="(e, i) in preview.errors" :key="i">
-                    <td class="pim-mono">{{ e.row || '—' }}</td>
+                    <td class="ui-code">{{ e.row || '—' }}</td>
                     <td>{{ e.field || '—' }}</td>
-                    <td class="pim-err-text">{{ e.msg || e.message || '—' }}</td>
+                    <td class="ui-alert-error">{{ e.msg || e.message || '—' }}</td>
                   </tr>
                 </tbody>
               </table>
             </div>
-            <div v-else class="pim-empty small">所有行均通过校验，可直接确认导入。</div>
+            <div v-else class="ui-empty ui-empty-sm">所有行均通过校验，可直接确认导入。</div>
           </div>
 
-          <div v-if="(preview.images || []).length" class="pim-card">
-            <div class="pim-card-head">
+          <div v-if="(preview.images || []).length" class="ui-card">
+            <div class="ui-card-head">
               <b>图片匹配</b>
-              <span class="pim-pill" :class="preview.imageBindingRequired ? 'warn' : 'ok'">{{ preview.images.length }} 张</span>
-              <span v-if="preview.imageBindingRequired" class="pim-cell-sub" style="margin-left:auto">
+              <span class="ui-tag ui-tag-pill" :class="preview.imageBindingRequired ? 'warn' : 'ok'">{{ preview.images.length }} 张</span>
+              <span v-if="preview.imageBindingRequired" class="ui-table-sub" style="margin-left:auto">
                 请为无法定位的图片选择归属商品；未选择则不入库
               </span>
             </div>
-            <div class="pim-table-wrap">
-              <table class="pim-table">
+            <div class="ui-table-wrap ui-table-wrap-scroll">
+              <table class="ui-table">
                 <thead>
                   <tr>
                     <th style="width:46px">序号</th>
@@ -177,15 +168,15 @@
                 </thead>
                 <tbody>
                   <tr v-for="img in preview.images" :key="img.index">
-                    <td class="pim-mono">{{ img.index + 1 }}</td>
+                    <td class="ui-code">{{ img.index + 1 }}</td>
                     <td>
-                      <div class="pim-cell-main">{{ img.filename || '—' }}</div>
-                      <div v-if="img.ignored" class="pim-cell-sub">已忽略</div>
+                      <div class="ui-table-main">{{ img.filename || '—' }}</div>
+                      <div v-if="img.ignored" class="ui-table-sub">已忽略</div>
                     </td>
                     <td>{{ img.anchorRow || '—' }}</td>
                     <td>
                       <template v-if="img.status === 'ambiguous'">
-                        <select v-model="bindings[img.index]" class="pim-select" :disabled="working">
+                        <select v-model="bindings[img.index]" class="ui-select ui-select-sm" :disabled="working">
                           <option value="">不归属（不入库）</option>
                           <option v-for="p in (preview.productOptions || [])" :key="p.productId" :value="p.productId">
                             {{ p.productId }}{{ p.name ? ' · ' + p.name : '' }}
@@ -193,153 +184,60 @@
                         </select>
                       </template>
                       <span v-else-if="img.productId">{{ img.productId }}</span>
-                      <span v-else class="pim-cell-sub">—</span>
+                      <span v-else class="ui-table-sub">—</span>
                     </td>
-                    <td><span class="pim-pill" :class="imgStatusClass(img)"><i></i>{{ imgStatusLabel(img) }}</span></td>
-                    <td class="pim-cell-sub">{{ img.message || '—' }}</td>
+                    <td><span class="ui-tag ui-tag-pill" :class="imgStatusClass(img)"><i></i>{{ imgStatusLabel(img) }}</span></td>
+                    <td class="ui-table-sub">{{ img.message || '—' }}</td>
                   </tr>
                 </tbody>
               </table>
             </div>
           </div>
 
-          <div v-if="previewError" class="pim-alert err">{{ previewError }}</div>
-          <div class="pim-note">确认导入会重新读取原文件并校验；异常行会被跳过，其余有效行继续导入。</div>
+          <div v-if="previewError" class="ui-alert-error err">{{ previewError }}</div>
+          <div class="ui-alert">确认导入会重新读取原文件并校验；异常行会被跳过，其余有效行继续导入。</div>
         </template>
 
         <!-- ===== 第三步 结果 ===== -->
         <template v-else-if="step === 3 && result">
           <div class="pim-result-head">
-            <span class="pim-pill" :class="statusClass(result.status)"><i></i>{{ statusLabel(result.status) }}</span>
+            <span class="ui-tag ui-tag-pill" :class="statusClass(result.status)"><i></i>{{ statusLabel(result.status) }}</span>
             <b>导入完成</b>
-            <span class="pim-cell-sub">批次号 {{ result.importId }} · {{ result.filename }}</span>
+            <span class="ui-table-sub">批次号 {{ result.importId }} · {{ result.filename }}</span>
           </div>
-          <div class="pim-stats">
-            <div class="pim-stat"><div class="lab">总数</div><div class="val">{{ result.total }}</div></div>
-            <div class="pim-stat ok"><div class="lab">新增</div><div class="val">{{ result.created }}</div></div>
-            <div class="pim-stat info"><div class="lab">更新</div><div class="val">{{ result.updated }}</div></div>
-            <div class="pim-stat" :class="{ danger: result.failed > 0 }"><div class="lab">失败</div><div class="val">{{ result.failed }}</div></div>
+          <div class="ui-stats">
+            <div class="ui-stat"><div class="ui-stat-label">总数</div><div class="ui-stat-num">{{ result.total }}</div></div>
+            <div class="ui-stat ok"><div class="ui-stat-label">新增</div><div class="ui-stat-num">{{ result.created }}</div></div>
+            <div class="ui-stat info"><div class="ui-stat-label">更新</div><div class="ui-stat-num">{{ result.updated }}</div></div>
+            <div class="ui-stat" :class="{ danger: result.failed > 0 }"><div class="ui-stat-label">失败</div><div class="ui-stat-num">{{ result.failed }}</div></div>
           </div>
-          <div class="pim-card">
-            <div class="pim-card-head">
+          <div class="ui-card">
+            <div class="ui-card-head">
               <b>失败明细</b>
-              <span class="pim-pill" :class="result.errorTotal ? 'danger' : 'ok'"><i></i>{{ result.errorTotal || 0 }} 条</span>
+              <span class="ui-tag ui-tag-pill" :class="result.errorTotal ? 'danger' : 'ok'"><i></i>{{ result.errorTotal || 0 }} 条</span>
               <button v-if="(result.errors || []).length" class="ui-btn ui-btn-default ui-btn-sm" style="margin-left:auto"
                 @click="exportFailedCsv">导出失败明细 CSV</button>
             </div>
-            <div v-if="(result.errors || []).length" class="pim-table-wrap">
-              <table class="pim-table">
+            <div v-if="(result.errors || []).length" class="ui-table-wrap ui-table-wrap-scroll">
+              <table class="ui-table">
                 <thead><tr><th style="width:70px">行号</th><th style="width:110px">字段</th><th>错误信息</th></tr></thead>
                 <tbody>
                   <tr v-for="(e, i) in result.errors" :key="i">
-                    <td class="pim-mono">{{ e.row || '—' }}</td>
+                    <td class="ui-code">{{ e.row || '—' }}</td>
                     <td>{{ e.field || '—' }}</td>
-                    <td class="pim-err-text">{{ e.msg || e.message || '—' }}</td>
+                    <td class="ui-alert-error">{{ e.msg || e.message || '—' }}</td>
                   </tr>
                 </tbody>
               </table>
             </div>
-            <div v-else class="pim-empty small">本次导入没有失败记录。</div>
+            <div v-else class="ui-empty ui-empty-sm">本次导入没有失败记录。</div>
           </div>
-          <div class="pim-note">原文件可在导入记录中下载。</div>
+          <div class="ui-alert">原文件可在导入记录中下载。</div>
         </template>
 
-        <div v-else class="pim-empty">加载中…</div>
-      </div>
-
-      <div v-if="!recordsMode" class="pim-foot">
-        <template v-if="step === 1">
-          <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="!selectedFile || working" @click="startValidate">
-            {{ working ? '校验中…' : '开始校验' }}
-          </button>
-        </template>
-        <template v-else-if="step === 2">
-          <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="working" @click="backToUpload">返回重选</button>
-          <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="working" @click="confirmImport">
-            {{ working ? '导入中…' : '确认导入' }}
-          </button>
-        </template>
-        <template v-else-if="step === 3">
-          <button class="ui-btn ui-btn-primary ui-btn-sm" @click="resetImport">继续导入</button>
-        </template>
-      </div>
-
-      <!-- 导入记录详情 -->
-      <div v-if="recordsMode && recordDetail" class="pim-submask" @click.self="recordDetail = null">
-        <div class="pim-submodal" role="dialog" aria-modal="true" aria-label="导入记录详情">
-          <div class="pim-head">
-            <div class="pim-head-title">
-              <b>导入记录详情</b>
-              <span class="pim-version">{{ recordDetail.batch.importId }}</span>
-            </div>
-            <button class="pim-close" aria-label="关闭详情" @click="recordDetail = null">×</button>
-          </div>
-          <div class="pim-body">
-            <div class="pim-result-head">
-              <span class="pim-pill" :class="statusClass(recordDetail.batch.status)"><i></i>{{ statusLabel(recordDetail.batch.status) }}</span>
-              <b>{{ recordDetail.batch.filename || '—' }}</b>
-              <span class="pim-cell-sub">{{ recordDetail.batch.createdAt }}</span>
-              <button v-if="recordDetail.batch.fileId" class="pim-link-btn" style="margin-left:auto"
-                @click="downloadFile(recordDetail.batch.fileId)">下载原文件</button>
-              <span v-else class="pim-disabled-text" style="margin-left:auto">原文件已删除</span>
-            </div>
-            <div class="pim-stats">
-              <div class="pim-stat"><div class="lab">总数</div><div class="val">{{ recordDetail.batch.total }}</div></div>
-              <div class="pim-stat ok"><div class="lab">新增</div><div class="val">{{ recordDetail.batch.created }}</div></div>
-              <div class="pim-stat info"><div class="lab">更新</div><div class="val">{{ recordDetail.batch.updated }}</div></div>
-              <div class="pim-stat" :class="{ danger: recordDetail.batch.failed > 0 }">
-                <div class="lab">失败</div><div class="val">{{ recordDetail.batch.failed }}</div>
-              </div>
-            </div>
-            <div class="pim-card">
-              <div class="pim-card-head">
-                <b>错误明细</b>
-                <span class="pim-pill" :class="recordDetail.batch.errorTotal ? 'danger' : 'ok'"><i></i>{{ recordDetail.batch.errorTotal || 0 }} 条</span>
-                <span v-if="recordDetail.batch.errorTotal > (recordDetail.errors || []).length" class="pim-cell-sub" style="margin-left:auto">
-                  仅展示前 {{ (recordDetail.errors || []).length }} 条
-                </span>
-              </div>
-              <div v-if="(recordDetail.errors || []).length" class="pim-table-wrap">
-                <table class="pim-table">
-                  <thead><tr><th style="width:70px">行号</th><th style="width:110px">字段</th><th>错误信息</th></tr></thead>
-                  <tbody>
-                    <tr v-for="(e, i) in recordDetail.errors" :key="i">
-                      <td class="pim-mono">{{ e.row || '—' }}</td>
-                      <td>{{ e.field || '—' }}</td>
-                      <td class="pim-err-text">{{ e.msg || '—' }}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-              <div v-else class="pim-empty small">该批次没有错误明细。</div>
-            </div>
-            <div class="pim-card">
-              <div class="pim-card-head">
-                <b>行结果</b>
-                <span class="pim-pill">{{ (recordDetail.items || []).length }} 条</span>
-                <span v-if="(recordDetail.items || []).length > 200" class="pim-cell-sub" style="margin-left:auto">
-                  仅展示前 200 条
-                </span>
-              </div>
-              <div v-if="(recordDetail.items || []).length" class="pim-table-wrap">
-                <table class="pim-table">
-                  <thead><tr><th style="width:80px">行号</th><th>商品编码</th><th style="width:100px">结果</th></tr></thead>
-                  <tbody>
-                    <tr v-for="(it, i) in (recordDetail.items || []).slice(0, 200)" :key="i">
-                      <td class="pim-mono">{{ it.rowNo }}</td>
-                      <td>{{ it.productId || '—' }}</td>
-                      <td><span class="pim-pill" :class="actionClass(it.action)"><i></i>{{ actionLabel(it.action) }}</span></td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-              <div v-else class="pim-empty small">暂无行结果记录。</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
+        <div v-else class="ui-empty">加载中…</div>
+  
+  </ModalDialog>
 </template>
 
 <script setup>
@@ -669,114 +567,47 @@ function downloadFile(fileId) {
   if (!fileId) return
   window.open('/api/file/download?id=' + encodeURIComponent(fileId), '_blank', 'noopener')
 }
+import ModalDialog from './ModalDialog.vue'
 </script>
 
 <style scoped>
-.pim-mask {
-  position: fixed; inset: 0; background: rgba(0, 0, 0, .45); z-index: 220;
-  display: flex; align-items: center; justify-content: center; padding: 20px;
-}
-.pim-modal {
-  position: relative; background: var(--color-bg); border-radius: 10px;
-  width: min(760px, 94vw); max-height: 90vh; display: flex; flex-direction: column;
-  box-shadow: var(--shadow-pop); overflow: hidden;
-}
-.pim-head {
-  padding: 14px 18px; border-bottom: 1px solid var(--color-border-light);
-  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none;
-}
-.pim-head-title { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
-.pim-head-title b { font-size:var(--font-size-section); color: var(--color-text); }
-.pim-version { font-size:var(--font-size-aux); color: var(--color-text-tertiary); font-family: var(--font-mono); }
-.pim-head-actions { display: flex; align-items: center; gap: 8px; }
-.pim-close {
-  border: none; background: transparent; cursor: pointer; font-size:var(--font-size-lead); line-height: 1;
-  color: var(--color-text-tertiary); padding: 2px 4px;
-}
-.pim-close:hover { color: var(--color-text); }
-.pim-steps {
-  display: flex; align-items: center; gap: 6px; padding: 10px 18px;
-  background: var(--color-bg-layout); border-bottom: 1px solid var(--color-border-light); flex: none;
-  font-size:var(--font-size-sm); color: var(--color-text-tertiary); overflow-x: auto;
-}
+.pim-version { font-size: var(--font-size-aux); color: var(--color-text-tertiary); font-family: var(--font-mono); }
+.pim-steps { display: flex; align-items: center; gap: 6px; padding: 10px 18px; background: var(--color-bg-layout); border-bottom: 1px solid var(--color-border-light); flex: none; font-size: var(--font-size-sm); color: var(--color-text-tertiary); overflow-x: auto; }
 .pim-step { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.pim-step-num {
-  width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center;
-  justify-content: center; font-size:var(--font-size-aux); background: var(--color-bg); border: 1px solid var(--color-border-light);
-}
+.pim-step-num { width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: var(--font-size-aux); background: var(--color-bg); border: 1px solid var(--color-border-light); }
 .pim-step.active { color: var(--color-primary); font-weight: 600; }
 .pim-step.active .pim-step-num { background: var(--color-primary); color: #fff; border-color: var(--color-primary); }
 .pim-step.done { color: var(--color-success); }
 .pim-step.done .pim-step-num { background: color-mix(in srgb, var(--color-success) 14%, transparent); color: var(--color-success); border-color: transparent; }
 .pim-step-arrow { margin: 0 6px; color: var(--color-text-tertiary); }
-.pim-body { padding: 14px 18px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 12px; }
-.pim-foot {
-  padding: 12px 18px; border-top: 1px solid var(--color-border-light);
-  display: flex; justify-content: flex-end; gap: 8px; flex: none;
-}
-.pim-tip-card { background: var(--color-bg-layout); border: 1px solid var(--color-border-light); border-radius: 8px; padding: 12px 14px; font-size:var(--font-size-sm); color: var(--color-text-secondary); line-height: 1.8; }
+.pim-tip-card { background: var(--color-bg-layout); border: 1px solid var(--color-border-light); border-radius: 8px; padding: 12px 14px; font-size: var(--font-size-sm); color: var(--color-text-secondary); line-height: 1.8; }
 .pim-tip-title { font-weight: 600; color: var(--color-text); margin-bottom: 4px; }
-.pim-tip-card ul { margin: 0; padding-left: 18px; }
-.pim-tip-card code { font-family: var(--font-mono); font-size:var(--font-size-aux); background: var(--color-bg); padding: 1px 5px; border-radius: 4px; }
 .pim-tip-actions { margin-top: 8px; }
-.pim-drop {
-  border: 1.5px dashed var(--color-border); border-radius: 10px; padding: 26px 18px;
-  text-align: center; background: var(--color-bg); cursor: pointer; transition: all .15s;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 128px;
-}
-.pim-drop:hover, .pim-drop.over { border-color: var(--color-primary); background: var(--color-primary-bg); }
-.pim-drop-icon { font-size:var(--font-size-metric); color: var(--color-primary); line-height: 1; margin-bottom: 8px; }
-.pim-drop-main { font-size:var(--font-size-sm); color: var(--color-text); }
-.pim-drop-sub { margin-top: 4px; font-size:var(--font-size-aux); color: var(--color-text-tertiary); }
-.pim-file-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; }
-.pim-file-name { font-size:var(--font-size-sm); font-weight: 600; color: var(--color-text); word-break: break-all; }
-.pim-alert { padding: 9px 12px; border-radius: 6px; font-size:var(--font-size-sm); line-height: 1.6; }
-.pim-alert.err { background: color-mix(in srgb, var(--color-danger) 10%, transparent); color: var(--color-danger); border: 1px solid color-mix(in srgb, var(--color-danger) 25%, transparent); }
-.pim-note { font-size:var(--font-size-aux); color: var(--color-text-tertiary); line-height: 1.7; }
-.pim-card { border: 1px solid var(--color-border-light); border-radius: 8px; padding: 10px 12px; background: var(--color-bg); }
-.pim-card-head { display: flex; align-items: center; gap: 8px; font-size:var(--font-size-sm); margin-bottom: 8px; flex-wrap: wrap; }
 .pim-chips { display: flex; gap: 6px; flex-wrap: wrap; }
-.pim-chip { font-size:var(--font-size-aux); padding: 2px 8px; border-radius: 4px; background: var(--color-bg-layout); color: var(--color-text-secondary); }
-.pim-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-.pim-stat { border: 1px solid var(--color-border-light); border-radius: 8px; padding: 10px 12px; background: var(--color-bg-layout); }
-.pim-stat .lab { font-size:var(--font-size-aux); color: var(--color-text-secondary); }
-.pim-stat .val { font-size:var(--font-size-metric-sm); font-weight: 700; line-height: 1.3; margin-top: 2px; color: var(--color-text); }
-.pim-stat.ok .val { color: var(--color-success); }
-.pim-stat.info .val { color: var(--color-primary); }
-.pim-stat.danger .val { color: var(--color-danger); }
-.pim-table-wrap { overflow-x: auto; max-height: 240px; overflow-y: auto; }
-.pim-table { width: 100%; border-collapse: collapse; font-size:var(--font-size-sm); }
-.pim-table th { position: sticky; top: 0; background: var(--color-bg-layout); color: var(--color-text-secondary); font-weight: 500; text-align: left; padding: 7px 9px; white-space: nowrap; border-bottom: 1px solid var(--color-border-light); z-index: 1; }
-.pim-table td { padding: 8px 9px; border-bottom: 1px solid var(--color-border-light); vertical-align: middle; color: var(--color-text); }
-.pim-table tr:last-child td { border-bottom: none; }
-.pim-cell-main { font-weight: 500; word-break: break-all; }
-.pim-cell-sub { font-size:var(--font-size-aux); color: var(--color-text-tertiary); }
-.pim-mono { font-family: var(--font-mono); font-size:var(--font-size-aux); color: var(--color-text-secondary); }
-.pim-err-text { color: var(--color-danger); }
-.pim-empty { text-align: center; padding: 30px 12px; color: var(--color-text-tertiary); font-size:var(--font-size-sm); }
-.pim-empty.small { padding: 12px; }
-.pim-pill { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: var(--radius-pill); font-size:var(--font-size-aux); line-height: 20px; white-space: nowrap; background: var(--color-bg-layout); color: var(--color-text-secondary); }
-.pim-pill i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; display: inline-block; }
-.pim-pill.ok { background: color-mix(in srgb, var(--color-success) 12%, transparent); color: var(--color-success); }
-.pim-pill.warn { background: color-mix(in srgb, var(--color-warning) 14%, transparent); color: var(--color-warning); }
-.pim-pill.danger { background: color-mix(in srgb, var(--color-danger) 12%, transparent); color: var(--color-danger); }
-.pim-pill.info { background: var(--color-primary-bg); color: var(--color-primary); }
-.pim-pill.muted { background: var(--color-bg-layout); color: var(--color-text-tertiary); }
-.pim-link-btn { border: none; background: transparent; color: var(--color-primary); cursor: pointer; font-size:var(--font-size-sm); padding: 2px 4px; font-family: var(--font-family); white-space: nowrap; }
-.pim-link-btn:hover { text-decoration: underline; }
-.pim-link-btn.danger { color: var(--color-danger); }
-.pim-select { height: 30px; max-width: 230px; padding: 0 8px; border: 1px solid var(--color-border-light); border-radius: 6px; background: var(--color-bg); color: var(--color-text); font-size:var(--font-size-aux); }
+.pim-chip { font-size: var(--font-size-aux); padding: 2px 8px; border-radius: 4px; background: var(--color-bg-layout); color: var(--color-text-secondary); }
+.pim-tip-card ul { margin: 0; padding-left: 18px; }
+.pim-tip-card code { font-family: var(--font-mono); font-size: var(--font-size-aux); background: var(--color-bg); padding: 1px 5px; border-radius: 4px; }
+.pim-drop { border: 1.5px dashed var(--color-border); border-radius: 10px; padding: 26px 18px; text-align: center; background: var(--color-bg); cursor: pointer; transition: all .15s; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 128px; }
+.pim-drop:hover, .pim-drop.over { border-color: var(--color-primary); background: var(--color-primary-bg); }
+.pim-drop-icon { font-size: var(--font-size-metric); color: var(--color-primary); line-height: 1; margin-bottom: 8px; }
+.pim-drop-main { font-size: var(--font-size-sm); color: var(--color-text); }
+.pim-drop-sub { margin-top: 4px; font-size: var(--font-size-aux); color: var(--color-text-tertiary); }
+.pim-file-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; }
+.pim-file-name { font-size: var(--font-size-sm); font-weight: 600; color: var(--color-text); word-break: break-all; }
 .pim-num { font-family: var(--font-mono); }
 .pim-num.ok { color: var(--color-success); }
 .pim-num.info { color: var(--color-primary); }
 .pim-num.danger { color: var(--color-danger); }
-.pim-disabled-text { font-size:var(--font-size-aux); color: var(--color-text-tertiary); }
-.pim-result-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size:var(--font-size-body); }
-.pim-submask { position: absolute; inset: 0; background: rgba(0, 0, 0, .28); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 5; }
-.pim-submodal { background: var(--color-bg); border-radius: 10px; width: min(680px, 96%); max-height: 88%; display: flex; flex-direction: column; box-shadow: var(--shadow-pop); overflow: hidden; }
-@media (max-width: 640px) {
-  .pim-stats { grid-template-columns: repeat(2, 1fr); }
-  .pim-body { padding: 12px; }
-  .pim-head { padding: 12px; }
-}
+.pim-result-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: var(--font-size-body); }
+.pim-diff-note { margin-top: 8px; font-size: var(--font-size-aux); color: var(--color-text-secondary); }
+.pim-delta-up { color: var(--color-success); }
+.pim-delta-down { color: var(--color-danger); }
+.pim-diff-cols { display: flex; flex-direction: column; gap: 10px; max-height: 260px; overflow-y: auto; }
+.pim-diff-title { font-size: var(--font-size-aux); font-weight: 600; margin-bottom: 4px; }
+.pim-diff-title.ok { color: var(--color-success); }
+.pim-diff-title.info { color: var(--color-primary); }
+.pim-diff-title.danger { color: var(--color-danger); }
+.pim-diff-row { display: flex; gap: 8px; align-items: baseline; font-size: var(--font-size-aux); padding: 3px 0; border-bottom: 1px dashed var(--color-border-light); }
+.pim-diff-row .ui-code { flex: 0 0 110px; }
+.pim-diff-row .ui-table-sub { margin-left: auto; }
 </style>

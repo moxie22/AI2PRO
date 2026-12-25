@@ -57,7 +57,7 @@
       <div class="u-dialog">
         <div class="u-dialog-head">
           <h4>{{ modal === 'create' ? '创建系统用户' : modal === 'pwd' ? '重置登录密码' : '编辑系统用户' }}</h4>
-          <button class="u-close" @click="modal = ''">×</button>
+          <button class="ui-close-btn" @click="modal = ''">×</button>
         </div>
         <div class="ui-form c1 u-form">
           <label v-if="modal === 'create'" class="u-field">
@@ -195,7 +195,6 @@ onMounted(load)
 .u-dialog{width:430px;max-width:92vw;background:var(--color-bg);border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:0 20px 60px rgba(0,0,0,.25);overflow:hidden}
 .u-dialog-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--color-border)}
 .u-dialog-head h4{font-size:var(--font-size-body);font-weight:650}
-.u-close{border:0;background:none;font-size:20px;color:var(--dim);cursor:pointer;line-height:1}
 .u-form{padding:18px}
 .u-field{display:flex;flex-direction:column;gap:6px;font-size:var(--font-size-aux);color:var(--color-text-secondary)}
 .u-field em{color:var(--color-danger);font-style:normal}

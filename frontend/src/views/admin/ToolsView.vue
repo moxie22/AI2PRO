@@ -14,9 +14,9 @@
         <div class="tool" v-for="t in pageTools" :key="t.name" :class="{ off: !t.enabled }">
           <div class="tool-head">
             <span class="tool-name">{{ t.name }}</span>
-            <span class="tag">{{ t.category }}</span>
-            <span class="tag src">{{ t.source }}</span>
-            <label class="switch"><input type="checkbox" :checked="!!t.enabled" @change="toggleTool(t, $event)">启用</label>
+            <span class="ui-tag ui-tag-blue">{{ t.category }}</span>
+            <span class="ui-tag ui-tag-gray">{{ t.source }}</span>
+            <label class="ui-switch"><input type="checkbox" :checked="!!t.enabled" @change="toggleTool(t, $event)">启用</label>
           </div>
           <div class="tool-desc">{{ t.description }}</div>
           <div class="tool-params">参数：{{ propNames(t).length ? propNames(t).join(', ') : '无' }}</div>

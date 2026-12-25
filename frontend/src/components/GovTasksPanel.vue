@@ -1,51 +1,51 @@
 <template>
-  <div class="gt-panel">
+  <div class="ui-panel-stack">
     <!-- 概览 + 新建 -->
-    <div class="gt-card">
-      <div class="gt-head">
+    <div class="ui-card">
+      <div class="ui-card-head">
         <div>
-          <h3 class="gt-title">商品治理任务</h3>
+          <h3 class="ui-section-title">商品治理任务</h3>
         </div>
-        <div class="gt-actions">
+        <div class="ui-row-actions">
           <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="loading" @click="load">刷新</button>
           <button class="ui-btn ui-btn-primary ui-btn-sm" @click="openNew">新建商品治理</button>
         </div>
       </div>
 
-      <div class="gt-stats">
-        <button class="gt-stat clickable" :class="{ active: status === 'all' }" @click="setStatus('all')">
-          <span class="gt-stat-label"><i class="gt-stat-dot primary"></i>全部批次</span>
-          <div class="gt-stat-num">{{ stats.total }}</div><div class="gt-stat-sub">累计治理批次</div>
+      <div class="ui-stats">
+        <button class="ui-stat clickable" :class="{ active: status === 'all' }" @click="setStatus('all')">
+          <span class="ui-stat-label"><i class="ui-stat-dot primary"></i>全部批次</span>
+          <div class="ui-stat-num">{{ stats.total }}</div><div class="ui-stat-sub">累计治理批次</div>
         </button>
-        <button class="gt-stat clickable" :class="{ active: status === '待执行' }" @click="setStatus('待执行')">
-          <span class="gt-stat-label"><i class="gt-stat-dot"></i>待执行</span>
-          <div class="gt-stat-num">{{ stats.pending }}</div><div class="gt-stat-sub">等待开始执行</div>
+        <button class="ui-stat clickable" :class="{ active: status === '待执行' }" @click="setStatus('待执行')">
+          <span class="ui-stat-label"><i class="ui-stat-dot"></i>待执行</span>
+          <div class="ui-stat-num">{{ stats.pending }}</div><div class="ui-stat-sub">等待开始执行</div>
         </button>
-        <button class="gt-stat clickable" :class="{ active: status === '待验收' }" @click="setStatus('待验收')">
-          <span class="gt-stat-label"><i class="gt-stat-dot warn"></i>待验收</span>
-          <div class="gt-stat-num">{{ stats.accepting }}</div><div class="gt-stat-sub">抽样合格率≥95%可落库</div>
+        <button class="ui-stat clickable" :class="{ active: status === '待验收' }" @click="setStatus('待验收')">
+          <span class="ui-stat-label"><i class="ui-stat-dot warn"></i>待验收</span>
+          <div class="ui-stat-num">{{ stats.accepting }}</div><div class="ui-stat-sub">抽样合格率≥95%可落库</div>
         </button>
-        <button class="gt-stat clickable" :class="{ active: status === '已落库' }" @click="setStatus('已落库')">
-          <span class="gt-stat-label"><i class="gt-stat-dot ok"></i>已落库</span>
-          <div class="gt-stat-num">{{ stats.done }}</div><div class="gt-stat-sub">验收通过并写入商品</div>
+        <button class="ui-stat clickable" :class="{ active: status === '已落库' }" @click="setStatus('已落库')">
+          <span class="ui-stat-label"><i class="ui-stat-dot ok"></i>已落库</span>
+          <div class="ui-stat-num">{{ stats.done }}</div><div class="ui-stat-sub">验收通过并写入商品</div>
         </button>
-        <button class="gt-stat clickable" :class="{ active: status === '已回退' }" @click="setStatus('已回退')">
-          <span class="gt-stat-label"><i class="gt-stat-dot danger"></i>已回退</span>
-          <div class="gt-stat-num">{{ stats.rolledBack }}</div><div class="gt-stat-sub">整批回退可重新治理</div>
+        <button class="ui-stat clickable" :class="{ active: status === '已回退' }" @click="setStatus('已回退')">
+          <span class="ui-stat-label"><i class="ui-stat-dot danger"></i>已回退</span>
+          <div class="ui-stat-num">{{ stats.rolledBack }}</div><div class="ui-stat-sub">整批回退可重新治理</div>
         </button>
-        <button class="gt-stat clickable" :class="{ active: status === '已终止' }" @click="setStatus('已终止')">
-          <span class="gt-stat-label"><i class="gt-stat-dot"></i>已终止</span>
-          <div class="gt-stat-num">{{ stats.terminated }}</div><div class="gt-stat-sub">人工终止的批次</div>
+        <button class="ui-stat clickable" :class="{ active: status === '已终止' }" @click="setStatus('已终止')">
+          <span class="ui-stat-label"><i class="ui-stat-dot"></i>已终止</span>
+          <div class="ui-stat-num">{{ stats.terminated }}</div><div class="ui-stat-sub">人工终止的批次</div>
         </button>
       </div>
 
-      <div class="gt-filter">
-        <input class="gt-input wide" v-model="q" placeholder="搜索批次号 / 批次名称 / 商品范围 / 规则版本" @keydown.enter="doSearch">
+      <div class="ui-filter-row">
+        <input class="ui-input wide" v-model="q" placeholder="搜索批次号 / 批次名称 / 商品范围 / 规则版本" @keydown.enter="doSearch">
         <button class="ui-btn ui-btn-default ui-btn-sm" @click="doSearch">搜索</button>
       </div>
 
-      <div class="gt-table-wrap">
-        <table class="gt-table">
+      <div class="ui-table-wrap">
+        <table class="ui-table">
           <thead>
             <tr>
               <th>批次号</th>
@@ -61,40 +61,40 @@
           </thead>
           <tbody>
             <tr v-for="t in items" :key="t.id">
-              <td class="gt-code">{{ t.id }}</td>
+              <td class="ui-code">{{ t.id }}</td>
               <td>
-                <div class="gt-cell-main">{{ t.name }}</div>
-                <div class="gt-cell-sub">{{ t.priority }} · 抽样 {{ t.sampleRate }}% · {{ t.createdAt }}</div>
+                <div class="ui-table-main">{{ t.name }}</div>
+                <div class="ui-table-sub">{{ t.priority }} · 抽样 {{ t.sampleRate }}% · {{ t.createdAt }}</div>
               </td>
               <td>{{ t.scopeLabel }}</td>
               <td>
-                <span v-for="d in t.dimensionLabels" :key="d" class="gt-pill info" style="margin:0 4px 2px 0">{{ d }}</span>
+                <span v-for="d in t.dimensionLabels" :key="d" class="ui-tag ui-tag-pill info ui-tag-blue" style="margin:0 4px 2px 0">{{ d }}</span>
               </td>
               <td>
                 <div>{{ t.total.toLocaleString() }} / {{ t.processed.toLocaleString() }}</div>
-                <div class="gt-cell-sub">断点 {{ t.progress }}%</div>
+                <div class="ui-table-sub">断点 {{ t.progress }}%</div>
               </td>
-              <td class="gt-code">{{ t.ruleVersion }}</td>
+              <td class="ui-code">{{ t.ruleVersion }}</td>
               <td>{{ t.window }}</td>
-              <td><span class="gt-pill" :class="statusClass(t.status)"><i></i>{{ t.status }}</span></td>
+              <td><span class="ui-tag ui-tag-pill" :class="statusClass(t.status)"><i></i>{{ t.status }}</span></td>
               <td>
-                <div class="gt-actions">
-                  <button v-if="t.status === '待执行'" class="gt-link-btn" :disabled="busyId === t.id" @click="runTask(t)">{{ busyId === t.id ? '执行中…' : '开始执行' }}</button>
-                  <button v-if="t.status === '待验收'" class="gt-link-btn" @click="openSample(t.id)">抽样验收</button>
-                  <button class="gt-link-btn" @click="openDetail(t.id)">结果</button>
-                  <button v-if="t.status === '待执行'" class="gt-link-btn danger" :disabled="busyId === t.id" @click="terminateTask(t)">终止</button>
-                  <button v-if="t.status === '待验收'" class="gt-link-btn danger" @click="openSample(t.id)">整批回退</button>
+                <div class="ui-row-actions">
+                  <button v-if="t.status === '待执行'" class="ui-link-btn" :disabled="busyId === t.id" @click="runTask(t)">{{ busyId === t.id ? '执行中…' : '开始执行' }}</button>
+                  <button v-if="t.status === '待验收'" class="ui-link-btn" @click="openSample(t.id)">抽样验收</button>
+                  <button class="ui-link-btn" @click="openDetail(t.id)">结果</button>
+                  <button v-if="t.status === '待执行'" class="ui-link-btn danger" :disabled="busyId === t.id" @click="terminateTask(t)">终止</button>
+                  <button v-if="t.status === '待验收'" class="ui-link-btn danger" @click="openSample(t.id)">整批回退</button>
                 </div>
               </td>
             </tr>
           </tbody>
         </table>
-        <div v-if="!loading && !items.length" class="gt-empty">
+        <div v-if="!loading && !items.length" class="ui-empty">
           {{ error || '暂无治理批次。点击右上角「新建商品治理」创建第一个批次。' }}
         </div>
       </div>
 
-      <div v-if="pageMeta.pages > 1" class="gt-pager">
+      <div v-if="pageMeta.pages > 1" class="ui-pager">
         <span>共 {{ pageMeta.total }} 个批次</span>
         <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="page <= 1" @click="goPage(page - 1)">上一页</button>
         <span>{{ page }} / {{ pageMeta.pages }}</span>
@@ -103,237 +103,215 @@
     </div>
 
     <!-- 新建批次弹窗 -->
-    <div v-if="showNew" class="gt-modal-mask" @click.self="showNew = false">
-      <div class="gt-modal">
-        <div class="gt-modal-head">
-          <div><b>新建商品治理</b><span class="gt-sub"> · 创建治理批次，创建后需点击「开始执行」生成候选</span></div>
-          <button class="gt-close" title="关闭" @click="showNew = false">×</button>
-        </div>
-        <div class="gt-modal-body">
-          <div class="gt-form-row">
-            <label>批次名称</label>
-            <div class="gt-field"><input class="gt-input wide" v-model="form.name" placeholder="例如：12月手机类目属性补全批次"></div>
-          </div>
-          <div class="gt-form-row">
-            <label>执行时间窗</label>
-            <div class="gt-field">
-              <input class="gt-input" v-model="form.window" placeholder="22:00-06:00" style="width:170px">
-              <span class="gt-sub">避开业务高峰，默认 22:00-06:00</span>
+    <ModalDialog :model-value="!!showNew" title="新建商品治理" subtitle="创建治理批次，创建后需点击「开始执行」生成候选" @update:model-value="showNew = false">
+            <div class="ui-form-row">
+              <label>批次名称</label>
+              <div class="ui-form-field"><input class="ui-input wide" v-model="form.name" placeholder="例如：12月手机类目属性补全批次"></div>
             </div>
-          </div>
-          <div class="gt-form-row">
-            <label>商品范围</label>
-            <div class="gt-field">
-              <select class="gt-select" v-model="form.scopeType">
-                <option value="all">全部商品库</option>
-                <option value="category">按原类目筛选</option>
-                <option value="ids">指定商品编码</option>
-              </select>
-              <input v-if="form.scopeType === 'category'" class="gt-input" v-model="form.categoryFilter" placeholder="输入类目关键词，如：手机通讯">
-              <textarea v-if="form.scopeType === 'ids'" class="gt-input" v-model="form.idsText" rows="2"
-                style="height:auto;width:100%;padding:6px 10px" placeholder="商品编码，用逗号或换行分隔"></textarea>
-              <span class="gt-sub">预计纳入：{{ estimateTotal }} 件（实际以创建时排除未完成批次后的数量为准）</span>
+            <div class="ui-form-row">
+              <label>执行时间窗</label>
+              <div class="ui-form-field">
+                <input class="ui-input" v-model="form.window" placeholder="22:00-06:00" style="width:170px">
+                <span class="ui-sub">避开业务高峰，默认 22:00-06:00</span>
+              </div>
             </div>
-          </div>
-          <div class="gt-form-row">
-            <label>标准类目</label>
-            <div class="gt-field"><span class="gt-sub">属性与类目推荐依据本体标准库；当前本体品类数：{{ ontologyCount }}（可在单品治理中查看类目推荐）</span></div>
-          </div>
-          <div class="gt-form-row">
-            <label>规则模板版本</label>
-            <div class="gt-field">
-              <input class="gt-input" v-model="form.ruleVersion" style="width:140px">
-              <select class="gt-select" v-model="form.priority" style="width:100px">
-                <option value="P1">P1 高优</option><option value="P2">P2 普通</option><option value="P3">P3 低优</option>
-              </select>
+            <div class="ui-form-row">
+              <label>商品范围</label>
+              <div class="ui-form-field">
+                <select class="ui-select" v-model="form.scopeType">
+                  <option value="all">全部商品库</option>
+                  <option value="category">按原类目筛选</option>
+                  <option value="ids">指定商品编码</option>
+                </select>
+                <input v-if="form.scopeType === 'category'" class="ui-input" v-model="form.categoryFilter" placeholder="输入类目关键词，如：手机通讯">
+                <textarea v-if="form.scopeType === 'ids'" class="ui-input" v-model="form.idsText" rows="2"
+                  style="height:auto;width:100%;padding:6px 10px" placeholder="商品编码，用逗号或换行分隔"></textarea>
+                <span class="ui-sub">预计纳入：{{ estimateTotal }} 件（实际以创建时排除未完成批次后的数量为准）</span>
+              </div>
             </div>
-          </div>
-          <div class="gt-form-row">
-            <label>抽样比例</label>
-            <div class="gt-field">
-              <input class="gt-input num" type="number" min="1" max="100" v-model.number="form.sampleRate">
-              <span class="gt-sub">%（从产生候选的商品中抽样，初始判定为合格，可逐条改为不合格）</span>
+            <div class="ui-form-row">
+              <label>标准类目</label>
+              <div class="ui-form-field"><span class="ui-sub">属性与类目推荐依据本体标准库；当前本体品类数：{{ ontologyCount }}（可在单品治理中查看类目推荐）</span></div>
             </div>
-          </div>
-          <div class="gt-form-row">
-            <label>治理维度</label>
-            <div class="gt-field">
-              <label class="gt-check"><input type="checkbox" value="category" v-model="form.dimensions">类目重挂</label>
-              <label class="gt-check"><input type="checkbox" value="attribute" v-model="form.dimensions">属性提取回填</label>
-              <label class="gt-check"><input type="checkbox" value="title" v-model="form.dimensions">标题治理</label>
+            <div class="ui-form-row">
+              <label>规则模板版本</label>
+              <div class="ui-form-field">
+                <input class="ui-input" v-model="form.ruleVersion" style="width:140px">
+                <select class="ui-select" v-model="form.priority" style="width:100px">
+                  <option value="P1">P1 高优</option><option value="P2">P2 普通</option><option value="P3">P3 低优</option>
+                </select>
+              </div>
             </div>
-          </div>
-          <div v-if="newErr" class="gt-error">{{ newErr }}</div>
-        </div>
-        <div class="gt-modal-foot">
-          <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="creating" @click="submitNew">{{ creating ? '创建中…' : '创建批次' }}</button>
-        </div>
-      </div>
-    </div>
+            <div class="ui-form-row">
+              <label>抽样比例</label>
+              <div class="ui-form-field">
+                <input class="ui-input num" type="number" min="1" max="100" v-model.number="form.sampleRate">
+                <span class="ui-sub">%（从产生候选的商品中抽样，初始判定为合格，可逐条改为不合格）</span>
+              </div>
+            </div>
+            <div class="ui-form-row">
+              <label>治理维度</label>
+              <div class="ui-form-field">
+                <label class="ui-check"><input type="checkbox" value="category" v-model="form.dimensions">类目重挂</label>
+                <label class="ui-check"><input type="checkbox" value="attribute" v-model="form.dimensions">属性提取回填</label>
+                <label class="ui-check"><input type="checkbox" value="title" v-model="form.dimensions">标题治理</label>
+              </div>
+            </div>
+            <div v-if="newErr" class="ui-alert-error">{{ newErr }}</div>
+    
+      <template #footer>
+              <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="creating" @click="submitNew">{{ creating ? '创建中…' : '创建批次' }}</button>
+    
+      </template>
+    </ModalDialog>
 
     <!-- 抽样验收弹窗 -->
-    <div v-if="sampling" class="gt-modal-mask" @click.self="sampling = null">
-      <div class="gt-modal">
-        <div class="gt-modal-head">
-          <div>
-            <b>抽样验收 · {{ sampling.id }}</b>
-            <span class="gt-sub"> · {{ sampling.name }} · 样本 {{ sampleRateInfo.total }} 件</span>
-          </div>
-          <button class="gt-close" title="关闭" @click="sampling = null">×</button>
-        </div>
-        <div class="gt-modal-body">
-          <div class="gt-note" style="margin-bottom:10px">
-            <b>验收规则：</b>抽样合格率 ≥ 95% 才可「验收通过并落库」；低于 95% 需继续判定，或整批回退。候选默认不自动生效，类目/标题落库时保留原始值，回退可整批恢复快照。
-          </div>
-          <div class="gt-stats" style="margin-top:0">
-            <div class="gt-stat"><span class="gt-stat-label">样本总数</span><div class="gt-stat-num">{{ sampleRateInfo.total }}</div></div>
-            <div class="gt-stat"><span class="gt-stat-label"><i class="gt-stat-dot ok"></i>合格</span><div class="gt-stat-num">{{ sampleRateInfo.qualified }}</div></div>
-            <div class="gt-stat"><span class="gt-stat-label"><i class="gt-stat-dot danger"></i>不合格</span><div class="gt-stat-num">{{ sampleRateInfo.unqualified }}</div></div>
-            <div class="gt-stat"><span class="gt-stat-label"><i class="gt-stat-dot" :class="sampleRateInfo.passable ? 'ok' : 'warn'"></i>当前合格率</span>
-              <div class="gt-stat-num">{{ (sampleRateInfo.passRate * 100).toFixed(1) }}%</div>
-              <div class="gt-stat-sub">达标线 95% · {{ sampleRateInfo.passable ? '可落库' : '未达标' }}</div>
+    <ModalDialog :model-value="!!sampling" :title="`抽样验收 · ${sampling?.id}`" :subtitle="`${sampling?.name} · 样本 ${sampleRateInfo.total} 件`" @update:model-value="sampling = null">
+            <div class="ui-alert" style="margin-bottom:10px">
+              <b>验收规则：</b>抽样合格率 ≥ 95% 才可「验收通过并落库」；低于 95% 需继续判定，或整批回退。候选默认不自动生效，类目/标题落库时保留原始值，回退可整批恢复快照。
             </div>
-          </div>
+            <div class="ui-stats" style="margin-top:0">
+              <div class="ui-stat"><span class="ui-stat-label">样本总数</span><div class="ui-stat-num">{{ sampleRateInfo.total }}</div></div>
+              <div class="ui-stat"><span class="ui-stat-label"><i class="ui-stat-dot ok"></i>合格</span><div class="ui-stat-num">{{ sampleRateInfo.qualified }}</div></div>
+              <div class="ui-stat"><span class="ui-stat-label"><i class="ui-stat-dot danger"></i>不合格</span><div class="ui-stat-num">{{ sampleRateInfo.unqualified }}</div></div>
+              <div class="ui-stat"><span class="ui-stat-label"><i class="ui-stat-dot" :class="sampleRateInfo.passable ? 'ok' : 'warn'"></i>当前合格率</span>
+                <div class="ui-stat-num">{{ (sampleRateInfo.passRate * 100).toFixed(1) }}%</div>
+                <div class="ui-stat-sub">达标线 95% · {{ sampleRateInfo.passable ? '可落库' : '未达标' }}</div>
+              </div>
+            </div>
 
-          <div v-if="!sampling.sample.length" class="gt-empty">
-            本批次范围内没有产生需要验收的候选变更（可能本体标准库为空或商品均已符合标准）。仍可直接验收落库（0 条变更）。
-          </div>
-          <div v-else class="gt-table-wrap" style="max-height:44vh">
-            <table class="gt-table">
-              <thead>
-                <tr><th>商品</th><th>标准类目</th><th>涉及维度</th><th>系统结论</th><th>人工判定</th><th>说明</th></tr>
-              </thead>
-              <tbody>
-                <tr v-for="s in sampling.sample" :key="s.id">
-                  <td><div class="gt-cell-main">{{ s.name || s.id }}</div><div class="gt-code">{{ s.id }}</div></td>
-                  <td class="gt-cell-muted">{{ s.category || '—' }}</td>
-                  <td><span v-for="d in (s.dimensions || [])" :key="d" class="gt-pill info" style="margin-right:4px">{{ d }}</span></td>
-                  <td><span class="gt-pill ok"><i></i>{{ s.system || '通过' }}</span></td>
-                  <td>
-                    <div class="gt-actions">
-                      <button class="ui-btn ui-btn-sm" :class="s.conclusion === '合格' ? 'ui-btn-primary' : 'ui-btn-default'" :disabled="judgingKey === s.id" @click="judge(s, '合格')">合格</button>
-                      <button class="ui-btn ui-btn-sm" :class="s.conclusion === '不合格' ? 'ui-btn-primary' : 'ui-btn-default'" :disabled="judgingKey === s.id" @click="judge(s, '不合格')">不合格</button>
-                    </div>
-                  </td>
-                  <td><input class="gt-input" style="width:130px" v-model="s.note" placeholder="判定说明" @change="saveNote(s)"></td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+            <div v-if="!sampling.sample.length" class="ui-empty">
+              本批次范围内没有产生需要验收的候选变更（可能本体标准库为空或商品均已符合标准）。仍可直接验收落库（0 条变更）。
+            </div>
+            <div v-else class="ui-table-wrap" style="max-height:44vh">
+              <table class="ui-table">
+                <thead>
+                  <tr><th>商品</th><th>标准类目</th><th>涉及维度</th><th>系统结论</th><th>人工判定</th><th>说明</th></tr>
+                </thead>
+                <tbody>
+                  <tr v-for="s in sampling.sample" :key="s.id">
+                    <td><div class="ui-table-main">{{ s.name || s.id }}</div><div class="ui-code">{{ s.id }}</div></td>
+                    <td class="ui-code">{{ s.category || '—' }}</td>
+                    <td><span v-for="d in (s.dimensions || [])" :key="d" class="ui-tag ui-tag-pill info ui-tag-blue" style="margin-right:4px">{{ d }}</span></td>
+                    <td><span class="ui-tag ui-tag-pill ok ui-tag-green"><i></i>{{ s.system || '通过' }}</span></td>
+                    <td>
+                      <div class="ui-row-actions">
+                        <button class="ui-btn ui-btn-sm" :class="s.conclusion === '合格' ? 'ui-btn-primary' : 'ui-btn-default'" :disabled="judgingKey === s.id" @click="judge(s, '合格')">合格</button>
+                        <button class="ui-btn ui-btn-sm" :class="s.conclusion === '不合格' ? 'ui-btn-primary' : 'ui-btn-default'" :disabled="judgingKey === s.id" @click="judge(s, '不合格')">不合格</button>
+                      </div>
+                    </td>
+                    <td><input class="ui-input" style="width:130px" v-model="s.note" placeholder="判定说明" @change="saveNote(s)"></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
 
-          <div style="margin-top:12px" class="gt-form-row">
-            <label>回退原因</label>
-            <div class="gt-field"><input class="gt-input wide" v-model="rollbackReason" placeholder="整批回退原因（可选）"></div>
-          </div>
-          <div v-if="sampleErr" class="gt-error">{{ sampleErr }}</div>
-        </div>
-        <div class="gt-modal-foot">
-          <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="acting" @click="terminateFromSample">终止批次</button>
-          <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="acting" @click="rollbackFromSample">整批回退</button>
-          <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="acting || !sampleRateInfo.passable" @click="acceptFromSample">{{ acting ? '处理中…' : '验收通过并落库' }}</button>
-        </div>
-      </div>
-    </div>
+            <div style="margin-top:12px" class="ui-form-row">
+              <label>回退原因</label>
+              <div class="ui-form-field"><input class="ui-input wide" v-model="rollbackReason" placeholder="整批回退原因（可选）"></div>
+            </div>
+            <div v-if="sampleErr" class="ui-alert-error">{{ sampleErr }}</div>
+    
+      <template #footer>
+              <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="acting" @click="terminateFromSample">终止批次</button>
+              <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="acting" @click="rollbackFromSample">整批回退</button>
+              <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="acting || !sampleRateInfo.passable" @click="acceptFromSample">{{ acting ? '处理中…' : '验收通过并落库' }}</button>
+    
+      </template>
+    </ModalDialog>
 
     <!-- 批次结果详情 -->
-    <div v-if="detail" class="gt-modal-mask" @click.self="detail = null">
-      <div class="gt-modal">
-        <div class="gt-modal-head">
-          <div><b>{{ detail.id }} · {{ detail.name }}</b><span class="gt-sub"> · {{ detail.status }}</span></div>
-          <button class="gt-close" title="关闭" @click="detail = null">×</button>
-        </div>
-        <div class="gt-modal-body">
-          <div class="gt-note" style="margin-bottom:10px">
-            商品范围：<b>{{ detail.scopeLabel }}</b> · 纳入 <b>{{ detail.total }}</b> 件 · 已处理 <b>{{ detail.processed }}</b> 件 · 规则模板 <b>{{ detail.ruleVersion }}</b> · 执行窗口 <b>{{ detail.window }}</b>
-            <template v-if="detail.executedAt"><br>执行时间：{{ detail.executedAt }}</template>
-            <template v-if="detail.acceptedAt"> · 落库时间：{{ detail.acceptedAt }}</template>
-            <template v-if="detail.rollbackReason"><br>回退原因：{{ detail.rollbackReason }}</template>
-            <template v-if="detail.terminationReason"><br>终止原因：{{ detail.terminationReason }}</template>
-          </div>
-
-          <div v-if="detail.resultSummary" class="gt-note" style="margin-bottom:10px">
-            <b>落库结果：</b>更新商品 {{ detail.resultSummary.updatedProducts }} 件（类目 {{ detail.resultSummary.categoryUpdated }}、属性 {{ detail.resultSummary.attributesFilled }}、标题 {{ detail.resultSummary.titlesUpdated }}），抽样合格率 {{ (detail.resultSummary.samplePassRate * 100).toFixed(1) }}%。
-          </div>
-
-          <template v-if="detail.results">
-            <div class="gt-stats" style="margin-top:0">
-              <div class="gt-stat"><span class="gt-stat-label"><i class="gt-stat-dot ok"></i>类目 · 自动采纳</span><div class="gt-stat-num">{{ detail.proposalCounts.categoryAuto }}</div></div>
-              <div class="gt-stat"><span class="gt-stat-label"><i class="gt-stat-dot warn"></i>类目 · 待确认</span><div class="gt-stat-num">{{ detail.proposalCounts.categoryPending }}</div></div>
-              <div class="gt-stat"><span class="gt-stat-label"><i class="gt-stat-dot primary"></i>属性候选</span><div class="gt-stat-num">{{ detail.proposalCounts.attribute }}</div></div>
-              <div class="gt-stat"><span class="gt-stat-label"><i class="gt-stat-dot primary"></i>标题候选</span><div class="gt-stat-num">{{ detail.proposalCounts.title }}</div></div>
-            </div>
-            <div class="gt-filter" style="margin-top:8px">
-              <button class="ui-btn ui-btn-sm" :class="resultTab === 'category' ? 'ui-btn-primary' : 'ui-btn-default'" @click="resultTab = 'category'">类目候选</button>
-              <button class="ui-btn ui-btn-sm" :class="resultTab === 'attribute' ? 'ui-btn-primary' : 'ui-btn-default'" @click="resultTab = 'attribute'">属性候选</button>
-              <button class="ui-btn ui-btn-sm" :class="resultTab === 'title' ? 'ui-btn-primary' : 'ui-btn-default'" @click="resultTab = 'title'">标题候选</button>
-              <span class="gt-sub">列表仅展示前 20 条，落库时按全部候选执行</span>
+    <ModalDialog :model-value="!!detail" :title="`${detail?.id} · ${detail?.name}`" :subtitle="`${detail?.status}`" @update:model-value="detail = null">
+            <div class="ui-alert" style="margin-bottom:10px">
+              商品范围：<b>{{ detail.scopeLabel }}</b> · 纳入 <b>{{ detail.total }}</b> 件 · 已处理 <b>{{ detail.processed }}</b> 件 · 规则模板 <b>{{ detail.ruleVersion }}</b> · 执行窗口 <b>{{ detail.window }}</b>
+              <template v-if="detail.executedAt"><br>执行时间：{{ detail.executedAt }}</template>
+              <template v-if="detail.acceptedAt"> · 落库时间：{{ detail.acceptedAt }}</template>
+              <template v-if="detail.rollbackReason"><br>回退原因：{{ detail.rollbackReason }}</template>
+              <template v-if="detail.terminationReason"><br>终止原因：{{ detail.terminationReason }}</template>
             </div>
 
-            <div v-if="resultTab === 'category'" class="gt-table-wrap">
-              <table v-if="detail.results.category.auto.length || detail.results.category.pending.length" class="gt-table">
-                <thead><tr><th>商品</th><th>原类目</th><th>目标类目</th><th>置信度</th><th>处理方式</th><th>依据</th></tr></thead>
-                <tbody>
-                  <tr v-for="r in catPreview" :key="r.id + r.toCode">
-                    <td><div class="gt-cell-main">{{ r.name }}</div><div class="gt-code">{{ r.id }}</div></td>
-                    <td class="gt-cell-muted">{{ r.fromPath || r.fromCategory }}</td>
-                    <td>{{ r.toPath }}</td>
-                    <td class="gt-code">{{ Math.round((r.confidence || 0) * 100) }}%</td>
-                    <td><span class="gt-pill" :class="r.bucket === 'auto' ? 'ok' : 'warn'"><i></i>{{ r.decision }}</span></td>
-                    <td class="gt-cell-muted">{{ r.reason }}</td>
-                  </tr>
-                </tbody>
-              </table>
-              <div v-else class="gt-empty">本批次没有类目候选（可先在「类目专项治理」或单品治理中处理）。</div>
+            <div v-if="detail.resultSummary" class="ui-alert" style="margin-bottom:10px">
+              <b>落库结果：</b>更新商品 {{ detail.resultSummary.updatedProducts }} 件（类目 {{ detail.resultSummary.categoryUpdated }}、属性 {{ detail.resultSummary.attributesFilled }}、标题 {{ detail.resultSummary.titlesUpdated }}），抽样合格率 {{ (detail.resultSummary.samplePassRate * 100).toFixed(1) }}%。
             </div>
-            <div v-else-if="resultTab === 'attribute'" class="gt-table-wrap">
-              <table v-if="detail.results.attribute.items.length" class="gt-table">
-                <thead><tr><th>商品</th><th>属性名</th><th>原始值</th><th>标准值</th><th>处理路数</th><th>来源</th><th>置信度</th></tr></thead>
-                <tbody>
-                  <tr v-for="(r, i) in detail.results.attribute.items.slice(0, 20)" :key="r.id + r.attrName + i">
-                    <td><div class="gt-cell-main">{{ r.name }}</div><div class="gt-code">{{ r.id }}</div></td>
-                    <td>{{ r.attrName }}</td><td class="gt-cell-muted">{{ r.rawValue }}</td>
-                    <td>{{ r.standardValue }}</td><td>{{ r.route }}</td><td>{{ r.source }}</td>
-                    <td class="gt-code">{{ Math.round((r.confidence || 0) * 100) }}%</td>
-                  </tr>
-                </tbody>
-              </table>
-              <div v-else class="gt-empty">本批次没有属性补全候选（需商品先挂载本体类目后再按属性标准提取）。</div>
-            </div>
-            <div v-else class="gt-table-wrap">
-              <table v-if="detail.results.title.items.length" class="gt-table">
-                <thead><tr><th>商品</th><th>原始标题</th><th>候选标题</th><th>自检</th><th>依据</th></tr></thead>
-                <tbody>
-                  <tr v-for="r in detail.results.title.items.slice(0, 20)" :key="r.id">
-                    <td><div class="gt-cell-main">{{ r.name }}</div><div class="gt-code">{{ r.id }}</div></td>
-                    <td class="gt-cell-muted">{{ r.originalTitle }}</td><td>{{ r.candidate }}</td>
-                    <td><span class="gt-pill ok"><i></i>{{ r.selfCheck }}</span></td>
-                    <td class="gt-cell-sub">{{ r.reason }}</td>
-                  </tr>
-                </tbody>
-              </table>
-              <div v-else class="gt-empty">本批次没有标题候选。</div>
-            </div>
-          </template>
-          <div v-else class="gt-empty">该批次尚未执行，暂无结果。</div>
 
-          <div v-if="detail.logs && detail.logs.length" style="margin-top:12px">
-            <div class="gt-title" style="font-size:var(--font-size-sm);margin-bottom:4px">执行日志</div>
-            <div class="gt-log">
-              <div v-for="(l, i) in detail.logs" :key="i">· {{ l.at }}　{{ l.text }}</div>
-            </div>
-          </div>
+            <template v-if="detail.results">
+              <div class="ui-stats" style="margin-top:0">
+                <div class="ui-stat"><span class="ui-stat-label"><i class="ui-stat-dot ok"></i>类目 · 自动采纳</span><div class="ui-stat-num">{{ detail.proposalCounts.categoryAuto }}</div></div>
+                <div class="ui-stat"><span class="ui-stat-label"><i class="ui-stat-dot warn"></i>类目 · 待确认</span><div class="ui-stat-num">{{ detail.proposalCounts.categoryPending }}</div></div>
+                <div class="ui-stat"><span class="ui-stat-label"><i class="ui-stat-dot primary"></i>属性候选</span><div class="ui-stat-num">{{ detail.proposalCounts.attribute }}</div></div>
+                <div class="ui-stat"><span class="ui-stat-label"><i class="ui-stat-dot primary"></i>标题候选</span><div class="ui-stat-num">{{ detail.proposalCounts.title }}</div></div>
+              </div>
+              <div class="ui-filter-row" style="margin-top:8px">
+                <button class="ui-btn ui-btn-sm" :class="resultTab === 'category' ? 'ui-btn-primary' : 'ui-btn-default'" @click="resultTab = 'category'">类目候选</button>
+                <button class="ui-btn ui-btn-sm" :class="resultTab === 'attribute' ? 'ui-btn-primary' : 'ui-btn-default'" @click="resultTab = 'attribute'">属性候选</button>
+                <button class="ui-btn ui-btn-sm" :class="resultTab === 'title' ? 'ui-btn-primary' : 'ui-btn-default'" @click="resultTab = 'title'">标题候选</button>
+                <span class="ui-sub">列表仅展示前 20 条，落库时按全部候选执行</span>
+              </div>
 
-          <div v-if="detail.status === '已落库'" class="gt-form-row" style="margin-top:12px">
-            <label>回退原因</label>
-            <div class="gt-field">
-              <input class="gt-input wide" v-model="detailRollbackReason" placeholder="人工回退原因（可选）">
-              <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="busyId === detail.id" @click="rollbackFromDetail">整批回退</button>
+              <div v-if="resultTab === 'category'" class="ui-table-wrap">
+                <table v-if="detail.results.category.auto.length || detail.results.category.pending.length" class="ui-table">
+                  <thead><tr><th>商品</th><th>原类目</th><th>目标类目</th><th>置信度</th><th>处理方式</th><th>依据</th></tr></thead>
+                  <tbody>
+                    <tr v-for="r in catPreview" :key="r.id + r.toCode">
+                      <td><div class="ui-table-main">{{ r.name }}</div><div class="ui-code">{{ r.id }}</div></td>
+                      <td class="ui-code">{{ r.fromPath || r.fromCategory }}</td>
+                      <td>{{ r.toPath }}</td>
+                      <td class="ui-code">{{ Math.round((r.confidence || 0) * 100) }}%</td>
+                      <td><span class="ui-tag ui-tag-pill" :class="r.bucket === 'auto' ? 'ok' : 'warn'"><i></i>{{ r.decision }}</span></td>
+                      <td class="ui-code">{{ r.reason }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div v-else class="ui-empty">本批次没有类目候选（可先在「类目专项治理」或单品治理中处理）。</div>
+              </div>
+              <div v-else-if="resultTab === 'attribute'" class="ui-table-wrap">
+                <table v-if="detail.results.attribute.items.length" class="ui-table">
+                  <thead><tr><th>商品</th><th>属性名</th><th>原始值</th><th>标准值</th><th>处理路数</th><th>来源</th><th>置信度</th></tr></thead>
+                  <tbody>
+                    <tr v-for="(r, i) in detail.results.attribute.items.slice(0, 20)" :key="r.id + r.attrName + i">
+                      <td><div class="ui-table-main">{{ r.name }}</div><div class="ui-code">{{ r.id }}</div></td>
+                      <td>{{ r.attrName }}</td><td class="ui-code">{{ r.rawValue }}</td>
+                      <td>{{ r.standardValue }}</td><td>{{ r.route }}</td><td>{{ r.source }}</td>
+                      <td class="ui-code">{{ Math.round((r.confidence || 0) * 100) }}%</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div v-else class="ui-empty">本批次没有属性补全候选（需商品先挂载本体类目后再按属性标准提取）。</div>
+              </div>
+              <div v-else class="ui-table-wrap">
+                <table v-if="detail.results.title.items.length" class="ui-table">
+                  <thead><tr><th>商品</th><th>原始标题</th><th>候选标题</th><th>自检</th><th>依据</th></tr></thead>
+                  <tbody>
+                    <tr v-for="r in detail.results.title.items.slice(0, 20)" :key="r.id">
+                      <td><div class="ui-table-main">{{ r.name }}</div><div class="ui-code">{{ r.id }}</div></td>
+                      <td class="ui-code">{{ r.originalTitle }}</td><td>{{ r.candidate }}</td>
+                      <td><span class="ui-tag ui-tag-pill ok ui-tag-green"><i></i>{{ r.selfCheck }}</span></td>
+                      <td class="ui-table-sub">{{ r.reason }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div v-else class="ui-empty">本批次没有标题候选。</div>
+              </div>
+            </template>
+            <div v-else class="ui-empty">该批次尚未执行，暂无结果。</div>
+
+            <div v-if="detail.logs && detail.logs.length" style="margin-top:12px">
+              <div class="ui-section-title" style="font-size:var(--font-size-sm);margin-bottom:4px">执行日志</div>
+              <div class="ui-code">
+                <div v-for="(l, i) in detail.logs" :key="i">· {{ l.at }}　{{ l.text }}</div>
+              </div>
             </div>
-          </div>
-          <div v-if="detailErr" class="gt-error">{{ detailErr }}</div>
-        </div>
-      </div>
-    </div>
+
+            <div v-if="detail.status === '已落库'" class="ui-form-row" style="margin-top:12px">
+              <label>回退原因</label>
+              <div class="ui-form-field">
+                <input class="ui-input wide" v-model="detailRollbackReason" placeholder="人工回退原因（可选）">
+                <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="busyId === detail.id" @click="rollbackFromDetail">整批回退</button>
+              </div>
+            </div>
+            <div v-if="detailErr" class="ui-alert-error">{{ detailErr }}</div>
+    
+    </ModalDialog>
   </div>
 </template>
 
@@ -614,4 +592,5 @@ async function rollbackFromDetail() {
 
 defineExpose({ load, quickGovern, openSample, openNew })
 onMounted(load)
+import ModalDialog from './ModalDialog.vue'
 </script>

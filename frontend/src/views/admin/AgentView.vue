@@ -62,10 +62,10 @@
               </div>
               <div class="ag-inj-list">
                 <div v-for="it in sortedInjections" :key="it.id" class="ag-inj" :class="{ off: !it.enabled }">
-                  <label class="ag-switch"><input type="checkbox" :checked="!!it.enabled" @change="e => toggleInj(it, e)"></label>
+                  <label class="ui-switch"><input type="checkbox" :checked="!!it.enabled" @change="e => toggleInj(it, e)"></label>
                   <div class="ag-inj-main">
                     <div class="ag-inj-title"><b>{{ it.name }}</b><span class="ag-code">{{ it.id }}</span>
-                      <span v-if="it.source === 'custom'" class="ag-tag">已编辑</span></div>
+                      <span v-if="it.source === 'custom'" class="ui-tag">已编辑</span></div>
                     <div class="ag-inj-meta">顺序 {{ it.order }} · {{ condLabel(it.condition) }} · {{ scopeLabel(it.scope) }}</div>
                   </div>
                   <div class="ag-inj-ops">

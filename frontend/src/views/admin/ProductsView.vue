@@ -142,7 +142,7 @@
                       <div>{{ detail.categoryName || detail.categoryPath || detail.categoryCode }}</div>
                       <div v-if="detail.categoryPath" class="pd-ontology-path">{{ detail.categoryPath }}</div>
                     </template>
-                    <span v-else class="pd-empty">未挂载</span>
+                    <span v-else class="ui-empty">未挂载</span>
                   </div>
                 </div>
                 <div class="pd-side-row">
@@ -151,7 +151,7 @@
                     <div v-if="detail.missingRequired && detail.missingRequired.length" class="pd-missing-wrap">
                       <span v-for="m in detail.missingRequired" :key="m" class="pd-missing-item">{{ m }}</span>
                     </div>
-                    <span v-else class="pd-empty">—</span>
+                    <span v-else class="ui-empty">—</span>
                   </div>
                 </div>
                 <div class="pd-side-row">

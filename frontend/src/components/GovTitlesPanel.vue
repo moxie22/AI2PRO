@@ -1,49 +1,49 @@
 <template>
-  <div class="gt-panel">
-    <div class="gt-card">
-      <div class="gt-head">
+  <div class="ui-panel-stack">
+    <div class="ui-card">
+      <div class="ui-card-head">
         <div>
-          <h3 class="gt-title">商品标题治理</h3>
+          <h3 class="ui-section-title">商品标题治理</h3>
         </div>
-        <div class="gt-actions">
+        <div class="ui-row-actions">
           <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="loading" @click="load">刷新</button>
           <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="generating" @click="batchGenerate">{{ generating ? '生成中…' : '批量生成候选' }}</button>
         </div>
       </div>
 
-      <div class="gt-stats">
-        <button class="gt-stat clickable" :class="{ active: status === '候选' }" @click="setStatus('候选')">
-          <span class="gt-stat-label"><i class="gt-stat-dot primary"></i>候选待生效</span>
-          <div class="gt-stat-num">{{ stats.candidate }}</div><div class="gt-stat-sub">已通过自检，等待采纳</div>
+      <div class="ui-stats">
+        <button class="ui-stat clickable" :class="{ active: status === '候选' }" @click="setStatus('候选')">
+          <span class="ui-stat-label"><i class="ui-stat-dot primary"></i>候选待生效</span>
+          <div class="ui-stat-num">{{ stats.candidate }}</div><div class="ui-stat-sub">已通过自检，等待采纳</div>
         </button>
-        <button class="gt-stat clickable" :class="{ active: status === '生效中' }" @click="setStatus('生效中')">
-          <span class="gt-stat-label"><i class="gt-stat-dot ok"></i>生效中</span>
-          <div class="gt-stat-num">{{ stats.active }}</div><div class="gt-stat-sub">标准标题已写入商品</div>
+        <button class="ui-stat clickable" :class="{ active: status === '生效中' }" @click="setStatus('生效中')">
+          <span class="ui-stat-label"><i class="ui-stat-dot ok"></i>生效中</span>
+          <div class="ui-stat-num">{{ stats.active }}</div><div class="ui-stat-sub">标准标题已写入商品</div>
         </button>
-        <button class="gt-stat clickable" :class="{ active: status === '待属性补齐' }" @click="setStatus('待属性补齐')">
-          <span class="gt-stat-label"><i class="gt-stat-dot warn"></i>待属性补齐</span>
-          <div class="gt-stat-num">{{ stats.pendingAttr }}</div><div class="gt-stat-sub">缺少可拼装要素</div>
+        <button class="ui-stat clickable" :class="{ active: status === '待属性补齐' }" @click="setStatus('待属性补齐')">
+          <span class="ui-stat-label"><i class="ui-stat-dot warn"></i>待属性补齐</span>
+          <div class="ui-stat-num">{{ stats.pendingAttr }}</div><div class="ui-stat-sub">缺少可拼装要素</div>
         </button>
-        <div class="gt-stat">
-          <span class="gt-stat-label"><i class="gt-stat-dot danger"></i>自检拦截</span>
-          <div class="gt-stat-num">{{ stats.blocked }}</div><div class="gt-stat-sub">幻觉词/营销词不入候选</div>
+        <div class="ui-stat">
+          <span class="ui-stat-label"><i class="ui-stat-dot danger"></i>自检拦截</span>
+          <div class="ui-stat-num">{{ stats.blocked }}</div><div class="ui-stat-sub">幻觉词/营销词不入候选</div>
         </div>
-        <button class="gt-stat clickable" :class="{ active: status === '已回退' }" @click="setStatus('已回退')">
-          <span class="gt-stat-label"><i class="gt-stat-dot"></i>已回退</span>
-          <div class="gt-stat-num">{{ stats.rolledBack }}</div><div class="gt-stat-sub">可重新采纳候选</div>
+        <button class="ui-stat clickable" :class="{ active: status === '已回退' }" @click="setStatus('已回退')">
+          <span class="ui-stat-label"><i class="ui-stat-dot"></i>已回退</span>
+          <div class="ui-stat-num">{{ stats.rolledBack }}</div><div class="ui-stat-sub">可重新采纳候选</div>
         </button>
       </div>
 
-      <div class="gt-filter">
-        <input class="gt-input wide" v-model="q" placeholder="搜索商品编码 / 品名 / 原始标题 / 候选标题" @keydown.enter="doSearch">
-        <select class="gt-select" v-model="status" @change="doSearch">
+      <div class="ui-filter-row">
+        <input class="ui-input wide" v-model="q" placeholder="搜索商品编码 / 品名 / 原始标题 / 候选标题" @keydown.enter="doSearch">
+        <select class="ui-select" v-model="status" @change="doSearch">
           <option value="all">全部标题状态</option>
           <option value="候选">候选</option>
           <option value="生效中">生效中</option>
           <option value="待属性补齐">待属性补齐</option>
           <option value="已回退">已回退</option>
         </select>
-        <select class="gt-select" v-model="style" @change="doSearch">
+        <select class="ui-select" v-model="style" @change="doSearch">
           <option value="all">对照展示：简洁 + 详细</option>
           <option value="简洁">只看简洁候选</option>
           <option value="详细">只看详细候选</option>
@@ -51,8 +51,8 @@
         <button class="ui-btn ui-btn-default ui-btn-sm" @click="doSearch">搜索</button>
       </div>
 
-      <div class="gt-table-wrap">
-        <table class="gt-table">
+      <div class="ui-table-wrap">
+        <table class="ui-table">
           <thead>
             <tr>
               <th>商品</th>
@@ -67,46 +67,46 @@
           <tbody>
             <tr v-for="r in items" :key="r.id">
               <td>
-                <div class="gt-cell-main">{{ r.name || r.id }}</div>
-                <div class="gt-code">{{ r.id }}</div>
-                <div class="gt-cell-sub">{{ r.categoryName || r.category || '—' }}</div>
+                <div class="ui-table-main">{{ r.name || r.id }}</div>
+                <div class="ui-code">{{ r.id }}</div>
+                <div class="ui-table-sub">{{ r.categoryName || r.category || '—' }}</div>
               </td>
-              <td class="gt-cell-muted">{{ r.originalTitle || '—' }}</td>
+              <td class="ui-code">{{ r.originalTitle || '—' }}</td>
               <td>
                 <div class="gt-title-box b">{{ style === '详细' ? (r.detailCandidate || r.candidate || '—') : (r.candidate || '—') }}</div>
-                <div v-if="r.titleStatus === '生效中'" class="gt-cell-sub" style="margin-top:4px">当前生效：{{ r.currentTitle }}</div>
+                <div v-if="r.titleStatus === '生效中'" class="ui-table-sub" style="margin-top:4px">当前生效：{{ r.currentTitle }}</div>
               </td>
               <td v-if="style === 'all'">
                 <div class="gt-title-box">{{ r.detailCandidate || r.candidate || '—' }}</div>
               </td>
               <td>
-                <span class="gt-pill" :class="r.selfCheck === '通过' ? 'ok' : 'danger'"><i></i>{{ r.selfCheck }}</span>
-                <span class="gt-pill" :class="statusClass(r.titleStatus)" style="margin-left:4px"><i></i>{{ r.titleStatus }}</span>
-                <div class="gt-cell-sub" style="margin-top:4px">{{ r.reason }}</div>
-                <div v-if="r.evidence && r.evidence.length" class="gt-cell-sub">依据：{{ r.evidence.join('、') }}</div>
+                <span class="ui-tag ui-tag-pill" :class="r.selfCheck === '通过' ? 'ok' : 'danger'"><i></i>{{ r.selfCheck }}</span>
+                <span class="ui-tag ui-tag-pill" :class="statusClass(r.titleStatus)" style="margin-left:4px"><i></i>{{ r.titleStatus }}</span>
+                <div class="ui-table-sub" style="margin-top:4px">{{ r.reason }}</div>
+                <div v-if="r.evidence && r.evidence.length" class="ui-table-sub">依据：{{ r.evidence.join('、') }}</div>
               </td>
               <td>
-                <span class="gt-code">v{{ r.version }}</span>
-                <div v-if="r.history && r.history.length" class="gt-cell-sub">历史 {{ r.history.length }} 版</div>
+                <span class="ui-code">v{{ r.version }}</span>
+                <div v-if="r.history && r.history.length" class="ui-table-sub">历史 {{ r.history.length }} 版</div>
               </td>
               <td>
-                <div class="gt-actions">
-                  <button v-if="r.candidate && r.titleStatus !== '生效中'" class="gt-link-btn" :disabled="actingId === r.id" @click="adopt(r)">采纳生效</button>
-                  <button v-if="r.candidate" class="gt-link-btn" :disabled="actingId === r.id" @click="openEdit(r)">编辑候选</button>
-                  <button class="gt-link-btn" :disabled="actingId === r.id" @click="regen(r)">重新生成</button>
-                  <button v-if="r.titleStatus === '生效中'" class="gt-link-btn danger" :disabled="actingId === r.id" @click="rollback(r)">回退上一版</button>
-                  <button class="gt-link-btn" @click="openHistory(r)">版本历史</button>
+                <div class="ui-row-actions">
+                  <button v-if="r.candidate && r.titleStatus !== '生效中'" class="ui-link-btn" :disabled="actingId === r.id" @click="adopt(r)">采纳生效</button>
+                  <button v-if="r.candidate" class="ui-link-btn" :disabled="actingId === r.id" @click="openEdit(r)">编辑候选</button>
+                  <button class="ui-link-btn" :disabled="actingId === r.id" @click="regen(r)">重新生成</button>
+                  <button v-if="r.titleStatus === '生效中'" class="ui-link-btn danger" :disabled="actingId === r.id" @click="rollback(r)">回退上一版</button>
+                  <button class="ui-link-btn" @click="openHistory(r)">版本历史</button>
                 </div>
               </td>
             </tr>
           </tbody>
         </table>
-        <div v-if="!loading && !items.length" class="gt-empty">
+        <div v-if="!loading && !items.length" class="ui-empty">
           {{ error || '当前筛选下没有标题治理记录。' }}
         </div>
       </div>
 
-      <div v-if="pageMeta.pages > 1" class="gt-pager">
+      <div v-if="pageMeta.pages > 1" class="ui-pager">
         <span>共 {{ pageMeta.total }} 条</span>
         <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="page <= 1" @click="goPage(page - 1)">上一页</button>
         <span>{{ page }} / {{ pageMeta.pages }}</span>
@@ -115,75 +115,62 @@
     </div>
 
     <!-- 编辑候选弹窗 -->
-    <div v-if="editRow" class="gt-modal-mask" @click.self="editRow = null">
-      <div class="gt-modal">
-        <div class="gt-modal-head">
-          <div><b>编辑候选标题</b><span class="gt-sub"> · {{ editRow.name || editRow.id }}</span></div>
-          <button class="gt-close" title="关闭" @click="editRow = null">×</button>
-        </div>
-        <div class="gt-modal-body">
-          <div class="gt-note" style="margin-bottom:10px">
-            原始标题（只读）：<b>{{ editRow.originalTitle }}</b><br>
-            自检规则：不得包含营销词；英文/数字词需能在品牌、名称或属性值中找到，否则会被拦截。
-          </div>
-          <div class="gt-title-compare">
-            <div>
-              <div class="gt-sub" style="margin-bottom:4px">原始标题</div>
-              <div class="gt-title-box">{{ editRow.originalTitle || '—' }}</div>
+    <ModalDialog :model-value="!!editRow" title="编辑候选标题" :subtitle="`${editRow?.name || editRow?.id}`" @update:model-value="editRow = null">
+            <div class="ui-alert" style="margin-bottom:10px">
+              原始标题（只读）：<b>{{ editRow.originalTitle }}</b><br>
+              自检规则：不得包含营销词；英文/数字词需能在品牌、名称或属性值中找到，否则会被拦截。
             </div>
-            <div>
-              <div class="gt-sub" style="margin-bottom:4px">简洁候选</div>
-              <div class="gt-title-box">{{ editRow.candidate || '—' }}</div>
+            <div class="ui-title-compare">
+              <div>
+                <div class="ui-sub" style="margin-bottom:4px">原始标题</div>
+                <div class="gt-title-box">{{ editRow.originalTitle || '—' }}</div>
+              </div>
+              <div>
+                <div class="ui-sub" style="margin-bottom:4px">简洁候选</div>
+                <div class="gt-title-box">{{ editRow.candidate || '—' }}</div>
+              </div>
+              <div>
+                <div class="ui-sub" style="margin-bottom:4px">详细候选</div>
+                <div class="gt-title-box">{{ editRow.detailCandidate || '—' }}</div>
+              </div>
             </div>
-            <div>
-              <div class="gt-sub" style="margin-bottom:4px">详细候选</div>
-              <div class="gt-title-box">{{ editRow.detailCandidate || '—' }}</div>
+            <div style="margin-top:10px">
+              <div class="ui-sub" style="margin-bottom:4px">编辑候选（也可点下方按钮直接套用简洁/详细候选）</div>
+              <textarea class="ui-input" v-model="editTitle" rows="2" style="width:100%;height:auto;padding:8px 10px"></textarea>
+              <div class="ui-row-actions" style="margin-top:6px">
+                <button class="ui-btn ui-btn-default ui-btn-sm" @click="editTitle = editRow.candidate">套用简洁候选</button>
+                <button class="ui-btn ui-btn-default ui-btn-sm" @click="editTitle = editRow.detailCandidate">套用详细候选</button>
+              </div>
             </div>
-          </div>
-          <div style="margin-top:10px">
-            <div class="gt-sub" style="margin-bottom:4px">编辑候选（也可点下方按钮直接套用简洁/详细候选）</div>
-            <textarea class="gt-input" v-model="editTitle" rows="2" style="width:100%;height:auto;padding:8px 10px"></textarea>
-            <div class="gt-actions" style="margin-top:6px">
-              <button class="ui-btn ui-btn-default ui-btn-sm" @click="editTitle = editRow.candidate">套用简洁候选</button>
-              <button class="ui-btn ui-btn-default ui-btn-sm" @click="editTitle = editRow.detailCandidate">套用详细候选</button>
-            </div>
-          </div>
-          <div v-if="editErr" class="gt-error" style="margin-top:8px">{{ editErr }}</div>
-        </div>
-        <div class="gt-modal-foot">
-          <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="actingId === editRow.id" @click="saveEdit">保存并生效</button>
-        </div>
-      </div>
-    </div>
+            <div v-if="editErr" class="ui-alert-error" style="margin-top:8px">{{ editErr }}</div>
+    
+      <template #footer>
+              <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="actingId === editRow.id" @click="saveEdit">保存并生效</button>
+    
+      </template>
+    </ModalDialog>
 
     <!-- 版本历史弹窗 -->
-    <div v-if="historyRow" class="gt-modal-mask" @click.self="historyRow = null">
-      <div class="gt-modal narrow">
-        <div class="gt-modal-head">
-          <div><b>标题版本历史</b><span class="gt-sub"> · {{ historyRow.name || historyRow.id }}</span></div>
-          <button class="gt-close" title="关闭" @click="historyRow = null">×</button>
-        </div>
-        <div class="gt-modal-body">
-          <div class="gt-note" style="margin-bottom:10px">原始标题：<b>{{ historyRow.originalTitle || '—' }}</b>（永不覆盖）</div>
-          <table class="gt-table">
-            <thead><tr><th>版本</th><th>标题</th><th>时间</th></tr></thead>
-            <tbody>
-              <tr v-if="historyRow.currentTitle">
-                <td class="gt-code">v{{ historyRow.version }}（当前）</td>
-                <td>{{ historyRow.currentTitle }}</td>
-                <td class="gt-cell-muted">{{ historyRow.updatedAt || '—' }}</td>
-              </tr>
-              <tr v-for="(h, i) in [...historyRow.history].reverse()" :key="i">
-                <td class="gt-code">v{{ h.version }}</td>
-                <td>{{ h.title }}</td>
-                <td class="gt-cell-muted">{{ h.at || '—' }}</td>
-              </tr>
-            </tbody>
-          </table>
-          <div v-if="!historyRow.currentTitle && !historyRow.history.length" class="gt-empty">暂无已生效版本，当前仍为候选状态。</div>
-        </div>
-      </div>
-    </div>
+    <ModalDialog :model-value="!!historyRow" title="标题版本历史" :subtitle="`${historyRow?.name || historyRow?.id}`" width="narrow" @update:model-value="historyRow = null">
+            <div class="ui-alert" style="margin-bottom:10px">原始标题：<b>{{ historyRow.originalTitle || '—' }}</b>（永不覆盖）</div>
+            <table class="ui-table">
+              <thead><tr><th>版本</th><th>标题</th><th>时间</th></tr></thead>
+              <tbody>
+                <tr v-if="historyRow.currentTitle">
+                  <td class="ui-code">v{{ historyRow.version }}（当前）</td>
+                  <td>{{ historyRow.currentTitle }}</td>
+                  <td class="ui-code">{{ historyRow.updatedAt || '—' }}</td>
+                </tr>
+                <tr v-for="(h, i) in [...historyRow.history].reverse()" :key="i">
+                  <td class="ui-code">v{{ h.version }}</td>
+                  <td>{{ h.title }}</td>
+                  <td class="ui-code">{{ h.at || '—' }}</td>
+                </tr>
+              </tbody>
+            </table>
+            <div v-if="!historyRow.currentTitle && !historyRow.history.length" class="ui-empty">暂无已生效版本，当前仍为候选状态。</div>
+    
+    </ModalDialog>
   </div>
 </template>
 
@@ -294,4 +281,12 @@ const historyRow = ref(null)
 function openHistory(r) { historyRow.value = r }
 
 onMounted(load)
+import ModalDialog from './ModalDialog.vue'
 </script>
+
+<style scoped>
+.gt-title-box { border: 1px solid var(--color-border-light); border-radius: var(--radius); padding: 8px 10px;
+  font-size: var(--font-size-sm); line-height: 1.6; background: var(--color-bg-layout);
+  color: var(--color-text); min-height: 54px; word-break: break-all; }
+.gt-title-box.b { background: var(--color-bg); border-color: var(--color-primary); }
+</style>

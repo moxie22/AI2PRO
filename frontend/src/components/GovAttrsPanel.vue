@@ -1,11 +1,11 @@
 <template>
-  <div class="gt-panel">
-    <div class="gt-card">
-      <div class="gt-head">
+  <div class="ui-panel-stack">
+    <div class="ui-card">
+      <div class="ui-card-head">
         <div>
-          <h3 class="gt-title">属性专项治理</h3>
+          <h3 class="ui-section-title">属性专项治理</h3>
         </div>
-        <div class="gt-actions">
+        <div class="ui-row-actions">
           <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="loading" @click="load">刷新</button>
           <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="!items.length" @click="exportCsv">导出当前页 CSV</button>
           <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="acting || !adoptableRows.length" @click="adoptPage">
@@ -14,29 +14,29 @@
         </div>
       </div>
 
-      <div class="gt-stats">
-        <div class="gt-stat"><span class="gt-stat-label"><i class="gt-stat-dot primary"></i>属性记录</span><div class="gt-stat-num">{{ stats.records }}</div><div class="gt-stat-sub">已挂类目商品 {{ stats.boundProducts }} 件</div></div>
-        <div class="gt-stat"><span class="gt-stat-label"><i class="gt-stat-dot ok"></i>已补全</span><div class="gt-stat-num">{{ stats.filled }}</div><div class="gt-stat-sub">直采 + 归一 + AI</div></div>
-        <div class="gt-stat"><span class="gt-stat-label"><i class="gt-stat-dot"></i>直采</span><div class="gt-stat-num">{{ stats.direct }}</div><div class="gt-stat-sub">已有属性名值一致</div></div>
-        <div class="gt-stat"><span class="gt-stat-label"><i class="gt-stat-dot"></i>归一</span><div class="gt-stat-num">{{ stats.normalized }}</div><div class="gt-stat-sub">规则/别名归一</div></div>
-        <div class="gt-stat"><span class="gt-stat-label"><i class="gt-stat-dot"></i>AI 兜底</span><div class="gt-stat-num">{{ stats.ai }}</div><div class="gt-stat-sub">模型补缺</div></div>
-        <div class="gt-stat"><span class="gt-stat-label"><i class="gt-stat-dot danger"></i>未补缺</span><div class="gt-stat-num">{{ stats.missing }}</div><div class="gt-stat-sub">待补录/丢弃</div></div>
+      <div class="ui-stats">
+        <div class="ui-stat"><span class="ui-stat-label"><i class="ui-stat-dot primary"></i>属性记录</span><div class="ui-stat-num">{{ stats.records }}</div><div class="ui-stat-sub">已挂类目商品 {{ stats.boundProducts }} 件</div></div>
+        <div class="ui-stat"><span class="ui-stat-label"><i class="ui-stat-dot ok"></i>已补全</span><div class="ui-stat-num">{{ stats.filled }}</div><div class="ui-stat-sub">直采 + 归一 + AI</div></div>
+        <div class="ui-stat"><span class="ui-stat-label"><i class="ui-stat-dot"></i>直采</span><div class="ui-stat-num">{{ stats.direct }}</div><div class="ui-stat-sub">已有属性名值一致</div></div>
+        <div class="ui-stat"><span class="ui-stat-label"><i class="ui-stat-dot"></i>归一</span><div class="ui-stat-num">{{ stats.normalized }}</div><div class="ui-stat-sub">规则/别名归一</div></div>
+        <div class="ui-stat"><span class="ui-stat-label"><i class="ui-stat-dot"></i>AI 兜底</span><div class="ui-stat-num">{{ stats.ai }}</div><div class="ui-stat-sub">模型补缺</div></div>
+        <div class="ui-stat"><span class="ui-stat-label"><i class="ui-stat-dot danger"></i>未补缺</span><div class="ui-stat-num">{{ stats.missing }}</div><div class="ui-stat-sub">待补录/丢弃</div></div>
       </div>
 
-      <div v-if="!loading && stats.boundProducts === 0" class="gt-note" style="margin-top:10px">
+      <div v-if="!loading && stats.boundProducts === 0" class="ui-alert" style="margin-top:10px">
         <b>还没有已挂本体标准类目的商品。</b>属性专项治理依赖商品先绑到本体类目：可到「单品治理」或「类目专项治理」完成挂类目后，再来本页按标准补全属性。当前本体标准库品类数：{{ knownCategories }}。
       </div>
 
-      <div class="gt-filter">
-        <input class="gt-input wide" v-model="q" placeholder="搜索商品编码 / 品名 / 属性名 / 属性值" @keydown.enter="doSearch">
-        <select class="gt-select" v-model="route" @change="doSearch">
+      <div class="ui-filter-row">
+        <input class="ui-input wide" v-model="q" placeholder="搜索商品编码 / 品名 / 属性名 / 属性值" @keydown.enter="doSearch">
+        <select class="ui-select" v-model="route" @change="doSearch">
           <option value="all">全部处理路数</option>
           <option value="直采">直采</option>
           <option value="归一">归一</option>
           <option value="AI兜底">AI 兜底</option>
           <option value="未补缺">未补缺</option>
         </select>
-        <select class="gt-select" v-model="source" @change="doSearch">
+        <select class="ui-select" v-model="source" @change="doSearch">
           <option value="all">全部来源</option>
           <option value="直采">直采</option>
           <option value="归一">归一</option>
@@ -48,8 +48,8 @@
         <button class="ui-btn ui-btn-default ui-btn-sm" @click="doSearch">搜索</button>
       </div>
 
-      <div class="gt-table-wrap">
-        <table class="gt-table">
+      <div class="ui-table-wrap">
+        <table class="ui-table">
           <thead>
             <tr>
               <th>商品编码 / 商品</th>
@@ -67,39 +67,39 @@
           <tbody>
             <tr v-for="r in items" :key="r.id + r.attrName">
               <td>
-                <div class="gt-cell-main">{{ r.name || '—' }}</div>
-                <div class="gt-code">{{ r.id }}</div>
+                <div class="ui-table-main">{{ r.name || '—' }}</div>
+                <div class="ui-code">{{ r.id }}</div>
               </td>
-              <td class="gt-cell-muted">{{ r.categoryPath || r.categoryName || '—' }}</td>
+              <td class="ui-code">{{ r.categoryPath || r.categoryName || '—' }}</td>
               <td>{{ r.attrName }}</td>
-              <td class="gt-cell-muted">{{ r.rawValue || '—' }}</td>
+              <td class="ui-code">{{ r.rawValue || '—' }}</td>
               <td>
                 <span v-if="r.standardValue">{{ r.standardValue }}</span>
-                <span v-else class="gt-cell-muted">—</span>
+                <span v-else class="ui-code">—</span>
               </td>
-              <td><span class="gt-pill" :class="routeClass(r.route)"><i></i>{{ r.route }}</span></td>
+              <td><span class="ui-tag ui-tag-pill" :class="routeClass(r.route)"><i></i>{{ r.route }}</span></td>
               <td>{{ r.source }}</td>
-              <td class="gt-code">{{ r.confidence ? Math.round(r.confidence * 100) + '%' : '—' }}</td>
+              <td class="ui-code">{{ r.confidence ? Math.round(r.confidence * 100) + '%' : '—' }}</td>
               <td>
                 <div>实时</div>
-                <div class="gt-cell-sub">{{ r.updatedAt || '—' }}</div>
+                <div class="ui-table-sub">{{ r.updatedAt || '—' }}</div>
               </td>
               <td>
-                <div class="gt-actions">
-                  <button v-if="r.standardValue && r.source !== '人工'" class="gt-link-btn" :disabled="acting" @click="adoptRow(r)">采纳</button>
-                  <button class="gt-link-btn" :disabled="acting" @click="openFill(r)">{{ r.route === '未补缺' ? '人工补录' : '修正值' }}</button>
-                  <button v-if="r.route === '未补缺'" class="gt-link-btn" :disabled="acting || rerunning === r.id + r.attrName" @click="rerunAi(r)">重跑AI</button>
+                <div class="ui-row-actions">
+                  <button v-if="r.standardValue && r.source !== '人工'" class="ui-link-btn" :disabled="acting" @click="adoptRow(r)">采纳</button>
+                  <button class="ui-link-btn" :disabled="acting" @click="openFill(r)">{{ r.route === '未补缺' ? '人工补录' : '修正值' }}</button>
+                  <button v-if="r.route === '未补缺'" class="ui-link-btn" :disabled="acting || rerunning === r.id + r.attrName" @click="rerunAi(r)">重跑AI</button>
                 </div>
               </td>
             </tr>
           </tbody>
         </table>
-        <div v-if="!loading && !items.length" class="gt-empty">
+        <div v-if="!loading && !items.length" class="ui-empty">
           {{ error || (stats.boundProducts === 0 ? '当前没有可治理的已挂类目商品。' : '当前筛选下没有属性记录。') }}
         </div>
       </div>
 
-      <div v-if="pageMeta.pages > 1" class="gt-pager">
+      <div v-if="pageMeta.pages > 1" class="ui-pager">
         <span>共 {{ pageMeta.total }} 条</span>
         <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="page <= 1" @click="goPage(page - 1)">上一页</button>
         <span>{{ page }} / {{ pageMeta.pages }}</span>
@@ -108,25 +108,19 @@
     </div>
 
     <!-- 补录 / 修正弹窗 -->
-    <div v-if="fillRow" class="gt-modal-mask" @click.self="fillRow = null">
-      <div class="gt-modal narrow">
-        <div class="gt-modal-head">
-          <div><b>{{ fillRow.route === '未补缺' ? '人工补录属性' : '修正属性值' }}</b><span class="gt-sub"> · {{ fillRow.name }} / {{ fillRow.attrName }}</span></div>
-          <button class="gt-close" title="关闭" @click="fillRow = null">×</button>
-        </div>
-        <div class="gt-modal-body">
-          <div class="gt-note" style="margin-bottom:10px">
-            商品编码：<b>{{ fillRow.id }}</b> · 标准属性：<b>{{ fillRow.attrName }}</b> · 当前值：{{ fillRow.standardValue || fillRow.rawValue || '未补缺' }}<br>
-            人工补录/修正后来源记为「人工」，成本归属人工操作；若该值不再可信需丢弃，可在「属性合理性检测」中标记误报留痕。
-          </div>
-          <input class="gt-input" style="width:100%" v-model="fillValue" :placeholder="'请输入标准' + fillRow.attrName + '值'">
-          <div v-if="fillErr" class="gt-error" style="margin-top:8px">{{ fillErr }}</div>
-        </div>
-        <div class="gt-modal-foot">
-          <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="acting" @click="saveFill">{{ acting ? '保存中…' : '保存并回填' }}</button>
-        </div>
-      </div>
-    </div>
+    <ModalDialog :model-value="!!fillRow" :title="`${fillRow?.route === '未补缺' ? '人工补录属性' : '修正属性值'}`" :subtitle="`${fillRow?.name} / ${fillRow?.attrName}`" width="narrow" @update:model-value="fillRow = null">
+            <div class="ui-alert" style="margin-bottom:10px">
+              商品编码：<b>{{ fillRow.id }}</b> · 标准属性：<b>{{ fillRow.attrName }}</b> · 当前值：{{ fillRow.standardValue || fillRow.rawValue || '未补缺' }}<br>
+              人工补录/修正后来源记为「人工」，成本归属人工操作；若该值不再可信需丢弃，可在「属性合理性检测」中标记误报留痕。
+            </div>
+            <input class="ui-input" style="width:100%" v-model="fillValue" :placeholder="'请输入标准' + fillRow.attrName + '值'">
+            <div v-if="fillErr" class="ui-alert-error" style="margin-top:8px">{{ fillErr }}</div>
+    
+      <template #footer>
+              <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="acting" @click="saveFill">{{ acting ? '保存中…' : '保存并回填' }}</button>
+    
+      </template>
+    </ModalDialog>
   </div>
 </template>
 
@@ -253,4 +247,5 @@ function exportCsv() {
 }
 
 onMounted(load)
+import ModalDialog from './ModalDialog.vue'
 </script>

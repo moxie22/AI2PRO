@@ -5,7 +5,7 @@
         <aside class="dr-panel" :style="{ width: width }">
           <header class="dr-head">
             <div class="dr-head-txt"><b>{{ title }}</b></div>
-            <button class="dr-close" title="关闭" @click="close">×</button>
+            <button class="ui-close-btn" title="关闭" @click="close">×</button>
           </header>
           <div class="dr-body"><slot /></div>
         </aside>
@@ -31,9 +31,6 @@ function close() { emit('update:modelValue', false) }
 .dr-head{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid var(--color-border-light)}
 .dr-head-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
 .dr-head b{font-size:var(--font-size-body);color:var(--color-text)}
-.dr-close{margin-left:auto;width:28px;height:28px;border:0;background:transparent;color:var(--color-text-tertiary);
-  font-size:var(--font-size-metric-sm);line-height:1;cursor:pointer;border-radius:var(--radius)}
-.dr-close:hover{background:var(--color-bg-hover);color:var(--color-text)}
 .dr-body{flex:1;min-height:0;overflow:auto;padding:16px}
 .dr-body :deep(.f-grid label),.dr-body :deep(.full){font-size:var(--font-size-aux);color:var(--color-text-secondary)}
 .dr-body :deep(input),.dr-body :deep(select),.dr-body :deep(textarea){width:100%;padding:6px 9px;border:1px solid var(--color-border);

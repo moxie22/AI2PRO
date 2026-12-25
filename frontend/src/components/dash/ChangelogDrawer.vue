@@ -2,8 +2,8 @@
   <DrawerPanel :model-value="visible" @update:model-value="onVisibleChange"
     title="更新日志" width="560px">
     <div ref="rootRef" class="cl-wrap">
-      <div v-if="loading && !days.length" class="cl-hint">加载中…</div>
-      <div v-else-if="!loading && !days.length" class="cl-hint">暂无更新日志</div>
+      <div v-if="loading && !days.length" class="ui-alert">加载中…</div>
+      <div v-else-if="!loading && !days.length" class="ui-alert">暂无更新日志</div>
 
       <section v-for="day in days" :key="day.date" class="cl-day">
         <button class="cl-day-head" type="button" @click="toggle(day.date)">
@@ -21,9 +21,9 @@
         </ul>
       </section>
 
-      <div v-if="loading && days.length" class="cl-hint">加载中…</div>
-      <div v-else-if="hasMore" class="cl-hint cl-more" @click="loadMore">加载更多</div>
-      <div v-else-if="days.length" class="cl-hint cl-end">已显示全部更新日志</div>
+      <div v-if="loading && days.length" class="ui-alert">加载中…</div>
+      <div v-else-if="hasMore" class="ui-alert cl-more" @click="loadMore">加载更多</div>
+      <div v-else-if="days.length" class="ui-alert cl-end">已显示全部更新日志</div>
     </div>
   </DrawerPanel>
 </template>

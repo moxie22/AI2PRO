@@ -16,7 +16,7 @@
           :disabled="!selectedUser || saving" @click="save">{{ saving ? '保存中…' : '保存权限配置' }}</button>
       </FilterCard>
 
-      <div v-if="!selectedUser" class="p-empty">请选择左侧用户，勾选其可访问的菜单与按钮权限。</div>
+      <div v-if="!selectedUser" class="ui-empty-card">请选择左侧用户，勾选其可访问的菜单与按钮权限。</div>
 
       <div v-else class="p-modules">
         <div v-for="mod in catalog.modules" :key="mod.key" class="ui-card p-mod">
@@ -138,7 +138,6 @@ onMounted(load)
 .p-spacer{flex:1}
 .p-summary{font-size:var(--font-size-aux);color:var(--muted)}
 .p-summary b{color:var(--color-primary);font-family:var(--font-mono)}
-.p-empty{margin:40px auto;color:var(--dim);font-size:var(--font-size-body)}
 .p-modules{display:flex;flex-direction:column;gap:14px}
 .p-mod{padding:14px 18px}
 .p-mod-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;border-bottom:1px solid var(--color-border)}

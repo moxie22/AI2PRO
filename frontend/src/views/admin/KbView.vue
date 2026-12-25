@@ -13,7 +13,7 @@
           <button class="ui-btn ui-btn-default ui-btn-sm" id="kbSearchBtn" @click="doSearch">检索一下</button>
         </div>
         <div id="kbSearchResult" class="kb-result">
-          <div v-if="searchMsg" class="kb-empty" v-text="searchMsg"></div>
+          <div v-if="searchMsg" class="ui-empty" v-text="searchMsg"></div>
           <div v-for="(h, i) in hits" :key="i" class="kb-hit">
             <div class="kb-hit-head"><span class="kb-hit-title">{{ h.title || ('知识 ' + h.id) }}</span><span class="kb-score">相关度 {{ h.score }}</span></div>
             <div class="kb-hit-body">{{ h.content }}</div>
@@ -23,7 +23,7 @@
       <div class="card flex-card kb-entries">
         <h4>知识条目 <span id="kbDirtyInfo" class="ui-filter-count">{{ store.kbDirty ? '有未保存的改动' : '' }}</span></h4>
         <div class="list-scroll"><div id="kbList">
-          <div v-if="!kb.length" class="kb-empty">还没有知识条目，点「+ 新增一条」开始。</div>
+          <div v-if="!kb.length" class="ui-empty">还没有知识条目，点「+ 新增一条」开始。</div>
           <div v-for="(it, i) in pageItems" :key="it.id" class="kbitem">
             <div class="kbitem-head">
               <span class="kbnum">{{ pageStart + i + 1 }}</span>

@@ -91,22 +91,25 @@ export async function loadMe() {
     store.perms = []
     return null
   }
-  try {
-    const me = await api.me()
-    if (me && me.username && Array.isArray(me.permissions)) {
-      store.user = me
-      store.perms = me.permissions
-      return me
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const me = await api.me()
+      if (me && me.username && Array.isArray(me.permissions)) {
+        store.user = me
+        store.perms = me.permissions
+        return me
+      }
+      store.user = null
+      store.perms = []
+      setToken('')
+      return null
+    } catch (e) {
+      if (attempt === 0) await new Promise(r => setTimeout(r, 500))
     }
-    store.user = null
-    store.perms = []
-    setToken('')
-    return null
-  } catch (e) {
-    store.user = null
-    store.perms = []
-    return null
   }
+  store.user = null
+  store.perms = []
+  return null
 }
 
 export async function logout() {

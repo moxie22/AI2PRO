@@ -46,12 +46,12 @@
             </template>
           </td>
           <td>
-            <span v-for="c in row.changes" :key="c" class="gct-tag">{{ changeLabel(c) }}</span>
+            <span v-for="c in row.changes" :key="c" class="ui-tag">{{ changeLabel(c) }}</span>
             <div v-for="(r, idx) in row.review || []" :key="'r' + idx" class="gct-review">{{ r }}</div>
           </td>
         </tr>
         <tr v-if="!rows.length">
-          <td colspan="4" class="gct-empty">{{ emptyText }}</td>
+          <td colspan="4" class="ui-empty">{{ emptyText }}</td>
         </tr>
       </tbody>
     </table>

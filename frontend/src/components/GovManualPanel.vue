@@ -14,25 +14,25 @@
 
         <!-- 治理概览：可点击的状态卡片，同时承担状态筛选 -->
         <div class="gov-stats" role="tablist" aria-label="治理状态筛选">
-          <button class="stat-card stat-all" :class="{ active: status === 'all' }" role="tab" :aria-selected="status === 'all'" @click="setStatus('all')">
-            <span class="stat-label"><i class="stat-dot"></i>全部商品</span>
-            <span class="stat-num">{{ stats.total.toLocaleString() }}</span>
-            <span class="stat-sub">当前范围全部商品</span>
+          <button class="ui-stat stat-all" :class="{ active: status === 'all' }" role="tab" :aria-selected="status === 'all'" @click="setStatus('all')">
+            <span class="ui-stat-label"><i class="ui-stat-dot"></i>全部商品</span>
+            <span class="ui-stat-num">{{ stats.total.toLocaleString() }}</span>
+            <span class="ui-stat-sub">当前范围全部商品</span>
           </button>
-          <button class="stat-card stat-unbound" :class="{ active: status === 'unbound' }" role="tab" :aria-selected="status === 'unbound'" @click="setStatus('unbound')">
-            <span class="stat-label"><i class="stat-dot"></i>待挂类目</span>
-            <span class="stat-num">{{ stats.unbound.toLocaleString() }}</span>
-            <span class="stat-sub">尚未挂到本体标准类目</span>
+          <button class="ui-stat stat-unbound" :class="{ active: status === 'unbound' }" role="tab" :aria-selected="status === 'unbound'" @click="setStatus('unbound')">
+            <span class="ui-stat-label"><i class="ui-stat-dot"></i>待挂类目</span>
+            <span class="ui-stat-num">{{ stats.unbound.toLocaleString() }}</span>
+            <span class="ui-stat-sub">尚未挂到本体标准类目</span>
           </button>
-          <button class="stat-card stat-partial" :class="{ active: status === 'partial' }" role="tab" :aria-selected="status === 'partial'" @click="setStatus('partial')">
-            <span class="stat-label"><i class="stat-dot"></i>待补属性</span>
-            <span class="stat-num">{{ stats.partial.toLocaleString() }}</span>
-            <span class="stat-sub">已挂类目但必填属性未齐</span>
+          <button class="ui-stat stat-partial" :class="{ active: status === 'partial' }" role="tab" :aria-selected="status === 'partial'" @click="setStatus('partial')">
+            <span class="ui-stat-label"><i class="ui-stat-dot"></i>待补属性</span>
+            <span class="ui-stat-num">{{ stats.partial.toLocaleString() }}</span>
+            <span class="ui-stat-sub">已挂类目但必填属性未齐</span>
           </button>
-          <button class="stat-card stat-done" :class="{ active: status === 'done' }" role="tab" :aria-selected="status === 'done'" @click="setStatus('done')">
-            <span class="stat-label"><i class="stat-dot"></i>已治理</span>
-            <span class="stat-num">{{ stats.done.toLocaleString() }}</span>
-            <span class="stat-sub">类目与必填属性均完整</span>
+          <button class="ui-stat stat-done" :class="{ active: status === 'done' }" role="tab" :aria-selected="status === 'done'" @click="setStatus('done')">
+            <span class="ui-stat-label"><i class="ui-stat-dot"></i>已治理</span>
+            <span class="ui-stat-num">{{ stats.done.toLocaleString() }}</span>
+            <span class="ui-stat-sub">类目与必填属性均完整</span>
           </button>
         </div>
 
@@ -40,7 +40,7 @@
         <div class="ui-filter gov-toolbar">
           <input type="text" v-model="kw" placeholder="搜索商品编码 / 品名 / 品牌 / 类目" @keydown.enter="doSearch">
           <button class="ui-btn ui-btn-default ui-btn-sm" @click="doSearch">搜索</button>
-          <label class="gov-switch">
+          <label class="ui-switch">
             <input type="checkbox" v-model="useLlm">
             <span>模型兜底提取</span>
             <em>规则提取不到的属性再用大模型补，未配置密钥自动跳过</em>
@@ -87,17 +87,17 @@
                 <td class="cell-muted">{{ it.category || '—' }}</td>
                 <td>
                   <span v-if="it.categoryPath" class="ui-tag ui-tag-blue cat-path" :title="it.categoryPath">{{ it.categoryPath }}</span>
-                  <span v-else class="cat-empty">未挂载</span>
+                  <span v-else class="ui-tag ui-tag-gray">未挂载</span>
                 </td>
                 <td><span class="ui-table-num">{{ it.attrCount || 0 }}</span> <span class="cell-unit">项</span></td>
                 <td>
-                  <span v-if="it.missingRequired && it.missingRequired.length" class="miss-pill" :title="it.missingRequired.join('、')">
+                  <span v-if="it.missingRequired && it.missingRequired.length" class="ui-tag ui-tag-red" :title="it.missingRequired.join('、')">
                     缺 {{ it.missingRequired.length }} 项
                   </span>
                   <span v-else class="cell-dash">—</span>
                 </td>
                 <td>
-                  <span class="status-pill" :class="it.govStatus">
+                  <span class="ui-tag ui-tag-pill" :class="it.govStatus">
                     <i class="dot"></i>{{ statusLabel(it.govStatus) }}
                   </span>
                 </td>
@@ -124,7 +124,7 @@
             <b>商品治理工作台</b>
           </div>
           <div class="ui-actions">
-            <button class="gt-close" title="关闭" @click="closeWorkbench">×</button>
+            <button class="ui-close-btn" title="关闭" @click="closeWorkbench">×</button>
             <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="applying || !cards.length" @click="applyAll">
               {{ applying ? '正在回填…' : '全部确认回填' }}
             </button>
@@ -142,7 +142,7 @@
                 <div class="gov-prod-title">
                   <span class="ui-table-main">{{ card.name || card.id }}</span>
                   <span class="ui-table-sub">{{ card.id }}</span>
-                  <span class="status-pill" :class="card.govStatus"><i class="dot"></i>{{ statusLabel(card.govStatus) }}</span>
+                  <span class="ui-tag ui-tag-pill" :class="card.govStatus"><i class="dot"></i>{{ statusLabel(card.govStatus) }}</span>
                 </div>
                 <div class="gov-prod-meta" :title="card.title || ''">
                   原类目：{{ card.category || '—' }}<span class="meta-sep">·</span>标题：{{ card.title || '—' }}
@@ -169,14 +169,14 @@
                     <span class="cat-option-body">
                       <span class="cat-option-top">
                         <b>{{ s.name }}</b>
-                        <span class="conf-pill">置信度 {{ Math.round((s.confidence || 0) * 100) }}%</span>
+                        <span class="ui-tag ui-tag-pill ui-tag-gray">置信度 {{ Math.round((s.confidence || 0) * 100) }}%</span>
                       </span>
                       <span class="cat-option-path">{{ s.categoryPath }}</span>
                       <span class="cat-option-why">{{ s.reason }}</span>
                     </span>
                   </label>
                 </div>
-                <div v-else class="gov-empty-box">
+                <div v-else class="ui-empty-card">
                   未匹配到推荐类目，请在下方搜索并选择本体品类。
                 </div>
 
@@ -208,11 +208,11 @@
                 <div class="gov-step-title">
                   <span class="step-no">2</span>属性提取与回填
                   <span v-if="card.extracting" class="step-hint">正在按本体标准提取…</span>
-                  <span v-else-if="card.llm && card.llm.used && card.llm.ok" class="source-pill llm">模型已兜底</span>
+                  <span v-else-if="card.llm && card.llm.used && card.llm.ok" class="ui-tag ui-tag-pill llm">模型已兜底</span>
                   <span v-else-if="card.llm && card.llm.used && !card.llm.ok" class="step-hint warn">模型兜底失败：{{ card.llm.error }}</span>
                 </div>
 
-                <div v-if="!card.chosen" class="gov-empty-box">请先在左侧选择本体类目，再按类目标准提取属性。</div>
+                <div v-if="!card.chosen" class="ui-empty-card">请先在左侧选择本体类目，再按类目标准提取属性。</div>
                 <template v-else>
                   <table v-if="card.attrs && card.attrs.length" class="ui-table attr-table">
                     <thead>
@@ -228,18 +228,18 @@
                         <td><input type="checkbox" v-model="a.include" :aria-label="'回填 ' + a.name"></td>
                         <td>
                           <span class="attr-name">{{ a.name }}</span>
-                          <span v-if="a.required" class="req-tag">必填</span>
+                          <span v-if="a.required" class="ui-tag ui-tag-red">必填</span>
                         </td>
                         <td>
                           <input class="ui-input attr-input" type="text" v-model="a.value" :disabled="!a.include" :placeholder="'请输入' + a.name">
                         </td>
                         <td>
-                          <span class="source-pill" :class="sourceClass(a.source)">{{ sourceLabel(a.source) }}</span>
+                          <span class="ui-tag ui-tag-pill" :class="sourceClass(a.source)">{{ sourceLabel(a.source) }}</span>
                         </td>
                       </tr>
                     </tbody>
                   </table>
-                  <div v-else class="gov-empty-box">当前类目下没有可提取的属性。</div>
+                  <div v-else class="ui-empty-card">当前类目下没有可提取的属性。</div>
 
                   <div v-if="card.missing && card.missing.length" class="miss-box">
                     <b>还有 {{ card.missing.length }} 项本体属性未提取到：</b>{{ card.missing.join('、') }}
@@ -603,22 +603,6 @@ input[type=checkbox], input[type=radio] { accent-color: var(--color-primary); cu
 .cell-unit { font-size: var(--font-size-aux); color: var(--color-text-tertiary); margin-left: 2px; }
 .cell-dash { color: var(--color-text-tertiary); }
 .cat-path { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: middle; }
-.cat-empty { color: var(--color-text-tertiary); font-size: var(--font-size-aux); }
-.miss-pill {
-  display: inline-block; padding: 1px 8px; border-radius: var(--radius-sm);
-  font-size: var(--font-size-aux); font-weight: 600;
-  background: rgba(245,74,69,.1); color: var(--color-danger);
-  white-space: nowrap;
-}
-.status-pill {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 2px 10px; border-radius: var(--radius-pill);
-  font-size: var(--font-size-aux); font-weight: 600; white-space: nowrap;
-}
-.status-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: 0 0 6px; }
-.status-pill.unbound { color: var(--color-warning); background: rgba(255,136,0,.12); }
-.status-pill.partial { color: var(--color-danger); background: rgba(245,74,69,.1); }
-.status-pill.done { color: var(--color-success); background: rgba(46,161,33,.1); }
 .row-selected td { background: var(--color-primary-bg); }
 .gov-link { color: var(--color-primary); font-weight: 600; }
 .gov-link:hover { background: var(--color-primary-bg); color: var(--color-primary-active); }
@@ -698,7 +682,6 @@ input[type=checkbox], input[type=radio] { accent-color: var(--color-primary); cu
 .cat-option-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .cat-option-top { display: flex; align-items: center; gap: 8px; }
 .cat-option-top b { font-size: var(--font-size-body); color: var(--color-text); font-weight: 600; }
-.conf-pill { padding: 1px 7px; border-radius: var(--radius-pill); background: var(--color-bg-layout); color: var(--color-text-secondary); font-family: var(--font-mono); font-size: var(--font-size-aux); }
 .cat-option-path { font-size: var(--font-size-aux); color: var(--color-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cat-option-why { font-size: var(--font-size-aux); color: var(--color-primary); }
 
@@ -742,23 +725,10 @@ input[type=checkbox], input[type=radio] { accent-color: var(--color-primary); cu
 .attr-table th, .attr-table td { padding: 7px 8px; }
 .attr-table th { background: var(--color-bg-layout); }
 .attr-name { font-weight: 600; color: var(--color-text); }
-.req-tag {
-  margin-left: 6px; padding: 0 5px; border-radius: var(--radius-sm);
-  font-size: var(--font-size-aux); font-weight: 600;
-  color: var(--color-danger); background: rgba(245,74,69,.1);
-}
 .attr-input { width: 100%; height: 30px; padding: 0 8px; font-size: var(--font-size-aux); }
 .attr-input:disabled { color: var(--color-text-disabled); background: var(--color-bg-layout); border-color: var(--color-border-light); }
 .attr-off td { opacity: .55; }
-.source-pill {
-  display: inline-block; padding: 1px 7px; border-radius: var(--radius-sm);
-  font-size: var(--font-size-aux); font-weight: 600; white-space: nowrap;
-}
-.source-pill.rule { color: var(--color-success); background: rgba(46,161,33,.1); }
-.source-pill.llm { color: var(--color-primary); background: var(--color-primary-bg); }
-.source-pill.existing { color: var(--color-text-secondary); background: var(--color-bg-layout); }
-.source-pill.manual, .source-pill.gray { color: var(--color-text-tertiary); background: var(--color-bg-layout); }
-
+.source-pill.manual, 
 .miss-box {
   margin-top: 10px; padding: 8px 10px;
   border-radius: var(--radius);

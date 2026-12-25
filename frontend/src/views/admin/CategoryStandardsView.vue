@@ -46,7 +46,7 @@
                 <h3>{{ detail.name || '—' }}</h3>
                 <div class="cs-detail-meta">
                   <span class="cs-code">{{ detail.categoryCode || detail.ontologyId || '—' }}</span>
-                  <span v-if="detail.modelingDepth" class="cs-badge">{{ detail.modelingDepth }}</span>
+                  <span v-if="detail.modelingDepth" class="ui-tag">{{ detail.modelingDepth }}</span>
                   <span v-if="detail.source" class="cs-source">来源：{{ detail.source }}</span>
                 </div>
               </div>
@@ -160,7 +160,7 @@
               <template v-else>
                 <span class="cs-mono">{{ it.code }}</span>
                 <span>{{ it.attrCount }} 项属性</span>
-                <span v-if="it.modelingDepth" class="cs-badge">{{ it.modelingDepth }}</span>
+                <span v-if="it.modelingDepth" class="ui-tag">{{ it.modelingDepth }}</span>
               </template>
               <span class="cs-arrow">›</span>
             </div>

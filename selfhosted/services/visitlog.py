@@ -401,7 +401,7 @@ def dashboard_stats(status=None):
     out = {
         "users": {"today_visitors": None, "total_visitors": None,
                   "today_sessions": None, "active_sessions": None,
-                  "trend_7d": [], "entries": []},
+                  "trend_7d": [], "trend_30d": [], "entries": []},
         "service": {"today_rounds": None, "total_rounds": None,
                     "hit_rate": None, "avg_ms": None, "tool_calls": None,
                     "miss_rate": None},
@@ -440,6 +440,20 @@ def dashboard_stats(status=None):
                 dates = [(today - datetime.timedelta(days=i)).strftime("%m-%d")
                          for i in range(6, -1, -1)]
                 out["users"]["trend_7d"] = [
+                    {"date": day, "count": counts.get(day, 0)} for day in dates]
+            except Exception:
+                pass
+            try:
+                cur.execute(
+                    "SELECT DATE_FORMAT(`started_at`,'%m-%d') AS d, "
+                    "COUNT(DISTINCT `visitor_id`) AS n FROM visitor_session "
+                    "WHERE `started_at`>=DATE_SUB(CURDATE(), INTERVAL 29 DAY) "
+                    "GROUP BY d ORDER BY d")
+                counts = {r[0]: int(r[1]) for r in cur.fetchall()}
+                today = datetime.date.today()
+                dates = [(today - datetime.timedelta(days=i)).strftime("%m-%d")
+                         for i in range(29, -1, -1)]
+                out["users"]["trend_30d"] = [
                     {"date": day, "count": counts.get(day, 0)} for day in dates]
             except Exception:
                 pass

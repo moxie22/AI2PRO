@@ -262,7 +262,7 @@ async function onBarAction(key) {
 
 /* ---------- 数据 → 控件 ---------- */
 const trendPts = computed(() => {
-  const pts = u.value.trend_7d || []
+  const pts = u.value.trend_30d || u.value.trend_7d || []
   if (!pts.length) return []
   const W = 320, H = 84, PAD = 8
   const vals = pts.map(x => Number(x.count) || 0)
@@ -271,8 +271,16 @@ const trendPts = computed(() => {
   return vals.map((v, i) => ({
     x: (PAD + (W - 2 * PAD) * (n === 1 ? 0.5 : i / (n - 1))).toFixed(1),
     y: (PAD + (H - 2 * PAD) * (1 - v / mx)).toFixed(1),
-    v, date: pts[i].date
+    v, date: pts[i].date,
+    axis: i === 0 || i === n - 1 || (n > 8 && i % 6 === 0),
+    peak: v > 0 && v === mx
   }))
+})
+const trendSummary = computed(() => {
+  const vals = (u.value.trend_30d || []).map(x => Number(x.count) || 0)
+  if (!vals.length) return ''
+  const avg = (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1)
+  return `近 30 天 · 峰值 ${Math.max(...vals)} · 日均 ${avg}`
 })
 const toolItems = computed(() => {
   const tc = sv.value.tool_calls || {}
@@ -285,7 +293,7 @@ const usersControls = computed(() => [
   { id: 'u2', min: minSize, props: { type: 'metric', title: '累计访客', value: dv(u.value.total_visitors) } },
   { id: 'u3', min: minSize, props: { type: 'metric', title: '今日会话', value: dv(u.value.today_sessions) } },
   { id: 'u4', min: minSize, props: { type: 'metric', title: '进行中', value: dv(u.value.active_sessions), tone: 'warn' } },
-  { id: 'u5', min: minSize, props: { type: 'line', title: '活跃趋势', points: trendPts.value } }
+  { id: 'u5', min: minSize, props: { type: 'line', title: '活跃趋势', sub: trendSummary.value, points: trendPts.value } }
 ])
 
 const hitGrade = computed(() => sv.value.hit_rate == null ? '' : (sv.value.hit_rate >= 90 ? 'ok' : 'err'))

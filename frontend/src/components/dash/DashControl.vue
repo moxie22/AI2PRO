@@ -20,23 +20,41 @@
         <div v-if="target" class="cm-target">{{ target }}</div>
       </div>
 
-      <!-- 折线：活跃趋势 -->
+      <!-- 折线：近 30 天活跃趋势 -->
       <div v-else-if="type === 'line'" class="c-line">
-        <div v-if="points.length" class="c-line-plot">
+        <div v-if="points.length" class="c-line-plot" @mousemove="onLineHover" @mouseleave="hoverIdx = -1">
           <svg viewBox="0 0 320 92" preserveAspectRatio="none">
             <defs>
               <linearGradient :id="gid" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="var(--color-primary)" stop-opacity="0.16" />
+                <stop offset="0%" stop-color="var(--color-primary)" stop-opacity="0.32" />
                 <stop offset="100%" stop-color="var(--color-primary)" stop-opacity="0" />
               </linearGradient>
+              <linearGradient :id="gid + 's'" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="var(--color-primary)" />
+                <stop offset="100%" stop-color="#7c5cff" />
+              </linearGradient>
             </defs>
+            <g class="cl-grid">
+              <line v-for="gy in [8, 32, 56, 80]" :key="gy" x1="0" :y1="gy" x2="320" :y2="gy"
+                vector-effect="non-scaling-stroke" />
+            </g>
             <path :d="area" :fill="'url(#' + gid + ')'" />
-            <path :d="line" fill="none" stroke="var(--color-primary)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
-            <circle v-for="(pt, i) in points" :key="i" :cx="pt.x" :cy="pt.y" r="3" fill="var(--color-bg)" stroke="var(--color-primary)" stroke-width="1.8" />
+            <path :d="smoothLine" fill="none" :stroke="'url(#' + gid + 's)'" stroke-width="2.2"
+              stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" class="cl-curve" />
+            <line v-if="hoverIdx >= 0" class="cl-guide" :x1="points[hoverIdx].x" y1="4"
+              :x2="points[hoverIdx].x" y2="86" vector-effect="non-scaling-stroke" />
           </svg>
-          <span v-for="(pt, i) in points" :key="'v' + i" class="c-line-val"
+          <span v-for="(pt, i) in points" :key="'p' + i"
+            :class="['cl-dot', { 'is-last': i === points.length - 1, 'is-hover': i === hoverIdx }]"
+            :style="{ left: (Number(pt.x) / 320 * 100) + '%', top: (Number(pt.y) / 92 * 100) + '%' }"></span>
+          <div v-if="hoverIdx >= 0" class="cl-tip"
+            :style="{ left: 'clamp(64px, ' + (Number(points[hoverIdx].x) / 320 * 100) + '%, calc(100% - 64px))',
+                      top: (Number(points[hoverIdx].y) / 92 * 100) + '%' }">
+            <b>{{ points[hoverIdx].date }}</b><span>{{ points[hoverIdx].v }} 位访客</span>
+          </div>
+          <span v-for="(pt, i) in labelPoints" :key="'v' + i" class="c-line-val"
             :style="{ left: (Number(pt.x) / 320 * 100) + '%', top: (Number(pt.y) / 92 * 100) + '%' }">{{ pt.v }}</span>
-          <span v-for="(pt, i) in points" :key="'d' + i" class="c-line-date"
+          <span v-for="(pt, i) in axisPoints" :key="'d' + i" class="c-line-date"
             :style="{ left: (Number(pt.x) / 320 * 100) + '%' }">{{ pt.date }}</span>
         </div>
         <span v-else class="c-empty">暂无数据</span>
@@ -142,12 +160,42 @@ const posStyle = computed(() => {
 })
 const offset = computed(() => props.percent == null ? C : C * (1 - Math.max(0, Math.min(100, props.percent)) / 100))
 
-const line = computed(() => props.points.map((p, i) => (i ? 'L' : 'M') + p.x + ' ' + p.y).join(' '))
+const hoverIdx = ref(-1)
+const axisPoints = computed(() => props.points.filter(p => p.axis))
+const labelPoints = computed(() => props.points.filter((p, i) => p.peak || i === props.points.length - 1))
+
+const smoothLine = computed(() => {
+  const p = props.points
+  if (!p.length) return ''
+  if (p.length === 1) return 'M ' + p[0].x + ' ' + p[0].y
+  const clamp = v => Math.max(0, Math.min(84, v))
+  let d = 'M ' + p[0].x + ' ' + p[0].y
+  for (let i = 0; i < p.length - 1; i++) {
+    const p0 = p[Math.max(0, i - 1)], p1 = p[i], p2 = p[i + 1], p3 = p[Math.min(p.length - 1, i + 2)]
+    const c1x = Number(p1.x) + (Number(p2.x) - Number(p0.x)) / 6
+    const c1y = clamp(Number(p1.y) + (Number(p2.y) - Number(p0.y)) / 6)
+    const c2x = Number(p2.x) - (Number(p3.x) - Number(p1.x)) / 6
+    const c2y = clamp(Number(p2.y) - (Number(p3.y) - Number(p1.y)) / 6)
+    d += ` C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${p2.x} ${p2.y}`
+  }
+  return d
+})
 const area = computed(() => {
   const p = props.points
   if (!p.length) return ''
-  return 'M ' + p[0].x + ' 84 L ' + p.map(q => q.x + ' ' + q.y).join(' L ') + ' L ' + p[p.length - 1].x + ' 84 Z'
+  return smoothLine.value + ' L ' + p[p.length - 1].x + ' 84 L ' + p[0].x + ' 84 Z'
 })
+function onLineHover(e) {
+  const rect = e.currentTarget.getBoundingClientRect()
+  const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
+  const x = 8 + (320 - 16) * ratio
+  let best = 0, dist = Infinity
+  props.points.forEach((p, i) => {
+    const d = Math.abs(Number(p.x) - x)
+    if (d < dist) { dist = d; best = i }
+  })
+  hoverIdx.value = best
+}
 
 function startMove(e) { if (props.editing) emit('move', e) }
 function startResize(e) { if (props.editing) emit('resize', e) }
@@ -218,12 +266,22 @@ watch(() => props.pos, () => requestAnimationFrame(measure), { deep: true })
 .cm-label{font-size:var(--font-size-aux);color:var(--color-text-secondary)}
 .cm-target{font-size:var(--font-size-aux);color:var(--color-text-tertiary)}
 
-/* 折线 */
+/* 折线：近 30 天活跃趋势 */
 .c-line{width:100%;height:100%;display:flex;align-items:stretch;justify-content:center}
 .c-line-plot{position:relative;width:100%;height:100%}
 .c-line svg{width:100%;height:100%;overflow:visible}
+.cl-grid line{stroke:var(--color-border-light);stroke-width:1;stroke-dasharray:3 5;opacity:.65}
+.cl-curve{filter:drop-shadow(0 0 5px rgba(45,212,191,.3));animation:cl-in .55s ease-out}
+@keyframes cl-in{from{opacity:.15}to{opacity:1}}
+.cl-guide{stroke:var(--color-primary);stroke-width:1;stroke-dasharray:3 3;opacity:.55}
+.cl-dot{position:absolute;width:5px;height:5px;border-radius:50%;background:var(--color-bg);border:1.5px solid var(--color-primary);transform:translate(-50%,-50%);pointer-events:none}
+.cl-dot.is-last{width:8px;height:8px;background:var(--color-primary);box-shadow:0 0 0 3px rgba(45,212,191,.18),0 0 12px rgba(45,212,191,.7)}
+.cl-dot.is-hover{width:9px;height:9px;background:var(--color-primary);box-shadow:0 0 0 3px rgba(45,212,191,.24);z-index:3}
+.cl-tip{position:absolute;transform:translate(-50%,calc(-100% - 12px));padding:5px 9px;border-radius:6px;background:rgba(6,20,28,.96);border:1px solid rgba(45,212,191,.38);box-shadow:0 8px 24px rgba(0,0,0,.45);font-size:10px;line-height:1.5;white-space:nowrap;pointer-events:none;z-index:5;display:flex;gap:8px;align-items:center}
+.cl-tip b{color:#7df9ff;font-weight:600;font-family:var(--font-mono)}
+.cl-tip span{color:var(--color-text-secondary)}
 .c-line-val,.c-line-date{position:absolute;transform:translateX(-50%);font-size:10px;line-height:1;white-space:nowrap;pointer-events:none;font-family:var(--font-mono)}
-.c-line-val{transform:translate(-50%,calc(-100% - 6px));color:var(--color-text-secondary)}
+.c-line-val{transform:translate(-50%,calc(-100% - 8px));color:#7df9ff;font-weight:600}
 .c-line-date{bottom:0;color:var(--color-text-tertiary)}
 
 /* 环形 */

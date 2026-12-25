@@ -1,10 +1,10 @@
 <template>
-  <div class="login-root">
+  <div class="login-root" :class="{ handoff }">
     <canvas ref="matrix" class="cipher-bg"></canvas>
     <div class="grid-overlay"></div>
     <div class="scanline"></div>
 
-    <section ref="panel" class="auth-panel" :class="{ shaking: shake }" @click="focusInput">
+    <section ref="panel" class="auth-panel" :class="{ shaking: shake, handoff }" @click="focusInput">
       <div class="terminal-bar">
         <span class="dot red"></span><span class="dot amber"></span><span class="dot green"></span>
         <span class="term-title">CIPHER_SHELL // AUTH_GATEWAY</span>
@@ -19,7 +19,7 @@
 
         <div v-for="(line, i) in lines" :key="i" class="term-line" :class="'k-' + line.kind">
           <span class="line-prompt" v-if="line.prompt">{{ line.prompt }}</span>
-          <span class="line-text">{{ line.text }}</span>
+          <span class="line-text">{{ line.text }}<span v-if="line.typing" class="type-caret">▍</span></span>
         </div>
 
         <div class="term-input-line">
@@ -42,7 +42,7 @@
       </div>
 
       <div class="terminal-foot">
-        <span class="foot-left"><i class="pulse"></i>{{ phase === 'busy' ? 'DECRYPTING' : 'READY' }}</span>
+        <span class="foot-left"><i class="pulse"></i>{{ handoff ? 'HANDOFF' : phase === 'busy' ? 'DECRYPTING' : 'READY' }}</span>
         <span class="foot-right">PBKDF2-SHA256 · BEARER SESSION · RBAC</span>
       </div>
     </section>
@@ -69,6 +69,7 @@ const history = ref([])
 const histIdx = ref(-1)
 const username = ref('')
 const shake = ref(false)
+const handoff = ref(false)
 const clock = ref('')
 const decryptedTitle = ref('AI2PRO')
 
@@ -82,6 +83,13 @@ let busyTimer = null
 let rafId = 0
 let cleanupMatrix = null
 const bootTimers = []
+const typeTimers = []
+const handoffTimers = []
+
+function clearTyping() {
+  typeTimers.forEach(clearInterval)
+  typeTimers.length = 0
+}
 
 const promptLabel = computed(() => {
   if (phase.value === 'username') return 'username:'
@@ -106,6 +114,25 @@ function push(kind, text, prompt = '') {
   lines.value.push({ kind, text, prompt })
   if (lines.value.length > 120) lines.value.splice(0, lines.value.length - 120)
   scrollToBottom()
+}
+
+function pushTyped(kind, text, prompt = '', speed = 24) {
+  lines.value.push({ kind, text: '', prompt, typing: true })
+  if (lines.value.length > 120) lines.value.splice(0, lines.value.length - 120)
+  const line = lines.value[lines.value.length - 1]
+  scrollToBottom()
+  let i = 0
+  const timer = setInterval(() => {
+    i++
+    line.text = text.slice(0, i)
+    if (i >= text.length) {
+      clearInterval(timer)
+      line.typing = false
+      const idx = typeTimers.indexOf(timer)
+      if (idx >= 0) typeTimers.splice(idx, 1)
+    }
+  }, speed)
+  typeTimers.push(timer)
 }
 
 function focusInput() {
@@ -211,41 +238,42 @@ function submitLine() {
     const parts = val.split(/\s+/)
     const cmd = (parts[0] || '').toLowerCase()
     if (cmd === 'help') {
-      push('info', '  login [账户名]   开始身份解密')
-      push('info', '  status           查看通道状态')
-      push('info', '  clear            清空终端输出')
+      pushTyped('info', '  login [账户名]   开始身份解密')
+      pushTyped('info', '  status           查看通道状态')
+      pushTyped('info', '  clear            清空终端输出')
     } else if (cmd === 'clear') {
+      clearTyping()
       lines.value = []
     } else if (cmd === 'status') {
-      push('info', '  CHANNEL=ENCRYPTED  AUTH=PENDING  SCOPE=MENU/BUTTON RBAC')
+      pushTyped('info', '  CHANNEL=ENCRYPTED  AUTH=PENDING  SCOPE=MENU/BUTTON RBAC')
     } else if (cmd === 'login' || cmd === 'auth') {
       if (parts[1]) {
         username.value = parts[1]
         phase.value = 'password'
-        push('info', '> 账户已接收：' + username.value)
+        pushTyped('info', '> 账户已接收：' + username.value)
       } else {
         phase.value = 'username'
-        push('info', '> 请输入账户名 / USERNAME')
+        pushTyped('info', '> 请输入账户名 / USERNAME')
       }
     } else if (val) {
-      push('err', '[ERR] 未知命令：' + cmd + '（输入 help 查看可用命令）')
+      pushTyped('err', '[ERR] 未知命令：' + cmd + '（输入 help 查看可用命令）')
     }
     return
   }
   if (phase.value === 'username') {
     if (!val) {
-      push('err', '[ERR] 账户名不能为空')
+      pushTyped('err', '[ERR] 账户名不能为空')
       return
     }
     username.value = val
     phase.value = 'password'
-    push('info', '> 账户已接收：' + username.value)
+    pushTyped('info', '> 账户已接收：' + username.value)
     input.value = ''
     return
   }
   if (phase.value === 'password') {
     if (!val) {
-      push('err', '[ERR] 访问口令不能为空')
+      pushTyped('err', '[ERR] 访问口令不能为空')
       return
     }
     doLogin(val)
@@ -297,17 +325,23 @@ async function doLogin(pwd) {
   const [{ res, me }] = await Promise.all([authDone, progressDone])
   if (me) {
     push('sys', '> 身份解密完成 [██████████] 100%')
-    push('ok', '[OK] 身份解密成功 · 权限矩阵已同步')
-    push('ok', '[OK] 欢迎回来，' + (me.display_name || me.username) + ' · 正在进入控制台…')
+    pushTyped('ok', '[OK] 身份解密成功 · 权限矩阵已同步', '', 18)
+    pushTyped('ok', '[OK] 欢迎回来，' + (me.display_name || me.username) + ' · 正在进入控制台…', '', 18)
     showToast('欢迎回来，' + (me.display_name || me.username), 'ok')
     const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/admin')
       ? route.query.redirect : '/admin/overview'
-    setTimeout(() => router.replace(redirect), 3000)
+    handoffTimers.push(
+      setTimeout(() => push('sys', '> 装载工作台模块 [██████████] 100%'), 650),
+      setTimeout(() => pushTyped('sys', '> 挂载路由 ' + redirect + ' · 同步会话令牌 · 就绪', '', 16), 1150),
+      setTimeout(() => pushTyped('ok', '> HANDOFF → CONSOLE // ACCESS GRANTED', '', 16), 1950),
+      setTimeout(() => { handoff.value = true }, 2550),
+      setTimeout(() => router.replace(redirect), 3000)
+    )
     return
   }
   phase.value = 'cmd'
-  push('err', '[ERR] ' + ((res.data && res.data.error) || '身份解密失败，请检查账户名与口令'))
-  push('info', '> 会话已重置，输入 login 重新接入')
+  pushTyped('err', '[ERR] ' + ((res.data && res.data.error) || '身份解密失败，请检查账户名与口令'), '', 18)
+  pushTyped('info', '> 会话已重置，输入 login 重新接入')
   shake.value = true
   setTimeout(() => { shake.value = false }, 420)
   focusInput()
@@ -332,6 +366,8 @@ onUnmounted(() => {
   clearInterval(clockTimer)
   clearInterval(busyTimer)
   bootTimers.forEach(clearTimeout)
+  handoffTimers.forEach(clearTimeout)
+  clearTyping()
   if (cleanupMatrix) cleanupMatrix()
 })
 </script>
@@ -345,6 +381,11 @@ onUnmounted(() => {
 .auth-panel{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(780px,92vw);height:min(560px,86vh);display:flex;flex-direction:column;border:1px solid rgba(45,212,191,.3);border-radius:12px;overflow:hidden;background:linear-gradient(160deg,rgba(7,23,32,.95),rgba(4,12,20,.97));box-shadow:0 30px 90px rgba(0,0,0,.65),0 0 50px rgba(45,212,191,.09);font-family:var(--font-mono)}
 .auth-panel::before{content:"";position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,#2dd4bf,#7c5cff,transparent);z-index:2}
 .auth-panel.shaking{animation:shake .4s}
+.login-root.handoff{opacity:.2;transition:opacity .45s ease-in}
+.login-root.handoff .auth-panel{opacity:0;transform:translate(-50%,-50%) scale(.97);transition:opacity .45s ease-in,transform .45s ease-in}
+.login-root.handoff .scanline{animation-duration:.6s}
+.type-caret{display:inline-block;margin-left:1px;color:#7df9ff;animation:blink .7s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
 @keyframes shake{0%,100%{transform:translate(-50%,-50%)}20%{transform:translate(calc(-50% - 8px),-50%)}40%{transform:translate(calc(-50% + 7px),-50%)}60%{transform:translate(calc(-50% - 5px),-50%)}80%{transform:translate(calc(-50% + 4px),-50%)}}
 .terminal-bar{display:flex;align-items:center;gap:7px;padding:10px 14px;border-bottom:1px solid rgba(45,212,191,.18);background:rgba(6,20,28,.9);font-size:11px;color:#71cfc6;flex:none}
 .dot{width:8px;height:8px;border-radius:50%}.dot.red{background:#ff5f57}.dot.amber{background:#febc2e}.dot.green{background:#28c840}

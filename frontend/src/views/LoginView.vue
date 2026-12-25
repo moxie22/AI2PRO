@@ -287,7 +287,7 @@ async function doLogin(pwd) {
     return { res, me: await loadMe() }
   })()
 
-  const { res, me } = await Promise.all([authDone, progressDone])
+  const [{ res, me }] = await Promise.all([authDone, progressDone])
   if (me) {
     push('sys', '> 身份解密完成 [██████████] 100%')
     push('ok', '[OK] 身份解密成功 · 权限矩阵已同步')

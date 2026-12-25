@@ -247,13 +247,16 @@ function submitLine() {
 
 const DECRYPT_STEPS = [
   '校验访问凭据',
+  '验证终端指纹',
   '派生会话密钥',
+  '解密身份载荷',
   '读取权限矩阵',
   '校验菜单授权',
   '校验按钮授权',
   '同步会话上下文',
   '加载用户配置',
   '建立安全通道',
+  '校验令牌签名',
   '完成身份解密'
 ]
 
@@ -274,7 +277,7 @@ async function doLogin(pwd) {
         clearInterval(busyTimer)
         resolve()
       }
-    }, 110)
+    }, 280)
   })
 
   const authDone = (async () => {

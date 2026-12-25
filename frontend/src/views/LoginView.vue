@@ -96,9 +96,16 @@ const placeholder = computed(() => {
   return '输入 login 开始身份解密，或输入 help'
 })
 
+function scrollToBottom() {
+  nextTick(() => {
+    if (scrollBox.value) scrollBox.value.scrollTop = scrollBox.value.scrollHeight
+  })
+}
+
 function push(kind, text, prompt = '') {
   lines.value.push({ kind, text, prompt })
   if (lines.value.length > 120) lines.value.splice(0, lines.value.length - 120)
+  scrollToBottom()
 }
 
 function focusInput() {
@@ -295,7 +302,7 @@ async function doLogin(pwd) {
     showToast('欢迎回来，' + (me.display_name || me.username), 'ok')
     const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/admin')
       ? route.query.redirect : '/admin/overview'
-    setTimeout(() => router.replace(redirect), 620)
+    setTimeout(() => router.replace(redirect), 3000)
     return
   }
   phase.value = 'cmd'
@@ -306,11 +313,7 @@ async function doLogin(pwd) {
   focusInput()
 }
 
-watch(lines, () => {
-  nextTick(() => {
-    if (scrollBox.value) scrollBox.value.scrollTop = scrollBox.value.scrollHeight
-  })
-})
+watch(lines, scrollToBottom, { deep: true, flush: 'post' })
 watch(phase, () => nextTick(focusInput))
 
 onMounted(() => {
@@ -346,7 +349,7 @@ onUnmounted(() => {
 .terminal-bar{display:flex;align-items:center;gap:7px;padding:10px 14px;border-bottom:1px solid rgba(45,212,191,.18);background:rgba(6,20,28,.9);font-size:11px;color:#71cfc6;flex:none}
 .dot{width:8px;height:8px;border-radius:50%}.dot.red{background:#ff5f57}.dot.amber{background:#febc2e}.dot.green{background:#28c840}
 .term-title{margin-left:8px;letter-spacing:.8px}.term-clock{margin-left:auto;color:#4e8f8d;font-variant-numeric:tabular-nums}
-.term-scroll{flex:1;overflow-y:auto;padding:22px 26px 26px;cursor:text;font-size:13px;line-height:1.75}
+.term-scroll{flex:1;min-height:0;overflow-y:auto;padding:22px 26px 26px;cursor:text;font-size:13px;line-height:1.75}
 .term-scroll::-webkit-scrollbar{width:6px}.term-scroll::-webkit-scrollbar-thumb{background:rgba(45,212,191,.22);border-radius:3px}
 .term-banner{margin-bottom:18px;padding-bottom:16px;border-bottom:1px dashed rgba(45,212,191,.2)}
 .banner-title{font-size:28px;font-weight:800;letter-spacing:4px;color:#8ff7ec;text-shadow:0 0 22px rgba(45,212,191,.45);white-space:nowrap}

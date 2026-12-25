@@ -158,5 +158,8 @@ products: (page, size, q, extra = {}) => {
   govTitleAdopt: (id, title) =>
     postJson('/api/products/governance/titles/adopt', { id, title }),
   govTitleRollback: (id) =>
-    postJson('/api/products/governance/titles/rollback', { id })
+    postJson('/api/products/governance/titles/rollback', { id }),
+
+  rebuildEmbeddings: (refType) =>
+    postJson('/api/embeddings/rebuild', { ref_type: refType })
 }

@@ -1940,7 +1940,7 @@ def save_embeddings(ref_type, model_version, rows):
                 cur.execute(
                     "INSERT INTO embedding (`ref_type`, `ref_id`, `model_version`, `vector`, `content_hash`) "
                     "VALUES (%s, %s, %s, %s, %s)",
-                    (str(ref_id), ref_type, model_version, vec, str(content_hash)),
+                    (ref_type, str(ref_id), model_version, vec, str(content_hash)),
                 )
         return len(rows)
     finally:
@@ -1979,7 +1979,7 @@ def upsert_embeddings(ref_type, model_version, rows):
                     "VALUES (%s, %s, %s, %s, %s) "
                     "ON DUPLICATE KEY UPDATE `vector`=VALUES(`vector`), "
                     "`content_hash`=VALUES(`content_hash`), `model_version`=VALUES(`model_version`)",
-                    (str(ref_id), ref_type, model_version, vec, str(content_hash)),
+                    (ref_type, str(ref_id), model_version, vec, str(content_hash)),
                 )
         return len(rows)
     finally:

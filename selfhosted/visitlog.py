@@ -283,15 +283,44 @@ def list_conversations(params=None):
             cur.execute(
                 "SELECT `id`, `session_id`, `visitor_id`, `turn_index`, `raw_input`, "
                 "`reply`, `intent`, `intent_confidence`, `route_scene`, `input_source`, "
-                "`total_ms`, `created_at` FROM chat_trace" + clause +
+                "`total_ms`, `created_at`, `rag_hits_json`, `tool_calls_json`, `trace_json` "
+                "FROM chat_trace" + clause +
                 " ORDER BY `id` DESC LIMIT %s OFFSET %s",
                 tuple(args) + (size, (page - 1) * size))
             cols = [d[0] for d in cur.description]
-            out["items"] = [
-                {k: (v.strftime("%Y-%m-%d %H:%M:%S") if hasattr(v, "strftime") else v)
-                 for k, v in zip(cols, row)}
-                for row in cur.fetchall()
-            ]
+            def _loads(val, default):
+                try:
+                    return json.loads(val or "")
+                except Exception:
+                    return default
+            items = []
+            for row in cur.fetchall():
+                r = {k: (v.strftime("%Y-%m-%d %H:%M:%S") if hasattr(v, "strftime") else v)
+                     for k, v in zip(cols, row)}
+                hits = _loads(r.pop("rag_hits_json", ""), [])
+                calls = _loads(r.pop("tool_calls_json", ""), [])
+                tr = _loads(r.pop("trace_json", ""), {})
+                if not isinstance(hits, list):
+                    hits = []
+                if not isinstance(calls, list):
+                    calls = []
+                sources = []
+                for h in hits:
+                    src = str(h.get("source") or "") if isinstance(h, dict) else ""
+                    if src and src not in sources:
+                        sources.append(src)
+                tool_names = []
+                for c in calls:
+                    nm = str(c.get("name") or c.get("tool") or "") if isinstance(c, dict) else ""
+                    if nm and nm not in tool_names:
+                        tool_names.append(nm)
+                err = str(tr.get("error") or "") if isinstance(tr, dict) else ""
+                r["hit_source"] = ",".join(sources) if sources else ("error" if err else "无")
+                r["kb_hit_count"] = len(hits)
+                r["tool_names"] = tool_names
+                r["error"] = err
+                items.append(r)
+            out["items"] = items
     except Exception:
         pass
     finally:

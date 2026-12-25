@@ -23,6 +23,8 @@ import admin_view
 import auth
 
 PORT = int(os.environ.get("PORT", "8100"))
+# 请求体上限 40MB：覆盖最大 30MB 本体导入 multipart，阻断超大请求耗尽内存
+MAX_BODY = 40 * 1024 * 1024
 # 静态回退开关：默认关闭（纯 API）；回滚时置 on 恢复原直出。
 STATIC_FALLBACK = os.environ.get("STATIC_FALLBACK", "off").strip().lower() == "on"
 
@@ -43,6 +45,14 @@ def is_public_api(path, method):
     return False
 
 
+def is_public_path(path):
+    return any(path == prefix or path.startswith(prefix + "/") for prefix, _ in PUBLIC_API)
+
+
+def is_sensitive(path):
+    return path.startswith(("/api/auth/", "/api/users", "/api/permissions"))
+
+
 def _bearer_token(headers):
     value = headers.get("Authorization", "")
     if value.lower().startswith("bearer "):
@@ -59,7 +69,8 @@ class Gateway(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         print("[gateway] %s" % (fmt % args))
 
-    def _send(self, code, body, ctype="application/json; charset=utf-8", cache_control=None):
+    def _send(self, code, body, ctype="application/json; charset=utf-8", cache_control=None,
+              public=False, sensitive=False):
         if isinstance(body, (dict, list)):
             body = json.dumps(body, ensure_ascii=False).encode("utf-8")
         elif isinstance(body, str):
@@ -67,12 +78,19 @@ class Gateway(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "SAMEORIGIN")
+        self.send_header("Referrer-Policy", "no-referrer")
         if cache_control:
             self.send_header("Cache-Control", cache_control)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers",
-                         "Content-Type, X-API-Key, Authorization")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        elif sensitive:
+            self.send_header("Cache-Control", "no-store")
+        # 后台接口与页面同源，不开放跨域；仅访客公开接口保留 CORS 供客服组件嵌入
+        if public:
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Headers",
+                             "Content-Type, X-API-Key, Authorization")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
         if isinstance(body, bytes) and len(body) > 1024 * 1024:
             self.send_header("Accept-Ranges", "bytes")
         self.end_headers()
@@ -120,9 +138,11 @@ class Gateway(BaseHTTPRequestHandler):
                 self.send_header("Content-Length", str(len(chunk)))
                 self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, total))
                 self.send_header("Accept-Ranges", "bytes")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("X-Frame-Options", "SAMEORIGIN")
+                self.send_header("Referrer-Policy", "no-referrer")
                 if cache:
                     self.send_header("Cache-Control", cache)
-                self.send_header("Access-Control-Allow-Origin", "*")
                 self.end_headers()
                 self.wfile.write(chunk)
                 return
@@ -130,12 +150,27 @@ class Gateway(BaseHTTPRequestHandler):
                 pass
         self._send(200, fp.read_bytes(), ctype, cache_control=cache)
 
-    def _forward(self, service, user=None):
+    def _forward(self, service, user=None, public=False, sensitive=False):
         """把当前请求原样转发到目标服务，并原样回传响应。"""
         port = SERVICE_PORTS[service]
         host = service_host(service)
         url = "http://%s:%d%s" % (host, port, self.path)
-        length = int(self.headers.get("Content-Length", "0"))
+        try:
+            length = int(self.headers.get("Content-Length", "0") or "0")
+        except ValueError:
+            self._send(400, {"error": "invalid content length"}, public=public)
+            return
+        if length < 0 or length > MAX_BODY:
+            # 排空请求体（限量）再回 413，避免未读数据触发 TCP RST 使客户端收不到响应
+            drain = min(length if length > 0 else 0, 64 * 1024 * 1024)
+            while drain > 0:
+                chunk = self.rfile.read(min(65536, drain))
+                if not chunk:
+                    break
+                drain -= len(chunk)
+            self._send(413, {"error": "request too large"}, public=public)
+            self.close_connection = True
+            return
         body = self.rfile.read(length) if length else None
         headers = {}
         for h in ("Content-Type", "X-API-Key",
@@ -143,6 +178,8 @@ class Gateway(BaseHTTPRequestHandler):
             v = self.headers.get(h)
             if v:
                 headers[h] = v
+        xff = self.headers.get("X-Forwarded-For")
+        headers["X-Forwarded-For"] = xff.split(",")[0].strip() if xff else self.client_address[0]
         if user:
             headers["X-Auth-User"] = user["username"]
         incoming_host = self.headers.get("Host")
@@ -153,14 +190,14 @@ class Gateway(BaseHTTPRequestHandler):
             with urllib.request.urlopen(req, timeout=600) as resp:
                 payload = resp.read()
                 ctype = resp.headers.get("Content-Type", "application/json; charset=utf-8")
-                self._send(resp.status, payload, ctype)
+                self._send(resp.status, payload, ctype, public=public, sensitive=sensitive)
         except urllib.error.HTTPError as e:
             payload = e.read()
             ctype = e.headers.get("Content-Type", "application/json; charset=utf-8")
-            self._send(e.code, payload, ctype)
+            self._send(e.code, payload, ctype, public=public, sensitive=sensitive)
         except urllib.error.URLError as e:
             self._send(502, {"error": "service unavailable", "service": service,
-                             "detail": str(e.reason)[:200]})
+                             "detail": str(e.reason)[:200]}, public=public, sensitive=sensitive)
 
     def _static(self, path):
         """回滚专用：原静态直出逻辑，默认不参与新链路。"""
@@ -209,22 +246,25 @@ class Gateway(BaseHTTPRequestHandler):
     def _dispatch(self, path):
         method = self.command.upper()
         if path.startswith("/api/"):
+            public = is_public_api(path, method)
+            sensitive = is_sensitive(path)
             user, err = self._auth_gate(path, method)
             if err:
-                self._send(401 if err["code"] == "UNAUTHORIZED" else 403, err)
+                self._send(401 if err["code"] == "UNAUTHORIZED" else 403, err,
+                           public=public, sensitive=sensitive)
                 return
             service = route_service(path)
             if service:
-                self._forward(service, user)
+                self._forward(service, user, public=public, sensitive=sensitive)
             else:
-                self._send(404, {"error": "not found"})
+                self._send(404, {"error": "not found"}, public=public, sensitive=sensitive)
         elif STATIC_FALLBACK:
             self._static(path)
         else:
             self._send(404, {"error": "not found"})
 
     def do_OPTIONS(self):
-        self._send(204, "")
+        self._send(204, "", public=is_public_path(urlparse(self.path).path))
 
     def do_GET(self):
         self._dispatch(urlparse(self.path).path)

@@ -10,6 +10,7 @@ import hashlib
 import hmac
 import os
 import secrets
+import threading
 import time
 
 # 权限目录：模块 -> 菜单 -> 按钮。code 全系统唯一，前端菜单与按钮按 code 管控。
@@ -119,24 +120,127 @@ VIEW_MENU_PERM = {
 # 网关 API 权限映射：按路径前缀与方法要求权限码（任一满足即可）。
 # 前缀长的排前面；未列出的后台接口只需登录即可访问；公开接口见 gateway.PUBLIC_API。
 API_PERM_RULES = (
+    # 系统管理
     ("/api/users/password", "POST", ("btn:users:reset_password",)),
     ("/api/users", "POST", ("btn:users:create",)),
     ("/api/users", "PUT", ("btn:users:edit",)),
     ("/api/users", "DELETE", ("btn:users:edit",)),
-    ("/api/permissions", "POST", ("btn:permissions:save",)),
+    ("/api/users", "GET", ("menu:users",)),
+    ("/api/permissions/catalog", "GET", ("btn:permissions:view", "btn:permissions:save")),
     ("/api/permissions", "GET", ("btn:permissions:view", "btn:permissions:save")),
-    ("/api/config", "POST", ("btn:service:save", "btn:agents:entry")),
-    ("/api/kb", "POST", ("btn:kb:save",)),
-    ("/api/tool/test", "POST", ("btn:tools:test",)),
-    ("/api/agent/preview", "POST", ("btn:agents:preview",)),
-    ("/api/conversations", "GET", ("menu:conversations",)),
+    ("/api/permissions", "POST", ("btn:permissions:save",)),
+    # 工作台
     ("/api/changelog", "GET", ("btn:overview:changelog",)),
+    # 对话管理
+    ("/api/conversations/detail", "GET", ("btn:conversations:detail", "menu:conversations")),
+    ("/api/conversations", "GET", ("menu:conversations",)),
+    ("/api/conversations", "POST", ("btn:conversations:query",)),
+    ("/api/conversations", "DELETE", ("btn:conversations:query",)),
+    # 工具中心与智能体
+    ("/api/tool/test", "POST", ("btn:tools:test",)),
+    ("/api/tools", "GET", ("menu:tools", "btn:tools:query")),
+    ("/api/tools", "POST", ("btn:tools:save",)),
+    ("/api/tools", "PUT", ("btn:tools:save",)),
+    ("/api/tools", "DELETE", ("btn:tools:save",)),
+    ("/api/agent/preview", "POST", ("btn:agents:preview",)),
+    ("/api/config", "POST", ("btn:service:save", "btn:agents:save", "btn:agents:entry", "btn:tools:save")),
+    # 知识库与文件
+    ("/api/file/list", "GET", ("menu:kb", "btn:kb:save", "btn:kb:delete")),
+    ("/api/file/status", "GET", ("menu:kb", "btn:kb:save")),
+    ("/api/file/download", "GET", ("menu:kb", "btn:kb:save")),
+    ("/api/file/reparse", "POST", ("btn:kb:save",)),
+    ("/api/file/upload", "POST", ("btn:kb:save",)),
+    ("/api/file", "POST", ("btn:kb:save",)),
+    ("/api/file", "DELETE", ("btn:kb:delete",)),
+    ("/api/doc/search", "GET", ("btn:kb:search", "menu:kb")),
+    ("/api/kb/search", "GET", ("btn:kb:search", "menu:kb")),
+    ("/api/ontology/search", "GET", ("btn:kb:search", "menu:kb")),
+    ("/api/ontology/list", "GET", ("btn:kb:search", "menu:kb")),
+    ("/api/kb", "GET", ("menu:kb",)),
+    ("/api/kb", "POST", ("btn:kb:save",)),
+    ("/api/kb", "DELETE", ("btn:kb:delete",)),
+    # 商品治理写接口
+    ("/api/products/governance/attrs/fill", "POST", ("btn:governance:adopt", "btn:governance:config")),
+    ("/api/products/governance/attrs/rerun_ai", "POST", ("btn:governance:generate", "btn:governance:config")),
+    ("/api/products/governance/tasks/create", "POST", ("btn:governance:task",)),
+    ("/api/products/governance/tasks/accept", "POST", ("btn:governance:adopt",)),
+    ("/api/products/governance/tasks/rollback", "POST", ("btn:governance:rollback",)),
+    ("/api/products/governance/tasks/terminate", "POST", ("btn:governance:rollback", "btn:governance:task")),
+    ("/api/products/governance/tasks/run", "POST", ("btn:governance:task",)),
+    ("/api/products/governance/tasks/judge", "POST", ("btn:governance:task",)),
+    ("/api/products/governance/category/auto_accept", "POST", ("btn:governance:adopt", "btn:governance:config")),
+    ("/api/products/governance/category/commit", "POST", ("btn:governance:adopt", "btn:governance:config")),
+    ("/api/products/governance/category/review", "POST", ("btn:governance:adopt", "btn:governance:config")),
+    ("/api/products/governance/anomalies/action", "POST", ("btn:governance:config",)),
+    ("/api/products/governance/apply", "POST", ("btn:governance:config",)),
+    ("/api/products/governance/preview", "POST", ("btn:governance:config",)),
+    ("/api/products/governance/extract", "POST", ("btn:governance:generate", "btn:governance:config")),
+    ("/api/products/governance/titles/generate", "POST", ("btn:governance:generate",)),
+    ("/api/products/governance/titles/adopt", "POST", ("btn:governance:adopt",)),
+    ("/api/products/governance/titles/rollback", "POST", ("btn:governance:rollback",)),
+    # 品类本体写接口
+    ("/api/products/ontology/import/commit", "POST", ("btn:category-standards:import",)),
+    ("/api/products/ontology/import/preview", "POST", ("btn:category-standards:import", "btn:category-standards:query")),
+    ("/api/products/ontology/import/rollback", "POST", ("btn:category-standards:rollback",)),
+    # 商品写接口
+    ("/api/embeddings/rebuild", "POST", ("btn:products:import",)),
+    ("/api/products/import/preview", "POST", ("btn:products:import", "btn:products:query")),
+    ("/api/products/import", "POST", ("btn:products:import",)),
+    # 读接口（按菜单放行）
+    ("/api/products/governance", "GET", ("menu:governance", "btn:governance:query")),
+    ("/api/products/ontology", "GET", ("menu:category-standards", "btn:category-standards:query")),
+    ("/api/products/import", "GET", ("btn:products:import", "menu:products")),
+    ("/api/products/detail", "GET", ("btn:products:detail", "menu:products")),
+    ("/api/products/image", "GET", ("btn:products:detail", "menu:products")),
+    ("/api/products/template", "GET", ("btn:products:import", "menu:products")),
+    ("/api/products/categories", "GET", ("menu:category-standards", "menu:products")),
+    ("/api/products/open", "GET", ("menu:products",)),
+    ("/api/products", "GET", ("menu:products", "btn:products:query")),
 )
 
 INIT_USERS = ("moxie22", "zkk-bot")
 INIT_PASSWORD = "123456"
 SESSION_TTL = 7 * 24 * 3600
 _PBKDF2_ROUNDS = 120000
+
+# 登录失败限流：按来源 IP 统计，5 分钟内失败 10 次锁定 5 分钟，阻断口令爆破
+LOGIN_MAX_FAILS = 10
+LOGIN_WINDOW = 300
+LOGIN_LOCK_SECS = 300
+_LOGIN_FAILS = {}
+_LOGIN_LOCK = threading.Lock()
+
+
+def login_allowed(key):
+    """返回 (是否允许尝试, 剩余锁定秒数)。"""
+    now = time.time()
+    with _LOGIN_LOCK:
+        item = _LOGIN_FAILS.get(key)
+        if not item:
+            return True, 0
+        fails, first, lock_until = item
+        if lock_until > now:
+            return False, int(lock_until - now)
+        if now - first > LOGIN_WINDOW:
+            _LOGIN_FAILS.pop(key, None)
+        return True, 0
+
+
+def note_login_failure(key):
+    now = time.time()
+    with _LOGIN_LOCK:
+        fails, first, lock_until = _LOGIN_FAILS.get(key, (0, now, 0))
+        if lock_until > now:
+            return
+        if now - first > LOGIN_WINDOW:
+            fails, first = 0, now
+        fails += 1
+        _LOGIN_FAILS[key] = (fails, first, now + LOGIN_LOCK_SECS if fails >= LOGIN_MAX_FAILS else 0)
+
+
+def clear_login_fails(key):
+    with _LOGIN_LOCK:
+        _LOGIN_FAILS.pop(key, None)
 
 
 def _connect():

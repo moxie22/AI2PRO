@@ -201,14 +201,21 @@ class Handler(ServiceHandler):
     def do_POST(self):
         path = urlparse(self.path).path
         if path == "/api/auth/login":
+            client_key = (self.headers.get("X-Forwarded-For") or self.client_address[0]).split(",")[0].strip()
+            allowed, remain = auth.login_allowed(client_key)
+            if not allowed:
+                self._send(429, {"error": "登录失败次数过多，请 %d 秒后重试" % remain, "retry_after": remain})
+                return
             data = _body(self)
             if data is None:
                 self._send(400, {"error": "invalid json"})
                 return
             user = auth.authenticate(data.get("username"), data.get("password"))
             if not user:
+                auth.note_login_failure(client_key)
                 self._send(401, {"error": "账户名或密码错误，或账号已停用"})
                 return
+            auth.clear_login_fails(client_key)
             token = auth.create_session(user["id"])
             self._send(200, {"ok": True, "token": token, "user": user})
             return

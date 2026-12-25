@@ -10,6 +10,7 @@ from http.server import ThreadingHTTPServer
 
 from common import ServiceHandler, SERVICE_PORTS, SERVICE_BIND, load_config
 import tools
+import embedding_rebuild
 from agent_prompt import default_agent, preview_agent
 from chat_core import handle_chat
 
@@ -59,6 +60,11 @@ class Handler(ServiceHandler):
             name = data.get("name", "")
             params = data.get("params", {})
             self._send(200, tools.execute(name, params))
+            return
+        if path == "/api/embeddings/rebuild":
+            ref_type = str(data.get("ref_type") or "product")
+            result = embedding_rebuild.rebuild(ref_type)
+            self._send(200 if result.get("ok") else 400, result)
             return
         self._send(404, {"error": "not found", "service": "chat"})
 

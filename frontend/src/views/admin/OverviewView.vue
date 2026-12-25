@@ -103,6 +103,7 @@ import DashControl from '../../components/dash/DashControl.vue'
 import ActionBar from '../../components/dash/ActionBar.vue'
 import ChangelogDrawer from '../../components/dash/ChangelogDrawer.vue'
 import { useDragResize, LAYOUT_BASE } from '../../composables/useDragResize'
+import { api } from '../../api'
 import { store, can, fmtUptime, showToast } from '../../store'
 
 const s = computed(() => store.status || {})
@@ -241,8 +242,10 @@ function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)) }
 /* ---------- 标准按钮栏 ---------- */
 // 布局类操作（保存布局/恢复默认布局）仅在编辑态出现，遵守与「编辑布局」的逻辑依赖
 const showChangelog = ref(false)
+const rebuilding = ref(false)
 const barActions = computed(() => {
   const acts = [
+    ...(can('btn:products:import') ? [{ key: 'rebuild-embeddings', label: rebuilding.value ? '重建中…' : '重建商品向量', kind: 'other', icon: '⌁', disabled: rebuilding.value }] : []),
     ...(can('btn:overview:changelog') ? [{ key: 'changelog', label: '更新日志', kind: 'other', icon: '☰' }] : [])
   ]
   if (!editing.value) {
@@ -253,11 +256,24 @@ const barActions = computed(() => {
   }
   return acts
 })
-function onBarAction(key) {
+async function onBarAction(key) {
   if (key === 'save') { saveBoardSizes(); editing.value = false; showToast('布局已保存', 'ok') }
   else if (key === 'edit') editing.value = true
   else if (key === 'reset') { resetAll(); showToast('已恢复默认布局', 'ok') }
   else if (key === 'changelog') showChangelog.value = true
+  else if (key === 'rebuild-embeddings') {
+    if (rebuilding.value) return
+    rebuilding.value = true
+    try {
+      const r = await api.rebuildEmbeddings('product')
+      if (r.ok && r.data && r.data.ok) showToast('商品向量已重建 ' + r.data.count + ' 条', 'ok')
+      else showToast((r.data && r.data.error) || '商品向量重建失败', 'err')
+    } catch (e) {
+      showToast('商品向量重建失败', 'err')
+    } finally {
+      rebuilding.value = false
+    }
+  }
 }
 
 /* ---------- 数据 → 控件 ---------- */

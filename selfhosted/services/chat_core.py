@@ -348,8 +348,27 @@ def handle_chat(data, send):
                 "round_ms": round((time.time() - round_started) * 1000),
             })
         finish("抱歉，这个问题调用工具次数过多，请换个说法再试。")
-    except urllib.error.HTTPError as e:
-        detail = e.read().decode("utf-8", "ignore")[:300]
-        send(502, {"error": "model api error " + str(e.code), "detail": detail})
-    except Exception as e:
-        send(502, {"error": "model api failed", "detail": str(e)[:300]})
+    except (urllib.error.HTTPError, Exception) as e:
+        if isinstance(e, urllib.error.HTTPError):
+            detail = e.read().decode("utf-8", "ignore")[:300]
+            err_text = "model api error %s: %s" % (e.code, detail)
+        else:
+            detail = ""
+            err_text = "model api failed: " + str(e)[:300]
+        # 失败轮次同样留痕，便于在对话管理里追查失败原因
+        fail_ms = int((time.time() - req_started) * 1000)
+        fail_trace = {"error": err_text, "rounds": [], "status": 502}
+        visitlog.log_chat(session_id, visitor_id, last_user, False, "error",
+                          fail_ms, [], scene=scene, intent=rec["intent"])
+        visitlog.log_trace(
+            session_id=session_id, visitor_id=visitor_id,
+            raw_input=last_user, normalized_input=normalized, input_source=input_source,
+            intent=rec["intent"], intent_confidence=rec["confidence"],
+            entities=rec["entities"], ner=rec["ner"],
+            route_scene="error", route_reason=err_text[:255],
+            scene_params=scene_cfg, rag_hits=[], tool_calls=[],
+            reply=err_text, options=[], selected_option="",
+            trace=fail_trace, total_ms=fail_ms, preprocessor_rules=pre["rules"], cfg=cfg,
+            attachments=attachments)
+        send(502, {"error": err_text if not isinstance(e, urllib.error.HTTPError)
+                   else "model api error " + str(e.code), "detail": detail if isinstance(e, urllib.error.HTTPError) else ""})

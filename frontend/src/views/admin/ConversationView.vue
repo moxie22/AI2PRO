@@ -21,22 +21,24 @@
         <div class="cv-card-head"><h4 class="cv-card-title">对话记录</h4></div>
         <div class="cv-table-scroll">
       <table class="ui-table cv-table">
-        <thead><tr><th>提问时间</th><th>访客 ID</th><th>会话 ID</th><th>场景</th><th>意图</th><th>用户输入</th><th>回复摘要</th><th>置信度</th><th>耗时</th><th></th></tr></thead>
+        <thead><tr><th>提问时间</th><th>访客 ID</th><th>会话 ID</th><th>场景</th><th>意图</th><th>用户输入</th><th>回复摘要</th><th>命中来源</th><th>工具调用</th><th>置信度</th><th>耗时</th><th></th></tr></thead>
         <tbody>
           <template v-for="row in data.items" :key="row.id">
-            <tr class="cv-row" @click="toggle(row.id)">
+            <tr class="cv-row" :class="{ 'is-error': !!row.error }" @click="toggle(row.id)">
               <td class="mono">{{ fmtTime(row.created_at) }}</td>
               <td class="mono">{{ short(row.visitor_id) }}</td>
               <td class="mono">{{ short(row.session_id) }}</td>
-              <td><span class="ui-tag ui-tag-blue">{{ sceneName(row.route_scene) }}</span></td>
+              <td><span class="ui-tag" :class="row.error ? 'ui-tag-red' : 'ui-tag-blue'">{{ row.error ? '失败' : sceneName(row.route_scene) }}</span></td>
               <td>{{ row.intent || '—' }}</td>
               <td class="ellip">{{ row.raw_input || '—' }}</td>
               <td class="ellip">{{ row.reply || '—' }}</td>
+              <td><span class="ui-tag ui-tag-gray">{{ row.hit_source || '无' }}</span><small v-if="row.kb_hit_count" class="cv-hit-count"> {{ row.kb_hit_count }}</small></td>
+              <td class="ellip">{{ row.tool_names && row.tool_names.length ? row.tool_names.join(', ') : '—' }}</td>
               <td class="mono">{{ row.intent_confidence != null ? Number(row.intent_confidence).toFixed(2) : '—' }}</td>
               <td class="mono">{{ row.total_ms }}ms</td>
               <td><button class="mini">{{ openId === row.id ? '收起' : '详情' }}</button></td>
             </tr>
-            <tr v-if="openId === row.id" class="cv-detail-row"><td colspan="10">
+            <tr v-if="openId === row.id" class="cv-detail-row"><td colspan="12">
               <div v-if="detail.loading" class="cv-loading">加载中…</div>
               <div v-else-if="detail.trace" class="chain-flow">
                 <div class="chain-step">
@@ -113,6 +115,7 @@
                   <div class="step-rail"><span class="step-dot">7</span></div>
                   <div class="step-body">
                     <b>回复输出</b>
+                    <div v-if="detail.trace.reply.trace && detail.trace.reply.trace.error" class="ui-alert ui-alert-error">失败原因：{{ detail.trace.reply.trace.error }}</div>
                     <div class="quote">{{ detail.trace.reply.text }}</div>
                     <div v-if="(detail.trace.reply.options || []).length" class="tags">
                       <span v-for="(o,i) in detail.trace.reply.options" :key="'o'+i" class="ui-tag ui-tag-blue">{{ o.label }}</span>
@@ -125,8 +128,8 @@
               </div>
             </td></tr>
           </template>
-          <tr v-if="loading"><td colspan="10" class="ui-empty">加载中…</td></tr>
-          <tr v-else-if="!data.items.length"><td colspan="10" class="ui-empty">暂无对话记录</td></tr>
+          <tr v-if="loading"><td colspan="12" class="ui-empty">加载中…</td></tr>
+          <tr v-else-if="!data.items.length"><td colspan="12" class="ui-empty">暂无对话记录</td></tr>
         </tbody>
       </table>
         </div>
@@ -210,6 +213,8 @@ onMounted(() => load(1))
 .cv-table td,.cv-table th{padding:7px 8px;text-align:left;white-space:nowrap}
 .cv-row{cursor:pointer}
 .cv-row:hover{background:var(--color-bg-hover)}
+.cv-row.is-error{background:var(--color-error-bg, rgba(220,60,60,.06))}
+.cv-hit-count{color:var(--color-text-tertiary);font-size:11px}
 .mono{font-family:var(--font-mono);color:var(--color-text-secondary)}
 .ellip{max-width:180px;overflow:hidden;text-overflow:ellipsis}
 .mini{padding:2px 8px;border:1px solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-bg);cursor:pointer;font-size:var(--font-size-aux);white-space:nowrap}

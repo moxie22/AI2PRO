@@ -40,8 +40,8 @@ SECURITY_HEADERS = (
 
 # 公开接口限流：按来源 IP 滑动窗口，阻断模型额度刷取、垃圾文件上传与登录爆破。
 # (路径前缀, 方法或 None, 窗口内最大次数, 窗口秒数)
+# 登录爆破防护由 auth 模块按失败次数统计（成功登录不占额度），此处只限公开业务接口。
 RATE_LIMITS = (
-    ("/api/auth/login", "POST", 10, 300),
     ("/api/chat/file/upload", "POST", 20, 60),
     ("/api/chat", "POST", 60, 60),
     ("/api/go", None, 120, 60),

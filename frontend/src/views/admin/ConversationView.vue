@@ -17,26 +17,26 @@
 
       <div v-if="data.available === false" class="cv-unavailable">MySQL 不可用，无法读取对话记录。请检查数据库服务。</div>
 
-      <div class="cv-card cv-table-card">
-        <div class="cv-card-head"><h4 class="cv-card-title">对话记录</h4></div>
-        <div class="ui-table-wrap ui-table-wrap-scroll" style="margin-top:0;max-height:520px">
-      <DataTable compact nowrap>
+      <div class="ui-card ui-card-table">
+        <div class="ui-card-title"><span>对话记录</span><span class="ui-card-count">共 {{ data.total }} 条</span></div>
+        <div class="ui-table-wrap ui-table-wrap-scroll" style="max-height:520px">
+      <DataTable>
         <thead><tr><th>提问时间</th><th>访客 ID</th><th>会话 ID</th><th>场景</th><th>意图</th><th>用户输入</th><th>回复摘要</th><th>命中来源</th><th>工具调用</th><th>置信度</th><th>耗时</th><th></th></tr></thead>
         <tbody>
           <template v-for="row in data.items" :key="row.id">
-            <tr class="cv-row" :class="{ 'is-error': !!row.error }" @click="toggle(row.id)">
-              <td class="mono">{{ fmtTime(row.created_at) }}</td>
-              <td class="mono">{{ short(row.visitor_id) }}</td>
-              <td class="mono">{{ short(row.session_id) }}</td>
+            <tr class="cv-row ui-table-row-click" :class="{ 'is-error': !!row.error }" @click="toggle(row.id)">
+              <td class="ui-table-sub">{{ fmtTime(row.created_at) }}</td>
+              <td class="ui-table-sub">{{ short(row.visitor_id) }}</td>
+              <td class="ui-table-sub">{{ short(row.session_id) }}</td>
               <td><span class="ui-tag" :class="row.error ? 'ui-tag-red' : 'ui-tag-blue'">{{ row.error ? '失败' : sceneName(row.route_scene) }}</span></td>
               <td>{{ row.intent || '—' }}</td>
-              <td class="ellip">{{ row.raw_input || '—' }}</td>
-              <td class="ellip">{{ row.reply || '—' }}</td>
+              <td class="ui-table-ellipsis">{{ row.raw_input || '—' }}</td>
+              <td class="ui-table-ellipsis">{{ row.reply || '—' }}</td>
               <td><span class="ui-tag ui-tag-gray">{{ row.hit_source || '无' }}</span><small v-if="row.kb_hit_count" class="cv-hit-count"> {{ row.kb_hit_count }}</small></td>
-              <td class="ellip">{{ row.tool_names && row.tool_names.length ? row.tool_names.join(', ') : '—' }}</td>
-              <td class="mono">{{ row.intent_confidence != null ? Number(row.intent_confidence).toFixed(2) : '—' }}</td>
-              <td class="mono">{{ row.total_ms }}ms</td>
-              <td><button class="mini">{{ openId === row.id ? '收起' : '详情' }}</button></td>
+              <td class="ui-table-ellipsis">{{ row.tool_names && row.tool_names.length ? row.tool_names.join(', ') : '—' }}</td>
+              <td class="ui-table-sub">{{ row.intent_confidence != null ? Number(row.intent_confidence).toFixed(2) : '—' }}</td>
+              <td class="ui-table-sub">{{ row.total_ms }}ms</td>
+              <td><button class="ui-btn ui-btn-other ui-btn-sm">{{ openId === row.id ? '收起' : '详情' }}</button></td>
             </tr>
             <tr v-if="openId === row.id" class="cv-detail-row"><td colspan="12">
               <div v-if="detail.loading" class="cv-loading">加载中…</div>
@@ -128,8 +128,8 @@
               </div>
             </td></tr>
           </template>
-          <tr v-if="loading"><td colspan="12" class="ui-empty">加载中…</td></tr>
-          <tr v-else-if="!data.items.length"><td colspan="12" class="ui-empty">暂无对话记录</td></tr>
+          <tr v-if="loading"><td colspan="12" class="ui-table-empty">加载中…</td></tr>
+          <tr v-else-if="!data.items.length"><td colspan="12" class="ui-table-empty">暂无对话记录</td></tr>
         </tbody>
       </DataTable>
         </div>
@@ -203,19 +203,10 @@ onMounted(() => load(1))
 
 <style scoped>
 .cv-wrap{height:100%;display:flex;flex-direction:column;min-height:0;overflow:auto;padding:var(--page-pad-top) var(--page-pad-x) var(--page-pad-bottom)}
-/* 表格区卡片；筛选区统一使用 FilterCard 标准控件 */
-.cv-card{background:var(--color-bg);border:1px solid var(--color-border);border-radius:var(--radius-lg);
-  box-shadow:var(--shadow-card);margin-bottom:12px;display:flex;flex-direction:column;overflow:hidden}
-.cv-card-head{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--color-border-light)}
-.cv-card-title{font-size:var(--font-size-aux);font-weight:600;color:var(--color-text);margin:0;line-height:1.4}
+/* 表格区卡片与筛选区统一使用 ui.css / FilterCard 标准控件 */
 .cv-unavailable{padding:12px;background:rgba(227,77,89,.08);color:var(--color-danger);border-radius:var(--radius);margin-bottom:8px}
-.cv-row{cursor:pointer}
-.cv-row:hover{background:var(--color-bg-hover)}
 .cv-row.is-error{background:var(--color-error-bg, rgba(220,60,60,.06))}
 .cv-hit-count{color:var(--color-text-tertiary);font-size:11px}
-.mono{font-family:var(--font-mono);color:var(--color-text-secondary)}
-.ellip{max-width:180px;overflow:hidden;text-overflow:ellipsis}
-.mini{padding:2px 8px;border:1px solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-bg);cursor:pointer;font-size:var(--font-size-aux);white-space:nowrap}
 .cv-detail-row td{white-space:normal;background:var(--color-bg-layout)}
 .chain-flow{padding:10px 14px 14px;max-width:860px}
 .chain-step{display:flex;gap:12px}
@@ -242,6 +233,5 @@ onMounted(() => load(1))
 .step-body pre{margin:4px 0 0;padding:6px;background:var(--color-bg-layout);border-radius:var(--radius-sm);font-size:var(--font-size-caption);white-space:pre-wrap;word-break:break-word;max-height:120px;overflow:auto;color:var(--color-text-secondary)}
 .chain-trace{margin-top:6px}
 .chain-trace summary{cursor:pointer;font-size:var(--font-size-aux);color:var(--color-text-tertiary)}
-.cv-empty{text-align:center;color:var(--color-text-tertiary);padding:24px}
 .cv-loading{margin-right:auto}
 </style>

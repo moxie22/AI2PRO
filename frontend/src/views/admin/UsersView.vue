@@ -14,9 +14,9 @@
         <button class="ui-btn ui-btn-other ui-btn-sm" @click="resetFilter">重置</button>
       </FilterCard>
 
-      <div class="ui-card user-card">
-        <div class="ui-card-title"><span>系统用户列表</span><span class="u-count">共 {{ filtered.length }} 个账号</span></div>
-        <div class="list-scroll">
+      <div class="ui-card user-card ui-card-table">
+        <div class="ui-card-title"><span>系统用户列表</span><span class="ui-card-count">共 {{ filtered.length }} 个账号</span></div>
+        <div class="ui-table-wrap">
           <DataTable>
             <thead>
               <tr>
@@ -185,9 +185,7 @@ onMounted(load)
 </script>
 
 <style scoped>
-.user-card{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
-.user-card .ui-card-title{justify-content:space-between}
-.u-count{font-size:var(--font-size-aux);color:var(--dim);font-weight:400}
+.user-card{flex:1;min-height:0}
 .u-status{display:inline-block;padding:1px 8px;border-radius:10px;font-size:var(--font-size-aux);font-weight:600}
 .u-status.on{background:rgba(40,200,100,.12);color:#1a9e50}
 .u-status.off{background:rgba(150,160,175,.14);color:var(--dim)}

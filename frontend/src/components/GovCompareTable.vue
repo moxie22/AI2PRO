@@ -1,7 +1,7 @@
 import DataTable from './DataTable.vue'
 <template>
   <div class="ui-table-wrap ui-table-surface">
-    <DataTable compact>
+    <DataTable>
       <thead>
         <tr>
           <th style="width:27%">商品</th>

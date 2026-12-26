@@ -214,7 +214,7 @@
 
                 <div v-if="!card.chosen" class="ui-empty-card">请先在左侧选择本体类目，再按类目标准提取属性。</div>
                 <template v-else>
-                  <DataTable v-if="card.attrs && card.attrs.length" compact>
+                  <DataTable v-if="card.attrs && card.attrs.length">
                     <thead>
                       <tr>
                         <th style="width:44px">回填</th>

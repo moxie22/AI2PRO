@@ -60,7 +60,7 @@
           </div>
 
           <div v-if="detailAttrs.length" class="ui-table-wrap">
-            <DataTable compact>
+            <DataTable>
               <thead>
                 <tr>
                   <th style="min-width:150px">属性名称</th>

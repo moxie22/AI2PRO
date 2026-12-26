@@ -99,9 +99,19 @@ _OLD_PRODUCT_CARD_CONSTRAINT_V3_CONTENT = ("【商品卡片】本轮调用 query
                                            "其余篇幅只补充卡片之外的归纳或选购建议，没有卡片外的新信息时只回这一句话。"
                                            "不要提及商品中台维护范围、价格或库存字段缺失，也不要解释为什么只展示这几款。"
                                            "未调用 query_products 或工具未返回商品时，如实说明没有查到匹配商品，不要指向不存在的卡片。")
+_OLD_PRODUCT_CARD_CONSTRAINT_V4_CONTENT = ("【商品卡片】本轮调用 query_products 查到商品时，最匹配的至多 3 款以卡片展示主图、标题、编码、"
+                                           "品牌、类目等信息。此时回答正文禁止复述商品编码、商品标题、品牌、类目或规格名称，"
+                                           "也不要写'信息如下'后逐条列字段；只用一句话说明已找到商品并请见下方卡片。"
+                                           "推荐已经完成，不再追问孔位、线长、用途等条件，也不展开品类共性规格介绍；"
+                                           "对多款商品只按卡片顺序给出简短说明，没有卡片外的新信息时只回这一句话。"
+                                           "不要提及商品中台维护范围、价格或库存字段缺失，也不要解释为什么只展示这几款。"
+                                           "未调用 query_products 或工具未返回商品时，如实说明没有查到匹配商品，不要指向不存在的卡片。")
 
 _OLD_CLARIFY_PROMPT_V3 = ("客户表述不够具体时，先判断当前可用工具能否直接查证；能查就调用工具回答，"
                           "只有确实缺少关键信息时才用一句话澄清，并在末尾给出可点击选项。")
+_OLD_CLARIFY_PROMPT_V4 = ("客户表述不够具体时，先判断当前可用工具能否直接查证；能查就调用工具直接给出结果，"
+                          "有匹配商品就先推荐商品，不要反问；只有确实缺少关键信息时才用一句话澄清，"
+                          "并在末尾给出可点击选项。")
 
 DEFAULT_MAIN_PROMPTS = {
     "chitchat": ("你在和客户闲聊，语气自然、亲切、拟人，回答简短；"
@@ -110,9 +120,9 @@ DEFAULT_MAIN_PROMPTS = {
               "就先自主选择并调用对应工具，必要时组合多个工具、换关键词重试，再依据返回结果回答；"
               "服务时间、配送、退换等政策问题依据知识库检索资料回答。"
               "工具和资料都没有的内容说明不确定，不要编造。"),
-    "clarify": ("客户表述不够具体时，先判断当前可用工具能否直接查证；能查就调用工具直接给出结果，"
-                "有匹配商品就先推荐商品，不要反问；只有确实缺少关键信息时才用一句话澄清，"
-                "并在末尾给出可点击选项。"),
+    "clarify": ("客户表述不够具体时，先判断当前可用工具能否直接查证；能查就调用工具，"
+                "先确认并分析客户已表达的需求，再给出结果，有匹配商品就先推荐商品，不要反问；"
+                "只有确实缺少关键信息时才用一句话澄清，并在末尾给出可点击选项。"),
 }
 
 DEFAULT_CLARIFY_OPTIONS_CONTENT = (
@@ -196,7 +206,8 @@ DEFAULT_INJECTIONS = [
         "content": ("【商品品类问题】客户询问品类介绍、有哪些规格属性、相近品类区别时，调用 "
                     "query_ontology 获取品类共性规格，按'这个品类通常有 X/Y/Z 等规格，你需要哪一种？'"
                     "的方式给出规格并反问客户。它不提供具体商品、型号和价格；具体商品资料由商品查询工具负责。"
-                    "没有的信息不要编造。"),
+                    "没有的信息不要编造。客户表达的是购买、找具体商品或推荐意向，而不是询问品类规格时，"
+                    "不调用 query_ontology，也不输出品类共性规格或反问。"),
     },
     {
         "id": "product_query_guidance",
@@ -224,11 +235,14 @@ DEFAULT_INJECTIONS = [
         "order": 60,
         "source": "builtin",
         "content": ("【商品卡片】本轮调用 query_products 查到商品时，最匹配的至多 3 款以卡片展示主图、标题、编码、"
-                    "品牌、类目等信息。此时回答正文禁止复述商品编码、商品标题、品牌、类目或规格名称，"
-                    "也不要写'信息如下'后逐条列字段；只用一句话说明已找到商品并请见下方卡片。"
-                    "推荐已经完成，不再追问孔位、线长、用途等条件，也不展开品类共性规格介绍；"
-                    "对多款商品只按卡片顺序给出简短说明，没有卡片外的新信息时只回这一句话。"
-                    "不要提及商品中台维护范围、价格或库存字段缺失，也不要解释为什么只展示这几款。"
+                    "品牌、类目等信息。回答正文先确认并分析客户需求：复述客户明确说出的品类、品牌、型号、用途或预算"
+                    "（客户没说的条件不要补造），再说明按这些条件在库内筛选、按匹配度挑出最贴合的款式，最后请客户"
+                    "见下方卡片。参照口径：'您是想找{品类}，我按您说的条件在库内筛了一遍，最贴合的几款放在下方卡片，"
+                    "方便您对比挑选'，不要照抄其中的品类词。分析只针对客户已表达的需求和本次筛选依据，"
+                    "回答到请见下方卡片即结束：不复述商品编码、商品标题、品牌、类目或规格名称，"
+                    "不写'信息如下'后逐条列字段，也不按卡片逐条介绍参数；不追加品类共性规格、规格清单或选购建议，"
+                    "不追问孔位、线长、用途等条件，不写'如果您有…可以告诉我'这类开放邀请。"
+                    "不要提及商品中台维护范围、价格或库存字段缺失，也不解释系统展示条数限制。"
                     "未调用 query_products 或工具未返回商品时，如实说明没有查到匹配商品，不要指向不存在的卡片。"),
     },
     {
@@ -266,7 +280,8 @@ def default_agent(saved=None, scenes=None):
                 prompts[key] = val
             elif val is not None:
                 prompts[key] = str(val)
-    if prompts.get("clarify") in (_OLD_CLARIFY_PROMPT, _OLD_CLARIFY_PROMPT_V2, _OLD_CLARIFY_PROMPT_V3):
+    if prompts.get("clarify") in (_OLD_CLARIFY_PROMPT, _OLD_CLARIFY_PROMPT_V2,
+                                  _OLD_CLARIFY_PROMPT_V3, _OLD_CLARIFY_PROMPT_V4):
         prompts["clarify"] = DEFAULT_MAIN_PROMPTS["clarify"]
     if prompts.get("chitchat") == _OLD_CHITCHAT_PROMPT:
         prompts["chitchat"] = DEFAULT_MAIN_PROMPTS["chitchat"]
@@ -321,7 +336,8 @@ def default_agent(saved=None, scenes=None):
         if (iid == "product_card_constraint" and merged.get("source") == "builtin" and
                 merged.get("content") in (_OLD_PRODUCT_CARD_CONSTRAINT_CONTENT,
                                           _OLD_PRODUCT_CARD_CONSTRAINT_V2_CONTENT,
-                                          _OLD_PRODUCT_CARD_CONSTRAINT_V3_CONTENT)):
+                                          _OLD_PRODUCT_CARD_CONSTRAINT_V3_CONTENT,
+                                          _OLD_PRODUCT_CARD_CONSTRAINT_V4_CONTENT)):
             merged["content"] = defaults_by_id["product_card_constraint"]["content"]
         injections.append(merged)
     for item in DEFAULT_INJECTIONS:

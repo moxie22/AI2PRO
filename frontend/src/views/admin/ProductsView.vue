@@ -122,12 +122,9 @@
             <section id="pd-sec-governance" class="pd-panel pd-section">
               <div class="pd-panel-head"><h3>类目与治理</h3></div>
               <div class="pd-panel-body">
-                <div class="pd-alert" :class="govStatus.tone">
-                  <span class="pd-alert-icon">!</span>
-                  <div>
-                    <div class="pd-alert-title">{{ govStatus.label }}</div>
-                    <div class="pd-alert-desc">{{ govStatus.desc }}</div>
-                  </div>
+                <div class="ui-alert" :class="govStatus.tone === 'danger' ? 'ui-alert-error' : govStatus.tone === 'success' ? 'ui-alert-ok' : 'ui-alert-warn'" style="margin-bottom:12px">
+                  <b>{{ govStatus.label }}</b>
+                  <div class="ui-sub">{{ govStatus.desc }}</div>
                 </div>
                 <div class="pd-side-row">
                   <div class="pd-side-k">原类目</div>
@@ -460,8 +457,6 @@ watch(routeId, (id) => {
 .pd-status.warn { color: var(--color-warning); background: rgba(255, 136, 0, .10); }
 .pd-status.danger { color: var(--color-danger); background: rgba(245, 74, 69, .10); }
 .pd-status.success { color: var(--color-success); background: rgba(46, 161, 33, .10); }
-.pd-btn { font-size: var(--font-size-sm); padding: 4px 12px; }
-.pd-btn-block { width: 100%; }
 
 .pd-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; align-items: start; }
 .pd-main-col, .pd-side-col { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
@@ -483,23 +478,6 @@ watch(routeId, (id) => {
 .pd-source-dot.llm { background: #7c4dff; }
 .pd-source-dot.manual { background: var(--color-primary); }
 
-.pd-alert {
-  display: flex; gap: 10px; padding: 10px 12px;
-  border-radius: var(--radius); background: rgba(255, 136, 0, .08);
-  border: 1px solid rgba(255, 136, 0, .22); margin-bottom: 12px;
-}
-.pd-alert.danger { background: rgba(245, 74, 69, .07); border-color: rgba(245, 74, 69, .22); }
-.pd-alert.success { background: rgba(46, 161, 33, .07); border-color: rgba(46, 161, 33, .22); }
-.pd-alert-icon {
-  width: 18px; height: 18px; flex: 0 0 18px; border-radius: 50%;
-  background: rgba(255, 136, 0, .22); color: var(--color-warning);
-  display: inline-flex; align-items: center; justify-content: center;
-  font-size: var(--font-size-aux); font-weight: 600; margin-top: 1px;
-}
-.pd-alert.danger .pd-alert-icon { background: rgba(245, 74, 69, .18); color: var(--color-danger); }
-.pd-alert.success .pd-alert-icon { background: rgba(46, 161, 33, .18); color: var(--color-success); }
-.pd-alert-title { font-size: var(--font-size-body); font-weight: 500; color: var(--color-text); line-height: 1.4; }
-.pd-alert-desc { font-size: var(--font-size-sm); color: var(--color-text-secondary); line-height: 1.55; margin-top: 2px; }
 .pd-side-row {
   display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 8px;
   padding: 8px 0; border-bottom: 1px solid var(--color-border-light);

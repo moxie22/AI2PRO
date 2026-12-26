@@ -392,7 +392,7 @@
                 <div class="gv-report-actions">
                   <button v-if="reportTask.status === '待验收'" class="ui-btn ui-btn-primary ui-btn-sm" @click="openConfirm(reportTask)">继续确认落库</button>
                   <button v-if="reportTask.status === '待验收'" class="ui-btn ui-btn-default ui-btn-sm" @click="askRollback(reportTask)">放弃批次</button>
-                  <button v-if="reportTask.status === '已落库'" class="ui-btn ui-btn-default ui-btn-sm gv-danger-btn" @click="askRollback(reportTask)">整批回退</button>
+                  <button v-if="reportTask.status === '已落库'" class="ui-btn ui-btn-danger-plain ui-btn-sm" @click="askRollback(reportTask)">整批回退</button>
                 </div>
               </div>
 
@@ -1203,10 +1203,9 @@ import DataTable from '../../components/DataTable.vue'
 .gv-history-sub { font-size: var(--font-size-aux); color: var(--color-text-tertiary); line-height: 1.5; }
 .gv-report-main { background: var(--color-bg); border: 1px solid var(--color-border-light); border-radius: var(--radius-lg); padding: 14px 16px; box-shadow: var(--shadow-card); min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 .gv-report-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
-.gv-report-title h3 { margin: 0 0 4px; font-size: var(--font-size-section); font-weight: 650; color: var(--color-text); }
+.gv-report-title h3 { margin: 0 0 4px; font-size: var(--font-size-section); font-weight: 600; color: var(--color-text); }
 .gv-report-title p { margin: 0; font-size: var(--font-size-aux); color: var(--color-text-tertiary); line-height: 1.55; }
 .gv-report-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.gv-danger-btn { color: var(--color-danger) !important; border-color: color-mix(in srgb, var(--color-danger) 30%, var(--color-border)) !important; }
 .gv-compare-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .gv-compare-head h4 { margin: 0; font-size: var(--font-size-body); font-weight: 600; color: var(--color-text); }
 .gv-report-logs { border-top: 1px solid var(--color-border-light); padding-top: 10px; }
@@ -1221,7 +1220,7 @@ import DataTable from '../../components/DataTable.vue'
 .gv-confirm-list b { color: var(--color-text); font-weight: 500; line-height: 1.55; }
 .gv-sample-section { border: 1px solid var(--color-border-light); border-radius: var(--radius); overflow: hidden; }
 .gv-sample-head { background: var(--color-bg-layout); padding: 9px 12px; }
-.gv-sample-head h4 { margin: 0 0 2px; font-size: var(--font-size-sm); font-weight: 600; color: var(--color-text); }
+.gv-sample-head h4 { margin: 0 0 2px; font-size: var(--font-size-body); font-weight: 600; color: var(--color-text); }
 .gv-sample-head span { font-size: var(--font-size-aux); color: var(--color-text-tertiary); }
 .gv-sample-list { max-height: none; overflow: visible; }
 .gv-sample-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--color-border-light); }

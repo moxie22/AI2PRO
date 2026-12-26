@@ -381,7 +381,7 @@ onMounted(() => {
   position:relative;transition:border-color .15s}
 .board-card.board-editing{border-style:dashed;border-color:var(--color-primary)}
 .board-title{flex:0 0 auto;display:flex;align-items:center;gap:8px;margin:0 0 10px;padding-bottom:10px;
-  border-bottom:1px solid var(--color-border-light);font-size:var(--font-size-aux);font-weight:600;color:var(--color-text);line-height:1.4}
+  border-bottom:1px solid var(--color-border-light);font-size:var(--font-size-body);font-weight:600;color:var(--color-text);line-height:1.4}
 .board-title.bt-movable{cursor:grab}
 .board-title.bt-movable:active{cursor:grabbing}
 .board-grip{margin-left:auto;color:var(--color-text-tertiary);font-size:var(--font-size-aux);line-height:1}

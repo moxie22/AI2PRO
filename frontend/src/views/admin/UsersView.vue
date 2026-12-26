@@ -29,7 +29,7 @@
                 <td><span class="ui-table-main">{{ row.username }}</span>
                   <span v-if="row.is_init" class="ui-tag ui-tag-blue">初始化</span></td>
                 <td>{{ row.display_name }}</td>
-                <td><span class="u-status" :class="row.status ? 'on' : 'off'">{{ row.status ? '启用' : '停用' }}</span></td>
+                <td><span class="ui-tag ui-tag-pill" :class="row.status ? 'ui-tag-green' : 'ui-tag-gray'">{{ row.status ? '启用' : '停用' }}</span></td>
                 <td><span class="ui-table-num">{{ (row.permissions || []).length }}</span></td>
                 <td class="ui-table-sub">{{ row.created_at || '—' }}</td>
                 <td class="ui-table-sub">{{ row.last_login_at || '从未登录' }}</td>
@@ -53,40 +53,36 @@
       </div>
     </div>
 
-    <div v-if="modal" class="u-mask" @click.self="modal = ''">
-      <div class="u-dialog">
-        <div class="u-dialog-head">
-          <h4>{{ modal === 'create' ? '创建系统用户' : modal === 'pwd' ? '重置登录密码' : '编辑系统用户' }}</h4>
-          <button class="ui-close-btn" @click="modal = ''">×</button>
-        </div>
-        <div class="ui-form c1 u-form">
-          <label v-if="modal === 'create'" class="u-field">
-            <span>账户名 <em>*</em></span>
-            <input class="ui-input" v-model.trim="form.username" placeholder="用于登录的账户名，如 ops01">
-          </label>
-          <label v-if="modal !== 'pwd'" class="u-field">
-            <span>显示名称</span>
-            <input class="ui-input" v-model.trim="form.display_name" placeholder="留空则与账户名一致">
-          </label>
-          <label v-if="modal !== 'edit'" class="u-field">
-            <span>{{ modal === 'create' ? '初始密码' : '新密码' }} <em>*</em></span>
-            <input class="ui-input" v-model="form.password" type="text" placeholder="不少于 6 位">
-          </label>
-          <label v-if="modal === 'create' || modal === 'edit'" class="u-field">
-            <span>账号状态</span>
-            <select class="ui-input" v-model.number="form.status">
-              <option :value="1">启用</option>
-              <option :value="0">停用</option>
-            </select>
-          </label>
-          <div class="u-dialog-tip" v-if="modal === 'create'">新建账号默认无任何菜单与按钮权限，创建后请在「权限管理」中勾选配置。</div>
-        </div>
-        <div class="u-dialog-foot">
-          <button class="ui-btn ui-btn-other ui-btn-sm" @click="modal = ''">取消</button>
-          <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="saving" @click="submitForm">{{ saving ? '保存中…' : '确认保存' }}</button>
-        </div>
+    <ModalDialog :model-value="!!modal"
+      :title="modal === 'create' ? '创建系统用户' : modal === 'pwd' ? '重置登录密码' : '编辑系统用户'"
+      width="narrow" @update:model-value="v => { if (!v) modal = '' }">
+      <div class="ui-form c1">
+        <label v-if="modal === 'create'" class="ui-field">
+          <span>账户名 <em>*</em></span>
+          <input class="ui-input" v-model.trim="form.username" placeholder="用于登录的账户名，如 ops01">
+        </label>
+        <label v-if="modal !== 'pwd'" class="ui-field">
+          <span>显示名称</span>
+          <input class="ui-input" v-model.trim="form.display_name" placeholder="留空则与账户名一致">
+        </label>
+        <label v-if="modal !== 'edit'" class="ui-field">
+          <span>{{ modal === 'create' ? '初始密码' : '新密码' }} <em>*</em></span>
+          <input class="ui-input" v-model="form.password" type="text" placeholder="不少于 6 位">
+        </label>
+        <label v-if="modal === 'create' || modal === 'edit'" class="ui-field">
+          <span>账号状态</span>
+          <select class="ui-input" v-model.number="form.status">
+            <option :value="1">启用</option>
+            <option :value="0">停用</option>
+          </select>
+        </label>
+        <div v-if="modal === 'create'" class="ui-alert ui-alert-info">新建账号默认无任何菜单与按钮权限，创建后请在「权限管理」中勾选配置。</div>
       </div>
-    </div>
+      <template #footer>
+        <button class="ui-btn ui-btn-other ui-btn-sm" @click="modal = ''">取消</button>
+        <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="saving" @click="submitForm">{{ saving ? '保存中…' : '确认保存' }}</button>
+      </template>
+    </ModalDialog>
   </section>
 </template>
 
@@ -98,6 +94,7 @@ import { api } from '../../api'
 import { can, showToast } from '../../store'
 import ActionBar from '../../components/dash/ActionBar.vue'
 import FilterCard from '../../components/FilterCard.vue'
+import ModalDialog from '../../components/ModalDialog.vue'
 
 const router = useRouter()
 const rows = ref([])
@@ -186,17 +183,5 @@ onMounted(load)
 
 <style scoped>
 .user-card{flex:1;min-height:0}
-.u-status{display:inline-block;padding:1px 8px;border-radius:10px;font-size:var(--font-size-aux);font-weight:600}
-.u-status.on{background:rgba(40,200,100,.12);color:#1a9e50}
-.u-status.off{background:rgba(150,160,175,.14);color:var(--dim)}
 .u-ops{display:flex;flex-wrap:wrap;gap:5px}
-.u-mask{position:fixed;inset:0;z-index:1200;background:rgba(8,16,28,.55);display:flex;align-items:center;justify-content:center}
-.u-dialog{width:430px;max-width:92vw;background:var(--color-bg);border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:0 20px 60px rgba(0,0,0,.25);overflow:hidden}
-.u-dialog-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--color-border)}
-.u-dialog-head h4{font-size:var(--font-size-body);font-weight:650}
-.u-form{padding:18px}
-.u-field{display:flex;flex-direction:column;gap:6px;font-size:var(--font-size-aux);color:var(--color-text-secondary)}
-.u-field em{color:var(--color-danger);font-style:normal}
-.u-dialog-tip{font-size:var(--font-size-aux);color:var(--dim);background:var(--color-bg-layout);border-radius:6px;padding:8px 10px}
-.u-dialog-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid var(--color-border)}
 </style>

@@ -417,8 +417,8 @@ onMounted(() => loadTree(''))
 .cs-search-tip { margin-left: 8px; color: var(--muted); font-size: var(--font-size-sm); }
 .cs-panel { flex: 0 0 auto; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); padding: 18px 20px 20px; }
 .cs-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-.cs-section-head h3 { font-size: var(--font-size-section); font-weight: 650; color: var(--txt); }
-.cs-section-head span { color: var(--muted); font-size: var(--font-size-sm); }
+.cs-section-head h3 { font-size: var(--font-size-section); font-weight: 600; color: var(--txt); }
+.cs-section-head span { color: var(--color-text-tertiary); font-size: var(--font-size-aux); }
 
 /* 一级类目 13 个卡片 */
 .cs-l1-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
@@ -440,7 +440,6 @@ onMounted(() => loadTree(''))
 .cs-child-meta { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; color: var(--muted); font-size: var(--font-size-sm); }
 .cs-muted { color: var(--dim); font-size: var(--font-size-sm); }
 .cs-mono { font-family: var(--font-mono); font-size: var(--font-size-sm); color: var(--muted); }
-.cs-badge { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: var(--radius-pill); background: var(--color-primary-bg); color: var(--brand); font-size: var(--font-size-aux); font-weight: 600; }
 
 /* 搜索结果 */
 .cs-leaf-list { display: flex; flex-direction: column; }

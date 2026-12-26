@@ -85,7 +85,5 @@ function hideRowImg(e) { e.target.style.display = 'none' }
 .gct-line.after .gct-label { background: var(--color-primary-bg); color: var(--color-primary); }
 .gct-more { font-size: var(--font-size-aux); color: var(--color-text-tertiary); margin: 2px 0 3px 40px; }
 .gct-muted { color: var(--color-text-disabled); }
-.gct-tag { display: inline-block; margin: 0 4px 4px 0; padding: 1px 7px; border-radius: var(--radius-pill); font-size: 11px; line-height: 19px; background: var(--color-primary-bg); color: var(--color-primary); white-space: nowrap; }
 .gct-review { font-size: 11px; color: var(--color-warning); line-height: 1.45; margin-top: 2px; }
-.gct-empty { text-align: center; color: var(--color-text-tertiary); padding: 28px 12px !important; }
 </style>

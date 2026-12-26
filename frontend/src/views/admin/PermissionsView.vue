@@ -141,7 +141,7 @@ onMounted(load)
 .p-modules{display:flex;flex-direction:column;gap:14px}
 .p-mod{padding:14px 18px}
 .p-mod-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;border-bottom:1px solid var(--color-border)}
-.p-mod-head h4{font-size:var(--font-size-body);font-weight:650;margin:0}
+.p-mod-head h4{font-size:var(--font-size-body);font-weight:600;margin:0}
 .p-menus{margin-top:10px;display:flex;flex-direction:column;gap:12px}
 .p-menu-row{display:flex;align-items:center;gap:9px;cursor:pointer;font-size:var(--font-size-body)}
 .p-menu-row input,.p-btn-item input{width:auto;accent-color:var(--color-primary);cursor:pointer}

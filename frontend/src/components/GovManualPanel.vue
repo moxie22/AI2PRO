@@ -48,7 +48,7 @@
           <span class="ui-filter-count">{{ loading ? '加载中…' : '' }}</span>
         </div>
 
-        <div v-if="ontologyChecked && !ontologyCount" class="gov-notice">
+        <div v-if="ontologyChecked && !ontologyCount" class="ui-alert ui-alert-warn" style="margin-bottom:10px">
           <b>本体标准库暂无品类数据</b>
           <span>当前仅能查看商品治理状态；补齐 <code>selfhosted/data/ontology.json</code> 后即可推荐类目与提取属性。</span>
         </div>
@@ -584,17 +584,6 @@ input[type=checkbox], input[type=radio] { accent-color: var(--color-primary); cu
 .gov-switch { display: inline-flex; align-items: center; gap: 6px; font-size: var(--font-size-aux); color: var(--color-text-secondary); white-space: nowrap; }
 .gov-switch em { font-style: normal; color: var(--color-text-tertiary); font-size: var(--font-size-aux); }
 @media (max-width: 1180px) { .gov-switch em { display: none; } }
-
-.gov-notice {
-  display: flex; flex-direction: column; gap: 2px;
-  margin-bottom: 10px; padding: 9px 12px;
-  background: rgba(255,136,0,.08);
-  border: 1px solid rgba(255,136,0,.25);
-  border-radius: var(--radius-lg);
-  font-size: var(--font-size-aux); color: var(--color-text-secondary);
-}
-.gov-notice b { color: var(--color-warning); font-weight: 600; }
-.gov-notice code { font-family: var(--font-mono); color: var(--color-text); }
 
 /* ---- 列表单元 ---- */
 .prod-cell { display: flex; align-items: center; gap: 10px; min-width: 0; }

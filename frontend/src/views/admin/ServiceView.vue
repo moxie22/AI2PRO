@@ -54,12 +54,12 @@
           </div>
           <div class="dict-field">
             <div class="df-head"><span>纠错词典 <em>{{ (pre.corrections||[]).length }} 条</em></span>
-              <button class="mini" title="编辑纠错词典" @click="openDrawer('corrections')">＋</button></div>
+              <button class="ui-icon-btn" title="编辑纠错词典" @click="openDrawer('corrections')">＋</button></div>
             <div class="df-summary" :title="dictSummary(pre.corrections,'from','to')" @click="openDrawer('corrections')">{{ dictSummary(pre.corrections,'from','to') }}</div>
           </div>
           <div class="dict-field">
             <div class="df-head"><span>别名映射 <em>{{ (pre.aliases||[]).length }} 条</em></span>
-              <button class="mini" title="编辑别名映射" @click="openDrawer('aliases')">＋</button></div>
+              <button class="ui-icon-btn" title="编辑别名映射" @click="openDrawer('aliases')">＋</button></div>
             <div class="df-summary" :title="dictSummary(pre.aliases,'from','to')" @click="openDrawer('aliases')">{{ dictSummary(pre.aliases,'from','to') }}</div>
           </div>
         </ConfigControl>
@@ -72,12 +72,12 @@
           <label class="full">实体类型（逗号分隔）<input v-model="entTypes" @input="syncEntTypes" placeholder="brand,category,product_id,city,date,phone,price,email,id_card"></label>
           <div class="dict-field">
             <div class="df-head"><span>词典条目 <em>{{ (ent.dict||[]).length }} 条</em></span>
-              <button class="mini" title="编辑词典条目" @click="openDrawer('dict')">＋</button></div>
+              <button class="ui-icon-btn" title="编辑词典条目" @click="openDrawer('dict')">＋</button></div>
             <div class="df-summary" :title="dictSummary(ent.dict,'value','type')" @click="openDrawer('dict')">{{ dictSummary(ent.dict,'value','type') }}</div>
           </div>
           <div class="dict-field">
             <div class="df-head"><span>正则规则 <em>{{ (ent.regex||[]).length }} 条</em></span>
-              <button class="mini" title="编辑正则规则" @click="openDrawer('regex')">＋</button></div>
+              <button class="ui-icon-btn" title="编辑正则规则" @click="openDrawer('regex')">＋</button></div>
             <div class="df-summary" :title="dictSummary(ent.regex,'pattern','type')" @click="openDrawer('regex')">{{ dictSummary(ent.regex,'pattern','type') }}</div>
           </div>
         </ConfigControl>
@@ -90,7 +90,7 @@
           <label class="full">置信度阈值 {{ clf.threshold }}<input type="range" min="0" max="1" step="0.05" v-model.number="clf.threshold" @input="touch"></label>
           <div class="dict-field">
             <div class="df-head"><span>意图列表 <em>{{ (clf.intents||[]).length }} 个</em></span>
-              <button class="mini" title="编辑意图列表" @click="openDrawer('intents')">＋</button></div>
+              <button class="ui-icon-btn" title="编辑意图列表" @click="openDrawer('intents')">＋</button></div>
             <div class="df-summary" :title="intentSummary" @click="openDrawer('intents')">{{ intentSummary }}</div>
           </div>
         </ConfigControl>
@@ -104,7 +104,7 @@
           <label class="full">识别提示词<textarea rows="2" v-model="ner.prompt" @input="touch"></textarea></label>
           <div class="dict-field">
             <div class="df-head"><span>类型关键词映射 <em>{{ (ner.type_map||[]).length }} 条</em></span>
-              <button class="mini" title="编辑类型关键词映射" @click="openDrawer('type_map')">＋</button></div>
+              <button class="ui-icon-btn" title="编辑类型关键词映射" @click="openDrawer('type_map')">＋</button></div>
             <div class="df-summary" :title="dictSummary(ner.type_map,'type','keywordsText')" @click="openDrawer('type_map')">{{ dictSummary(ner.type_map,'type','keywordsText') }}</div>
           </div>
         </ConfigControl>
@@ -367,9 +367,6 @@ watch(() => store.cfg, () => hydrateText(), { deep: true })
 .scene-block{padding:6px 0;border-bottom:1px solid var(--color-border-light)}
 .scene-block b{font-size:var(--font-size-aux);color:var(--color-primary)}
 .tbl-title{display:flex;align-items:center;gap:6px;margin:7px 0 4px;font-size:var(--font-size-aux);font-weight:600;color:var(--color-text-secondary)}
-.mini{width:20px;height:20px;padding:0;border:1px solid var(--color-border);border-radius:var(--radius-sm);
-  background:var(--color-bg);color:var(--color-text-secondary);cursor:pointer;line-height:1}
-.mini:hover{border-color:var(--color-primary);color:var(--color-primary)}
 .rows{display:flex;flex-direction:column;gap:4px}
 .row{display:flex;align-items:center;gap:5px}
 .row.wrap{flex-wrap:wrap}

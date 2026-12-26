@@ -45,11 +45,7 @@
       </div>
 
       <!-- 一级页签 -->
-      <nav class="gv-tabs" role="tablist" aria-label="商品治理流程">
-        <button v-for="t in tabs" :key="t.key" type="button" role="tab"
-          :aria-selected="activeTab === t.key" :class="{ active: activeTab === t.key }"
-          @click="goTab(t.key)">{{ t.label }}</button>
-      </nav>
+      <TabBar v-model="activeTab" :tabs="tabs" aria-label="商品治理流程" />
 
       <!-- 1. 治理前商品库 -->
       <div v-show="activeTab === 'before'" class="gv-panel">
@@ -72,7 +68,7 @@
         </div>
 
         <div class="ui-table-wrap">
-          <table class="ui-table">
+          <DataTable>
             <thead>
               <tr>
                 <th class="gv-col-check">
@@ -125,7 +121,7 @@
                 <td colspan="8" class="ui-empty">当前没有待治理商品，全部商品已完成治理。</td>
               </tr>
             </tbody>
-          </table>
+          </DataTable>
         </div>
         <Pager v-if="before.total > 0" :page="before.page" :pages="before.pages" :total="before.total"
           :size="before.size" @page="onBeforePage" @size="onBeforeSize" />
@@ -252,7 +248,7 @@
         </div>
 
         <div class="ui-table-wrap">
-          <table class="ui-table">
+          <DataTable>
             <thead>
               <tr>
                 <th>商品</th>
@@ -355,7 +351,7 @@
                 <td colspan="7" class="ui-empty">还没有已治理商品，先到治理前商品库执行一键治理。</td>
               </tr>
             </tbody>
-          </table>
+          </DataTable>
         </div>
         <Pager v-if="after.total > 0" :page="after.page" :pages="after.pages" :total="after.total"
           :size="after.size" @page="onAfterPage" @size="onAfterSize" />
@@ -422,8 +418,8 @@
 
               <div class="gv-compare-head">
                 <h4>前后对比</h4>
-                <div class="gv-filter-chips">
-                  <button v-for="f in changeFilters" :key="f.key" type="button" class="gv-chip"
+                <div class="ui-chips">
+                  <button v-for="f in changeFilters" :key="f.key" type="button" class="ui-chip"
                     :class="{ active: reportChange === f.key }" @click="setReportChange(f.key)">
                     {{ f.label }} {{ f.count }}
                   </button>
@@ -1119,6 +1115,8 @@ onMounted(() => {
   loadBefore(1)
 })
 import ModalDialog from '../../components/ModalDialog.vue'
+import TabBar from '../../components/TabBar.vue'
+import DataTable from '../../components/DataTable.vue'
 </script>
 
 <style scoped>
@@ -1134,13 +1132,6 @@ import ModalDialog from '../../components/ModalDialog.vue'
 .gv-sum-arrow { display: flex; align-items: center; color: var(--color-text-tertiary); font-size: 18px; }
 .gv-sum-latest { flex: 1.4; min-width: 240px; padding-left: 14px; border-left: 1px solid var(--color-border-light); justify-content: center; }
 .gv-latest-line { font-size: var(--font-size-body); font-weight: 600; color: var(--color-text); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-
-/* 页签 */
-.gv-tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--color-border-light); margin-bottom: 12px; padding: 0 4px; flex: 0 0 auto; }
-.gv-tabs button { appearance: none; border: none; background: transparent; padding: 9px 2px 10px; font-size: var(--font-size-body); color: var(--color-text-secondary); cursor: pointer; position: relative; font-family: var(--font-family); }
-.gv-tabs button:hover { color: var(--color-text); }
-.gv-tabs button.active { color: var(--color-primary); font-weight: 600; }
-.gv-tabs button.active::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--color-primary); border-radius: 1px; }
 
 .gv-panel { display: flex; flex-direction: column; gap: 10px; flex: 0 0 auto; }
 .gv-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--color-bg); border: 1px solid var(--color-border-light); border-radius: var(--radius-lg); padding: 10px 12px; box-shadow: var(--shadow-card); }
@@ -1218,10 +1209,6 @@ import ModalDialog from '../../components/ModalDialog.vue'
 .gv-danger-btn { color: var(--color-danger) !important; border-color: color-mix(in srgb, var(--color-danger) 30%, var(--color-border)) !important; }
 .gv-compare-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .gv-compare-head h4 { margin: 0; font-size: var(--font-size-body); font-weight: 600; color: var(--color-text); }
-.gv-filter-chips { display: flex; gap: 6px; flex-wrap: wrap; }
-.gv-chip { appearance: none; border: 1px solid var(--color-border-light); background: var(--color-bg); color: var(--color-text-secondary); border-radius: var(--radius-pill); padding: 3px 10px; font-size: var(--font-size-aux); cursor: pointer; font-family: var(--font-family); }
-.gv-chip:hover { border-color: var(--color-border); color: var(--color-text); }
-.gv-chip.active { border-color: var(--color-primary); background: var(--color-primary-bg); color: var(--color-primary); }
 .gv-report-logs { border-top: 1px solid var(--color-border-light); padding-top: 10px; }
 .gv-report-logs-title { font-size: var(--font-size-aux); font-weight: 600; color: var(--color-text-secondary); margin-bottom: 4px; }
 .gv-log-line { display: flex; gap: 10px; font-size: var(--font-size-aux); color: var(--color-text-tertiary); line-height: 1.65; }

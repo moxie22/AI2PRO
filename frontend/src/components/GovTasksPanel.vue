@@ -45,7 +45,7 @@
       </div>
 
       <div class="ui-table-wrap">
-        <table class="ui-table">
+        <DataTable>
           <thead>
             <tr>
               <th>批次号</th>
@@ -88,7 +88,7 @@
               </td>
             </tr>
           </tbody>
-        </table>
+        </DataTable>
         <div v-if="!loading && !items.length" class="ui-empty">
           {{ error || '暂无治理批次。点击右上角「新建商品治理」创建第一个批次。' }}
         </div>
@@ -184,7 +184,7 @@
               本批次范围内没有产生需要验收的候选变更（可能本体标准库为空或商品均已符合标准）。仍可直接验收落库（0 条变更）。
             </div>
             <div v-else class="ui-table-wrap" style="max-height:44vh">
-              <table class="ui-table">
+              <DataTable>
                 <thead>
                   <tr><th>商品</th><th>标准类目</th><th>涉及维度</th><th>系统结论</th><th>人工判定</th><th>说明</th></tr>
                 </thead>
@@ -203,7 +203,7 @@
                     <td><input class="ui-input" style="width:130px" v-model="s.note" placeholder="判定说明" @change="saveNote(s)"></td>
                   </tr>
                 </tbody>
-              </table>
+              </DataTable>
             </div>
 
             <div style="margin-top:12px" class="ui-form-row">
@@ -242,14 +242,13 @@
                 <div class="ui-stat"><span class="ui-stat-label"><i class="ui-stat-dot primary"></i>标题候选</span><div class="ui-stat-num">{{ detail.proposalCounts.title }}</div></div>
               </div>
               <div class="ui-filter-row" style="margin-top:8px">
-                <button class="ui-btn ui-btn-sm" :class="resultTab === 'category' ? 'ui-btn-primary' : 'ui-btn-default'" @click="resultTab = 'category'">类目候选</button>
-                <button class="ui-btn ui-btn-sm" :class="resultTab === 'attribute' ? 'ui-btn-primary' : 'ui-btn-default'" @click="resultTab = 'attribute'">属性候选</button>
-                <button class="ui-btn ui-btn-sm" :class="resultTab === 'title' ? 'ui-btn-primary' : 'ui-btn-default'" @click="resultTab = 'title'">标题候选</button>
+                <TabBar v-model="resultTab" variant="boxed"
+                  :tabs="[{ key: 'category', label: '类目候选' }, { key: 'attribute', label: '属性候选' }, { key: 'title', label: '标题候选' }]" />
                 <span class="ui-sub">列表仅展示前 20 条，落库时按全部候选执行</span>
               </div>
 
               <div v-if="resultTab === 'category'" class="ui-table-wrap">
-                <table v-if="detail.results.category.auto.length || detail.results.category.pending.length" class="ui-table">
+                <DataTable v-if="detail.results.category.auto.length || detail.results.category.pending.length">
                   <thead><tr><th>商品</th><th>原类目</th><th>目标类目</th><th>置信度</th><th>处理方式</th><th>依据</th></tr></thead>
                   <tbody>
                     <tr v-for="r in catPreview" :key="r.id + r.toCode">
@@ -261,11 +260,11 @@
                       <td class="ui-code">{{ r.reason }}</td>
                     </tr>
                   </tbody>
-                </table>
+                </DataTable>
                 <div v-else class="ui-empty">本批次没有类目候选（可先在「类目专项治理」或单品治理中处理）。</div>
               </div>
               <div v-else-if="resultTab === 'attribute'" class="ui-table-wrap">
-                <table v-if="detail.results.attribute.items.length" class="ui-table">
+                <DataTable v-if="detail.results.attribute.items.length">
                   <thead><tr><th>商品</th><th>属性名</th><th>原始值</th><th>标准值</th><th>处理路数</th><th>来源</th><th>置信度</th></tr></thead>
                   <tbody>
                     <tr v-for="(r, i) in detail.results.attribute.items.slice(0, 20)" :key="r.id + r.attrName + i">
@@ -275,11 +274,11 @@
                       <td class="ui-code">{{ Math.round((r.confidence || 0) * 100) }}%</td>
                     </tr>
                   </tbody>
-                </table>
+                </DataTable>
                 <div v-else class="ui-empty">本批次没有属性补全候选（需商品先挂载本体类目后再按属性标准提取）。</div>
               </div>
               <div v-else class="ui-table-wrap">
-                <table v-if="detail.results.title.items.length" class="ui-table">
+                <DataTable v-if="detail.results.title.items.length">
                   <thead><tr><th>商品</th><th>原始标题</th><th>候选标题</th><th>自检</th><th>依据</th></tr></thead>
                   <tbody>
                     <tr v-for="r in detail.results.title.items.slice(0, 20)" :key="r.id">
@@ -289,7 +288,7 @@
                       <td class="ui-table-sub">{{ r.reason }}</td>
                     </tr>
                   </tbody>
-                </table>
+                </DataTable>
                 <div v-else class="ui-empty">本批次没有标题候选。</div>
               </div>
             </template>
@@ -593,4 +592,6 @@ async function rollbackFromDetail() {
 defineExpose({ load, quickGovern, openSample, openNew })
 onMounted(load)
 import ModalDialog from './ModalDialog.vue'
+import TabBar from './TabBar.vue'
+import DataTable from './DataTable.vue'
 </script>

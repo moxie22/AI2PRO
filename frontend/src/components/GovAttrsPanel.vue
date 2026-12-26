@@ -49,7 +49,7 @@
       </div>
 
       <div class="ui-table-wrap">
-        <table class="ui-table">
+        <DataTable>
           <thead>
             <tr>
               <th>商品编码 / 商品</th>
@@ -93,7 +93,7 @@
               </td>
             </tr>
           </tbody>
-        </table>
+        </DataTable>
         <div v-if="!loading && !items.length" class="ui-empty">
           {{ error || (stats.boundProducts === 0 ? '当前没有可治理的已挂类目商品。' : '当前筛选下没有属性记录。') }}
         </div>
@@ -125,6 +125,7 @@
 </template>
 
 <script setup>
+import DataTable from './DataTable.vue'
 import { computed, onMounted, ref } from 'vue'
 import { store, showToast } from '../store'
 import { api } from '../api'

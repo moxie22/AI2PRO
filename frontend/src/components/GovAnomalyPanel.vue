@@ -44,7 +44,7 @@
       </div>
 
       <div class="ui-table-wrap">
-        <table class="ui-table">
+        <DataTable>
           <thead>
             <tr>
               <th>商品</th>
@@ -94,7 +94,7 @@
               </td>
             </tr>
           </tbody>
-        </table>
+        </DataTable>
         <div v-if="!loading && !items.length" class="ui-empty">
           {{ error || (stats.total === 0 ? '当前商品库未检测到异常（示例商品属性均合规）；导入含异常值商品后会自动按规则检出。' : '当前筛选下没有匹配的异常项，可调整异常类型 / 严重度 / 处理状态。') }}
         </div>
@@ -128,6 +128,7 @@
 </template>
 
 <script setup>
+import DataTable from './DataTable.vue'
 import { onMounted, ref } from 'vue'
 import { store, showToast } from '../store'
 import { api } from '../api'

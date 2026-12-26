@@ -17,7 +17,7 @@
       <div class="ui-card user-card">
         <div class="ui-card-title"><span>系统用户列表</span><span class="u-count">共 {{ filtered.length }} 个账号</span></div>
         <div class="list-scroll">
-          <table class="ui-table">
+          <DataTable>
             <thead>
               <tr>
                 <th>账户名</th><th>显示名称</th><th>状态</th><th>权限数</th>
@@ -48,7 +48,7 @@
               </tr>
               <tr v-if="!filtered.length"><td colspan="7" class="ui-table-empty">没有符合条件的用户</td></tr>
             </tbody>
-          </table>
+          </DataTable>
         </div>
       </div>
     </div>
@@ -91,6 +91,7 @@
 </template>
 
 <script setup>
+import DataTable from '../../components/DataTable.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../../api'

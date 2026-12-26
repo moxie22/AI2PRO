@@ -38,10 +38,8 @@
         </section>
 
         <!-- 分区页签 -->
-        <nav class="pd-tabs" aria-label="详情分区导航">
-          <button v-for="t in detailTabs" :key="t.key" type="button" :class="{ active: activeTab === t.key }"
-            @click="scrollToSection(t.key)">{{ t.label }}</button>
-        </nav>
+        <TabBar :model-value="activeTab" :tabs="detailTabs" surface
+          aria-label="详情分区导航" @update:model-value="scrollToSection" />
 
         <div class="pd-layout">
           <div class="pd-main-col">
@@ -49,7 +47,7 @@
             <section id="pd-sec-basic" class="pd-panel pd-section">
               <div class="pd-panel-head"><h3>基本信息</h3></div>
               <div class="pd-panel-body pd-panel-body-flush">
-                <table class="pd-desc">
+                <DataTable variant="desc">
                   <colgroup><col style="width:108px"><col><col style="width:108px"><col></colgroup>
                   <tbody>
                     <tr><th>商品名称</th><td colspan="3">{{ detail.name || '—' }}</td></tr>
@@ -57,7 +55,7 @@
                     <tr><th>标题</th><td colspan="3">{{ detail.title || '—' }}</td></tr>
                     <tr><th>原类目</th><td colspan="3">{{ detail.category || '—' }}</td></tr>
                   </tbody>
-                </table>
+                </DataTable>
               </div>
             </section>
 
@@ -65,7 +63,7 @@
             <section id="pd-sec-source" class="pd-panel pd-section">
               <div class="pd-panel-head"><h3>编码与来源</h3></div>
               <div class="pd-panel-body pd-panel-body-flush">
-                <table class="pd-desc">
+                <DataTable variant="desc">
                   <colgroup><col style="width:108px"><col><col style="width:108px"><col></colgroup>
                   <tbody>
                     <tr>
@@ -93,7 +91,7 @@
                       <td><div class="pd-code"><span class="mono">{{ detail.upstreamSku || '—' }}</span><button v-if="detail.upstreamSku" type="button" class="pd-copy" title="复制" @click="copyText(detail.upstreamSku)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div></td>
                     </tr>
                   </tbody>
-                </table>
+                </DataTable>
               </div>
             </section>
 
@@ -103,7 +101,7 @@
                 <h3>动态属性 <span class="pd-count">（{{ (detail.attrs || []).length }} 项）</span></h3>
               </div>
               <div class="pd-panel-body pd-panel-body-flush">
-                <table v-if="(detail.attrs || []).length" class="pd-attr-table">
+                <DataTable v-if="(detail.attrs || []).length">
                   <colgroup><col style="width:26%"><col><col style="width:20%"></colgroup>
                   <thead><tr><th>属性名</th><th>属性值</th><th>来源</th></tr></thead>
                   <tbody>
@@ -113,7 +111,7 @@
                       <td><span class="pd-source"><span class="pd-source-dot" :class="a.source || 'existing'"></span>{{ sourceLabel(a.source) }}</span></td>
                     </tr>
                   </tbody>
-                </table>
+                </DataTable>
                 <div v-else class="ui-table-empty" style="padding:24px">该商品暂无动态属性。</div>
               </div>
             </section>
@@ -209,7 +207,7 @@
         </FilterCard>
 
         <div class="list-scroll">
-          <table class="ui-table">
+          <DataTable>
             <thead>
               <tr>
                 <th style="width:64px">主图</th>
@@ -238,7 +236,7 @@
                 <td><span class="ui-table-num">{{ it.attrCount || 0 }} 项</span></td>
               </tr>
             </tbody>
-          </table>
+          </DataTable>
           <div v-if="!loading && !items.length" class="ui-table-empty">{{ error || '没有匹配的商品。' }}</div>
         </div>
         <Pager :page="page" :pages="pages" :total="total" :size="size"
@@ -258,6 +256,8 @@ import Pager from '../../components/Pager.vue'
 import FilterCard from '../../components/FilterCard.vue'
 import ProductImportModal from '../../components/ProductImportModal.vue'
 import ActionBar from '../../components/dash/ActionBar.vue'
+import TabBar from '../../components/TabBar.vue'
+import DataTable from '../../components/DataTable.vue'
 import { showToast } from '../../store'
 
 const route = useRoute()
@@ -463,20 +463,6 @@ watch(routeId, (id) => {
 .pd-btn { font-size: var(--font-size-sm); padding: 4px 12px; }
 .pd-btn-block { width: 100%; }
 
-.pd-tabs {
-  display: flex; align-items: center; gap: 0;
-  background: var(--color-bg); border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg); padding: 0 8px;
-  box-shadow: var(--shadow-card);
-}
-.pd-tabs button {
-  border: 0; background: transparent; height: 42px; padding: 0 14px;
-  font-size: var(--font-size-body); color: var(--color-text-secondary);
-  cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px;
-}
-.pd-tabs button:hover { color: var(--color-primary); }
-.pd-tabs button.active { color: var(--color-primary); font-weight: 500; border-bottom-color: var(--color-primary); }
-
 .pd-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; align-items: start; }
 .pd-main-col, .pd-side-col { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 .pd-section { scroll-margin-top: 12px; }
@@ -487,36 +473,8 @@ watch(routeId, (id) => {
 .pd-panel-body-flush { padding: 0; }
 .pd-time-body { padding-top: 8px; padding-bottom: 8px; }
 
-.pd-desc { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.pd-desc th, .pd-desc td {
-  border-bottom: 1px solid var(--color-border-light);
-  border-right: 1px solid var(--color-border-light);
-  padding: 9px 12px; text-align: left; vertical-align: middle;
-  font-size: var(--font-size-body); line-height: 1.5; word-break: break-word;
-}
-.pd-desc th {
-  background: rgba(31, 35, 41, .025);
-  color: var(--color-text-secondary);
-  font-weight: 400; font-size: var(--font-size-sm);
-}
-.pd-desc td { color: var(--color-text); }
-.pd-desc tr:last-child th, .pd-desc tr:last-child td { border-bottom: 0; }
-.pd-desc th:last-child, .pd-desc td:last-child { border-right: 0; }
-.pd-desc .mono { font-size: var(--font-size-sm); }
 .pd-code { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .pd-code .mono { overflow-wrap: anywhere; }
-
-.pd-attr-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.pd-attr-table th {
-  text-align: left; font-size: var(--font-size-sm); font-weight: 500;
-  color: var(--color-text-secondary); background: rgba(31, 35, 41, .025);
-  padding: 10px 14px; border-bottom: 1px solid var(--color-border-light);
-}
-.pd-attr-table td {
-  padding: 11px 14px; font-size: var(--font-size-body);
-  border-bottom: 1px solid var(--color-border-light); vertical-align: top; word-break: break-word;
-}
-.pd-attr-table tr:last-child td { border-bottom: 0; }
 .pd-attr-name { font-weight: 500; }
 .pd-source { display: inline-flex; align-items: center; gap: 6px; font-size: var(--font-size-sm); color: var(--color-text-secondary); }
 .pd-source-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-text-tertiary); flex: 0 0 6px; }
@@ -570,8 +528,6 @@ watch(routeId, (id) => {
   .pd-meta-sep { display: none; }
   .pd-ellipsis { max-width: 200px; }
   .pd-side-col { display: flex; }
-  .pd-tabs { overflow-x: auto; }
-  .pd-tabs button { white-space: nowrap; padding: 0 11px; }
-  .pd-desc { table-layout: auto; }
+  .ui-table-desc { table-layout: auto; }
 }
 </style>

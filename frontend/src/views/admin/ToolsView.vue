@@ -5,8 +5,8 @@
         :actions="can('btn:tools:save') ? [{ key: 'save', label: '保存配置', kind: 'primary', icon: '✓' }] : []" @action="onBarAction" />
       <FilterCard title="筛选条件">
         <input type="text" id="toolSearch" class="grow" v-model="store.search" placeholder="搜索工具名 / 说明 / 来源">
-        <div class="chips" id="catChips">
-          <button v-for="c in cats" :key="c" class="chip" :class="{ active: store.filterCat === c }" @click="setCat(c)">{{ c }}</button>
+    <div class="ui-chips" id="catChips">
+      <button v-for="c in cats" :key="c" class="ui-chip" :class="{ active: store.filterCat === c }" @click="setCat(c)">{{ c }}</button>
         </div>
         <button class="ui-btn ui-btn-other ui-btn-sm" @click="reset">重置</button>
       </FilterCard>

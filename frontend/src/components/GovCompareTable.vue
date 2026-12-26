@@ -1,6 +1,7 @@
+import DataTable from './DataTable.vue'
 <template>
-  <div class="gct-wrap">
-    <table class="gct-table">
+  <div class="ui-table-wrap ui-table-surface">
+    <DataTable compact>
       <thead>
         <tr>
           <th style="width:27%">商品</th>
@@ -54,7 +55,7 @@
           <td colspan="4" class="ui-empty">{{ emptyText }}</td>
         </tr>
       </tbody>
-    </table>
+    </DataTable>
   </div>
 </template>
 
@@ -71,11 +72,6 @@ function hideRowImg(e) { e.target.style.display = 'none' }
 </script>
 
 <style scoped>
-.gct-wrap { overflow-x: auto; border: 1px solid var(--color-border-light); border-radius: var(--radius-lg); background: var(--color-bg); }
-.gct-table { width: 100%; border-collapse: collapse; font-size: var(--font-size-sm); }
-.gct-table th { background: var(--color-bg-layout); color: var(--color-text-secondary); font-weight: 500; text-align: left; padding: 9px 12px; white-space: nowrap; border-bottom: 1px solid var(--color-border-light); }
-.gct-table td { padding: 11px 12px; border-bottom: 1px solid var(--color-border-light); vertical-align: top; color: var(--color-text); }
-.gct-table tr:last-child td { border-bottom: none; }
 .gct-product { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .gct-thumb { width: 38px; height: 38px; flex: none; border-radius: var(--radius); overflow: hidden; background: var(--color-bg-layout); display: flex; align-items: center; justify-content: center; color: var(--color-text-tertiary); font-size: 10px; }
 .gct-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }

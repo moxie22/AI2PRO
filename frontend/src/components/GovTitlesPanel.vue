@@ -52,7 +52,7 @@
       </div>
 
       <div class="ui-table-wrap">
-        <table class="ui-table">
+        <DataTable>
           <thead>
             <tr>
               <th>商品</th>
@@ -100,7 +100,7 @@
               </td>
             </tr>
           </tbody>
-        </table>
+        </DataTable>
         <div v-if="!loading && !items.length" class="ui-empty">
           {{ error || '当前筛选下没有标题治理记录。' }}
         </div>
@@ -153,7 +153,7 @@
     <!-- 版本历史弹窗 -->
     <ModalDialog :model-value="!!historyRow" title="标题版本历史" :subtitle="`${historyRow?.name || historyRow?.id}`" width="narrow" @update:model-value="historyRow = null">
             <div class="ui-alert" style="margin-bottom:10px">原始标题：<b>{{ historyRow.originalTitle || '—' }}</b>（永不覆盖）</div>
-            <table class="ui-table">
+            <DataTable>
               <thead><tr><th>版本</th><th>标题</th><th>时间</th></tr></thead>
               <tbody>
                 <tr v-if="historyRow.currentTitle">
@@ -167,7 +167,7 @@
                   <td class="ui-code">{{ h.at || '—' }}</td>
                 </tr>
               </tbody>
-            </table>
+            </DataTable>
             <div v-if="!historyRow.currentTitle && !historyRow.history.length" class="ui-empty">暂无已生效版本，当前仍为候选状态。</div>
     
     </ModalDialog>
@@ -175,6 +175,7 @@
 </template>
 
 <script setup>
+import DataTable from './DataTable.vue'
 import { onMounted, ref } from 'vue'
 import { store, showToast } from '../store'
 import { api } from '../api'

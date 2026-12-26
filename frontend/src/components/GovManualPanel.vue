@@ -55,7 +55,7 @@
 
         <!-- 商品列表 -->
         <div class="list-scroll">
-          <table class="ui-table">
+          <DataTable>
             <thead>
               <tr>
                 <th style="width:40px">
@@ -108,7 +108,7 @@
                 </td>
               </tr>
             </tbody>
-          </table>
+          </DataTable>
           <div v-if="!loading && !items.length" class="ui-table-empty">
             {{ error || (status === 'done' ? '还没有已治理的商品，从「待挂类目」开始治理吧。' : '当前筛选下没有匹配的商品。') }}
           </div>
@@ -214,7 +214,7 @@
 
                 <div v-if="!card.chosen" class="ui-empty-card">请先在左侧选择本体类目，再按类目标准提取属性。</div>
                 <template v-else>
-                  <table v-if="card.attrs && card.attrs.length" class="ui-table attr-table">
+                  <DataTable v-if="card.attrs && card.attrs.length" compact>
                     <thead>
                       <tr>
                         <th style="width:44px">回填</th>
@@ -238,7 +238,7 @@
                         </td>
                       </tr>
                     </tbody>
-                  </table>
+                  </DataTable>
                   <div v-else class="ui-empty-card">当前类目下没有可提取的属性。</div>
 
                   <div v-if="card.missing && card.missing.length" class="miss-box">
@@ -257,6 +257,7 @@
 </template>
 
 <script setup>
+import DataTable from './DataTable.vue'
 import { computed, ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { store, showToast } from '../store'
@@ -722,8 +723,6 @@ input[type=checkbox], input[type=radio] { accent-color: var(--color-primary); cu
   text-align: center;
 }
 
-.attr-table th, .attr-table td { padding: 7px 8px; }
-.attr-table th { background: var(--color-bg-layout); }
 .attr-name { font-weight: 600; color: var(--color-text); }
 .attr-input { width: 100%; height: 30px; padding: 0 8px; font-size: var(--font-size-aux); }
 .attr-input:disabled { color: var(--color-text-disabled); background: var(--color-bg-layout); border-color: var(--color-border-light); }

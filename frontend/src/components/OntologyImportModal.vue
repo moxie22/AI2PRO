@@ -19,7 +19,7 @@
           <div v-else-if="recLoading && !records.length" class="ui-empty">加载中…</div>
           <template v-else>
             <div class="ui-table-wrap ui-table-wrap-scroll">
-              <table class="ui-table">
+              <DataTable>
                 <thead>
                   <tr>
                     <th>时间</th>
@@ -51,7 +51,7 @@
                     </td>
                   </tr>
                 </tbody>
-              </table>
+              </DataTable>
               <div v-if="!records.length" class="ui-empty">暂无本体导入记录。</div>
             </div>
             <Pager :page="recPage" :pages="recPages" :total="recTotal" :size="recSize"
@@ -177,7 +177,7 @@
               </span>
             </div>
             <div class="ui-table-wrap ui-table-wrap-scroll">
-              <table class="ui-table">
+              <DataTable>
                 <thead><tr><th style="width:120px">工作表</th><th style="width:70px">行号</th><th style="width:100px">字段</th><th>错误信息</th></tr></thead>
                 <tbody>
                   <tr v-for="(e, i) in preview.errors || []" :key="i">
@@ -187,7 +187,7 @@
                     <td class="ui-alert-error">{{ e.msg || '—' }}</td>
                   </tr>
                 </tbody>
-              </table>
+              </DataTable>
             </div>
           </div>
 
@@ -200,7 +200,7 @@
               </span>
             </div>
             <div class="ui-table-wrap ui-table-wrap-scroll">
-              <table class="ui-table">
+              <DataTable>
                 <thead><tr><th style="width:120px">工作表</th><th style="width:70px">行号</th><th>提示</th></tr></thead>
                 <tbody>
                   <tr v-for="(w, i) in preview.warnings || []" :key="i">
@@ -209,7 +209,7 @@
                     <td>{{ w.msg || '—' }}</td>
                   </tr>
                 </tbody>
-              </table>
+              </DataTable>
             </div>
           </div>
 
@@ -246,6 +246,7 @@
 </template>
 
 <script setup>
+import DataTable from './DataTable.vue'
 import { computed, ref, watch } from 'vue'
 import { showToast } from '../store'
 import { api } from '../api'

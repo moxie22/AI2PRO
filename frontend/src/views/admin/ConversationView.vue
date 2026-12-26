@@ -19,8 +19,8 @@
 
       <div class="cv-card cv-table-card">
         <div class="cv-card-head"><h4 class="cv-card-title">对话记录</h4></div>
-        <div class="cv-table-scroll">
-      <table class="ui-table cv-table">
+        <div class="ui-table-wrap ui-table-wrap-scroll" style="margin-top:0;max-height:520px">
+      <DataTable compact nowrap>
         <thead><tr><th>提问时间</th><th>访客 ID</th><th>会话 ID</th><th>场景</th><th>意图</th><th>用户输入</th><th>回复摘要</th><th>命中来源</th><th>工具调用</th><th>置信度</th><th>耗时</th><th></th></tr></thead>
         <tbody>
           <template v-for="row in data.items" :key="row.id">
@@ -131,7 +131,7 @@
           <tr v-if="loading"><td colspan="12" class="ui-empty">加载中…</td></tr>
           <tr v-else-if="!data.items.length"><td colspan="12" class="ui-empty">暂无对话记录</td></tr>
         </tbody>
-      </table>
+      </DataTable>
         </div>
       </div>
       <Pager :page="data.page" :pages="Math.max(1, data.pages)" :total="data.total" :size="data.size"
@@ -141,6 +141,7 @@
 </template>
 
 <script setup>
+import DataTable from '../../components/DataTable.vue'
 import { reactive, ref, onMounted } from 'vue'
 import { api } from '../../api'
 import Pager from '../../components/Pager.vue'
@@ -207,10 +208,7 @@ onMounted(() => load(1))
   box-shadow:var(--shadow-card);margin-bottom:12px;display:flex;flex-direction:column;overflow:hidden}
 .cv-card-head{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--color-border-light)}
 .cv-card-title{font-size:var(--font-size-aux);font-weight:600;color:var(--color-text);margin:0;line-height:1.4}
-.cv-table-scroll{overflow:auto;max-height:520px}
 .cv-unavailable{padding:12px;background:rgba(227,77,89,.08);color:var(--color-danger);border-radius:var(--radius);margin-bottom:8px}
-.cv-table{width:100%;font-size:var(--font-size-aux)}
-.cv-table td,.cv-table th{padding:7px 8px;text-align:left;white-space:nowrap}
 .cv-row{cursor:pointer}
 .cv-row:hover{background:var(--color-bg-hover)}
 .cv-row.is-error{background:var(--color-error-bg, rgba(220,60,60,.06))}

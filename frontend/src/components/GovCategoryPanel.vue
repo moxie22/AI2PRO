@@ -55,7 +55,7 @@
       </div>
 
       <div class="ui-table-wrap">
-        <table class="ui-table">
+        <DataTable>
           <thead>
             <tr>
               <th>商品</th>
@@ -94,7 +94,7 @@
               </td>
             </tr>
           </tbody>
-        </table>
+        </DataTable>
         <div v-if="!loading && !items.length" class="ui-empty">
           {{ error || '当前筛选下没有类目候选。可调整分类或审核状态，或先补齐本体标准品类的名称/同义词/术语。' }}
         </div>
@@ -118,7 +118,7 @@
               <button class="ui-btn ui-btn-default ui-btn-sm" @click="searchCats">搜索</button>
             </div>
             <div class="ui-table-wrap" style="max-height:320px">
-              <table v-if="catOptions.length" class="ui-table">
+              <DataTable v-if="catOptions.length">
                 <thead><tr><th>标准类目</th><th>路径</th><th>编码</th><th></th></tr></thead>
                 <tbody>
                   <tr v-for="c in catOptions" :key="c.categoryCode">
@@ -128,7 +128,7 @@
                     <td><button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="acting" @click="confirmOverride(c)">改判为此类目</button></td>
                   </tr>
                 </tbody>
-              </table>
+              </DataTable>
               <div v-else class="ui-empty">没有匹配的本体标准类目。请检查本体标准库数据。</div>
             </div>
             <div v-if="overrideErr" class="ui-alert-error" style="margin-top:8px">{{ overrideErr }}</div>
@@ -138,6 +138,7 @@
 </template>
 
 <script setup>
+import DataTable from './DataTable.vue'
 import { computed, onMounted, ref } from 'vue'
 import { store, showToast } from '../store'
 import { api } from '../api'

@@ -129,10 +129,6 @@ textarea{resize:vertical;line-height:1.7}
 /* 工具中心 */
 .toolbar{display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap;flex:0 0 auto}
 .toolbar input[type=text]{width:230px}
-.chips{display:flex;gap:7px;flex-wrap:wrap}
-.chip{background:var(--card2);border:1px solid var(--line);color:var(--muted);border-radius:18px;padding:5px 13px;font-size:var(--font-size-aux);cursor:pointer;transition:.15s}
-.chip:hover{color:var(--txt)}
-.chip.active{background:rgba(51,112,255,.1);border-color:var(--brand);color:var(--brand)}
 .tool-count{font-size:var(--font-size-aux);color:var(--dim);margin-left:auto;font-family:var(--font-mono)}
 .toolgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
 .tool{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:13px 15px}

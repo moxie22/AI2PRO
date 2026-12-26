@@ -59,8 +59,8 @@
             <div v-if="detailPathParts.length" class="cs-detail-path">品类路径：{{ detailPathParts.join(' / ') }}</div>
           </div>
 
-          <div v-if="detailAttrs.length" class="cs-table-wrap">
-            <table class="cs-table">
+          <div v-if="detailAttrs.length" class="ui-table-wrap">
+            <DataTable compact>
               <thead>
                 <tr>
                   <th style="min-width:150px">属性名称</th>
@@ -100,7 +100,7 @@
                   <td class="cs-note">{{ a.note || '—' }}</td>
                 </tr>
               </tbody>
-            </table>
+            </DataTable>
           </div>
           <div v-else class="cs-state">该品类暂无标准参数。</div>
         </template>
@@ -175,6 +175,7 @@
 </template>
 
 <script setup>
+import DataTable from '../../components/DataTable.vue'
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../../api'
 import { can, showToast } from '../../store'
@@ -460,11 +461,6 @@ onMounted(() => loadTree(''))
 .cs-detail-stats { display: flex; align-items: center; gap: 18px; margin-top: 12px; color: var(--muted); font-size: var(--font-size-sm); }
 .cs-detail-stats b { color: var(--brand); font-family: var(--font-mono); font-size: var(--font-size-section); }
 .cs-detail-path { margin-top: 8px; color: var(--muted); font-size: var(--font-size-sm); }
-.cs-table-wrap { width: 100%; overflow-x: auto; }
-.cs-table { width: 100%; border-collapse: collapse; font-size: var(--font-size-sm); }
-.cs-table th { padding: 10px 10px; background: var(--card2); color: var(--muted); font-weight: 600; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); }
-.cs-table td { padding: 10px 10px; border-bottom: 1px solid var(--line2); color: var(--txt); vertical-align: top; line-height: 1.55; }
-.cs-table tbody tr:hover { background: var(--card2); }
 .cs-attr-name { font-weight: 600; white-space: nowrap; }
 .cs-required { display: inline-block; padding: 0 6px; border-radius: var(--radius-sm); background: rgba(255,136,0,.12); color: #d97706; font-size: var(--font-size-aux); font-weight: 600; white-space: nowrap; }
 .cs-val { display: inline-block; margin: 0 6px 4px 0; padding: 1px 7px; border-radius: var(--radius-sm); background: var(--card2); color: var(--txt); font-size: var(--font-size-aux); }

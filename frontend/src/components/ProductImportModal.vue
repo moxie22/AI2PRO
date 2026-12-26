@@ -19,7 +19,7 @@
           <div v-else-if="recLoading && !records.length" class="ui-empty">加载中…</div>
           <template v-else>
             <div class="ui-table-wrap ui-table-wrap-scroll">
-              <table class="ui-table">
+              <DataTable>
                 <thead>
                   <tr>
                     <th>时间</th>
@@ -53,7 +53,7 @@
                     </td>
                   </tr>
                 </tbody>
-              </table>
+              </DataTable>
               <div v-if="!records.length" class="ui-empty">暂无导入记录。</div>
             </div>
             <Pager :page="recPage" :pages="recPages" :total="recTotal" :size="recSize"
@@ -107,8 +107,8 @@
               <span class="ui-tag ui-tag-pill ok ui-tag-green"><i></i>{{ (preview.headers && preview.headers.matched ? preview.headers.matched.length : 0) }} 列</span>
               <span class="ui-table-sub" style="margin-left:auto">{{ preview.filename }} · {{ formatSize(preview.size) }}</span>
             </div>
-            <div class="pim-chips">
-              <span v-for="h in (preview.headers && preview.headers.matched) || []" :key="h" class="pim-chip">{{ h }}</span>
+                <div class="ui-chips">
+                  <span v-for="h in (preview.headers && preview.headers.matched) || []" :key="h" class="ui-tag ui-tag-gray">{{ h }}</span>
             </div>
           </div>
 
@@ -132,7 +132,7 @@
               </span>
             </div>
             <div v-if="(preview.errors || []).length" class="ui-table-wrap ui-table-wrap-scroll">
-              <table class="ui-table">
+              <DataTable>
                 <thead><tr><th style="width:70px">行号</th><th style="width:110px">字段</th><th>错误信息</th></tr></thead>
                 <tbody>
                   <tr v-for="(e, i) in preview.errors" :key="i">
@@ -141,7 +141,7 @@
                     <td class="ui-alert-error">{{ e.msg || e.message || '—' }}</td>
                   </tr>
                 </tbody>
-              </table>
+              </DataTable>
             </div>
             <div v-else class="ui-empty ui-empty-sm">所有行均通过校验，可直接确认导入。</div>
           </div>
@@ -155,7 +155,7 @@
               </span>
             </div>
             <div class="ui-table-wrap ui-table-wrap-scroll">
-              <table class="ui-table">
+              <DataTable>
                 <thead>
                   <tr>
                     <th style="width:46px">序号</th>
@@ -190,7 +190,7 @@
                     <td class="ui-table-sub">{{ img.message || '—' }}</td>
                   </tr>
                 </tbody>
-              </table>
+              </DataTable>
             </div>
           </div>
 
@@ -219,7 +219,7 @@
                 @click="exportFailedCsv">导出失败明细 CSV</button>
             </div>
             <div v-if="(result.errors || []).length" class="ui-table-wrap ui-table-wrap-scroll">
-              <table class="ui-table">
+              <DataTable>
                 <thead><tr><th style="width:70px">行号</th><th style="width:110px">字段</th><th>错误信息</th></tr></thead>
                 <tbody>
                   <tr v-for="(e, i) in result.errors" :key="i">
@@ -228,7 +228,7 @@
                     <td class="ui-alert-error">{{ e.msg || e.message || '—' }}</td>
                   </tr>
                 </tbody>
-              </table>
+              </DataTable>
             </div>
             <div v-else class="ui-empty ui-empty-sm">本次导入没有失败记录。</div>
           </div>
@@ -241,6 +241,7 @@
 </template>
 
 <script setup>
+import DataTable from './DataTable.vue'
 import { reactive, ref, watch } from 'vue'
 import { store, showToast } from '../store'
 import { api } from '../api'
@@ -583,8 +584,6 @@ import ModalDialog from './ModalDialog.vue'
 .pim-tip-card { background: var(--color-bg-layout); border: 1px solid var(--color-border-light); border-radius: 8px; padding: 12px 14px; font-size: var(--font-size-sm); color: var(--color-text-secondary); line-height: 1.8; }
 .pim-tip-title { font-weight: 600; color: var(--color-text); margin-bottom: 4px; }
 .pim-tip-actions { margin-top: 8px; }
-.pim-chips { display: flex; gap: 6px; flex-wrap: wrap; }
-.pim-chip { font-size: var(--font-size-aux); padding: 2px 8px; border-radius: 4px; background: var(--color-bg-layout); color: var(--color-text-secondary); }
 .pim-tip-card ul { margin: 0; padding-left: 18px; }
 .pim-tip-card code { font-family: var(--font-mono); font-size: var(--font-size-aux); background: var(--color-bg); padding: 1px 5px; border-radius: 4px; }
 .pim-drop { border: 1.5px dashed var(--color-border); border-radius: 10px; padding: 26px 18px; text-align: center; background: var(--color-bg); cursor: pointer; transition: all .15s; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 128px; }

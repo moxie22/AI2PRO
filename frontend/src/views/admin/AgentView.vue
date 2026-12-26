@@ -24,24 +24,20 @@
         <div v-if="agent" class="ag-content">
           <div class="ag-panel">
             <h4 class="ag-card-title">执行阶段</h4>
-            <div class="ag-stages">
-              <button v-for="s in stages" :key="s.code" class="ag-stage"
-                :class="{ active: stage === s.code }" @click="stage = s.code">
-                <span class="ag-stage-code">{{ s.code }}</span>
-                <span class="ag-stage-name">{{ s.name }}</span>
-                <span class="ag-stage-driver">{{ s.driver === 'model' ? '模型驱动' : '规则驱动' }}</span>
-              </button>
-            </div>
+            <TabBar v-model="stage" :tabs="stages" variant="card">
+              <template #tab="{ tab }">
+                <span class="ui-tab-code">{{ tab.code }}</span>
+                <span>{{ tab.name }}</span>
+                <span class="ui-tab-driver">{{ tab.driver === 'model' ? '模型驱动' : '规则驱动' }}</span>
+              </template>
+            </TabBar>
           </div>
 
           <template v-if="stage === 'S4'">
             <div class="ag-panel">
               <div class="ag-panel-head">
                 <h4 class="ag-card-title">场景主提示词</h4>
-                <div class="ag-tabs">
-                  <button v-for="sc in sceneList" :key="sc.key" class="ag-tab"
-                    :class="{ active: scene === sc.key }" @click="scene = sc.key">{{ sc.label }}</button>
-                </div>
+                <TabBar v-model="scene" :tabs="sceneList" variant="boxed" />
               </div>
               <div class="ag-params">
                 <span>温度 {{ sceneCfg.temperature }}</span>
@@ -153,6 +149,7 @@ import { store, can, markDirty, saveConfig, showToast } from '../../store'
 import { api } from '../../api'
 import ActionBar from '../../components/dash/ActionBar.vue'
 import DrawerPanel from '../../components/dash/DrawerPanel.vue'
+import TabBar from '../../components/TabBar.vue'
 
 const sceneList = [
   { key: 'chitchat', label: '闲聊' },
@@ -305,17 +302,6 @@ async function runPreview() {
 .ag-agent-id{font-size:var(--font-size-caption);color:var(--color-text-tertiary);margin:2px 0 8px}
 .ag-sw,.ag-dr-check{display:inline-flex;align-items:center;gap:5px;font-size:var(--font-size-aux);
   color:var(--color-text-secondary)}
-.ag-stages{display:flex;gap:8px;flex-wrap:wrap}
-.ag-stage{display:flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid var(--color-border);
-  border-radius:var(--radius);background:var(--color-bg);cursor:pointer;font-size:var(--font-size-aux);
-  color:var(--color-text-secondary)}
-.ag-stage.active{border-color:var(--color-primary);color:var(--color-primary);background:var(--color-bg-hover)}
-.ag-stage-code{font-family:var(--font-mono);font-weight:600}
-.ag-stage-driver{font-size:var(--font-size-caption);color:var(--color-text-tertiary)}
-.ag-tabs{display:flex;gap:4px}
-.ag-tab{padding:5px 12px;border:1px solid var(--color-border);border-radius:var(--radius-sm);
-  background:var(--color-bg);font-size:var(--font-size-aux);color:var(--color-text-secondary);cursor:pointer}
-.ag-tab.active{border-color:var(--color-primary);color:var(--color-primary);background:var(--color-bg-hover)}
 .ag-params{display:flex;gap:16px;font-size:var(--font-size-caption);color:var(--color-text-tertiary);margin-bottom:8px}
 .ag-prompt,.ag-preview-input textarea,.ag-dr-field textarea,.ag-dr-field input,.ag-dr-field select{
   width:100%;padding:7px 9px;border:1px solid var(--color-border);border-radius:var(--radius-sm);

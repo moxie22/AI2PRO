@@ -4,7 +4,7 @@
       <ActionBar back back-label="返回工作台" back-view="overview" title="工具中心"
         :actions="can('btn:tools:save') ? [{ key: 'save', label: '保存配置', kind: 'primary', icon: '✓' }] : []" @action="onBarAction" />
       <FilterCard title="筛选条件">
-        <input type="text" id="toolSearch" class="grow" v-model="store.search" placeholder="搜索工具名 / 说明 / 来源">
+        <input type="text" id="toolSearch" class="ui-input grow" v-model="store.search" placeholder="搜索工具名 / 说明 / 来源">
     <div class="ui-chips" id="catChips">
       <button v-for="c in cats" :key="c" class="ui-chip" :class="{ active: store.filterCat === c }" @click="setCat(c)">{{ c }}</button>
         </div>
@@ -26,7 +26,7 @@
           <div class="testpanel" :class="{ open: openPanel === t.name }">
             <div class="arg" v-for="k in propNames(t)" :key="k">
               <label>{{ k }}{{ isRequired(t, k) ? ' *' : '' }}</label>
-              <input type="text" v-model="argValues[t.name + '.' + k]" :placeholder="t.parameters.properties[k].description || ''">
+              <input class="ui-input" type="text" v-model="argValues[t.name + '.' + k]" :placeholder="t.parameters.properties[k].description || ''">
             </div>
             <button v-perm="'btn:tools:test'" class="ui-btn ui-btn-primary ui-btn-sm" @click="runTest(t)">运行测试</button>
             <div class="test-result" v-text="testResults[t.name] || ''"></div>

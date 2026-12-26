@@ -63,8 +63,6 @@ body{font-family:var(--font-family);background:var(--color-bg-layout);color:var(
 .ui-filter.tight{margin-bottom:0}
 .pv-tag{display:inline-block;font-size:var(--font-size-aux);color:var(--dim);vertical-align:middle}
 .live-clock{margin-left:auto;font-family:var(--font-mono);font-size:var(--font-size-aux);color:var(--dim)}
-.flex-card{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
-.list-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden}
 
 /* 工作台驾驶舱样式已迁入 OverviewView.vue 的 scoped style（规格 025 大屏改版） */
 
@@ -72,8 +70,6 @@ body{font-family:var(--font-family);background:var(--color-bg-layout);color:var(
 .grid{display:grid;gap:14px}
 .kpis{grid-template-columns:repeat(4,1fr)}
 .cols-2{grid-template-columns:1fr 1fr}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg);padding:16px 18px}
-.card h4{font-size:var(--font-size-body);font-weight:600;color:var(--txt);margin-bottom:12px;display:flex;align-items:center;justify-content:space-between}
 .kpi{cursor:pointer;transition:.15s;position:relative;overflow:hidden}
 .kpi:hover{border-color:var(--color-primary-hover);transform:translateY(-1px)}
 .kpi .klab{font-size:var(--font-size-aux);color:var(--muted)}
@@ -97,13 +93,7 @@ body{font-family:var(--font-family);background:var(--color-bg-layout);color:var(
 .cat-num{width:38px;text-align:right;font-family:var(--font-mono);color:var(--muted)}
 .cat-pct{width:38px;text-align:right;font-family:var(--font-mono);color:var(--brand)}
 
-/* 表单 */
-.field{margin-bottom:14px}
-.field label{display:block;font-size:var(--font-size-aux);color:var(--muted);margin-bottom:6px;font-weight:600}
-/* 表单控件裸标签兜底与 .ui-input 基线一致，避免灰白双套输入风格 */
-input[type=text],input[type=number],textarea,select{width:100%;padding:6px 11px;background:var(--color-bg);border:1px solid var(--color-border);border-radius:var(--radius);color:var(--txt);font-size:var(--font-size-body);font-family:var(--font-family);outline:none;transition:border-color .2s,box-shadow .2s}
-input:focus,textarea:focus,select:focus{border-color:var(--brand);box-shadow:0 0 0 2px var(--color-primary-bg)}
-textarea{resize:vertical;line-height:1.7}
+/* 表单控件统一由 ui.css 的 .ui-input / .ui-select / .ui-textarea 承担 */
 .row{display:grid;gap:14px}
 .row.c3{grid-template-columns:repeat(3,1fr)}
 .row.c2{grid-template-columns:repeat(2,1fr)}
@@ -144,18 +134,12 @@ textarea{resize:vertical;line-height:1.7}
 .testpanel.open{display:block}
 .arg{display:flex;align-items:center;gap:9px;margin-bottom:8px}
 .arg label{width:120px;flex:0 0 120px;font-size:var(--font-size-aux);color:var(--muted);font-family:var(--font-mono)}
-.arg input{padding:7px 9px;font-size:var(--font-size-aux)}
 .test-result{margin-top:10px;font-size:var(--font-size-aux);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px;white-space:pre-wrap;word-break:break-all;font-family:var(--font-mono);max-height:180px;overflow:auto;color:var(--muted)}
 
 /* 知识库 */
 .kbitem{background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:11px 13px;margin-bottom:10px}
 .kbitem-head{display:flex;align-items:center;gap:9px;margin-bottom:6px}
 .kbnum{width:21px;height:21px;border-radius:6px;background:rgba(51,112,255,.1);color:var(--brand);font-family:var(--font-mono);font-size:var(--font-size-aux);display:flex;align-items:center;justify-content:center;flex:0 0 21px}
-.kbitem input{background:transparent;border:1px solid transparent;border-radius:5px;color:var(--txt)}
-.kbitem input:hover{border-color:var(--line)}
-.kbitem input:focus{background:var(--bg)}
-.kb-title{font-weight:600;font-size:var(--font-size-body);flex:1}
-.kb-content{width:100%;min-height:50px;font-size:var(--font-size-aux)}
 .kb-del{background:none;border:0;color:var(--dim);cursor:pointer;font-size:var(--font-size-section);line-height:1;padding:2px 6px}
 .kb-del:hover{color:var(--err)}
 .kb-hit{background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px;font-size:var(--font-size-aux)}

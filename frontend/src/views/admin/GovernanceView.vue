@@ -504,7 +504,7 @@
                 </div>
               </div>
             </div>
-            <div v-else class="ui-sub gv-sample-empty">本批次没有抽样样本，可直接确认落库。</div>
+            <div v-else class="ui-sub">本批次没有抽样样本，可直接确认落库。</div>
 
             <div class="gv-compare-head">
               <h4>治理前后对比（{{ confirmRows.length }} 件）</h4>
@@ -1228,7 +1228,6 @@ import DataTable from '../../components/DataTable.vue'
 .gv-sample-name b { display: block; font-size: var(--font-size-sm); font-weight: 500; color: var(--color-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gv-sample-name span { display: block; font-size: var(--font-size-aux); color: var(--color-text-tertiary); margin-top: 2px; }
 .gv-sample-actions { display: flex; gap: 6px; flex: none; }
-.gv-sample-empty { padding: 4px 0; }
 
 @media (max-width: 980px) {
   .gv-radio-list, .gv-dim-list { grid-template-columns: 1fr; }

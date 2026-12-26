@@ -6,24 +6,24 @@
 
       <div class="ag-main">
         <aside class="ag-side">
-          <h4 class="ag-card-title">智能体列表</h4>
+          <h4 class="ui-card-title">智能体列表</h4>
           <template v-if="agent">
             <div class="ag-agent active">
               <div class="ag-agent-name">{{ agent.name }}</div>
               <div class="ag-agent-id">{{ agent.id }}</div>
-              <label class="ag-sw"><input type="checkbox" :checked="!!agent.enabled" @change="toggleAgent">启用</label>
+              <label class="ui-switch"><input type="checkbox" :checked="!!agent.enabled" @change="toggleAgent">启用</label>
             </div>
           </template>
-          <div class="ag-panel ag-entries">
-            <h4 class="ag-card-title">入口开关</h4>
+          <div class="ui-card ag-entries">
+            <h4 class="ui-card-title">入口开关</h4>
             <button class="ui-btn ui-btn-default ui-btn-sm ag-entry-btn" @click="toggleEntry('chat')">{{ entryLabel('chat') }}</button>
             <button class="ui-btn ui-btn-default ui-btn-sm ag-entry-btn" @click="toggleEntry('go')">{{ entryLabel('go') }}</button>
           </div>
         </aside>
 
         <div v-if="agent" class="ag-content">
-          <div class="ag-panel">
-            <h4 class="ag-card-title">执行阶段</h4>
+          <div class="ui-card">
+            <h4 class="ui-card-title">执行阶段</h4>
             <TabBar v-model="stage" :tabs="stages" variant="card">
               <template #tab="{ tab }">
                 <span class="ui-tab-code">{{ tab.code }}</span>
@@ -34,27 +34,27 @@
           </div>
 
           <template v-if="stage === 'S4'">
-            <div class="ag-panel">
+            <div class="ui-card">
               <div class="ag-panel-head">
-                <h4 class="ag-card-title">场景主提示词</h4>
+                <h4 class="ui-card-title">场景主提示词</h4>
                 <TabBar v-model="scene" :tabs="sceneList" variant="boxed" />
               </div>
               <div class="ag-params">
                 <span>温度 {{ sceneCfg.temperature }}</span>
                 <span>最大输出 {{ sceneCfg.max_tokens }}</span>
               </div>
-              <textarea class="ag-prompt" rows="5" v-model="agent.main_prompts[scene]" @input="touch"
+              <textarea class="ui-textarea" rows="5" v-model="agent.main_prompts[scene]" @input="touch"
                 placeholder="填写场景主提示词"></textarea>
               <div class="ag-foot-row">
                 <button class="ui-btn ui-btn-text ui-btn-sm" @click="resetMainPrompt">恢复该场景默认</button>
-                <span class="ag-muted">{{ (agent.main_prompts[scene] || '').length }} / 2000</span>
+                <span class="ui-muted">{{ (agent.main_prompts[scene] || '').length }} / 2000</span>
               </div>
             </div>
 
-            <div class="ag-panel">
+            <div class="ui-card">
               <div class="ag-panel-head">
-                <h4 class="ag-card-title">动态提示词注入</h4>
-                <span class="ag-muted">按序号升序拼接 · {{ enabledCount }} 项启用</span>
+                <h4 class="ui-card-title">动态提示词注入</h4>
+                <span class="ui-muted">按序号升序拼接 · {{ enabledCount }} 项启用</span>
               </div>
               <div class="ag-inj-list">
                 <div v-for="it in sortedInjections" :key="it.id" class="ag-inj" :class="{ off: !it.enabled }">
@@ -72,10 +72,10 @@
               </div>
             </div>
 
-            <div class="ag-panel">
-              <div class="ag-panel-head"><h4 class="ag-card-title">组装预览</h4></div>
+            <div class="ui-card">
+              <div class="ag-panel-head"><h4 class="ui-card-title">组装预览</h4></div>
               <div class="ag-preview-input">
-                <textarea rows="2" v-model="sampleInput" placeholder="填写访客样例输入"></textarea>
+                <textarea class="ui-textarea" rows="2" v-model="sampleInput" placeholder="填写访客样例输入"></textarea>
                 <button v-perm="'btn:agents:preview'" class="ui-btn ui-btn-primary ui-btn-sm" @click="runPreview">生成预览</button>
               </div>
               <div v-if="preview" class="ag-preview">
@@ -96,8 +96,8 @@
             </div>
           </template>
 
-          <div v-else class="ag-panel">
-            <h4 class="ag-card-title">{{ currentStage.name }}</h4>
+          <div v-else class="ui-card">
+            <h4 class="ui-card-title">{{ currentStage.name }}</h4>
             <div class="ag-readonly">
               <div>驱动方式：{{ currentStage.driver === 'model' ? '模型驱动' : '规则驱动' }}</div>
               <div>提示词槽位：{{ currentStage.slots }}</div>
@@ -112,29 +112,29 @@
     <DrawerPanel v-model="drawer.open" :title="drawer.title" width="540px">
       <template v-if="editingInj">
         <div class="ag-dr-form">
-          <label class="ag-dr-field">片段名称
-            <input type="text" v-model="editingInj.name" @input="touch">
+          <label class="ui-field">片段名称
+            <input class="ui-input" type="text" v-model="editingInj.name" @input="touch">
           </label>
-          <label class="ag-dr-field">提示词正文
-            <textarea rows="8" v-model="editingInj.content" @input="touch"></textarea>
+          <label class="ui-field">提示词正文
+            <textarea class="ui-textarea" rows="8" v-model="editingInj.content" @input="touch"></textarea>
           </label>
-          <div class="ag-dr-field"><span>生效场景</span>
+          <div class="ui-field"><span>生效场景</span>
             <div class="ag-dr-checks">
-              <label v-for="sc in sceneList" :key="sc.key" class="ag-dr-check">
+              <label v-for="sc in sceneList" :key="sc.key" class="ui-check">
                 <input type="checkbox" :checked="editingInj.scope.includes(sc.key)"
                   @change="e => toggleScope(sc.key, e)">{{ sc.label }}
               </label>
             </div>
           </div>
-          <label class="ag-dr-field">触发条件
-            <select v-model="editingInj.condition" @change="touch">
+          <label class="ui-field">触发条件
+            <select class="ui-select" v-model="editingInj.condition" @change="touch">
               <option v-for="c in conditionList" :key="c.value" :value="c.value">{{ c.label }}</option>
               <option v-if="isToolCond(editingInj.condition)" :value="editingInj.condition">{{ editingInj.condition }}</option>
               <option v-if="isIntentCond(editingInj.condition)" :value="editingInj.condition">{{ editingInj.condition }}</option>
             </select>
           </label>
-          <label class="ag-dr-field">组装顺序
-            <input type="number" min="0" max="999" v-model.number="editingInj.order" @input="touch">
+          <label class="ui-field">组装顺序
+            <input class="ui-input" type="number" min="0" max="999" v-model.number="editingInj.order" @input="touch">
           </label>
           <div class="ag-dr-vars">可用变量：{{ (editingInj.vars || []).join('、') || '无' }}</div>
         </div>
@@ -290,24 +290,14 @@ async function runPreview() {
   border-radius:var(--radius-lg);padding:12px;box-shadow:var(--shadow-card);align-self:flex-start;
   max-height:100%;overflow:auto}
 .ag-content{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px;overflow:auto}
-.ag-panel{background:var(--color-bg);border:1px solid var(--color-border);
-  border-radius:var(--radius-lg);padding:12px;box-shadow:var(--shadow-card)}
-.ag-card-title{font-size:var(--font-size-body);font-weight:600;color:var(--color-text);
-  line-height:1.4;margin:0 0 10px}
 .ag-panel-head{display:flex;align-items:center;gap:12px;margin-bottom:10px}
-.ag-panel-head .ag-card-title{margin:0}
+.ag-panel-head .ui-card-title{margin:0}
 .ag-agent{border:1px solid var(--color-border-light);border-radius:var(--radius);padding:10px;cursor:default}
 .ag-agent.active{border-color:var(--color-primary);background:var(--color-bg-hover)}
 .ag-agent-name{font-size:var(--font-size-aux);font-weight:600;color:var(--color-text)}
 .ag-agent-id{font-size:var(--font-size-caption);color:var(--color-text-tertiary);margin:2px 0 8px}
-.ag-sw,.ag-dr-check{display:inline-flex;align-items:center;gap:5px;font-size:var(--font-size-aux);
-  color:var(--color-text-secondary)}
 .ag-params{display:flex;gap:16px;font-size:var(--font-size-caption);color:var(--color-text-tertiary);margin-bottom:8px}
-.ag-prompt,.ag-preview-input textarea,.ag-dr-field textarea,.ag-dr-field input,.ag-dr-field select{
-  width:100%;padding:7px 9px;border:1px solid var(--color-border);border-radius:var(--radius-sm);
-  font-size:var(--font-size-aux);color:var(--color-text);background:var(--color-bg);box-sizing:border-box}
 .ag-foot-row{display:flex;align-items:center;justify-content:space-between;margin-top:6px}
-.ag-muted{font-size:var(--font-size-caption);color:var(--color-text-tertiary)}
 .ag-inj-list{display:flex;flex-direction:column;gap:6px}
 .ag-inj{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--color-border-light);
   border-radius:var(--radius)}
@@ -332,8 +322,6 @@ async function runPreview() {
 .ag-readonly{display:flex;flex-direction:column;gap:6px;font-size:var(--font-size-aux);
   color:var(--color-text-secondary);margin-bottom:10px}
 .ag-dr-form{display:flex;flex-direction:column;gap:12px}
-.ag-dr-field{display:flex;flex-direction:column;gap:5px;font-size:var(--font-size-aux);
-  color:var(--color-text-secondary)}
 .ag-dr-checks{display:flex;gap:14px}
 .ag-dr-vars{font-size:var(--font-size-caption);color:var(--color-text-tertiary)}
 .ag-entries{margin-top:12px;display:flex;flex-direction:column;gap:6px}

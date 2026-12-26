@@ -26,9 +26,9 @@
       </header>
 
       <component :is="activeComponent" v-if="visibleModules > 0" />
-      <div v-else class="empty-perm">
-        <h3>当前账号未分配任何菜单权限</h3>
-        <p>请联系管理员在「系统管理 → 权限管理」中勾选授权后重新登录。</p>
+      <div v-else class="ui-empty-card ui-empty-page">
+        <h3 class="ui-empty-title">当前账号未分配任何菜单权限</h3>
+        <p class="ui-muted">请联系管理员在「系统管理 → 权限管理」中勾选授权后重新登录。</p>
         <button class="ui-btn ui-btn-primary ui-btn-sm" @click="doLogout">切换账号</button>
       </div>
     </main>
@@ -126,7 +126,4 @@ onUnmounted(() => {
 .user-chip{display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;border:1px solid var(--line);border-radius:20px;background:var(--card2);font-size:var(--font-size-aux);color:var(--muted)}
 .user-chip .avatar{width:24px;height:24px;border-radius:50%;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px}
 .user-chip b{color:var(--txt);font-weight:600}
-.empty-perm{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--muted)}
-.empty-perm h3{font-size:18px;color:var(--txt)}
-.empty-perm p{font-size:13px;color:var(--dim)}
 </style>

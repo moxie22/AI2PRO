@@ -5,8 +5,8 @@
         :actions="barActions" @action="onBarAction" />
 
       <FilterCard title="筛选条件">
-        <input type="text" class="grow" v-model.trim="keyword" placeholder="搜索账户名 / 显示名称">
-        <select v-model="statusFilter">
+        <input type="text" class="ui-input grow" v-model.trim="keyword" placeholder="搜索账户名 / 显示名称">
+        <select class="ui-select" v-model="statusFilter">
           <option value="">全部状态</option>
           <option value="1">启用</option>
           <option value="0">停用</option>
@@ -71,7 +71,7 @@
         </label>
         <label v-if="modal === 'create' || modal === 'edit'" class="ui-field">
           <span>账号状态</span>
-          <select class="ui-input" v-model.number="form.status">
+          <select class="ui-select" v-model.number="form.status">
             <option :value="1">启用</option>
             <option :value="0">停用</option>
           </select>

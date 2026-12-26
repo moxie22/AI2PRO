@@ -4,7 +4,7 @@
       <ActionBar back back-label="返回工作台" back-view="overview" title="权限管理" />
 
       <FilterCard title="权限对象">
-        <select v-model="selectedUser" @change="loadUserPerms">
+        <select class="ui-select" v-model="selectedUser" @change="loadUserPerms">
           <option value="">选择系统用户</option>
           <option v-for="u in users" :key="u.username" :value="u.username">{{ u.username }}（{{ u.display_name }}）</option>
         </select>

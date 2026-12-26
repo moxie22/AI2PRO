@@ -6,7 +6,7 @@
 
     <div class="board">
       <!-- 系统用户看板 -->
-      <div class="board-card" :style="boardStyle('users')" :class="{ 'board-editing': editing }">
+      <div class="ui-card board-card" :style="boardStyle('users')" :class="{ 'board-editing': editing }">
         <h4 class="board-title" :class="{ 'bt-movable': editing }" @pointerdown="onBoardPointer($event,'users','move')">
           系统用户
           <span v-if="editing" class="board-grip">⠿</span>
@@ -28,7 +28,7 @@
       </div>
 
       <!-- 客服中心看板 -->
-      <div class="board-card" :style="boardStyle('service')" :class="{ 'board-editing': editing }">
+      <div class="ui-card board-card" :style="boardStyle('service')" :class="{ 'board-editing': editing }">
         <h4 class="board-title" :class="{ 'bt-movable': editing }" @pointerdown="onBoardPointer($event,'service','move')">
           客服中心
           <span v-if="editing" class="board-grip">⠿</span>
@@ -50,7 +50,7 @@
       </div>
 
       <!-- 商品中心看板 -->
-      <div class="board-card" :style="boardStyle('products')" :class="{ 'board-editing': editing }">
+      <div class="ui-card board-card" :style="boardStyle('products')" :class="{ 'board-editing': editing }">
         <h4 class="board-title" :class="{ 'bt-movable': editing }" @pointerdown="onBoardPointer($event,'products','move')">
           商品中心
           <span v-if="editing" class="board-grip">⠿</span>
@@ -72,7 +72,7 @@
       </div>
 
       <!-- 编排中心看板 -->
-      <div class="board-card" :style="boardStyle('orch')" :class="{ 'board-editing': editing }">
+      <div class="ui-card board-card" :style="boardStyle('orch')" :class="{ 'board-editing': editing }">
         <h4 class="board-title" :class="{ 'bt-movable': editing }" @pointerdown="onBoardPointer($event,'orch','move')">
           编排中心
           <span v-if="editing" class="board-grip">⠿</span>
@@ -376,9 +376,7 @@ onMounted(() => {
 .bt-edit.active{background:var(--color-primary);color:#fff;border-color:var(--color-primary)}
 
 .board{display:flex;flex-wrap:wrap;gap:16px;align-items:stretch}
-.board-card{display:flex;flex-direction:column;min-width:0;background:var(--color-bg);
-  border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-card);padding:12px 14px 14px;
-  position:relative;transition:border-color .15s}
+.board-card{display:flex;flex-direction:column;min-width:0;position:relative;transition:border-color .15s}
 .board-card.board-editing{border-style:dashed;border-color:var(--color-primary)}
 .board-title{flex:0 0 auto;display:flex;align-items:center;gap:8px;margin:0 0 10px;padding-bottom:10px;
   border-bottom:1px solid var(--color-border-light);font-size:var(--font-size-body);font-weight:600;color:var(--color-text);line-height:1.4}
@@ -391,9 +389,6 @@ onMounted(() => {
 .board-resize:hover{color:var(--color-primary)}
 .board-resize svg{width:12px;height:12px}
 /* 编辑态吸附参考线 */
-.snap-line{position:absolute;pointer-events:none;z-index:8;background:var(--color-primary)}
-.snap-v{top:0;bottom:0;width:1px;opacity:.7}
-.snap-h{left:0;right:0;height:1px;opacity:.7}
 .ab-editing{font-size:var(--font-size-aux);color:var(--color-primary)}
 
 @media(max-width:1100px){

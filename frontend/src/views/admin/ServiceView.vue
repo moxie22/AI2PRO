@@ -18,11 +18,11 @@
           :dragging="dragging === 'basic'" :editing="editing"
           @move="e => onPointerDown(e,'basic','move')" @resize="e => onPointerDown(e,'basic','resize')">
           <div class="f-grid">
-            <label>客服名称<input v-model="cfg.bot_name" @input="touch" placeholder="产品咨询客服"></label>
-            <label>欢迎语<input v-model="cfg.welcome" @input="touch" placeholder="你好，有什么可以帮你？"></label>
-            <label>模型<input v-model="cfg.model" @input="touch" placeholder="deepseek-chat"></label>
-            <label>全局温度 {{ cfg.temperature }}<input type="range" min="0" max="2" step="0.1" v-model.number="cfg.temperature" @input="touch"></label>
-            <label>最大输出<input type="number" min="1" max="4000" v-model.number="cfg.max_tokens" @input="touch"></label>
+            <label class="ui-field">客服名称<input class="ui-input" v-model="cfg.bot_name" @input="touch" placeholder="产品咨询客服"></label>
+            <label class="ui-field">欢迎语<input class="ui-input" v-model="cfg.welcome" @input="touch" placeholder="你好，有什么可以帮你？"></label>
+            <label class="ui-field">模型<input class="ui-input" v-model="cfg.model" @input="touch" placeholder="deepseek-chat"></label>
+            <label class="ui-field">全局温度 {{ cfg.temperature }}<input type="range" min="0" max="2" step="0.1" v-model.number="cfg.temperature" @input="touch"></label>
+            <label class="ui-field">最大输出<input class="ui-input" type="number" min="1" max="4000" v-model.number="cfg.max_tokens" @input="touch"></label>
           </div>
         </ConfigControl>
 
@@ -33,11 +33,11 @@
           <div v-for="key in ['chitchat','query','clarify']" :key="key" class="scene-block">
             <b>{{ sceneLabel[key] }}</b>
             <div class="f-grid">
-              <label>温度 <input type="number" min="0" max="2" step="0.1" v-model.number="scenes[key].temperature" @input="touch"></label>
-              <label>最大输出 <input type="number" min="1" max="4000" v-model.number="scenes[key].max_tokens" @input="touch"></label>
+            <label class="ui-field">温度 <input class="ui-input" type="number" min="0" max="2" step="0.1" v-model.number="scenes[key].temperature" @input="touch"></label>
+              <label class="ui-field">最大输出 <input class="ui-input" type="number" min="1" max="4000" v-model.number="scenes[key].max_tokens" @input="touch"></label>
               <template v-if="key === 'clarify'">
-                <label>选项数 <input type="number" min="2" max="5" v-model.number="scenes[key].options_count" @input="touch"></label>
-                <label>最大轮数 <input type="number" min="1" max="5" v-model.number="scenes[key].max_rounds" @input="touch"></label>
+                <label class="ui-field">选项数 <input class="ui-input" type="number" min="2" max="5" v-model.number="scenes[key].options_count" @input="touch"></label>
+                <label class="ui-field">最大轮数 <input class="ui-input" type="number" min="1" max="5" v-model.number="scenes[key].max_rounds" @input="touch"></label>
               </template>
             </div>
           </div>
@@ -47,10 +47,10 @@
         <ConfigControl title="预处理器" :pos="pos.pre"
           :dragging="dragging === 'pre'" :editing="editing"
           @move="e => onPointerDown(e,'pre','move')" @resize="e => onPointerDown(e,'pre','resize')">
-          <label class="sw"><input type="checkbox" v-model="pre.enabled" @change="touch">启用预处理</label>
+          <label class="ui-switch"><input type="checkbox" v-model="pre.enabled" @change="touch">启用预处理</label>
           <div class="f-grid">
-            <label class="sw"><input type="checkbox" v-model="pre.normalize_width" @change="touch">全半角归一化</label>
-            <label class="sw"><input type="checkbox" v-model="pre.normalize_space" @change="touch">空白归一化</label>
+            <label class="ui-switch"><input type="checkbox" v-model="pre.normalize_width" @change="touch">全半角归一化</label>
+            <label class="ui-switch"><input type="checkbox" v-model="pre.normalize_space" @change="touch">空白归一化</label>
           </div>
           <div class="dict-field">
             <div class="df-head"><span>纠错词典 <em>{{ (pre.corrections||[]).length }} 条</em></span>
@@ -68,8 +68,8 @@
         <ConfigControl title="实体识别器" :pos="pos.ent"
           :dragging="dragging === 'ent'" :editing="editing"
           @move="e => onPointerDown(e,'ent','move')" @resize="e => onPointerDown(e,'ent','resize')">
-          <label class="sw"><input type="checkbox" v-model="ent.enabled" @change="touch">启用业务实体识别</label>
-          <label class="full">实体类型（逗号分隔）<input v-model="entTypes" @input="syncEntTypes" placeholder="brand,category,product_id,city,date,phone,price,email,id_card"></label>
+          <label class="ui-switch"><input type="checkbox" v-model="ent.enabled" @change="touch">启用业务实体识别</label>
+          <label class="ui-field full">实体类型（逗号分隔）<input class="ui-input" v-model="entTypes" @input="syncEntTypes" placeholder="brand,category,product_id,city,date,phone,price,email,id_card"></label>
           <div class="dict-field">
             <div class="df-head"><span>词典条目 <em>{{ (ent.dict||[]).length }} 条</em></span>
               <button class="ui-icon-btn" title="编辑词典条目" @click="openDrawer('dict')">＋</button></div>
@@ -86,8 +86,8 @@
         <ConfigControl title="意图分类器" :pos="pos.intent"
           :dragging="dragging === 'intent'" :editing="editing"
           @move="e => onPointerDown(e,'intent','move')" @resize="e => onPointerDown(e,'intent','resize')">
-          <label class="sw"><input type="checkbox" v-model="clf.enabled" @change="touch">启用意图分类</label>
-          <label class="full">置信度阈值 {{ clf.threshold }}<input type="range" min="0" max="1" step="0.05" v-model.number="clf.threshold" @input="touch"></label>
+          <label class="ui-switch"><input type="checkbox" v-model="clf.enabled" @change="touch">启用意图分类</label>
+          <label class="ui-field full">置信度阈值 {{ clf.threshold }}<input type="range" min="0" max="1" step="0.05" v-model.number="clf.threshold" @input="touch"></label>
           <div class="dict-field">
             <div class="df-head"><span>意图列表 <em>{{ (clf.intents||[]).length }} 个</em></span>
               <button class="ui-icon-btn" title="编辑意图列表" @click="openDrawer('intents')">＋</button></div>
@@ -99,9 +99,9 @@
         <ConfigControl title="命名实体识别系统" :pos="pos.ner"
           :dragging="dragging === 'ner'" :editing="editing"
           @move="e => onPointerDown(e,'ner','move')" @resize="e => onPointerDown(e,'ner','resize')">
-          <label class="sw"><input type="checkbox" v-model="ner.enabled" @change="touch">启用 NER</label>
-          <label class="full">实体类型（逗号分隔）<input v-model="nerTypes" @input="syncNerTypes" placeholder="person,organization,location,time,number"></label>
-          <label class="full">识别提示词<textarea rows="2" v-model="ner.prompt" @input="touch"></textarea></label>
+          <label class="ui-switch"><input type="checkbox" v-model="ner.enabled" @change="touch">启用 NER</label>
+          <label class="ui-field full">实体类型（逗号分隔）<input class="ui-input" v-model="nerTypes" @input="syncNerTypes" placeholder="person,organization,location,time,number"></label>
+          <label class="ui-field full">识别提示词<textarea class="ui-textarea" rows="2" v-model="ner.prompt" @input="touch"></textarea></label>
           <div class="dict-field">
             <div class="df-head"><span>类型关键词映射 <em>{{ (ner.type_map||[]).length }} 条</em></span>
               <button class="ui-icon-btn" title="编辑类型关键词映射" @click="openDrawer('type_map')">＋</button></div>
@@ -116,13 +116,13 @@
         <div v-for="(r,i) in clf.intents" :key="i" class="dr-row">
           <div class="dr-row-head"><b>意图 {{ i+1 }}</b><button class="ui-btn ui-btn-danger ui-btn-sm" @click="delRow(clf.intents,i)">删除</button></div>
           <div class="dr-grid">
-            <label>意图名<input v-model="r.name" @input="touch" placeholder="如 product_query"></label>
-            <label>路由场景<select v-model="r.scene" @change="touch"><option value="chitchat">闲聊</option><option value="query">业务查询</option><option value="clarify">澄清</option></select></label>
-            <label>优先级<input type="number" v-model.number="r.priority" @input="touch"></label>
-            <label class="dr-sw"><input type="checkbox" v-model="r.enabled" @change="touch">启用</label>
+            <label class="ui-field">意图名<input class="ui-input" v-model="r.name" @input="touch" placeholder="如 product_query"></label>
+            <label class="ui-field">路由场景<select class="ui-select" v-model="r.scene" @change="touch"><option value="chitchat">闲聊</option><option value="query">业务查询</option><option value="clarify">澄清</option></select></label>
+            <label class="ui-field">优先级<input class="ui-input" type="number" v-model.number="r.priority" @input="touch"></label>
+            <label class="ui-switch"><input type="checkbox" v-model="r.enabled" @change="touch">启用</label>
           </div>
-          <label class="dr-full">描述<input v-model="r.description" @input="touch" placeholder="这个意图解决什么"></label>
-          <label class="dr-full">示例词（逗号分隔）<input :value="examplesText[i]" @input="syncExamples(r,i,$event)" placeholder="你好,在吗,谢谢"></label>
+          <label class="ui-field dr-full">描述<input class="ui-input" v-model="r.description" @input="touch" placeholder="这个意图解决什么"></label>
+          <label class="ui-field dr-full">示例词（逗号分隔）<input class="ui-input" :value="examplesText[i]" @input="syncExamples(r,i,$event)" placeholder="你好,在吗,谢谢"></label>
         </div>
         <button v-perm="'btn:service:intent'" class="ui-btn ui-btn-secondary ui-btn-sm" @click="addIntent">＋ 新增意图</button>
       </template>
@@ -130,9 +130,9 @@
         <div v-for="(r,i) in drawer.rows" :key="i" class="dr-row">
           <div class="dr-row-head"><b>{{ drawer.title }} {{ i+1 }}</b><button class="ui-btn ui-btn-danger ui-btn-sm" @click="delRow(drawer.rows,i)">删除</button></div>
           <div class="dr-grid">
-            <label v-for="f in drawer.fields" :key="f.k">{{ f.label }}
-              <input v-if="!f.options" v-model="r[f.k]" @input="drawerInput(r,f)" :placeholder="f.ph || ''">
-              <select v-else v-model="r[f.k]" @change="touch"><option v-for="op in f.options" :key="op" :value="op">{{ op }}</option></select>
+            <label class="ui-field" v-for="f in drawer.fields" :key="f.k">{{ f.label }}
+              <input class="ui-input" v-if="!f.options" v-model="r[f.k]" @input="drawerInput(r,f)" :placeholder="f.ph || ''">
+              <select class="ui-select" v-else v-model="r[f.k]" @change="touch"><option v-for="op in f.options" :key="op" :value="op">{{ op }}</option></select>
             </label>
           </div>
         </div>
@@ -355,15 +355,9 @@ watch(() => store.cfg, () => hydrateText(), { deep: true })
 .sv-editing{font-size:var(--font-size-aux);color:var(--color-primary)}
 /* 画布左右外扩 6px，抵消 ConfigControl 的 CTRL_GAP，使 x=0 的卡片左边缘与页面内容左边界（对话管理筛选卡片）对齐 */
 .sv-canvas{flex:1;min-height:0;position:relative;overflow:hidden;background:var(--color-bg-layout);border-radius:var(--radius);margin:0 -6px}
-.snap-line{position:absolute;background:var(--color-primary);opacity:.5;pointer-events:none;z-index:9}
-.snap-v{top:0;bottom:0;width:1px}.snap-h{left:0;right:0;height:1px}
-.f-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px 10px}
-.f-grid label,.full{display:flex;flex-direction:column;gap:3px;font-size:var(--font-size-aux);color:var(--color-text-secondary);min-width:0}
-.f-grid input,.full input,.full textarea,.row input,.row select,.intent-row input{width:100%;padding:4px 7px;border:1px solid var(--color-border);
-  border-radius:var(--radius-sm);font-size:var(--font-size-aux);color:var(--color-text);background:var(--color-bg);min-width:0}
+.f-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px 10px}
 .full{margin-top:6px}
-.sw{flex-direction:row!important;align-items:center;gap:5px!important}
-.sw input{width:auto!important}
+.f-grid label,.full,.dr-full{min-width:0}
 .scene-block{padding:6px 0;border-bottom:1px solid var(--color-border-light)}
 .scene-block b{font-size:var(--font-size-aux);color:var(--color-primary)}
 .tbl-title{display:flex;align-items:center;gap:6px;margin:7px 0 4px;font-size:var(--font-size-aux);font-weight:600;color:var(--color-text-secondary)}
@@ -385,8 +379,5 @@ watch(() => store.cfg, () => hydrateText(), { deep: true })
 .dr-row-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
 .dr-row-head b{font-size:var(--font-size-aux);color:var(--color-primary)}
 .dr-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
-.dr-grid label,.dr-full{display:flex;flex-direction:column;gap:3px;font-size:var(--font-size-aux);color:var(--color-text-secondary)}
 .dr-full{margin-top:8px}
-.dr-sw{flex-direction:row!important;align-items:center;gap:6px!important}
-.dr-sw input{width:auto!important}
 </style>

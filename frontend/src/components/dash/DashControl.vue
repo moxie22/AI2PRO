@@ -57,7 +57,7 @@
           <span v-for="(pt, i) in axisPoints" :key="'d' + i" class="c-line-date"
             :style="{ left: (Number(pt.x) / 320 * 100) + '%' }">{{ pt.date }}</span>
         </div>
-        <span v-else class="c-empty">暂无数据</span>
+        <span v-else class="ui-muted">暂无数据</span>
       </div>
 
       <!-- 环形：命中率 / 覆盖率 -->
@@ -79,7 +79,7 @@
           <div class="cb-track"><div class="cb-fill" :style="{ width: it.pct + '%', background: it.color || 'var(--color-primary)' }"></div></div>
           <span class="cb-val">{{ it.value }}</span>
         </div>
-        <span v-if="!items.length" class="c-empty">暂无数据</span>
+        <span v-if="!items.length" class="ui-muted">暂无数据</span>
       </div>
 
       <!-- 状态球 -->
@@ -255,7 +255,6 @@ watch(() => props.pos, () => requestAnimationFrame(measure), { deep: true })
   padding:2px;color:var(--color-text-tertiary);cursor:nwse-resize;user-select:none;opacity:.55}
 .dc-resize:hover{color:var(--color-primary);opacity:1}
 .dc-resize svg{width:10px;height:10px}
-.c-empty{font-size:var(--font-size-aux);color:var(--color-text-tertiary)}
 
 /* 指标 */
 .c-metric{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%;gap:2px;text-align:center}

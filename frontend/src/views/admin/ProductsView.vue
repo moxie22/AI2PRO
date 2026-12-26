@@ -8,10 +8,10 @@
       <div v-else-if="detailError" class="ui-table-empty">{{ detailError }}</div>
       <div v-else-if="detail" class="pd-wrap">
         <!-- 商品概览 -->
-        <section class="pd-panel pd-head">
+        <section class="ui-card ui-card-flush pd-head">
           <div class="pd-thumb">
             <img v-if="detail.image" :src="detail.image" :alt="detail.name || ''" @error="hideImg">
-            <div v-else class="pd-thumb-empty">暂无图片</div>
+            <div v-else class="ui-muted">暂无图片</div>
           </div>
           <div class="pd-head-main">
             <h2 class="pd-title">{{ detail.name || '—' }}</h2>
@@ -44,7 +44,7 @@
         <div class="pd-layout">
           <div class="pd-main-col">
             <!-- 基本信息 -->
-            <section id="pd-sec-basic" class="pd-panel pd-section">
+            <section id="pd-sec-basic" class="ui-card ui-card-flush pd-section">
               <div class="pd-panel-head"><h3>基本信息</h3></div>
               <div class="pd-panel-body pd-panel-body-flush">
                 <DataTable variant="desc">
@@ -60,7 +60,7 @@
             </section>
 
             <!-- 编码与来源 -->
-            <section id="pd-sec-source" class="pd-panel pd-section">
+            <section id="pd-sec-source" class="ui-card ui-card-flush pd-section">
               <div class="pd-panel-head"><h3>编码与来源</h3></div>
               <div class="pd-panel-body pd-panel-body-flush">
                 <DataTable variant="desc">
@@ -96,7 +96,7 @@
             </section>
 
             <!-- 动态属性 -->
-            <section id="pd-sec-attrs" class="pd-panel pd-section">
+            <section id="pd-sec-attrs" class="ui-card ui-card-flush pd-section">
               <div class="pd-panel-head">
                 <h3>动态属性 <span class="pd-count">（{{ (detail.attrs || []).length }} 项）</span></h3>
               </div>
@@ -119,7 +119,7 @@
 
           <aside class="pd-side-col">
             <!-- 类目与治理 -->
-            <section id="pd-sec-governance" class="pd-panel pd-section">
+            <section id="pd-sec-governance" class="ui-card ui-card-flush pd-section">
               <div class="pd-panel-head"><h3>类目与治理</h3></div>
               <div class="pd-panel-body">
                 <div class="ui-alert" :class="govStatus.tone === 'danger' ? 'ui-alert-error' : govStatus.tone === 'success' ? 'ui-alert-ok' : 'ui-alert-warn'" style="margin-bottom:12px">
@@ -162,7 +162,7 @@
             </section>
 
             <!-- 时间信息 -->
-            <section id="pd-sec-time" class="pd-panel pd-section">
+            <section id="pd-sec-time" class="ui-card ui-card-flush pd-section">
               <div class="pd-panel-head"><h3>时间信息</h3></div>
               <div class="pd-panel-body pd-time-body">
                 <div class="pd-side-row">
@@ -192,8 +192,8 @@
       <div class="flex-card">
 
         <FilterCard title="筛选条件">
-          <input type="text" id="prodSearch" class="grow" v-model="kw" placeholder="搜索编码 / 品名 / 品牌 / 类目 / 属性，回车查询" @keydown.enter="doSearch">
-          <select v-model="bound" @change="doSearch">
+          <input type="text" id="prodSearch" class="ui-input grow" v-model="kw" placeholder="搜索编码 / 品名 / 品牌 / 类目 / 属性，回车查询" @keydown.enter="doSearch">
+          <select class="ui-select" v-model="bound" @change="doSearch">
             <option value="all">全部类目状态</option>
             <option value="bound">已挂本体类目</option>
             <option value="unbound">未挂本体类目</option>
@@ -411,18 +411,11 @@ watch(routeId, (id) => {
 </script>
 
 <style scoped>
-.flex-card { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 .mono { font-family: var(--font-mono); }
 
 /* ===== 商品详情 ===== */
 .pd-wrap { display: flex; flex-direction: column; gap: 12px; padding-bottom: 8px; }
-.pd-panel {
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
-}
-.pd-head { display: flex; align-items: center; gap: 16px; padding: 16px 20px; }
+.pd-head { display: flex; align-items: center; gap: 16px; padding: 16px 18px; }
 .pd-thumb {
   width: 80px; height: 80px; flex: 0 0 80px;
   border: 1px solid var(--color-border-light); border-radius: var(--radius);
@@ -430,7 +423,6 @@ watch(routeId, (id) => {
   display: flex; align-items: center; justify-content: center;
 }
 .pd-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.pd-thumb-empty { font-size: var(--font-size-aux); color: var(--color-text-tertiary); }
 .pd-head-main { min-width: 0; flex: 1; }
 .pd-title { margin: 0 0 8px; font-size: var(--font-size-page); font-weight: 600; line-height: 1.45; color: var(--color-text); }
 .pd-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; font-size: var(--font-size-sm); color: var(--color-text-tertiary); }
@@ -462,7 +454,7 @@ watch(routeId, (id) => {
 .pd-main-col, .pd-side-col { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 .pd-section { scroll-margin-top: 12px; }
 .pd-panel-head { padding: 12px 16px; border-bottom: 1px solid var(--color-border-light); }
-.pd-panel-head h3 { margin: 0; font-size: var(--font-size-section); font-weight: 600; color: var(--color-text); line-height: 1.5; }
+.pd-panel-head h3 { margin: 0; font-size: var(--font-size-body); font-weight: 600; color: var(--color-text); line-height: 1.5; }
 .pd-count { font-size: var(--font-size-sm); font-weight: 400; color: var(--color-text-tertiary); }
 .pd-panel-body { padding: 14px 16px; }
 .pd-panel-body-flush { padding: 0; }

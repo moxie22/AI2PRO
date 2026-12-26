@@ -4,12 +4,12 @@
       <ActionBar back back-label="返回客服配置" back-view="service" title="对话管理" />
 
       <FilterCard title="筛选条件">
-        <input v-model="f.start" type="date" title="开始日期">
-        <input v-model="f.end" type="date" title="结束日期">
-        <input v-model="f.visitor_id" placeholder="访客 ID">
-        <input v-model="f.session_id" placeholder="会话 ID">
-        <select v-model="f.scene"><option value="">全部场景</option><option value="chitchat">闲聊</option><option value="query">业务查询</option><option value="clarify">澄清</option></select>
-        <select v-model="f.intent"><option value="">全部意图</option><option value="chitchat">闲聊</option><option value="product_query">商品查询</option><option value="knowledge_query">知识查询</option><option value="clarify">澄清</option></select>
+        <input class="ui-input" v-model="f.start" type="date" title="开始日期">
+        <input class="ui-input" v-model="f.end" type="date" title="结束日期">
+        <input class="ui-input" v-model="f.visitor_id" placeholder="访客 ID">
+        <input class="ui-input" v-model="f.session_id" placeholder="会话 ID">
+        <select class="ui-select" v-model="f.scene"><option value="">全部场景</option><option value="chitchat">闲聊</option><option value="query">业务查询</option><option value="clarify">澄清</option></select>
+        <select class="ui-select" v-model="f.intent"><option value="">全部意图</option><option value="chitchat">闲聊</option><option value="product_query">商品查询</option><option value="knowledge_query">知识查询</option><option value="clarify">澄清</option></select>
         <input v-model="f.q" placeholder="关键词">
         <button class="ui-btn ui-btn-secondary ui-btn-sm" :disabled="loading" @click="load(1)">查询</button>
         <button class="ui-btn ui-btn-other ui-btn-sm" :disabled="loading" @click="reset">重置</button>
@@ -32,7 +32,7 @@
               <td>{{ row.intent || '—' }}</td>
               <td class="ui-table-ellipsis">{{ row.raw_input || '—' }}</td>
               <td class="ui-table-ellipsis">{{ row.reply || '—' }}</td>
-              <td><span class="ui-tag ui-tag-gray">{{ row.hit_source || '无' }}</span><small v-if="row.kb_hit_count" class="cv-hit-count"> {{ row.kb_hit_count }}</small></td>
+              <td><span class="ui-tag ui-tag-gray">{{ row.hit_source || '无' }}</span><small v-if="row.kb_hit_count" class="ui-muted"> {{ row.kb_hit_count }}</small></td>
               <td class="ui-table-ellipsis">{{ row.tool_names && row.tool_names.length ? row.tool_names.join(', ') : '—' }}</td>
               <td class="ui-table-sub">{{ row.intent_confidence != null ? Number(row.intent_confidence).toFixed(2) : '—' }}</td>
               <td class="ui-table-sub">{{ row.total_ms }}ms</td>
@@ -57,7 +57,7 @@
                     <template v-if="(detail.trace.preprocess || []).length">
                       <div v-for="(r,i) in detail.trace.preprocess" :key="'p'+i" class="kv"><span>{{ ruleName(r.type) }}</span><em>{{ r.from || r.rule }} → {{ r.to || r.replacement }}</em></div>
                     </template>
-                    <div v-else class="muted">无纠错命中，原文直接进入识别</div>
+                    <div v-else class="ui-muted">无纠错命中，原文直接进入识别</div>
                   </div>
                 </div>
                 <div class="chain-step">
@@ -77,12 +77,12 @@
                     <div v-if="(detail.trace.recognize.entities || []).length" class="tags">
                       <span v-for="(e,i) in detail.trace.recognize.entities" :key="'e'+i" class="ui-tag ui-tag-blue">{{ e.type }}: {{ e.value }}</span>
                     </div>
-                    <div v-else class="muted">未识别到业务实体</div>
+                    <div v-else class="ui-muted">未识别到业务实体</div>
                     <div class="sub-title">通用命名实体（NER）</div>
                     <div v-if="(detail.trace.recognize.ner || []).length" class="tags">
                       <span v-for="(n,i) in detail.trace.recognize.ner" :key="'n'+i" class="ui-tag ui-tag-gray">{{ n.type }}: {{ n.value }}</span>
                     </div>
-                    <div v-else class="muted">未识别到命名实体</div>
+                    <div v-else class="ui-muted">未识别到命名实体</div>
                   </div>
                 </div>
                 <div class="chain-step">
@@ -103,12 +103,12 @@
                     <div v-if="(detail.trace.execution.rag_hits || []).length">
                       <div v-for="(h,i) in detail.trace.execution.rag_hits" :key="'r'+i" class="hit">{{ h.title || h.question || h.content }} <small>{{ h.source || '' }}</small></div>
                     </div>
-                    <div v-else class="muted">本轮未检索知识库</div>
+                    <div v-else class="ui-muted">本轮未检索知识库</div>
                     <div class="sub-title">工具调用</div>
                     <div v-if="(detail.trace.execution.tool_calls || []).length">
                       <div v-for="(t,i) in detail.trace.execution.tool_calls" :key="'t'+i" class="hit">{{ t.name || t.tool }} <small>{{ pretty(t.args || t.arguments || '') }}</small></div>
                     </div>
-                    <div v-else class="muted">无工具调用</div>
+                    <div v-else class="ui-muted">无工具调用</div>
                   </div>
                 </div>
                 <div class="chain-step">
@@ -206,7 +206,6 @@ onMounted(() => load(1))
 /* 表格区卡片与筛选区统一使用 ui.css / FilterCard 标准控件 */
 .cv-unavailable{padding:12px;background:rgba(227,77,89,.08);color:var(--color-danger);border-radius:var(--radius);margin-bottom:8px}
 .cv-row.is-error{background:var(--color-error-bg, rgba(220,60,60,.06))}
-.cv-hit-count{color:var(--color-text-tertiary);font-size:11px}
 .cv-detail-row td{white-space:normal;background:var(--color-bg-layout)}
 .chain-flow{padding:10px 14px 14px;max-width:860px}
 .chain-step{display:flex;gap:12px}
@@ -223,7 +222,6 @@ onMounted(() => load(1))
 .kv>em{font-style:normal;color:var(--color-text);word-break:break-word}
 .kv em.hl{color:var(--color-primary);font-weight:600}
 .quote{margin-top:5px;padding:7px 9px;background:var(--color-bg-layout);border-left:3px solid var(--color-primary);border-radius:0 var(--radius-sm) var(--radius-sm) 0;font-size:var(--font-size-aux);color:var(--color-text);white-space:pre-wrap;word-break:break-word}
-.muted{font-size:var(--font-size-aux);color:var(--color-text-tertiary);margin-top:4px}
 .sub-title{font-size:var(--font-size-caption);color:var(--color-text-tertiary);margin:7px 0 3px;padding-bottom:2px;border-bottom:1px dashed var(--color-border-light)}
 .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:3px}
 .bar{height:5px;border-radius:3px;background:var(--color-bg-layout);margin-top:6px;overflow:hidden}

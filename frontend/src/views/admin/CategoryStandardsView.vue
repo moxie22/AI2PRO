@@ -4,7 +4,7 @@
       <ActionBar title="品类标准" :actions="can('btn:category-standards:import') ? [{ key: 'import', label: '导入类目属性表', kind: 'primary' }, { key: 'records', label: '导入记录' }] : [{ key: 'records', label: '导入记录' }]" @action="onAction" />
 
       <FilterCard title="筛选条件">
-        <input v-model="keyword" type="text" class="grow" placeholder="搜索品类名称、编码或路径，回车查询" @keydown.enter="doSearch">
+        <input v-model="keyword" type="text" class="ui-input grow" placeholder="搜索品类名称、编码或路径，回车查询" @keydown.enter="doSearch">
         <button class="ui-btn ui-btn-secondary ui-btn-sm" @click="doSearch">查询</button>
         <button class="ui-btn ui-btn-other ui-btn-sm" @click="clearSearch">重置</button>
       </FilterCard>

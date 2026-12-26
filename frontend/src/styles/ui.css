@@ -155,8 +155,10 @@
 .ui-input:focus { border-color: var(--color-primary); box-shadow: 0 0 0 2px var(--color-primary-bg); }
 .ui-input:disabled { color: var(--color-text-disabled); background: var(--color-bg-layout); }
 .ui-input.wide { width: auto; min-width: 200px; flex: 1; max-width: 360px; }
+.grow { flex: 1; min-width: 0; }
 .ui-input.num { width: 76px; flex: none; text-align: center; font-family: var(--font-mono); }
 .ui-field .ui-input, .ui-field .ui-select, .ui-field .ui-textarea { width: 100%; }
+label.ui-field { font-size: var(--font-size-aux); color: var(--color-text-secondary); font-weight: 600; }
 
 /* 卡片 */
 .ui-card {
@@ -166,6 +168,12 @@
   padding: 16px 18px;
   box-shadow: var(--shadow-card);
 }
+.ui-card-flush { padding: 0; }
+.flex-card { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.list-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+.snap-line { position: absolute; pointer-events: none; z-index: 9; background: var(--color-primary); opacity: .5; }
+.snap-v { top: 0; bottom: 0; width: 1px; }
+.snap-h { left: 0; right: 0; height: 1px; }
 .ui-card-title {
   font-size: var(--font-size-body);
   font-weight: 600;
@@ -296,9 +304,6 @@
 
 /* 页面级构件：筛选区域 */
 .ui-filter { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: 0 0 auto; margin-bottom: 14px; }
-.ui-filter input[type=text] { width: 240px; height: 34px; padding: 0 11px; }
-.ui-filter input[type=text].grow { flex: 1; width: auto; }
-.ui-filter .ui-btn { height: 34px; padding: 0 14px; }
 .ui-filter-count { margin-left: auto; font-size: var(--font-size-aux); font-family: var(--font-mono); color: var(--color-text-tertiary); white-space: nowrap; }
 
 /* 标准筛选卡片：以对话管理筛选条件为基准，全站筛选与搜索统一使用 */
@@ -408,6 +413,9 @@
 .ui-empty { text-align: center; padding: 34px 12px; color: var(--color-text-tertiary); font-size: var(--font-size-sm); line-height: 1.7; }
 .ui-empty-card { background: var(--color-bg); border: 1px solid var(--color-border-light); border-radius: var(--radius-lg); padding: 34px 16px; text-align: center; color: var(--color-text-tertiary); font-size: var(--font-size-sm); line-height: 1.7; }
 .ui-empty-sm { padding: 12px; }
+.ui-empty-page { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+.ui-empty-title { font-size: var(--font-size-section); font-weight: 600; color: var(--color-text); margin-bottom: 6px; }
+.ui-muted { font-size: var(--font-size-aux); color: var(--color-text-tertiary); }
 
 /* 统计指标卡 */
 .ui-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(138px, 1fr)); gap: 10px; margin: 12px 0 4px; }

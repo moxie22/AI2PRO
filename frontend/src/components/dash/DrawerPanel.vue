@@ -32,9 +32,6 @@ function close() { emit('update:modelValue', false) }
 .dr-head-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
 .dr-head b{font-size:var(--font-size-body);color:var(--color-text)}
 .dr-body{flex:1;min-height:0;overflow:auto;padding:16px}
-.dr-body :deep(.f-grid label),.dr-body :deep(.full){font-size:var(--font-size-aux);color:var(--color-text-secondary)}
-.dr-body :deep(input),.dr-body :deep(select),.dr-body :deep(textarea){width:100%;padding:6px 9px;border:1px solid var(--color-border);
-  border-radius:var(--radius-sm);font-size:var(--font-size-aux);color:var(--color-text);background:var(--color-bg)}
 .drawer-enter-active,.drawer-leave-active{transition:opacity .2s ease}
 .drawer-enter-active .dr-panel,.drawer-leave-active .dr-panel{transition:transform .22s ease}
 .drawer-enter-from,.drawer-leave-to{opacity:0}

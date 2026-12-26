@@ -38,7 +38,7 @@
 
         <!-- 筛选区：只放筛选控件 -->
         <div class="ui-filter gov-toolbar">
-          <input type="text" v-model="kw" placeholder="搜索商品编码 / 品名 / 品牌 / 类目" @keydown.enter="doSearch">
+          <input class="ui-input" type="text" v-model="kw" placeholder="搜索商品编码 / 品名 / 品牌 / 类目" @keydown.enter="doSearch">
           <button class="ui-btn ui-btn-default ui-btn-sm" @click="doSearch">搜索</button>
           <label class="ui-switch">
             <input type="checkbox" v-model="useLlm">
@@ -181,7 +181,7 @@
                 </div>
 
                 <div class="cat-search">
-                  <input type="text" v-model="card.catKw" placeholder="输入品类名称 / 编码搜索" @keydown.enter="searchCats(card)">
+                  <input class="ui-input" type="text" v-model="card.catKw" placeholder="输入品类名称 / 编码搜索" @keydown.enter="searchCats(card)">
                   <button class="ui-btn ui-btn-default ui-btn-sm" @click="searchCats(card)">搜索</button>
                 </div>
                 <div v-if="card.catOptions && card.catOptions.length" class="cat-list">
@@ -231,7 +231,7 @@
                           <span v-if="a.required" class="ui-tag ui-tag-red">必填</span>
                         </td>
                         <td>
-                          <input class="ui-input attr-input" type="text" v-model="a.value" :disabled="!a.include" :placeholder="'请输入' + a.name">
+                          <input class="ui-input" type="text" v-model="a.value" :disabled="!a.include" :placeholder="'请输入' + a.name">
                         </td>
                         <td>
                           <span class="ui-tag ui-tag-pill" :class="sourceClass(a.source)">{{ sourceLabel(a.source) }}</span>
@@ -510,27 +510,7 @@ onMounted(() => { loadList(); loadStats(); checkOntology() })
 </script>
 
 <style scoped>
-.flex-card { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 
-/* 操作输入统一控件基线 */
-.ui-filter input[type=text],
-.cat-search input,
-.attr-input {
-  font-family: var(--font-family);
-  font-size: var(--font-size-body);
-  color: var(--color-text);
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  outline: none;
-  transition: border-color .2s, box-shadow .2s;
-}
-.ui-filter input[type=text]:focus,
-.cat-search input:focus,
-.attr-input:focus {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 2px var(--color-primary-bg);
-}
 input[type=checkbox], input[type=radio] { accent-color: var(--color-primary); cursor: pointer; }
 
 /* ---- 概览状态卡片 ---- */
@@ -676,8 +656,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--color-primary); cu
 .cat-option-why { font-size: var(--font-size-aux); color: var(--color-primary); }
 
 .cat-search { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
-.cat-search input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; font-size: var(--font-size-aux); }
-.cat-search .ui-btn { height: 34px; }
+.cat-search input { flex: 1; min-width: 0; }
 .cat-list { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; max-height: 148px; overflow-y: auto; }
 .cat-opt {
   display: flex; align-items: baseline; gap: 8px;
@@ -713,8 +692,6 @@ input[type=checkbox], input[type=radio] { accent-color: var(--color-primary); cu
 }
 
 .attr-name { font-weight: 600; color: var(--color-text); }
-.attr-input { width: 100%; height: 30px; padding: 0 8px; font-size: var(--font-size-aux); }
-.attr-input:disabled { color: var(--color-text-disabled); background: var(--color-bg-layout); border-color: var(--color-border-light); }
 .attr-off td { opacity: .55; }
 .source-pill.manual, 
 .miss-box {

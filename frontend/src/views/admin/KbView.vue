@@ -6,10 +6,10 @@
           { key: 'save', label: '保存知识库', kind: 'secondary', icon: '✓' },
           { key: 'add', label: '新增一条', kind: 'primary', icon: '＋' }
         ] : []" @action="a => a === 'save' ? saveKB() : addItem()" />
-      <div class="card">
-        <h4>检索测试</h4>
+      <div class="ui-card">
+        <div class="ui-card-title">检索测试</div>
         <div class="ui-filter tight">
-          <input type="text" id="kbQuery" class="grow" v-model="query" placeholder="例如：招牌拿铁多少钱？" @keydown.enter="doSearch">
+          <input type="text" id="kbQuery" class="ui-input grow" v-model="query" placeholder="例如：招牌拿铁多少钱？" @keydown.enter="doSearch">
           <button class="ui-btn ui-btn-default ui-btn-sm" id="kbSearchBtn" @click="doSearch">检索一下</button>
         </div>
         <div id="kbSearchResult" class="kb-result">
@@ -20,17 +20,17 @@
           </div>
         </div>
       </div>
-      <div class="card flex-card kb-entries">
-        <h4>知识条目 <span id="kbDirtyInfo" class="ui-filter-count">{{ store.kbDirty ? '有未保存的改动' : '' }}</span></h4>
+      <div class="ui-card flex-card kb-entries">
+        <div class="ui-card-title">知识条目 <span class="ui-card-count" id="kbDirtyInfo">{{ store.kbDirty ? '有未保存的改动' : '' }}</span></div>
         <div class="list-scroll"><div id="kbList">
           <div v-if="!kb.length" class="ui-empty">还没有知识条目，点「+ 新增一条」开始。</div>
           <div v-for="(it, i) in pageItems" :key="it.id" class="kbitem">
             <div class="kbitem-head">
               <span class="kbnum">{{ pageStart + i + 1 }}</span>
-              <input type="text" class="kb-title" v-model="it.title" placeholder="条目标题，例如：营业时间" @input="markKbDirty">
+              <input type="text" class="ui-input grow" v-model="it.title" placeholder="条目标题，例如：营业时间" @input="markKbDirty">
               <button v-perm="'btn:kb:delete'" class="kb-del" title="删除这条" @click="delItem(it.id)">×</button>
             </div>
-            <textarea class="kb-content" rows="2" v-model="it.content" placeholder="这条知识的具体内容，写成明确的事实" @input="markKbDirty"></textarea>
+            <textarea class="ui-textarea" rows="2" v-model="it.content" placeholder="这条知识的具体内容，写成明确的事实" @input="markKbDirty"></textarea>
           </div>
         </div></div>
       </div>

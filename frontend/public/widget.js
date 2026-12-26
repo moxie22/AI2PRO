@@ -21,6 +21,12 @@
   var inputSource = 'text';
   var stopTyping = false;
   var abortCtrl = null;
+  var voiceAutoSend = false;
+  var speaking = false;
+  var speakSeq = 0;
+  var muteKey = 'cw_voice_muted';
+  var voiceMuted = false;
+  try { voiceMuted = localStorage.getItem(muteKey) === '1'; } catch (e) {}
 
   function css() {
     return [
@@ -65,7 +71,10 @@
       '.cw-tool:hover:not(:disabled){background:var(--color-bg-layout,#f5f6f7);color:var(--color-primary,#3370ff);border-color:var(--color-primary,#3370ff)}',
       '.cw-tool:disabled{opacity:.45;cursor:not-allowed}',
       '.cw-tool.rec{background:var(--color-danger,#f54a45);border-color:var(--color-danger,#f54a45);color:#fff;animation:cwRec 1.2s infinite ease-in-out}',
+      '.cw-tool.speaking{background:var(--color-primary,#3370ff);border-color:var(--color-primary,#3370ff);color:#fff;animation:cwSpeak 1.4s infinite ease-in-out}',
+      '.cw-tool.off{color:var(--color-text-tertiary,#8f959e);background:var(--color-bg-layout,#f5f6f7)}',
       '@keyframes cwRec{0%,100%{box-shadow:0 0 0 0 rgba(245,74,69,.4)}50%{box-shadow:0 0 0 5px rgba(245,74,69,0)}}',
+      '@keyframes cwSpeak{0%,100%{box-shadow:0 0 0 0 rgba(51,112,255,.4)}50%{box-shadow:0 0 0 5px rgba(51,112,255,0)}}',
       '.cw-tool svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}',
       '.cw-tip{width:100%;font-size:11.5px;color:var(--color-text-tertiary,#8f959e);display:none;line-height:1.5}',
       '.cw-tip.show{display:block}',
@@ -753,7 +762,61 @@
 
   function stopVoice() {
     var btn = document.getElementById('cw-mic');
-    if (btn) { btn.classList.remove('rec'); btn.title = '语音输入'; }
+    if (btn) { btn.classList.remove('rec'); btn.title = '语音输入'; btn.setAttribute('aria-label', '语音输入'); }
+  }
+
+  function renderVoiceToggle() {
+    var btn = document.getElementById('cw-voice-toggle');
+    if (!btn) return;
+    btn.classList.toggle('speaking', speaking);
+    btn.classList.toggle('off', !speaking && voiceMuted);
+    btn.title = speaking ? '停止播报' : (voiceMuted ? '开启语音播报' : '关闭语音播报');
+    btn.setAttribute('aria-label', btn.title);
+    btn.innerHTML = voiceMuted && !speaking
+      ? '<svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/></svg>'
+      : '<svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+  }
+
+  function stopSpeaking() {
+    speakSeq++;
+    speaking = false;
+    if (window.speechSynthesis) {
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+    }
+    renderVoiceToggle();
+  }
+
+  function speak(text) {
+    var synth = window.speechSynthesis;
+    if (!synth || voiceMuted || !text || !text.trim()) return;
+    stopSpeaking();
+    var seq = speakSeq;
+    speaking = true;
+    renderVoiceToggle();
+    var parts = String(text).replace(/([。！？!?\n])/g, '$1\u0001').split('\u0001').map(function (s) {
+      return s.trim();
+    }).filter(Boolean);
+    if (!parts.length) parts = [String(text).trim()];
+    var idx = 0;
+    function next() {
+      if (!speaking || seq !== speakSeq || idx >= parts.length) {
+        if (seq === speakSeq) { speaking = false; renderVoiceToggle(); }
+        return;
+      }
+      var u = new SpeechSynthesisUtterance(parts[idx++]);
+      u.lang = 'zh-CN';
+      u.rate = 1.05;
+      var voices = synth.getVoices() || [];
+      var zh = voices.filter(function (v) { return /^zh[-_]CN/i.test(v.lang || ''); })[0]
+            || voices.filter(function (v) { return /^zh/i.test(v.lang || ''); })[0];
+      if (zh) u.voice = zh;
+      u.onend = function () { if (seq === speakSeq) next(); };
+      u.onerror = function () {
+        if (seq === speakSeq) { speaking = false; renderVoiceToggle(); }
+      };
+      try { synth.speak(u); } catch (e) { speaking = false; renderVoiceToggle(); }
+    }
+    next();
   }
 
   function initVoice() {
@@ -769,8 +832,11 @@
     recognition.interimResults = true;
     recognition.continuous = false;
     recognition.onstart = function () {
+      stopSpeaking();
       btn.classList.add('rec');
       btn.title = '点击停止录音';
+      btn.setAttribute('aria-label', '点击停止录音');
+      voiceAutoSend = true;
       inputSource = 'voice';
       showTip('正在聆听，请说话…');
     };
@@ -785,20 +851,32 @@
       saveDraft();
     };
     recognition.onerror = function (e) {
+      voiceAutoSend = false;
       stopVoice();
       var msg = (e.error === 'not-allowed' || e.error === 'service-not-allowed')
         ? '麦克风权限被拒绝，请使用文字输入' : '语音识别失败，请使用文字输入';
       showTip(msg);
     };
     recognition.onend = function () {
+      var auto = voiceAutoSend;
+      voiceAutoSend = false;
       stopVoice();
-      if (document.getElementById('cw-input').value.trim()) showTip('语音已转为文字，可编辑后发送');
+      var text = document.getElementById('cw-input').value.trim();
+      if (auto && text) {
+        inputSource = 'voice';
+        showTip('语音已识别，正在发送…');
+        send();
+      } else if (text) {
+        showTip('语音已转为文字，可编辑后发送');
+      }
     };
     btn.addEventListener('click', function () {
       if (btn.classList.contains('rec')) {
+        voiceAutoSend = false;
         try { recognition.stop(); } catch (e) {}
         stopVoice();
       } else {
+        stopSpeaking();
         try { recognition.start(); } catch (e) { showTip('无法启动语音识别'); }
       }
     });
@@ -950,6 +1028,7 @@
 
   function stopGeneration() {
     stopTyping = true;
+    stopSpeaking();
     if (abortCtrl) { try { abortCtrl.abort(); } catch (e) {} }
     busy = false;
     var btn = document.getElementById('cw-send');
@@ -1001,6 +1080,7 @@
         if (tr) { row.classList.add('with-trace'); row.appendChild(tr); }
         (data.cards || []).forEach(function (c) { row.appendChild(renderCard(c)); });
         msgs.scrollTop = msgs.scrollHeight;
+        speak(cleanReply);
       });
       history.push({ role: 'assistant', content: reply });
     }).catch(function (e) {
@@ -1026,6 +1106,7 @@
     var files = pendingFiles.slice();
     if (!text && !files.length) return;
     var source = inputSource;
+    stopSpeaking();
     input.value = '';
     saveDraft();
     pendingFiles = [];
@@ -1054,6 +1135,7 @@
   }
 
   function close() {
+    stopSpeaking();
     var panel = document.getElementById('cw-panel');
     if (panel) panel.classList.add('hidden');
   }
@@ -1133,6 +1215,9 @@
           '<div class="cw-tools">' +
             '<button class="cw-tool" id="cw-mic" type="button" title="语音输入" aria-label="语音输入">' +
               '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></svg>' +
+            '</button>' +
+            '<button class="cw-tool" id="cw-voice-toggle" type="button" title="关闭语音播报" aria-label="关闭语音播报">' +
+              '<svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>' +
             '</button>' +
             '<button class="cw-tool" id="cw-attach" type="button" title="发送文件" aria-label="发送文件">' +
               '<svg viewBox="0 0 24 24"><path d="M21 11.5l-8.5 8.5a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8"/></svg>' +
@@ -1215,6 +1300,21 @@
       var panel = document.getElementById('cw-panel');
       if (panel && !panel.classList.contains('hidden')) panel.classList.add('hidden');
     });
+    var voiceToggle = document.getElementById('cw-voice-toggle');
+    if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') {
+      voiceToggle.disabled = true;
+      voiceToggle.title = '当前浏览器不支持语音播报';
+      voiceToggle.setAttribute('aria-label', voiceToggle.title);
+    } else {
+      voiceToggle.addEventListener('click', function () {
+        if (speaking) { stopSpeaking(); return; }
+        voiceMuted = !voiceMuted;
+        try { localStorage.setItem(muteKey, voiceMuted ? '1' : '0'); } catch (e) {}
+        renderVoiceToggle();
+        showTip(voiceMuted ? '已关闭语音播报' : '已开启语音播报');
+      });
+    }
+    renderVoiceToggle();
     initVoice();
     loadDraft();
     loadConfig();

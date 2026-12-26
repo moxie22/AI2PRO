@@ -20,6 +20,8 @@
   var timer = null;
   var fxTimer = null;
   var uid = '';
+  var advice = null;
+  var adviceLoading = false;
 
   function visitorId() {
     try {
@@ -75,8 +77,16 @@
       '.gw-btn:hover{background:#f5f6f7}',
       '.gw-btn.primary{background:#3370ff;border-color:#3370ff;color:#fff}',
       '.gw-btn.primary:hover{background:#4e83fd}',
+      '.gw-btn.ai{background:#f0f5ff;border-color:#3370ff;color:#2454d8;font-weight:600}',
+      '.gw-btn.ai:hover{background:#e4edff}',
       '.gw-btn.danger{background:#f53f3f;border-color:#f53f3f;color:#fff}',
       '.gw-btn:disabled{opacity:.45;cursor:not-allowed}',
+      '.gw-advice{display:none;border:1px solid #bed3ff;background:#f4f8ff;border-radius:8px;padding:10px}',
+      '.gw-advice.show{display:block}',
+      '.gw-advice-h{font-size:12px;font-weight:600;color:#2454d8;display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}',
+      '.gw-advice-move{font-size:13px;font-weight:700;color:#1f2329}',
+      '.gw-advice-line{font-size:12px;color:#4e5969;line-height:1.55;margin-top:4px;word-break:break-word}',
+      '.gw-advice-stale{font-size:11px;color:#b45309;margin-top:6px}',
       '.gw-taunt-row{display:flex;gap:6px}',
       '.gw-input{flex:1;min-width:0;border:1px solid #dee0e3;border-radius:6px;padding:6px 8px;font-size:12px;outline:none}',
       '.gw-bubble{position:absolute;left:50%;top:18%;transform:translateX(-50%);background:rgba(31,35,41,.86);color:#fff;padding:10px 16px;border-radius:16px;font-size:15px;font-weight:600;white-space:nowrap;animation:gw-pop .45s ease;pointer-events:none;z-index:4}',
@@ -274,6 +284,19 @@
         ctx.fillStyle = '#f53f3f';
         ctx.fill();
       }
+      if (advice && advice.move && !advice.stale && state.phase === 'playing') {
+        var ax = PAD + advice.move.x * CELL;
+        var ay = PAD + advice.move.y * CELL;
+        ctx.beginPath();
+        ctx.arc(ax, ay, CELL * 0.48, 0, Math.PI * 2);
+        ctx.strokeStyle = '#3370ff';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(ax, ay, 3.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#3370ff';
+        ctx.fill();
+      }
     }
   }
 
@@ -359,6 +382,10 @@
         html += '<button class="gw-btn primary" data-act="ready"' + (prot ? ' disabled' : '') + '>' +
           (prot ? '保护中 ' + Math.ceil(me.protected_in) + 's' : '准备（10秒保护）') + '</button>';
       } else {
+        if (state.turn === state.my_seat + 1) {
+          html += '<button class="gw-btn ai" data-act="advice"' + (adviceLoading ? ' disabled' : '') + '>' +
+            (adviceLoading ? 'AI 分析中…' : 'AI支援') + '</button>';
+        }
         html += '<button class="gw-btn danger" data-act="resign">认输</button>';
       }
       html += '<button class="gw-btn" data-act="leave">离开席位</button>';
@@ -366,6 +393,70 @@
     box.innerHTML = html;
     box.querySelectorAll('[data-act]').forEach(function (b) {
       b.addEventListener('click', function () { act(b.getAttribute('data-act')); });
+    });
+  }
+
+  function renderAdvice() {
+    var box = document.getElementById('gw-advice');
+    if (!box) return;
+    if (!advice) { box.classList.remove('show'); box.innerHTML = ''; return; }
+    var seq = advice.board_seq || 0;
+    var html = '<div class="gw-advice-h"><span>AI 支援</span><span>第 ' + seq + ' 手</span></div>';
+    if (advice.move && advice.move.label) {
+      html += '<div class="gw-advice-move">推荐落点：' + advice.move.label + '</div>';
+    } else {
+      html += '<div class="gw-advice-move">推荐落点：需自行判断</div>';
+    }
+    if (advice.win_rate) html += '<div class="gw-advice-line"><b>胜率判断：</b>' + advice.win_rate + '</div>';
+    if (advice.reason) html += '<div class="gw-advice-line"><b>理由：</b>' + advice.reason + '</div>';
+    if (advice.risk) html += '<div class="gw-advice-line"><b>风险提示：</b>' + advice.risk + '</div>';
+    if (!advice.win_rate && !advice.reason && advice.text) {
+      html += '<div class="gw-advice-line"></div>';
+    }
+    if (advice.stale) html += '<div class="gw-advice-stale">棋局已变化，请重新点击 AI 支援获取最新建议</div>';
+    box.innerHTML = html;
+    var plain = box.querySelector('.gw-advice-line:empty');
+    if (plain && advice.text) plain.textContent = advice.text;
+    box.classList.add('show');
+  }
+
+  function updateAdviceState() {
+    if (!advice || !state) return;
+    if (advice.board_seq !== state.seq) advice.stale = true;
+  }
+
+  function requestAdvice() {
+    if (adviceLoading) return;
+    adviceLoading = true;
+    renderActions();
+    var box = document.getElementById('gw-advice');
+    if (box) {
+      box.classList.add('show');
+      box.innerHTML = '<div class="gw-advice-h"><span>AI 支援</span></div>' +
+        '<div class="gw-advice-line">正在阅读当前棋局…</div>';
+    }
+    fetch('/api/go/advice', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ uid: uid })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || !d.ok) {
+        toast((d && d.error) || 'AI 支援暂不可用');
+        advice = null;
+        renderAdvice();
+        return;
+      }
+      advice = d;
+      if (state && advice.board_seq !== state.seq) advice.stale = true;
+      renderAdvice();
+      drawBoard();
+    }).catch(function () {
+      toast('网络异常');
+      advice = null;
+      renderAdvice();
+    }).then(function () {
+      adviceLoading = false;
+      renderActions();
     });
   }
 
@@ -402,6 +493,7 @@
 
   function render() {
     if (!state) return;
+    updateAdviceState();
     var cnt = document.getElementById('gw-count');
     if (cnt) {
       var playing = state.seats.filter(function (s) { return !!s; }).length;
@@ -412,6 +504,7 @@
     renderQueue();
     renderStatus();
     renderActions();
+    renderAdvice();
   }
 
   var firstSync = true;
@@ -465,6 +558,7 @@
   }
 
   function act(name) {
+    if (name === 'advice') return requestAdvice();
     if (name === 'join') return post('/api/go/join');
     if (name === 'leave') return post('/api/go/leave');
     if (name === 'ready') return post('/api/go/ready');
@@ -506,6 +600,7 @@
             '<div class="gw-card" id="gw-queue"></div>' +
             '<div class="gw-status" id="gw-status">点击进入席位</div>' +
             '<div class="gw-actions" id="gw-actions"></div>' +
+            '<div class="gw-advice" id="gw-advice"></div>' +
             '<div class="gw-card gw-taunt">' +
               '<div class="gw-card-h"><span>嘲讽</span></div>' +
               '<div class="gw-taunt-row">' +

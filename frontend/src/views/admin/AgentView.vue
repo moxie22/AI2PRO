@@ -7,21 +7,23 @@
       <div class="ag-main">
         <aside class="ag-side">
           <h4 class="ui-card-title">智能体列表</h4>
-          <template v-if="agent">
-            <div class="ag-agent active">
-              <div class="ag-agent-name">{{ agent.name }}</div>
-              <div class="ag-agent-id">{{ agent.id }}</div>
-              <label class="ui-switch"><input type="checkbox" :checked="!!agent.enabled" @change="toggleAgent">启用</label>
-            </div>
-          </template>
-          <div class="ui-card ag-entries">
-            <h4 class="ui-card-title">入口开关</h4>
-            <button class="ui-btn ui-btn-default ui-btn-sm ag-entry-btn" @click="toggleEntry('chat')">{{ entryLabel('chat') }}</button>
-            <button class="ui-btn ui-btn-default ui-btn-sm ag-entry-btn" @click="toggleEntry('go')">{{ entryLabel('go') }}</button>
+          <div v-for="item in agentList" :key="item.id" class="ag-agent"
+            :class="{ active: selected === item.id }" @click="selected = item.id">
+            <div class="ag-agent-name">{{ item.name }}</div>
+            <div class="ag-agent-id">{{ item.id }}</div>
+            <label class="ui-switch" @click.stop><input type="checkbox" :checked="!!item.enabled"
+              @change="e => toggleAgent(item.id, e)">启用</label>
           </div>
         </aside>
 
         <div v-if="agent" class="ag-content">
+          <div class="ui-card">
+            <div class="ag-panel-head">
+              <h4 class="ui-card-title">{{ entryTitle }}</h4>
+              <button class="ui-btn ui-btn-default ui-btn-sm" @click="toggleEntry(currentEntryKey)">{{ entryLabel(currentEntryKey) }}</button>
+            </div>
+          </div>
+          <template v-if="selected === 'customer_service'">
           <div class="ui-card">
             <h4 class="ui-card-title">执行阶段</h4>
             <TabBar v-model="stage" :tabs="stages" variant="card">
@@ -105,6 +107,50 @@
             </div>
             <button class="ui-btn ui-btn-default ui-btn-sm" @click="goto('service')">前往客服配置</button>
           </div>
+          </template>
+
+          <template v-else>
+            <div class="ui-card">
+              <div class="ag-panel-head">
+                <h4 class="ui-card-title">场景主提示词</h4>
+                <span class="ui-muted">{{ goMainChars }} / 2000</span>
+              </div>
+              <textarea class="ui-textarea" rows="8" v-model="goAgent.main_prompt" @input="touch"
+                placeholder="填写围棋智能体主提示词"></textarea>
+              <div class="ag-foot-row">
+                <button class="ui-btn ui-btn-text ui-btn-sm" @click="resetMainPrompt">恢复该智能体默认</button>
+                <span class="ui-muted">对局中点击 AI支援 时读取当前棋局生成一次建议</span>
+              </div>
+            </div>
+
+            <div class="ui-card">
+              <div class="ag-panel-head"><h4 class="ui-card-title">模型参数</h4></div>
+              <div class="ag-go-params">
+                <label class="ui-field">温度
+                  <input class="ui-input" type="number" min="0" max="2" step="0.1" v-model.number="goAgent.temperature" @input="touch">
+                </label>
+                <label class="ui-field">最大输出
+                  <input class="ui-input" type="number" min="100" max="2000" step="50" v-model.number="goAgent.max_tokens" @input="touch">
+                </label>
+              </div>
+            </div>
+
+            <div class="ui-card">
+              <div class="ag-panel-head"><h4 class="ui-card-title">组装预览</h4></div>
+              <div class="ag-preview-input">
+                <textarea class="ui-textarea" rows="2" v-model="goSample" placeholder="填写样例棋局文本，留空使用示例棋盘"></textarea>
+                <button v-perm="'btn:agents:preview'" class="ui-btn ui-btn-primary ui-btn-sm" @click="runPreview">生成预览</button>
+              </div>
+              <div v-if="goPreview" class="ag-preview">
+                <div class="ag-preview-left">
+                  <div class="ag-pv-line">主提示词：{{ goPreview.main_prompt_chars }} 字</div>
+                  <div class="ag-pv-line">系统提示词共 {{ goPreview.system_chars }} 字</div>
+                  <div class="ag-pv-line">温度 {{ goPreview.model_params.temperature }} · 最大输出 {{ goPreview.model_params.max_tokens }}</div>
+                </div>
+                <div class="ag-preview-right"><pre class="ag-pv-text">{{ goPreview.system }}</pre></div>
+              </div>
+            </div>
+          </template>
         </div>
       </div>
     </div>
@@ -189,7 +235,11 @@ const isToolCond = (c) => String(c).startsWith('tool_enabled:') &&
   !conditionList.some(x => x.value === c)
 const isIntentCond = (c) => String(c).startsWith('intent_in:')
 
+const selected = ref('customer_service')
 const agent = computed(() => store.cfg && store.cfg.agents && store.cfg.agents.customer_service)
+const goAgent = computed(() => (store.cfg && store.cfg.agents && store.cfg.agents.go) || {})
+const agentList = computed(() => [agent.value, goAgent.value].filter(Boolean))
+const goMainChars = computed(() => (goAgent.value.main_prompt || '').length)
 const stage = ref('S4')
 const scene = ref('query')
 const currentStage = computed(() => stages.find(s => s.code === stage.value) || stages[3])
@@ -205,6 +255,8 @@ const barActions = computed(() => [
   ...(can('btn:agents:save') ? [{ key: 'save', label: '保存配置', kind: 'primary', icon: '✓' }] : [])
 ])
 const entries = computed(() => (store.cfg && store.cfg.entries) || {})
+const currentEntryKey = computed(() => selected.value === 'go' ? 'go' : 'chat')
+const entryTitle = computed(() => selected.value === 'go' ? '围棋入口开关' : '客服入口开关')
 function entryLabel(key) {
   const name = key === 'chat' ? '客服入口' : '围棋入口'
   return entries.value[key] === false ? '启动' + name : '关闭' + name
@@ -221,6 +273,8 @@ const drawer = reactive({ open: false, title: '' })
 const editingInj = ref(null)
 const sampleInput = ref('')
 const preview = ref(null)
+const goSample = ref('')
+const goPreview = ref(null)
 
 function touch() { markDirty() }
 function goto(v) { window.dispatchEvent(new CustomEvent('cs-goto', { detail: v })) }
@@ -228,8 +282,10 @@ function onBarAction(key) {
   if (key === 'save') saveConfig()
   else if (key === 'reset') resetAll()
 }
-function toggleAgent(e) {
-  agent.value.enabled = e.target.checked
+function toggleAgent(id, e) {
+  const target = id === 'go' ? goAgent.value : agent.value
+  if (!target) return
+  target.enabled = e.target.checked
   touch()
 }
 function toggleInj(item, e) {
@@ -248,10 +304,13 @@ function toggleScope(key, e) {
   if (!e.target.checked && i >= 0) list.splice(i, 1)
   touch()
 }
-async function defaults() { return api.agentDefaults() }
+async function defaults(which = selected.value) {
+  return api.agentDefaults(which === 'go' ? 'go' : '')
+}
 async function resetMainPrompt() {
   const d = await defaults()
-  agent.value.main_prompts[scene.value] = d.main_prompts[scene.value]
+  if (selected.value === 'go') goAgent.value.main_prompt = d.main_prompt
+  else agent.value.main_prompts[scene.value] = d.main_prompts[scene.value]
   touch()
   showToast('已恢复默认，点击保存配置生效', 'ok')
 }
@@ -265,20 +324,24 @@ async function resetInj(item) {
 }
 async function resetAll() {
   const d = await defaults()
-  Object.assign(agent.value, d)
+  Object.assign(selected.value === 'go' ? goAgent.value : agent.value, d)
   touch()
   preview.value = null
+  goPreview.value = null
   showToast('已恢复默认，点击保存配置生效', 'ok')
 }
 async function runPreview() {
-  const res = await api.agentPreview(
-    { sample_input: sampleInput.value, agent: 'customer_service', draft: agent.value })
+  const payload = selected.value === 'go'
+    ? { agent: 'go', draft: goAgent.value, position: goSample.value }
+    : { sample_input: sampleInput.value, agent: 'customer_service', draft: agent.value }
+  const res = await api.agentPreview(payload)
   if (!res.ok) {
     showToast('预览失败：' + (res.data.error || res.status) +
       (res.data.path ? ' · ' + res.data.path : ''), 'err')
     return
   }
-  preview.value = res.data
+  if (selected.value === 'go') goPreview.value = res.data
+  else preview.value = res.data
 }
 </script>
 
@@ -292,7 +355,7 @@ async function runPreview() {
 .ag-content{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px;overflow:auto}
 .ag-panel-head{display:flex;align-items:center;gap:12px;margin-bottom:10px}
 .ag-panel-head .ui-card-title{margin:0}
-.ag-agent{border:1px solid var(--color-border-light);border-radius:var(--radius);padding:10px;cursor:default}
+.ag-agent{border:1px solid var(--color-border-light);border-radius:var(--radius);padding:10px;cursor:pointer;margin-bottom:8px}
 .ag-agent.active{border-color:var(--color-primary);background:var(--color-bg-hover)}
 .ag-agent-name{font-size:var(--font-size-aux);font-weight:600;color:var(--color-text)}
 .ag-agent-id{font-size:var(--font-size-caption);color:var(--color-text-tertiary);margin:2px 0 8px}
@@ -324,6 +387,6 @@ async function runPreview() {
 .ag-dr-form{display:flex;flex-direction:column;gap:12px}
 .ag-dr-checks{display:flex;gap:14px}
 .ag-dr-vars{font-size:var(--font-size-caption);color:var(--color-text-tertiary)}
-.ag-entries{margin-top:12px;display:flex;flex-direction:column;gap:6px}
-.ag-entry-btn{width:100%;text-align:center}
+.ag-go-params{display:flex;gap:16px;flex-wrap:wrap}
+.ag-go-params .ui-field{width:160px}
 </style>

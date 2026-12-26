@@ -13,7 +13,10 @@ import time
 from http.server import ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from common import ServiceHandler, SERVICE_BIND
+from common import ServiceHandler, SERVICE_BIND, call_model, load_config
+from go_agent_prompt import (
+    AGENT_ID as GO_AGENT_ID, board_description, assemble_go, parse_advice, default_go_agent,
+)
 
 GO_PORT = int(os.environ.get("GO_PORT", "8106"))
 
@@ -22,6 +25,7 @@ QUEUE_MAX = 10
 PROTECT_SEC = 10
 REOPEN_SEC = 6
 SEEN_TTL = 60
+ADVICE_MIN_INTERVAL = 3
 TAUNT_POOL = [
     "这手棋有点意思啊",
     "别犹豫了，落子吧",
@@ -38,6 +42,8 @@ AVATARS = [
 ]
 
 LOCK = threading.RLock()
+_ADVICE_LAST = {}
+_ADVICE_BUSY = set()
 STATE = {
     "seats": [None, None],
     "queue": [],
@@ -245,6 +251,7 @@ def place_stone(x, y):
     STATE["last_move"] = [x, y]
     STATE["moves"] += 1
     STATE["turn"] = opp
+    STATE["seq"] += 1
     return True, "", len(captured)
 
 
@@ -292,6 +299,82 @@ class Handler(ServiceHandler):
         except Exception:
             return {}
 
+    def _advice(self, uid, now):
+        """每次点击都实时读取当前棋局，调用围棋智能体生成下一步胜率最高的落子建议。"""
+        with LOCK:
+            reopen_if_due(now)
+            sweep_offline(now)
+            touch_seen(uid, now)
+            seat = next((i for i, p in enumerate(STATE["seats"]) if p and p["uid"] == uid), -1)
+            if seat < 0 or STATE["phase"] != "playing":
+                self._send(403, {"error": "仅对局中的玩家可使用 AI 支援"})
+                return
+            if STATE["turn"] != seat + 1:
+                self._send(409, {"error": "尚未轮到你落子"})
+                return
+            last = _ADVICE_LAST.get(uid, 0)
+            wait = ADVICE_MIN_INTERVAL - (now - last)
+            if wait > 0:
+                self._send(429, {"error": "AI 支援分析中，请稍后再试",
+                                 "retry_after": max(1, int(wait) + 1)})
+                return
+            if uid in _ADVICE_BUSY:
+                self._send(409, {"error": "AI 支援正在分析中"})
+                return
+            _ADVICE_BUSY.add(uid)
+            _ADVICE_LAST[uid] = now
+            board = [row[:] for row in STATE["board"]] if STATE["board"] else None
+            position = {
+                "board": board,
+                "turn": STATE["turn"],
+                "last_move": STATE["last_move"],
+                "ko": STATE["ko"] if isinstance(STATE["ko"], (list, tuple)) else None,
+                "captures": dict(STATE["captures"]),
+                "moves": STATE["moves"],
+                "seq": STATE["seq"],
+            }
+        try:
+            cfg = load_config()
+            agent = (cfg.get("agents") or {}).get(GO_AGENT_ID) or default_go_agent()
+            if not agent.get("enabled", True):
+                self._send(403, {"error": "围棋智能体未启用"})
+                return
+            desc = board_description(position["board"], position["turn"],
+                                     position["last_move"], position["ko"],
+                                     position["captures"], position["moves"])
+            assembly = assemble_go(cfg, desc)
+            params = dict(cfg)
+            params["temperature"] = assembly["model_params"]["temperature"]
+            params["max_tokens"] = assembly["model_params"]["max_tokens"]
+            side = "黑棋" if seat == 0 else "白棋"
+            messages = [
+                {"role": "system", "content": assembly["system"]},
+                {"role": "user", "content": "请阅读当前棋局，给出%s胜率最高的下一手。" % side},
+            ]
+            message, usage, elapsed_ms = call_model(messages, None, params, timeout=60)
+            text = str(message.get("content") or "").strip()
+            parsed = parse_advice(text, position["board"])
+            with LOCK:
+                seq_now = STATE["seq"]
+            self._send(200, {
+                "ok": True,
+                "agent": GO_AGENT_ID,
+                "board_seq": position["seq"],
+                "stale": seq_now != position["seq"],
+                "move": parsed["move"],
+                "win_rate": parsed["win_rate"],
+                "reason": parsed["reason"],
+                "risk": parsed["risk"],
+                "text": text,
+                "elapsed_ms": elapsed_ms,
+                "usage": usage,
+            })
+        except Exception as e:
+            self._send(502, {"error": "AI 支援暂不可用", "detail": str(e)[:160]})
+        finally:
+            with LOCK:
+                _ADVICE_BUSY.discard(uid)
+
     def do_GET(self):
         parsed = urlparse(self.path)
         path = parsed.path
@@ -314,6 +397,9 @@ class Handler(ServiceHandler):
             self._send(400, {"error": "uid required"})
             return
         now = time.time()
+        if path == "/api/go/advice":
+            self._advice(uid, now)
+            return
         with LOCK:
             reopen_if_due(now)
             sweep_offline(now)

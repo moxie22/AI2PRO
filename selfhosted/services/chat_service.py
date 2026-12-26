@@ -5,21 +5,27 @@
 调 DeepSeek、多轮工具调用、拼 system、记 trace。
 """
 import json
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 from http.server import ThreadingHTTPServer
 
 from common import ServiceHandler, SERVICE_PORTS, SERVICE_BIND, load_config
 import tools
 import embedding_rebuild
 from agent_prompt import default_agent, preview_agent
+from go_agent_prompt import AGENT_ID as GO_AGENT_ID, default_go_agent, preview_go_agent
 from chat_core import handle_chat
 
 
 class Handler(ServiceHandler):
     def do_GET(self):
-        path = urlparse(self.path).path
+        parsed = urlparse(self.path)
+        path = parsed.path
         if path == "/api/agent/defaults":
-            self._send(200, default_agent())
+            qs = {k: v[0] for k, v in parse_qs(parsed.query).items()}
+            if qs.get("agent") == GO_AGENT_ID:
+                self._send(200, default_go_agent())
+            else:
+                self._send(200, default_agent())
         elif path == "/api/tools":
             cfg = load_config()
             enabled = set(cfg.get("tools_enabled", []))
@@ -44,10 +50,13 @@ class Handler(ServiceHandler):
             return
 
         if path == "/api/agent/preview":
-            if str(data.get("agent") or "customer_service") != "customer_service":
+            agent_id = str(data.get("agent") or "customer_service")
+            if agent_id not in ("customer_service", GO_AGENT_ID):
                 self._send(400, {"error": "unknown agent"})
                 return
-            result = preview_agent(load_config(), data)
+            cfg = load_config()
+            result = (preview_go_agent(cfg, data) if agent_id == GO_AGENT_ID
+                      else preview_agent(cfg, data))
             if result.get("error"):
                 self._send(400, result)
                 return

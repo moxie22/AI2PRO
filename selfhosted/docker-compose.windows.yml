@@ -173,6 +173,7 @@ services:
     environment:
       SERVICE_BIND: "0.0.0.0"
       ADMIN_TOKEN: "${ADMIN_TOKEN:?ADMIN_TOKEN is required}"
+      DEEPSEEK_KEY: "${DEEPSEEK_KEY:?DEEPSEEK_KEY is required}"
     volumes:
       - ./data:C:/app/data
       - ./services:C:/app/services:ro
@@ -189,3 +190,8 @@ services:
     image: mcr.microsoft.com/windows/servercore:ltsc2022
     profiles: ["infra"]
     restart: unless-stopped
+
+networks:
+  default:
+    name: selfhosted_default
+    external: true

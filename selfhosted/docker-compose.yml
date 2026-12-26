@@ -185,6 +185,7 @@ services:
     environment:
       SERVICE_BIND: "0.0.0.0"
       ADMIN_TOKEN: "${ADMIN_TOKEN:?ADMIN_TOKEN is required}"
+      DEEPSEEK_KEY: "${DEEPSEEK_KEY:?DEEPSEEK_KEY is required}"
     volumes:
       - ./data:/app/data
       - ./services:/app/services:ro
@@ -221,3 +222,8 @@ volumes:
   redis-data:
   caddy-data:
   caddy-config:
+
+networks:
+  default:
+    name: selfhosted_default
+    external: true

@@ -70,7 +70,7 @@ export const api = {
 
   config: () => getJson('/api/config'),
   changelog: (before, size) => getJson('/api/changelog' + (before || size ? '?' + qs({ before, size }) : '')),
-  agentDefaults: () => getJson('/api/agent/defaults'),
+  agentDefaults: (agent) => getJson('/api/agent/defaults' + (agent ? '?agent=' + encodeURIComponent(agent) : '')),
   agentPreview: (payload) => postJson('/api/agent/preview', payload),
   saveConfig: (cfg) => postJson('/api/config', cfg),
   tools: () => getJson('/api/tools'),

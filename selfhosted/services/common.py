@@ -330,10 +330,9 @@ class ServiceHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         if cache_control:
             self.send_header("Cache-Control", cache_control)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers",
-                         "Content-Type, X-API-Key, Authorization")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        # 跨域策略统一由网关按公开接口下发；业务服务仅对内网开放，不再无条件放行所有来源。
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cache-Control", "no-store")
         if isinstance(body, bytes) and len(body) > 1024 * 1024:
             self.send_header("Accept-Ranges", "bytes")
         self.end_headers()

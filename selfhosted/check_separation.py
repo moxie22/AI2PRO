@@ -120,7 +120,7 @@ def main():
     check("基线符合规格 025/026/027/028",
           payload["workspace"] == "WORK1.0.1.7" and payload["service"] == "CHAT1.0.0.8"
           and payload["product"] == "ITEM1.0.0.9" and payload["orchestration"] == "FLOW1.0.0.7")
-    check("系统管理基线 SYST1.0.0.1", payload.get("system") == "SYST1.0.0.1")
+    check("系统管理基线 SYST1.0.0.2", payload.get("system") == "SYST1.0.0.2")
 
     print("== 仓库边界 ==")
     gi = (ROOT / ".gitignore").read_text(encoding="utf-8")

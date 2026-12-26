@@ -14,7 +14,7 @@ BASELINE = {
     "product":   {"name": "商品中心", "prefix": "ITEM", "version": "1.0.0.9"},
     "orchestration": {"name": "编排中心", "prefix": "FLOW", "version": "1.0.0.7"},
     "front":     {"name": "前端", "prefix": "FRONT", "version": "1.0.0.4"},
-    "system":    {"name": "系统管理", "prefix": "SYST", "version": "1.0.0.1"},
+    "system":    {"name": "系统管理", "prefix": "SYST", "version": "1.0.0.2"},
 }
 
 RULE = "四段十进制个位，从最右段起加1，满10归0向左进1，前缀不变。"

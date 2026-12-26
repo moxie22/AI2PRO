@@ -202,20 +202,34 @@ class Handler(ServiceHandler):
         path = urlparse(self.path).path
         if path == "/api/auth/login":
             client_key = (self.headers.get("X-Forwarded-For") or self.client_address[0]).split(",")[0].strip()
-            allowed, remain = auth.login_allowed(client_key)
+            ip_key, user_key = "ip:" + client_key, ""
+            allowed, remain = auth.login_allowed(ip_key)
+            data = _body(self)
+            username = (data.get("username") if isinstance(data, dict) else "") or ""
+            if username:
+                user_key = "user:" + str(username).strip()
+                u_allowed, u_remain = auth.login_allowed(user_key)
+                if u_allowed is False and (not allowed or u_remain > remain):
+                    allowed, remain = u_allowed, u_remain
             if not allowed:
+                auth.log_login(username, client_key, "locked", "too many failures")
                 self._send(429, {"error": "登录失败次数过多，请 %d 秒后重试" % remain, "retry_after": remain})
                 return
-            data = _body(self)
             if data is None:
                 self._send(400, {"error": "invalid json"})
                 return
             user = auth.authenticate(data.get("username"), data.get("password"))
             if not user:
-                auth.note_login_failure(client_key)
+                auth.note_login_failure(ip_key)
+                if user_key:
+                    auth.note_login_failure(user_key)
+                auth.log_login(username, client_key, "fail", "invalid credentials")
                 self._send(401, {"error": "账户名或密码错误，或账号已停用"})
                 return
-            auth.clear_login_fails(client_key)
+            auth.clear_login_fails(ip_key)
+            if user_key:
+                auth.clear_login_fails(user_key)
+            auth.log_login(user["username"], client_key, "ok", "")
             token = auth.create_session(user["id"])
             self._send(200, {"ok": True, "token": token, "user": user})
             return

@@ -23,7 +23,7 @@ services:
     command: ["python", "services/gateway.py"]
     ports:
       # 规格 022：对外 8000 由 Caddy 占用，网关宿主机映射退到 8100，容器内仍监听 8000。
-      - "8100:8000"
+      - "127.0.0.1:8100:8000"
     environment:
       PORT: "8000"
       CHAT_HOST: chat

@@ -5,6 +5,19 @@
 	root * C:\cs-bot\web\dist
 	encode gzip
 
+	# 统一安全响应头：隐藏指纹、防点击劫持与 MIME 嗅探、限制资源加载来源
+	header -Server
+	header X-Content-Type-Options "nosniff"
+	header X-Frame-Options "SAMEORIGIN"
+	header Referrer-Policy "no-referrer"
+	header Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+
+	# 请求体上限 40MB：与网关一致，阻断超大上传耗尽资源
+	request_body {
+		max_size 40MB
+	}
+
 	# 默认入口走协商缓存：内容未变返回 304，发布后立即生效
 	header Cache-Control "no-cache"
 

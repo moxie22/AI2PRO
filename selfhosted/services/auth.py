@@ -199,9 +199,29 @@ API_PERM_RULES = (
 )
 
 INIT_USERS = ("moxie22", "zkk-bot")
-INIT_PASSWORD = "123456"
+# 初始口令支持部署时通过环境变量覆盖；已存在账号的口令不受影响。
+INIT_PASSWORD = os.environ.get("INIT_PASSWORD", "123456")
 SESSION_TTL = 7 * 24 * 3600
+SESSION_IDLE_TTL = 2 * 3600
 _PBKDF2_ROUNDS = 120000
+# 密码强度：不少于 10 位、同时含字母与数字，且不得为常见弱口令。
+WEAK_PASSWORDS = frozenset((
+    "123456", "12345678", "123456789", "1234567890", "111111", "000000",
+    "password", "password123", "admin", "admin123", "qwerty", "abc123",
+    "moxie22", "zkk-bot", "iloveyou", "888888", "666666",
+))
+
+
+def validate_password_strength(password):
+    """校验新建与重置密码强度，不合格抛 ValueError。"""
+    pwd = str(password or "")
+    if len(pwd) < 10 or len(pwd) > 64:
+        raise ValueError("密码长度需为 10–64 位")
+    if not (any(c.isalpha() for c in pwd) and any(c.isdigit() for c in pwd)):
+        raise ValueError("密码需同时包含字母与数字")
+    if pwd.lower() in WEAK_PASSWORDS:
+        raise ValueError("密码过于简单，请更换")
+    return pwd
 
 # 登录失败限流：按来源 IP 统计，5 分钟内失败 10 次锁定 5 分钟，阻断口令爆破
 LOGIN_MAX_FAILS = 10
@@ -300,9 +320,37 @@ DDL = (
         `user_id` INT NOT NULL,
         `created_at` VARCHAR(24) NOT NULL DEFAULT '',
         `expires_at` INT NOT NULL DEFAULT 0,
+        `last_seen_at` INT NOT NULL DEFAULT 0,
         KEY `idx_session_user` (`user_id`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS sys_login_log (
+        `id` INT AUTO_INCREMENT PRIMARY KEY,
+        `username` VARCHAR(64) NOT NULL DEFAULT '',
+        `client_ip` VARCHAR(64) NOT NULL DEFAULT '',
+        `result` VARCHAR(16) NOT NULL DEFAULT '',
+        `reason` VARCHAR(128) NOT NULL DEFAULT '',
+        `created_at` VARCHAR(24) NOT NULL DEFAULT '',
+        KEY `idx_login_time` (`created_at`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
 )
+
+
+def log_login(username, client_ip, result, reason=""):
+    """记录登录审计（成功/失败）；审计写入失败不影响登录主流程。"""
+    try:
+        conn = _connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO sys_login_log (`username`,`client_ip`,`result`,`reason`,`created_at`) "
+                    "VALUES (%s,%s,%s,%s,%s)",
+                    (str(username or "")[:64], str(client_ip or "")[:64],
+                     str(result)[:16], str(reason or "")[:128], _now()),
+                )
+        finally:
+            conn.close()
+    except Exception:
+        pass
 
 
 def init_auth():
@@ -312,6 +360,13 @@ def init_auth():
         with conn.cursor() as cur:
             for sql in DDL:
                 cur.execute(sql)
+            # 兼容既有 sys_session 表：补空闲时间戳列
+            cur.execute(
+                "SELECT COUNT(*) FROM information_schema.COLUMNS "
+                "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sys_session' AND COLUMN_NAME='last_seen_at'"
+            )
+            if not cur.fetchone()[0]:
+                cur.execute("ALTER TABLE sys_session ADD COLUMN `last_seen_at` INT NOT NULL DEFAULT 0")
             now = _now()
             for username in INIT_USERS:
                 cur.execute("SELECT id FROM sys_user WHERE username=%s", (username,))
@@ -385,11 +440,13 @@ def create_session(user_id):
     conn = _connect()
     try:
         with conn.cursor() as cur:
+            now_ts = int(time.time())
             cur.execute(
-                "INSERT INTO sys_session (`token_hash`,`user_id`,`created_at`,`expires_at`) VALUES (%s,%s,%s,%s)",
-                (_token_hash(token), user_id, _now(), int(time.time()) + SESSION_TTL),
+                "INSERT INTO sys_session (`token_hash`,`user_id`,`created_at`,`expires_at`,`last_seen_at`) "
+                "VALUES (%s,%s,%s,%s,%s)",
+                (_token_hash(token), user_id, _now(), now_ts + SESSION_TTL, now_ts),
             )
-            cur.execute("DELETE FROM sys_session WHERE expires_at < %s", (int(time.time()),))
+            cur.execute("DELETE FROM sys_session WHERE expires_at < %s", (now_ts,))
     finally:
         conn.close()
     return token
@@ -398,17 +455,24 @@ def create_session(user_id):
 def get_session(token):
     if not token or len(token) > 256:
         return None
+    now_ts = int(time.time())
     conn = _connect()
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT u.id,u.username,u.display_name,u.status,u.created_at,u.last_login_at,s.expires_at "
+                "SELECT u.id,u.username,u.display_name,u.status,u.created_at,u.last_login_at,"
+                "s.expires_at,s.last_seen_at "
                 "FROM sys_session s JOIN sys_user u ON u.id=s.user_id "
                 "WHERE s.token_hash=%s", (_token_hash(token),)
             )
             row = cur.fetchone()
-            if not row or int(row[6]) < int(time.time()) or int(row[3]) != 1:
+            if not row or int(row[3]) != 1:
                 return None
+            if int(row[6]) < now_ts or int(row[7] or now_ts) + SESSION_IDLE_TTL < now_ts:
+                cur.execute("DELETE FROM sys_session WHERE token_hash=%s", (_token_hash(token),))
+                return None
+            cur.execute("UPDATE sys_session SET last_seen_at=%s WHERE token_hash=%s",
+                        (now_ts, _token_hash(token)))
             return _user_out(row[:6], _user_perms(cur, row[0]))
     finally:
         conn.close()
@@ -460,8 +524,7 @@ def create_user(username, password, display_name="", status=1, permissions=None)
     display_name = str(display_name or "").strip() or username
     if not username or len(username) > 64:
         raise ValueError("账户名不能为空且不超过 64 个字符")
-    if not password or len(password) < 6:
-        raise ValueError("密码长度不少于 6 位")
+    validate_password_strength(password)
     now = _now()
     conn = _connect()
     try:
@@ -503,9 +566,7 @@ def update_user(uid, display_name=None, status=None, password=None):
             if st == 0 and row[1] in INIT_USERS:
                 raise ValueError("初始化账号不可停用")
             if password:
-                pwd = str(password)
-                if len(pwd) < 6:
-                    raise ValueError("密码长度不少于 6 位")
+                pwd = validate_password_strength(password)
                 cur.execute(
                     "UPDATE sys_user SET display_name=%s,status=%s,password_hash=%s,updated_at=%s WHERE id=%s",
                     (name, st, hash_password(pwd), _now(), uid),

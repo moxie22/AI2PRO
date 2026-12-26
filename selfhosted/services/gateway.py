@@ -12,6 +12,8 @@
 """
 import os
 import json
+import threading
+import time
 import urllib.request
 import urllib.error
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -27,6 +29,55 @@ PORT = int(os.environ.get("PORT", "8100"))
 MAX_BODY = 40 * 1024 * 1024
 # 静态回退开关：默认关闭（纯 API）；回滚时置 on 恢复原直出。
 STATIC_FALLBACK = os.environ.get("STATIC_FALLBACK", "off").strip().lower() == "on"
+
+# 统一安全响应头：API 与静态回退共用，Caddy 侧对页面同样下发。
+SECURITY_HEADERS = (
+    ("X-Content-Type-Options", "nosniff"),
+    ("X-Frame-Options", "SAMEORIGIN"),
+    ("Referrer-Policy", "no-referrer"),
+    ("Permissions-Policy", "camera=(), microphone=(), geolocation=()"),
+    ("Content-Security-Policy",
+     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+     "img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' blob:; "
+     "connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"),
+)
+
+# 公开接口限流：按来源 IP 滑动窗口，阻断模型额度刷取、垃圾文件上传与登录爆破。
+# (路径前缀, 方法或 None, 窗口内最大次数, 窗口秒数)
+RATE_LIMITS = (
+    ("/api/auth/login", "POST", 10, 300),
+    ("/api/chat/file/upload", "POST", 20, 60),
+    ("/api/chat", "POST", 60, 60),
+    ("/api/go", None, 120, 60),
+)
+_RATE_BUCKETS = {}
+_RATE_LOCK = threading.Lock()
+
+
+def client_ip(headers, peer):
+    """取 Caddy 透传的真实客户端 IP；直连时退回对端地址。"""
+    xff = headers.get("X-Forwarded-For", "")
+    return xff.split(",")[0].strip() if xff else peer
+
+
+def rate_check(path, method, ip):
+    """返回 (是否放行, 需要等待的秒数)。仅对公开接口限流，后台已登录请求不受影响。"""
+    for prefix, rule_method, limit, window in RATE_LIMITS:
+        if (path == prefix or path.startswith(prefix + "/")) and (rule_method is None or method == rule_method):
+            now = time.monotonic()
+            key = (prefix, ip)
+            with _RATE_LOCK:
+                if len(_RATE_BUCKETS) > 5000:
+                    for k in [k for k, v in _RATE_BUCKETS.items() if not v or now - v[-1] > 600]:
+                        _RATE_BUCKETS.pop(k, None)
+                hits = [t for t in _RATE_BUCKETS.get(key, []) if now - t < window]
+                if len(hits) >= limit:
+                    _RATE_BUCKETS[key] = hits
+                    return False, max(1, int(window - (now - hits[0])) + 1)
+                hits.append(now)
+                _RATE_BUCKETS[key] = hits
+            return True, 0
+    return True, 0
 
 # 非登录访客可访问的接口：仅首页视频页的客服与围棋所需，以及登录接口本身。
 PUBLIC_API = (
@@ -54,15 +105,9 @@ def is_sensitive(path):
 
 
 def _bearer_token(headers):
+    """仅接受 Authorization Bearer：不接受 Cookie 认证，消除跨站请求伪造入口。"""
     value = headers.get("Authorization", "")
-    if value.lower().startswith("bearer "):
-        return value[7:].strip()
-    cookie = headers.get("Cookie", "")
-    for part in cookie.split(";"):
-        k, _, v = part.strip().partition("=")
-        if k == "cs_token":
-            return v.strip()
-    return ""
+    return value[7:].strip() if value.lower().startswith("bearer ") else ""
 
 
 class Gateway(BaseHTTPRequestHandler):
@@ -70,7 +115,7 @@ class Gateway(BaseHTTPRequestHandler):
         print("[gateway] %s" % (fmt % args))
 
     def _send(self, code, body, ctype="application/json; charset=utf-8", cache_control=None,
-              public=False, sensitive=False):
+              public=False, sensitive=False, extra_headers=None):
         if isinstance(body, (dict, list)):
             body = json.dumps(body, ensure_ascii=False).encode("utf-8")
         elif isinstance(body, str):
@@ -78,13 +123,14 @@ class Gateway(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("X-Frame-Options", "SAMEORIGIN")
-        self.send_header("Referrer-Policy", "no-referrer")
+        for k, v in SECURITY_HEADERS:
+            self.send_header(k, v)
         if cache_control:
             self.send_header("Cache-Control", cache_control)
         elif sensitive:
             self.send_header("Cache-Control", "no-store")
+        for k, v in (extra_headers or ()):
+            self.send_header(k, v)
         # 后台接口与页面同源，不开放跨域；仅访客公开接口保留 CORS 供客服组件嵌入
         if public:
             self.send_header("Access-Control-Allow-Origin", "*")
@@ -138,9 +184,8 @@ class Gateway(BaseHTTPRequestHandler):
                 self.send_header("Content-Length", str(len(chunk)))
                 self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, total))
                 self.send_header("Accept-Ranges", "bytes")
-                self.send_header("X-Content-Type-Options", "nosniff")
-                self.send_header("X-Frame-Options", "SAMEORIGIN")
-                self.send_header("Referrer-Policy", "no-referrer")
+                for k, v in SECURITY_HEADERS:
+                    self.send_header(k, v)
                 if cache:
                     self.send_header("Cache-Control", cache)
                 self.end_headers()
@@ -248,6 +293,12 @@ class Gateway(BaseHTTPRequestHandler):
         if path.startswith("/api/"):
             public = is_public_api(path, method)
             sensitive = is_sensitive(path)
+            allowed, wait = rate_check(path, method, client_ip(self.headers, self.client_address[0]))
+            if not allowed:
+                self._send(429, {"error": "请求过于频繁，请稍后重试", "retry_after": wait},
+                           public=public, sensitive=sensitive,
+                           extra_headers=(("Retry-After", str(wait)),))
+                return
             user, err = self._auth_gate(path, method)
             if err:
                 self._send(401 if err["code"] == "UNAUTHORIZED" else 403, err,

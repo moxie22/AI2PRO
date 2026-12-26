@@ -57,7 +57,7 @@ function onBack() {
 </script>
 
 <style scoped>
-.action-bar{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:8px 12px;min-height:44px;
+.action-bar{flex:0 0 auto;display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 12px;min-height:44px;
   background:var(--color-bg);border:1px solid var(--color-border);border-radius:var(--radius-lg);
   box-shadow:var(--shadow-card);margin-bottom:12px}
 .ab-back{color:var(--color-text-secondary);border-color:var(--color-border);background:var(--color-bg)}

@@ -101,18 +101,21 @@
 
 * { box-sizing: border-box; }
 
-/* 按钮 */
+/* 按钮：全站统一尺寸基线（30px 高 / 12px 字），ui-btn-sm 为兼容别名 */
 .ui-btn {
   font-family: var(--font-family);
-  font-size: var(--font-size-body);
-  line-height: 1.5714;
-  padding: 6px 16px;
+  font-size: var(--font-size-aux);
+  line-height: 1;
+  height: 30px;
+  padding: 0 10px;
   border: 1px solid transparent;
   border-radius: var(--radius);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: 0 0 auto;
+  white-space: nowrap;
   gap: 6px;
   transition: background .2s, border-color .2s, color .2s;
 }
@@ -134,7 +137,6 @@
 /* 危险描边按钮：危险操作但非首选，用于恢复默认等 */
 .ui-btn-danger-plain { background: var(--color-bg); border-color: var(--color-danger); color: var(--color-danger); }
 .ui-btn-danger-plain:hover { background: var(--color-danger); color: #fff; }
-.ui-btn-sm { padding: 4px 10px; font-size: var(--font-size-aux); }
 .ui-icon-btn { width: 20px; height: 20px; padding: 0; border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-bg); color: var(--color-text-secondary); cursor: pointer; line-height: 1; font-size: var(--font-size-aux); font-family: var(--font-family); }
 .ui-icon-btn:hover { border-color: var(--color-primary); color: var(--color-primary); }
 .ui-btn:disabled { opacity: .55; cursor: not-allowed; }
@@ -235,28 +237,28 @@ label.ui-field { font-size: var(--font-size-aux); color: var(--color-text-second
 .ui-pager { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 12px; flex: 0 0 auto; flex-wrap: wrap; }
 .ui-pager-total { font-size: var(--font-size-aux); color: var(--color-text-secondary); margin-right: auto; }
 .ui-pager-item {
-  min-width: 32px; height: 32px; padding: 0 7px;
+  min-width: 30px; height: 30px; padding: 0 7px;
   border: 1px solid var(--color-border); border-radius: var(--radius);
   background: var(--color-bg); color: var(--color-text);
-  font-size: var(--font-size-body); font-family: inherit; cursor: pointer; transition: .15s;
+  font-size: var(--font-size-aux); font-family: inherit; cursor: pointer; transition: .15s;
 }
 .ui-pager-item:hover:not(:disabled):not(.cur) { border-color: var(--color-primary); color: var(--color-primary); }
 .ui-pager-item.cur { background: var(--color-primary); border-color: var(--color-primary); color: #fff; font-weight: 600; }
 .ui-pager-item:disabled { opacity: .4; cursor: not-allowed; }
 .ui-pager-ellipsis { color: var(--color-text-tertiary); padding: 0 2px; }
 .ui-pager-size {
-  height: 32px; padding: 0 6px; border: 1px solid var(--color-border);
+  height: 30px; padding: 0 6px; border: 1px solid var(--color-border);
   border-radius: var(--radius); font-size: var(--font-size-aux); background: var(--color-bg);
   color: var(--color-text); width: auto; font-family: inherit; cursor: pointer;
 }
 .ui-pager-jump { display: flex; align-items: center; gap: 5px; font-size: var(--font-size-aux); color: var(--color-text-secondary); white-space: nowrap; }
 .ui-pager-jump-input {
-  width: 46px; height: 32px; padding: 0 6px; border: 1px solid var(--color-border);
+  width: 46px; height: 30px; padding: 0 6px; border: 1px solid var(--color-border);
   border-radius: var(--radius); font-size: var(--font-size-aux); text-align: center;
   background: var(--color-bg); color: var(--color-text); font-family: var(--font-mono);
 }
 .ui-pager-jump-go {
-  height: 32px; padding: 0 10px; border: 1px solid var(--color-border);
+  height: 30px; padding: 0 10px; border: 1px solid var(--color-border);
   background: var(--color-bg); border-radius: var(--radius);
   font-size: var(--font-size-aux); color: var(--color-text-secondary);
   cursor: pointer; font-family: inherit;
@@ -321,7 +323,6 @@ label.ui-field { font-size: var(--font-size-aux); color: var(--color-text-second
 .ui-filter-card .ui-filter-row input[type=date] { width: 140px; }
 .ui-filter-card .ui-filter-row input.grow { flex: 1; width: auto; min-width: 180px; }
 .ui-filter-card .ui-filter-row select { min-width: 110px; max-width: 140px; }
-.ui-filter-card .ui-filter-row .ui-btn { height: 30px; padding: 0 10px; }
 
 /* 页面级构件：表单区域 */
 .ui-form { display: grid; gap: 14px; }
@@ -335,7 +336,7 @@ label.ui-field { font-size: var(--font-size-aux); color: var(--color-text-second
 @media(max-width:960px){ .ui-form.c2 { grid-template-columns: 1fr; } }
 
 /* 兼容旧类名 */
-.ant-btn { font-family: var(--font-family); border-radius: var(--radius); font-size: var(--font-size-body); line-height: 1.5714; padding: 6px 16px; border: 1px solid transparent; cursor: pointer; transition: all .2s; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.ant-btn { font-family: var(--font-family); border-radius: var(--radius); font-size: var(--font-size-aux); line-height: 1; height: 30px; padding: 0 10px; border: 1px solid transparent; cursor: pointer; transition: all .2s; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; white-space: nowrap; gap: 6px; }
 .ant-btn-primary { background: var(--color-primary); color: #fff; }
 .ant-btn-primary:hover { background: var(--color-primary-hover); }
 .ant-btn-default { background: var(--color-bg); border-color: var(--color-border); color: var(--color-text); box-shadow: 0 2px 0 rgba(31,35,41,.02); }
@@ -392,7 +393,7 @@ label.ui-field { font-size: var(--font-size-aux); color: var(--color-text-second
 /* 链接按钮、操作按钮组、关闭类按钮统一 */
 .ui-link-btn {
   border: 0; background: transparent; color: var(--color-primary); cursor: pointer;
-  font-size: var(--font-size-sm); font-family: var(--font-family); padding: 2px 4px;
+  font-size: var(--font-size-aux); font-family: var(--font-family); padding: 2px 4px;
   white-space: nowrap;
 }
 .ui-link-btn:hover { text-decoration: underline; }

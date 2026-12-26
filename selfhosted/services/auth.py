@@ -320,35 +320,31 @@ DDL = (
         `user_id` INT NOT NULL,
         `created_at` VARCHAR(24) NOT NULL DEFAULT '',
         `expires_at` INT NOT NULL DEFAULT 0,
-        `last_seen_at` INT NOT NULL DEFAULT 0,
         KEY `idx_session_user` (`user_id`)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
-    """CREATE TABLE IF NOT EXISTS sys_login_log (
-        `id` INT AUTO_INCREMENT PRIMARY KEY,
-        `username` VARCHAR(64) NOT NULL DEFAULT '',
-        `client_ip` VARCHAR(64) NOT NULL DEFAULT '',
-        `result` VARCHAR(16) NOT NULL DEFAULT '',
-        `reason` VARCHAR(128) NOT NULL DEFAULT '',
-        `created_at` VARCHAR(24) NOT NULL DEFAULT '',
-        KEY `idx_login_time` (`created_at`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
 )
 
+# 登录审计写运行态挂载卷，不依赖数据库建表权限
+AUDIT_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                          "data", "auth_audit.log")
+IDLE_KEY_PREFIX = "sys:idle:"
+
 
 def log_login(username, client_ip, result, reason=""):
-    """记录登录审计（成功/失败）；审计写入失败不影响登录主流程。"""
+    """记录登录审计（成功/失败/锁定）；写入失败不影响登录主流程。"""
+    import json
+    line = json.dumps({
+        "at": _now(),
+        "username": str(username or "")[:64],
+        "ip": str(client_ip or "")[:64],
+        "result": str(result)[:16],
+        "reason": str(reason or "")[:128],
+    }, ensure_ascii=False)
+    print("[AUDIT] " + line, flush=True)
     try:
-        conn = _connect()
-        try:
-            with conn.cursor() as cur:
-                cur.execute(
-                    "INSERT INTO sys_login_log (`username`,`client_ip`,`result`,`reason`,`created_at`) "
-                    "VALUES (%s,%s,%s,%s,%s)",
-                    (str(username or "")[:64], str(client_ip or "")[:64],
-                     str(result)[:16], str(reason or "")[:128], _now()),
-                )
-        finally:
-            conn.close()
+        os.makedirs(os.path.dirname(AUDIT_FILE), exist_ok=True)
+        with open(AUDIT_FILE, "a", encoding="utf-8") as f:
+            f.write(line + "\n")
     except Exception:
         pass
 
@@ -360,13 +356,6 @@ def init_auth():
         with conn.cursor() as cur:
             for sql in DDL:
                 cur.execute(sql)
-            # 兼容既有 sys_session 表：补空闲时间戳列
-            cur.execute(
-                "SELECT COUNT(*) FROM information_schema.COLUMNS "
-                "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sys_session' AND COLUMN_NAME='last_seen_at'"
-            )
-            if not cur.fetchone()[0]:
-                cur.execute("ALTER TABLE sys_session ADD COLUMN `last_seen_at` INT NOT NULL DEFAULT 0")
             now = _now()
             for username in INIT_USERS:
                 cur.execute("SELECT id FROM sys_user WHERE username=%s", (username,))
@@ -442,37 +431,57 @@ def create_session(user_id):
         with conn.cursor() as cur:
             now_ts = int(time.time())
             cur.execute(
-                "INSERT INTO sys_session (`token_hash`,`user_id`,`created_at`,`expires_at`,`last_seen_at`) "
-                "VALUES (%s,%s,%s,%s,%s)",
-                (_token_hash(token), user_id, _now(), now_ts + SESSION_TTL, now_ts),
+                "INSERT INTO sys_session (`token_hash`,`user_id`,`created_at`,`expires_at`) "
+                "VALUES (%s,%s,%s,%s)",
+                (_token_hash(token), user_id, _now(), now_ts + SESSION_TTL),
             )
             cur.execute("DELETE FROM sys_session WHERE expires_at < %s", (now_ts,))
     finally:
         conn.close()
+    # Redis 记录空闲窗口；Redis 不可用时退回到绝对有效期
+    try:
+        import db
+        client = db._redis()
+        if client is not None:
+            client.setex(IDLE_KEY_PREFIX + _token_hash(token), SESSION_IDLE_TTL, "1")
+    except Exception:
+        pass
     return token
 
 
 def get_session(token):
     if not token or len(token) > 256:
         return None
-    now_ts = int(time.time())
+    token_hash = _token_hash(token)
+    try:
+        import db
+        client = db._redis()
+        if client is not None and client.get(IDLE_KEY_PREFIX + token_hash) is None:
+            conn = _connect()
+            try:
+                with conn.cursor() as cur:
+                    cur.execute("DELETE FROM sys_session WHERE token_hash=%s", (token_hash,))
+            finally:
+                conn.close()
+            return None
+    except Exception:
+        client = None
     conn = _connect()
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT u.id,u.username,u.display_name,u.status,u.created_at,u.last_login_at,"
-                "s.expires_at,s.last_seen_at "
+                "SELECT u.id,u.username,u.display_name,u.status,u.created_at,u.last_login_at,s.expires_at "
                 "FROM sys_session s JOIN sys_user u ON u.id=s.user_id "
-                "WHERE s.token_hash=%s", (_token_hash(token),)
+                "WHERE s.token_hash=%s", (token_hash,)
             )
             row = cur.fetchone()
-            if not row or int(row[3]) != 1:
+            if not row or int(row[6]) < int(time.time()) or int(row[3]) != 1:
                 return None
-            if int(row[6]) < now_ts or int(row[7] or now_ts) + SESSION_IDLE_TTL < now_ts:
-                cur.execute("DELETE FROM sys_session WHERE token_hash=%s", (_token_hash(token),))
-                return None
-            cur.execute("UPDATE sys_session SET last_seen_at=%s WHERE token_hash=%s",
-                        (now_ts, _token_hash(token)))
+            if client is not None:
+                try:
+                    client.expire(IDLE_KEY_PREFIX + token_hash, SESSION_IDLE_TTL)
+                except Exception:
+                    pass
             return _user_out(row[:6], _user_perms(cur, row[0]))
     finally:
         conn.close()
@@ -487,6 +496,13 @@ def delete_session(token):
             cur.execute("DELETE FROM sys_session WHERE token_hash=%s", (_token_hash(token),))
     finally:
         conn.close()
+    try:
+        import db
+        client = db._redis()
+        if client is not None:
+            client.delete(IDLE_KEY_PREFIX + _token_hash(token))
+    except Exception:
+        pass
     return True
 
 

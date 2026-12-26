@@ -36,10 +36,6 @@ SECURITY_HEADERS = (
     ("X-Frame-Options", "SAMEORIGIN"),
     ("Referrer-Policy", "no-referrer"),
     ("Permissions-Policy", "camera=(), microphone=(), geolocation=()"),
-    ("Content-Security-Policy",
-     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-     "img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' blob:; "
-     "connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"),
 )
 
 # 公开接口限流：按来源 IP 滑动窗口，阻断模型额度刷取、垃圾文件上传与登录爆破。

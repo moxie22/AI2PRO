@@ -82,7 +82,7 @@ def main():
         ("/api/config", lambda d: "bot_name" in d),
         ("/api/tools", lambda d: "tools" in d),
         ("/api/status", lambda d: "ok" in d),
-        ("/api/baseline", lambda d: "modules" in d and len(d["modules"]) >= 5),
+        ("/api/baseline", lambda d: "modules" in d and len(d["modules"]) >= 6),
         ("/api/kb", lambda d: "items" in d),
         ("/api/kb/search?q=" + quote("拿铁"), lambda d: "hits" in d),
         ("/api/ontology/list?page=1&size=5&q=", lambda d: "items" in d),
@@ -106,6 +106,7 @@ def main():
         check("FRONT 模块 FRONT1.0.0.4", mods.get("front") == "FRONT1.0.0.4", str(mods))
         check("FLOW 模块 FLOW1.0.0.7", mods.get("orchestration") == "FLOW1.0.0.7", str(mods))
         check("ITEM 模块 ITEM1.0.0.9", mods.get("product") == "ITEM1.0.0.9", str(mods))
+        check("SYST 模块 SYST1.0.0.1", mods.get("system") == "SYST1.0.0.1", str(mods))
     except Exception as e:
         check("版本基线断言", False, str(e)[:120])
 

@@ -447,7 +447,7 @@ label.ui-field { font-size: var(--font-size-aux); color: var(--color-text-second
 }
 .ui-select { height: 32px; cursor: pointer; }
 .ui-select-sm { height: 30px; padding: 0 8px; font-size: var(--font-size-aux); }
-.ui-textarea { resize: vertical; line-height: 1.7; }
+.ui-textarea { width: 100%; resize: vertical; line-height: 1.7; }
 .ui-select:focus, .ui-textarea:focus { border-color: var(--color-primary); box-shadow: 0 0 0 2px var(--color-primary-bg); }
 .ui-select:disabled, .ui-textarea:disabled { color: var(--color-text-disabled); background: var(--color-bg-layout); }
 .ui-check { display: inline-flex; align-items: center; gap: 6px; font-size: var(--font-size-sm); color: var(--color-text); cursor: pointer; }

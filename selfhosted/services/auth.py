@@ -209,7 +209,7 @@ API_PERM_RULES = (
 INIT_USERS = ("moxie22", "zkk-bot")
 # 初始口令支持部署时通过环境变量覆盖；已存在账号的口令不受影响。
 INIT_PASSWORD = os.environ.get("INIT_PASSWORD", "123456")
-SESSION_TTL = 7 * 24 * 3600
+SESSION_TTL = 6 * 3600
 SESSION_IDLE_TTL = 2 * 3600
 _PBKDF2_ROUNDS = 120000
 # 密码强度：不少于 10 位、同时含字母与数字，且不得为常见弱口令。
@@ -386,6 +386,28 @@ def init_auth():
     finally:
         conn.close()
     return True
+
+
+def enforce_session_ttl():
+    """将历史会话的绝对到期时间收紧到 SESSION_TTL，确保 6 小时强制重登立即生效。"""
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT token_hash, created_at, expires_at FROM sys_session")
+            for token_hash, created_at, expires_at in cur.fetchall():
+                try:
+                    created_ts = int(datetime.datetime.strptime(
+                        str(created_at or "")[:19], "%Y-%m-%d %H:%M:%S").timestamp())
+                except (TypeError, ValueError):
+                    continue
+                cap = created_ts + SESSION_TTL
+                if int(expires_at or 0) > cap:
+                    cur.execute("UPDATE sys_session SET expires_at=%s WHERE token_hash=%s",
+                                (cap, token_hash))
+    except Exception:
+        pass
+    finally:
+        conn.close()
 
 
 def _user_perms(cur, user_id):

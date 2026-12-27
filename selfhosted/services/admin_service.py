@@ -361,6 +361,11 @@ if __name__ == "__main__":
     except Exception:
         import traceback
         traceback.print_exc()
+    try:
+        auth.enforce_session_ttl()
+    except Exception:
+        import traceback
+        traceback.print_exc()
     _warmup()
     port = SERVICE_PORTS["admin"]
     print("admin service on 127.0.0.1:%d" % port)

@@ -59,9 +59,6 @@ def validate_config(data):
     retention["max_days"] = int(_clamp(retention.get("max_days"), 1, 3650, 90))
     cfg["conversation_retention"] = retention
     entries = cfg.get("entries") or {}
-    for key in ("chat", "go", "video_extract"):
-        val = entries.get(key, True)
-        entries[key] = val if isinstance(val, bool) else str(val).strip().lower() not in ("0", "false", "off", "no")
     pos = entries.get("pos") or {}
 
     def _entry_pos(value):
@@ -94,6 +91,10 @@ def validate_config(data):
     ok, path = validate_video_agent(video_agent)
     if not ok:
         raise ValueError(path)
+    # 悬浮入口由智能体启用状态单一控制，避免两处开关冲突
+    for key, value in (("chat", agent), ("go", go_agent), ("video_extract", video_agent)):
+        entries[key] = bool((value or {}).get("enabled", True))
+    cfg["entries"] = entries
     return cfg
 
 

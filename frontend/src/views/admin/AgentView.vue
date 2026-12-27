@@ -11,16 +11,21 @@
             :class="{ active: selected === item.id }" @click="selected = item.id">
             <div class="ag-agent-name">{{ item.name }}</div>
             <div class="ag-agent-id">{{ item.id }}</div>
-            <label class="ui-switch" @click.stop><input type="checkbox" :checked="!!item.enabled"
-              @change="e => toggleAgent(item.id, e)">启用</label>
+            <span class="ag-agent-state" :class="{ off: !item.enabled }">{{ item.enabled ? '已启用' : '已停用' }}</span>
           </div>
         </aside>
 
         <div v-if="agent" class="ag-content">
           <div class="ui-card">
             <div class="ag-panel-head">
-              <h4 class="ui-card-title">{{ entryTitle }}</h4>
-              <button class="ui-btn ui-btn-default ui-btn-sm" @click="toggleEntry(currentEntryKey)">{{ entryLabel(currentEntryKey) }}</button>
+              <div class="ag-enable-head">
+                <h4 class="ui-card-title">启用</h4>
+                <span class="ui-muted">启用后首页显示对应悬浮入口</span>
+              </div>
+              <label class="ui-switch">
+                <input type="checkbox" :checked="!!currentAgent.enabled" @change="e => toggleAgent(selected, e)">
+                {{ currentAgent.enabled ? '已启用' : '已停用' }}
+              </label>
             </div>
           </div>
           <template v-if="selected === 'customer_service'">
@@ -300,27 +305,7 @@ const barActions = computed(() => [
   { key: 'reset', label: '恢复默认', kind: 'secondary', icon: '↺' },
   ...(can('btn:agents:save') ? [{ key: 'save', label: '保存配置', kind: 'primary', icon: '✓' }] : [])
 ])
-const entries = computed(() => (store.cfg && store.cfg.entries) || {})
-const currentEntryKey = computed(() =>
-  selected.value === 'go' ? 'go' : selected.value === 'video_extract' ? 'video_extract' : 'chat')
-const entryTitle = computed(() => ({
-  chat: '客服入口开关', go: '围棋入口开关', video_extract: '视频提取入口开关'
-})[currentEntryKey.value] || '客服入口开关')
-const ENTRY_LABELS = { chat: '客服入口', go: '围棋入口', video_extract: '视频提取入口' }
-function entryLabel(key) {
-  const name = ENTRY_LABELS[key] || '客服入口'
-  return entries.value[key] === false ? '启动' + name : '关闭' + name
-}
-async function toggleEntry(key) {
-  if (!store.cfg.entries) store.cfg.entries = {
-    chat: true, go: true, video_extract: true,
-    pos: { chat: { x: 0, y: 0 }, go: { x: 0, y: 0 }, video_extract: { x: 0, y: 0 } }
-  }
-  store.cfg.entries[key] = store.cfg.entries[key] === false
-  await saveConfig()
-  showToast((ENTRY_LABELS[key] || '客服入口') +
-    (store.cfg.entries[key] ? '已启动' : '已关闭'), 'ok')
-}
+const currentAgent = computed(() => targetAgent(selected.value) || {})
 
 const drawer = reactive({ open: false, title: '' })
 const editingInj = ref(null)
@@ -340,11 +325,12 @@ function onBarAction(key) {
 function targetAgent(id) {
   return id === 'go' ? goAgent.value : id === 'video_extract' ? videoAgent.value : agent.value
 }
-function toggleAgent(id, e) {
+async function toggleAgent(id, e) {
   const target = targetAgent(id)
   if (!target) return
   target.enabled = e.target.checked
   touch()
+  await saveConfig()
 }
 function toggleInj(item, e) {
   item.enabled = e.target.checked
@@ -425,6 +411,11 @@ async function runPreview() {
 .ag-agent.active{border-color:var(--color-primary);background:var(--color-bg-hover)}
 .ag-agent-name{font-size:var(--font-size-aux);font-weight:600;color:var(--color-text)}
 .ag-agent-id{font-size:var(--font-size-caption);color:var(--color-text-tertiary);margin:2px 0 8px}
+.ag-agent-state{display:inline-block;font-size:var(--font-size-caption);color:var(--color-primary);
+  background:var(--color-bg-hover);border-radius:var(--radius-sm);padding:1px 6px}
+.ag-agent-state.off{color:var(--color-text-tertiary);background:var(--color-bg-layout)}
+.ag-enable-head{display:flex;flex-direction:column;gap:3px}
+.ag-enable-head .ui-card-title{margin:0}
 .ag-params{display:flex;gap:16px;font-size:var(--font-size-caption);color:var(--color-text-tertiary);margin-bottom:8px}
 .ag-foot-row{display:flex;align-items:center;justify-content:space-between;margin-top:6px}
 .ag-inj-list{display:flex;flex-direction:column;gap:6px}

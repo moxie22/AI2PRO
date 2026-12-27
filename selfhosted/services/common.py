@@ -307,6 +307,12 @@ def merge_defaults(saved):
     agents["go"] = default_go_agent(saved_agents.get("go"))
     agents["video_extract"] = default_video_agent(saved_agents.get("video_extract"))
     out["agents"] = agents
+    # 首页悬浮入口与智能体启用状态归一，入口由启用单一控制
+    entries = out.get("entries") if isinstance(out.get("entries"), dict) else {}
+    for key, agent_id in (("chat", "customer_service"), ("go", "go"),
+                          ("video_extract", "video_extract")):
+        entries[key] = bool((agents.get(agent_id) or {}).get("enabled", True))
+    out["entries"] = entries
     return out
 
 

@@ -64,7 +64,7 @@
 	import cs_site
 }
 
-https://8.148.176.224:8443, https://8.148.176.224:443 {
+:8443, :443 {
 	tls C:\cs-bot\caddy\certs\server.pem C:\cs-bot\caddy\certs\server-key.pem
 	import cs_site
 }

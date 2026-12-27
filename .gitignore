@@ -49,3 +49,7 @@ frontend/.shot*/
 # 更新日志数据：每次部署按 GitHub 提交实时刷新，属运行态产物，不进账本
 selfhosted/services/changelog_data.json
 _onto_paths.tsv
+# 运行态数据与诊断脚本
+selfhosted/data/wiki.json
+selfhosted/data/auth_audit.log
+selfhosted/services/_diag_pkgs.py

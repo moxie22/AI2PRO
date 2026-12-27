@@ -33,15 +33,16 @@ ROOT = Path(FILE_DIR)
 BIZ_DIRS = {"product": "products", "product_import": "product_imports",
             "ontology_import": "ontology_imports", "doc": "docs", "chat": "chat"}
 BIZ_TYPES = set(BIZ_DIRS)
-ALLOWED_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".pdf", ".docx", ".xlsx",
-               ".mp4", ".webm"}
+ALLOWED_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".pdf",
+               ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
+               ".txt", ".md", ".csv", ".mp4", ".webm"}
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
 # 访客附件白名单：禁 svg（内嵌脚本风险），不含可执行文件与压缩包
 CHAT_ALLOWED_EXT = (IMAGE_EXT - {".svg"}) | {".mp4", ".webm", ".pdf", ".docx", ".xlsx"}
 CHAT_INLINE_EXT = IMAGE_EXT - {".svg"} | {".mp4", ".webm", ".pdf"}
 CHAT_MAX_SIZE = 20 * 1024 * 1024
 MAX_SIZES = {"product": 5 * 1024 * 1024, "product_import": 10 * 1024 * 1024,
-             "ontology_import": 30 * 1024 * 1024}
+             "ontology_import": 30 * 1024 * 1024, "doc": 30 * 1024 * 1024}
 
 
 def _ensure_dirs():
@@ -62,7 +63,14 @@ def _mime(ext):
         ".pdf": "application/pdf",
         ".mp4": "video/mp4", ".webm": "video/webm",
         ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ".doc": "application/msword",
         ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        ".xls": "application/vnd.ms-excel",
+        ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        ".ppt": "application/vnd.ms-powerpoint",
+        ".txt": "text/plain; charset=utf-8",
+        ".md": "text/markdown; charset=utf-8",
+        ".csv": "text/csv; charset=utf-8",
     }.get(ext.lower(), "application/octet-stream")
 
 
@@ -249,7 +257,8 @@ def parse_pending_once():
             for idx, chunk_text in enumerate(chunks):
                 ch = hashlib.md5(chunk_text.encode("utf-8")).hexdigest()
                 file_chunks.append((idx, chunk_text, ch))
-                ref_id = "%s:%d" % (content_hash, idx)
+                # embedding.ref_id 为 VARCHAR(64)，content_hash 取 56 位再拼序号
+                ref_id = "%s:%d" % (content_hash[:56], idx)
                 vecs = embedding.encode([chunk_text])
                 if vecs and len(vecs[0]) == 512:
                     vec_rows.append((ref_id, migrate._pack(vecs[0]), ch))
@@ -291,11 +300,41 @@ class Handler(ServiceHandler):
                              "total": len(db.list_files(biz_type, ref_id))})
         elif path == "/api/file/download":
             self._download(qs.get("id", [""])[0])
+        elif path == "/api/file/preview":
+            self._preview(qs.get("id", [""])[0])
         elif path == "/api/file/status":
             self._send(200, {"ok": True, "service": "file",
                              "root": str(ROOT), "doc_scan_interval": DOC_SCAN_INTERVAL})
         else:
             self._send(404, {"error": "not found", "service": "file"})
+
+    def _preview(self, file_id):
+        """只读预览：返回图片/PDF 的下载直链或 Office/文本的安全 HTML。"""
+        try:
+            meta = db.get_file_by_id(int(file_id))
+        except (ValueError, TypeError):
+            meta = None
+        if not meta:
+            self._send(404, {"error": "file not found"})
+            return
+        path = ROOT / meta["rel_path"]
+        try:
+            in_root = path.resolve().is_relative_to(ROOT.resolve())
+        except AttributeError:
+            in_root = str(path.resolve()).startswith(str(ROOT.resolve()))
+        if not in_root or not path.exists():
+            self._send(404, {"error": "file missing"})
+            return
+        try:
+            data = docparse.preview(path)
+        except Exception as e:
+            self._send(200, {"ok": False, "kind": "unsupported",
+                             "message": "预览生成失败：" + str(e)[:160],
+                             "downloadUrl": "/api/file/download?id=%s" % file_id})
+            return
+        data["ok"] = True
+        data["downloadUrl"] = "/api/file/download?id=%s" % file_id
+        self._send(200, data)
 
     def _download(self, file_id):
         try:

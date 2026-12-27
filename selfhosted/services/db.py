@@ -2175,7 +2175,7 @@ def delete_file(file_id):
             content_hash = r[0]
             cur.execute("DELETE FROM `file_chunk` WHERE `file_id`=%s", (file_id,))
             cur.execute("DELETE FROM embedding WHERE `ref_type`='doc' "
-                        "AND `ref_id` LIKE %s", (content_hash + ":%",))
+                        "AND `ref_id` LIKE %s", (content_hash[:56] + ":%",))
             cur.execute("DELETE FROM `file` WHERE `id`=%s", (file_id,))
             return True
     finally:

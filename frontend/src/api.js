@@ -81,6 +81,22 @@ export const api = {
   kb: () => getJson('/api/kb'),
   kbSearch: (q) => getJson('/api/kb/search?q=' + encodeURIComponent(q)),
   saveKb: (items) => postJson('/api/kb', { items }),
+
+  // ---- 知识库 Wiki：主页、库、文档、留言、检索 ----
+  wikiOverview: () => getJson('/api/kb/wiki/overview'),
+  wikiLibraries: () => getJson('/api/kb/wiki/libraries'),
+  wikiCreateLibrary: (payload) => postJson('/api/kb/wiki/libraries', payload),
+  wikiUpdateLibrary: (payload) => sendJson('/api/kb/wiki/libraries', 'PUT', payload),
+  wikiDeleteLibrary: (id) => sendJson('/api/kb/wiki/libraries?id=' + encodeURIComponent(id), 'DELETE'),
+  wikiDocs: (libraryId = '') => getJson('/api/kb/wiki/docs' + (libraryId ? '?library_id=' + encodeURIComponent(libraryId) : '')),
+  wikiRegisterDoc: (payload) => postJson('/api/kb/wiki/docs', payload),
+  wikiDeleteDoc: (id) => sendJson('/api/kb/wiki/docs?id=' + encodeURIComponent(id), 'DELETE'),
+  wikiDocDetail: (id) => getJson('/api/kb/wiki/docs/detail?id=' + encodeURIComponent(id)),
+  wikiComments: (docId) => getJson('/api/kb/wiki/comments?doc_id=' + encodeURIComponent(docId)),
+  wikiAddComment: (payload) => postJson('/api/kb/wiki/comments', payload),
+  wikiDeleteComment: (id) => sendJson('/api/kb/wiki/comments?id=' + encodeURIComponent(id), 'DELETE'),
+  wikiSearch: (q) => getJson('/api/kb/wiki/search?q=' + encodeURIComponent(q)),
+  filePreview: (id) => getJson('/api/file/preview?id=' + encodeURIComponent(id)),
   ontologyList: (page, size, q) =>
     getJson('/api/ontology/list?page=' + page + '&size=' + size + '&q=' + encodeURIComponent(q)),
   ontologyTree: (path = '', q = '') =>

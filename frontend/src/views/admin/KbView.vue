@@ -450,8 +450,8 @@ onMounted(reloadAll)
 
 <style scoped>
 .wiki-shell{display:grid;grid-template-columns:250px minmax(0,1fr) 276px;min-height:calc(100vh - 172px);border:1px solid var(--line);border-radius:8px;background:var(--card);overflow:hidden}
-.wiki-side{border-right:1px solid var(--line);background:var(--card2);display:flex;flex-direction:column;min-width:0;overflow:hidden}
-.wiki-search{display:flex;gap:6px;padding:10px;border-bottom:1px solid var(--line)}
+.wiki-side{border-right:1px solid var(--line);background:var(--sidebar);display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.wiki-search{display:flex;gap:6px;padding:10px;border-bottom:1px solid var(--line2)}
 .wiki-search .ui-input{min-width:0;font-size:12px;padding:5px 8px}
 .wiki-home{display:flex;align-items:center;gap:7px;margin:8px 8px 0;padding:7px 10px;border:0;border-radius:6px;background:transparent;color:var(--txt);font-size:13px;font-weight:600;cursor:pointer;text-align:left}
 .wiki-home:hover{background:var(--color-bg-hover)}
@@ -465,7 +465,7 @@ onMounted(reloadAll)
 .wiki-lib-row.active{background:var(--color-primary-bg);color:var(--brand)}
 .wiki-caret{border:0;background:transparent;color:var(--muted);cursor:pointer;padding:0 3px;font-size:10px}
 .wiki-lib-name{flex:1;min-width:0;border:0;background:transparent;color:inherit;font-size:12.5px;font-weight:600;cursor:pointer;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wiki-docs{padding:2px 0 4px 18px}
+.wiki-docs{padding:2px 0 4px 14px;margin-left:12px;border-left:1px solid var(--line2)}
 .wiki-doc-item{display:flex;align-items:center;gap:6px;width:100%;border:0;border-left:2px solid transparent;background:transparent;color:var(--color-text-secondary);padding:5px 6px;font-size:12px;cursor:pointer;text-align:left;min-width:0}
 .wiki-doc-item:hover{background:var(--color-bg-hover)}
 .wiki-doc-item.active{background:var(--color-primary-bg);border-left-color:var(--brand);color:var(--brand)}

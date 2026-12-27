@@ -74,11 +74,13 @@ def validate_config(data):
         "chat": _entry_pos(pos.get("chat") if isinstance(pos.get("chat"), dict) else legacy),
         "go": _entry_pos(pos.get("go") if isinstance(pos.get("go"), dict) else None),
         "video_extract": _entry_pos(pos.get("video_extract") if isinstance(pos.get("video_extract"), dict) else None),
+        "stock": _entry_pos(pos.get("stock") if isinstance(pos.get("stock"), dict) else None),
     }
     cfg["entries"] = entries
     from agent_prompt import validate_agent
     from go_agent_prompt import validate_go_agent
     from video_agent_prompt import validate_video_agent
+    from stock_agent_prompt import validate_stock_agent
     agent = (cfg.get("agents") or {}).get("customer_service")
     ok, path = validate_agent(agent)
     if not ok:
@@ -91,8 +93,13 @@ def validate_config(data):
     ok, path = validate_video_agent(video_agent)
     if not ok:
         raise ValueError(path)
+    stock_agent = (cfg.get("agents") or {}).get("stock")
+    ok, path = validate_stock_agent(stock_agent)
+    if not ok:
+        raise ValueError(path)
     # 悬浮入口由智能体启用状态单一控制，避免两处开关冲突
-    for key, value in (("chat", agent), ("go", go_agent), ("video_extract", video_agent)):
+    for key, value in (("chat", agent), ("go", go_agent), ("video_extract", video_agent),
+                       ("stock", stock_agent)):
         entries[key] = bool((value or {}).get("enabled", True))
     cfg["entries"] = entries
     return cfg

@@ -157,7 +157,7 @@
             </div>
           </template>
 
-          <template v-else>
+          <template v-else-if="selected === 'video_extract'">
             <div class="ui-card">
               <div class="ag-panel-head">
                 <h4 class="ui-card-title">场景主提示词</h4>
@@ -197,6 +197,50 @@
                   <div class="ag-pv-line">温度 {{ videoPreview.model_params.temperature }} · 最大输出 {{ videoPreview.model_params.max_tokens }}</div>
                 </div>
                 <div class="ag-preview-right"><pre class="ag-pv-text">{{ videoPreview.system }}</pre></div>
+              </div>
+            </div>
+          </template>
+
+          <template v-else>
+            <div class="ui-card">
+              <div class="ag-panel-head">
+                <h4 class="ui-card-title">场景主提示词</h4>
+                <span class="ui-muted">{{ stockMainChars }} / 2000</span>
+              </div>
+              <textarea class="ui-textarea" rows="8" v-model="stockAgent.main_prompt" @input="touch"
+                placeholder="填写股票智能体主提示词"></textarea>
+              <div class="ag-foot-row">
+                <button class="ui-btn ui-btn-text ui-btn-sm" @click="resetMainPrompt">恢复该智能体默认</button>
+                <span class="ui-muted">首页悬浮按钮打开窗口，调用工具中心 get_stock_quote / get_stock_kline 查询行情</span>
+              </div>
+            </div>
+
+            <div class="ui-card">
+              <div class="ag-panel-head"><h4 class="ui-card-title">模型参数</h4></div>
+              <div class="ag-go-params">
+                <label class="ui-field">温度
+                  <input class="ui-input" type="number" min="0" max="2" step="0.1" v-model.number="stockAgent.temperature" @input="touch">
+                </label>
+                <label class="ui-field">最大输出
+                  <input class="ui-input" type="number" min="100" max="2000" step="50" v-model.number="stockAgent.max_tokens" @input="touch">
+                </label>
+              </div>
+            </div>
+
+            <div class="ui-card">
+              <div class="ag-panel-head"><h4 class="ui-card-title">组装预览</h4></div>
+              <div class="ag-preview-input">
+                <textarea class="ui-textarea" rows="2" v-model="stockSample" placeholder="填写样例 A 股代码，查看提示词与工具约束"></textarea>
+                <button v-perm="'btn:agents:preview'" class="ui-btn ui-btn-primary ui-btn-sm" @click="runPreview">生成预览</button>
+              </div>
+              <div v-if="stockPreview" class="ag-preview">
+                <div class="ag-preview-left">
+                  <div class="ag-pv-line">主提示词：{{ stockPreview.main_prompt_chars }} 字</div>
+                  <div class="ag-pv-line">系统提示词共 {{ stockPreview.system_chars }} 字</div>
+                  <div class="ag-pv-line">调用工具：{{ (stockPreview.tools || []).join('、') }}</div>
+                  <div class="ag-pv-line">温度 {{ stockPreview.model_params.temperature }} · 最大输出 {{ stockPreview.model_params.max_tokens }}</div>
+                </div>
+                <div class="ag-preview-right"><pre class="ag-pv-text">{{ stockPreview.system }}</pre></div>
               </div>
             </div>
           </template>
@@ -288,9 +332,11 @@ const selected = ref('customer_service')
 const agent = computed(() => store.cfg && store.cfg.agents && store.cfg.agents.customer_service)
 const goAgent = computed(() => (store.cfg && store.cfg.agents && store.cfg.agents.go) || {})
 const videoAgent = computed(() => (store.cfg && store.cfg.agents && store.cfg.agents.video_extract) || {})
-const agentList = computed(() => [agent.value, goAgent.value, videoAgent.value].filter(Boolean))
+const stockAgent = computed(() => (store.cfg && store.cfg.agents && store.cfg.agents.stock) || {})
+const agentList = computed(() => [agent.value, goAgent.value, videoAgent.value, stockAgent.value].filter(Boolean))
 const goMainChars = computed(() => (goAgent.value.main_prompt || '').length)
 const videoMainChars = computed(() => (videoAgent.value.main_prompt || '').length)
+const stockMainChars = computed(() => (stockAgent.value.main_prompt || '').length)
 const stage = ref('S4')
 const scene = ref('query')
 const currentStage = computed(() => stages.find(s => s.code === stage.value) || stages[3])
@@ -315,6 +361,8 @@ const goSample = ref('')
 const goPreview = ref(null)
 const videoSample = ref('')
 const videoPreview = ref(null)
+const stockSample = ref('')
+const stockPreview = ref(null)
 
 function touch() { markDirty() }
 function goto(v) { window.dispatchEvent(new CustomEvent('cs-goto', { detail: v })) }
@@ -323,7 +371,10 @@ function onBarAction(key) {
   else if (key === 'reset') resetAll()
 }
 function targetAgent(id) {
-  return id === 'go' ? goAgent.value : id === 'video_extract' ? videoAgent.value : agent.value
+  if (id === 'go') return goAgent.value
+  if (id === 'video_extract') return videoAgent.value
+  if (id === 'stock') return stockAgent.value
+  return agent.value
 }
 async function toggleAgent(id, e) {
   const target = targetAgent(id)
@@ -349,12 +400,15 @@ function toggleScope(key, e) {
   touch()
 }
 async function defaults(which = selected.value) {
-  return api.agentDefaults(which === 'go' ? 'go' : which === 'video_extract' ? 'video_extract' : '')
+  return api.agentDefaults(which === 'go' ? 'go'
+    : which === 'video_extract' ? 'video_extract'
+      : which === 'stock' ? 'stock' : '')
 }
 async function resetMainPrompt() {
   const d = await defaults()
   if (selected.value === 'go') goAgent.value.main_prompt = d.main_prompt
   else if (selected.value === 'video_extract') videoAgent.value.main_prompt = d.main_prompt
+  else if (selected.value === 'stock') stockAgent.value.main_prompt = d.main_prompt
   else agent.value.main_prompts[scene.value] = d.main_prompts[scene.value]
   touch()
   showToast('已恢复默认，点击保存配置生效', 'ok')
@@ -374,6 +428,7 @@ async function resetAll() {
   preview.value = null
   goPreview.value = null
   videoPreview.value = null
+  stockPreview.value = null
   showToast('已恢复默认，点击保存配置生效', 'ok')
 }
 async function runPreview() {
@@ -382,6 +437,8 @@ async function runPreview() {
     payload = { agent: 'go', draft: goAgent.value, position: goSample.value }
   } else if (selected.value === 'video_extract') {
     payload = { agent: 'video_extract', draft: videoAgent.value, sample_input: videoSample.value }
+  } else if (selected.value === 'stock') {
+    payload = { agent: 'stock', draft: stockAgent.value, sample_input: stockSample.value }
   } else {
     payload = { sample_input: sampleInput.value, agent: 'customer_service', draft: agent.value }
   }
@@ -393,6 +450,7 @@ async function runPreview() {
   }
   if (selected.value === 'go') goPreview.value = res.data
   else if (selected.value === 'video_extract') videoPreview.value = res.data
+  else if (selected.value === 'stock') stockPreview.value = res.data
   else preview.value = res.data
 }
 </script>

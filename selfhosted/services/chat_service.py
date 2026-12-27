@@ -14,10 +14,13 @@ import visitlog
 import skill_center
 import embedding_rebuild
 import video_extract
+import stock_service
 from agent_prompt import default_agent, preview_agent
 from go_agent_prompt import AGENT_ID as GO_AGENT_ID, default_go_agent, preview_go_agent
 from video_agent_prompt import (AGENT_ID as VIDEO_AGENT_ID,
                                 default_video_agent, preview_video_agent)
+from stock_agent_prompt import (AGENT_ID as STOCK_AGENT_ID,
+                                default_stock_agent, preview_stock_agent)
 from chat_core import handle_chat
 
 
@@ -48,6 +51,8 @@ class Handler(ServiceHandler):
                 self._send(200, default_go_agent())
             elif qs.get("agent") == VIDEO_AGENT_ID:
                 self._send(200, default_video_agent())
+            elif qs.get("agent") == STOCK_AGENT_ID:
+                self._send(200, default_stock_agent())
             else:
                 self._send(200, default_agent())
         elif path == "/api/tools":
@@ -79,7 +84,7 @@ class Handler(ServiceHandler):
                 "name": name,
                 "total_calls": int(counts.get(name, 0)),
                 "records": records,
-                "scope": "客服对话与视频提取智能体实际触发的工具调用，按 chat_log.tool_calls 与智能体调用累计",
+                "scope": "客服对话及各智能体实际触发的工具调用，按 chat_log.tool_calls 与智能体调用累计",
             })
         elif path == "/api/skills":
             cfg = load_config()
@@ -119,6 +124,11 @@ class Handler(ServiceHandler):
             self._send(200, {"title": entry["title"], "author": entry["author"],
                              "aweme_id": entry["aweme_id"], "duration": entry["duration"],
                              "size": entry["size"], "platform": "抖音"})
+        elif path == "/api/stock/codes":
+            qs = {k: v[0] for k, v in parse_qs(parsed.query).items()}
+            result = stock_service.get_codes(
+                self.headers.get("X-Auth-User", ""), qs.get("visitor_id", ""))
+            self._send(200 if result.get("ok") else 400, result)
         else:
             self._send(404, {"error": "not found", "service": "chat"})
 
@@ -164,7 +174,7 @@ class Handler(ServiceHandler):
 
         if path == "/api/agent/preview":
             agent_id = str(data.get("agent") or "customer_service")
-            if agent_id not in ("customer_service", GO_AGENT_ID, VIDEO_AGENT_ID):
+            if agent_id not in ("customer_service", GO_AGENT_ID, VIDEO_AGENT_ID, STOCK_AGENT_ID):
                 self._send(400, {"error": "unknown agent"})
                 return
             cfg = load_config()
@@ -172,6 +182,8 @@ class Handler(ServiceHandler):
                 result = preview_go_agent(cfg, data)
             elif agent_id == VIDEO_AGENT_ID:
                 result = preview_video_agent(cfg, data)
+            elif agent_id == STOCK_AGENT_ID:
+                result = preview_stock_agent(cfg, data)
             else:
                 result = preview_agent(cfg, data)
             if result.get("error"):
@@ -185,6 +197,44 @@ class Handler(ServiceHandler):
             visitlog.record_tool_call("extract_video", {"url": raw_url[:300]}, result,
                                       question=raw_url[:300],
                                       visitor_id=str(data.get("visitor_id") or "")[:64])
+            self._send(200 if result.get("ok") else 400, result)
+            return
+        if path == "/api/stock/query":
+            raw_code = str(data.get("code") or "").strip()
+            period = str(data.get("period") or "day").lower()
+            if period not in stock_service.PERIODS:
+                self._send(400, {"ok": False, "error": "不支持的周期"})
+                return
+            quote_result = tools.execute("get_stock_quote", {"code": raw_code})
+            visitlog.record_tool_call("get_stock_quote", {"code": raw_code[:32]}, quote_result,
+                                      question=raw_code[:200],
+                                      visitor_id=str(data.get("visitor_id") or "")[:64])
+            kline_result = tools.execute("get_stock_kline", {"code": raw_code, "period": period})
+            visitlog.record_tool_call("get_stock_kline", {"code": raw_code[:32], "period": period},
+                                      kline_result, question=raw_code[:200],
+                                      visitor_id=str(data.get("visitor_id") or "")[:64])
+            if not quote_result.get("ok"):
+                self._send(400, quote_result)
+                return
+            self._send(200, {
+                "ok": True,
+                "quote": quote_result,
+                "kline": kline_result if kline_result.get("ok") else None,
+                "kline_error": None if kline_result.get("ok") else kline_result.get("error"),
+            })
+            return
+        if path == "/api/stock/codes":
+            action = str(data.get("action") or "add").lower()
+            auth_user = self.headers.get("X-Auth-User", "")
+            vid = str(data.get("visitor_id") or "")[:64]
+            if action == "add":
+                result = stock_service.add_code(data.get("code"), auth_user, vid)
+            elif action == "remove":
+                result = stock_service.remove_code(data.get("code"), auth_user, vid)
+            elif action == "set":
+                result = stock_service.save_codes(data.get("codes") or [], auth_user, vid)
+            else:
+                result = {"ok": False, "error": "不支持的操作"}
             self._send(200 if result.get("ok") else 400, result)
             return
         if path == "/api/chat":

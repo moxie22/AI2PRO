@@ -47,6 +47,8 @@ RATE_LIMITS = (
     ("/api/go", None, 120, 60),
     ("/api/video/extract", "POST", 12, 60),
     ("/api/video/stream", "GET", 200, 60),
+    ("/api/stock/query", "POST", 60, 60),
+    ("/api/stock/codes", "POST", 30, 60),
 )
 _RATE_BUCKETS = {}
 _RATE_LOCK = threading.Lock()
@@ -85,6 +87,7 @@ PUBLIC_API = (
     ("/api/chat/file/upload", ("POST",)),
     ("/api/go", ("GET", "POST", "PUT", "DELETE", "OPTIONS")),
     ("/api/video", ("GET", "POST", "OPTIONS")),
+    ("/api/stock", ("GET", "POST", "OPTIONS")),
 )
 
 

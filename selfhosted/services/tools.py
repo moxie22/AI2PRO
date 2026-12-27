@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""服务层工具注册表：以镜像内 tools.py 为基础，热追加视频提取工具。
+"""服务层工具注册表：以镜像内 tools.py 为基础，热追加视频提取与 A 股行情工具。
 
 挂载卷只覆盖 services/，根 tools.py 随镜像固定；本模块保留镜像内全部基础工具，
-仅追加 extract_video，避免整份复制造成双份维护或覆盖已有工具分支。
+仅追加 extract_video、get_stock_quote、get_stock_kline，避免整份复制造成双份维护。
 """
 import importlib.util
 import sys
@@ -16,6 +16,56 @@ _base = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_base)
 
 import video_extract
+import stock_service
+
+STOCK_QUOTE_TOOL = {
+    "name": "get_stock_quote",
+    "description": (
+        "查询沪深 A 股实时行情：输入 6 位股票代码或 sh/sz 前缀代码，返回股票名称、现价、"
+        "涨跌额、涨跌幅、开盘、最高、最低、昨收、成交量、成交额、换手率、市盈率、市净率、"
+        "总市值与行情时间。当用户询问股价、行情、涨跌时使用。"
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "code": {
+                "type": "string",
+                "description": "A 股 6 位股票代码，例如 600519、000001，或 sh600519、sz000001",
+            },
+        },
+        "required": ["code"],
+    },
+    "run": lambda params: stock_service.get_stock_quote(params),
+    "category": "行情工具",
+    "source": "东方财富 / 腾讯财经",
+}
+
+STOCK_KLINE_TOOL = {
+    "name": "get_stock_kline",
+    "description": (
+        "查询沪深 A 股 K 线数据：输入 6 位股票代码与周期（year 年、month 月、day 日、"
+        "hour 60 分钟、minute 5 分钟），返回按时间升序的开高低收与成交量序列。"
+        "当用户需要查看走势、K 线图或历史行情时使用。"
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "code": {
+                "type": "string",
+                "description": "A 股 6 位股票代码，例如 600519、000001",
+            },
+            "period": {
+                "type": "string",
+                "enum": ["year", "month", "day", "hour", "minute"],
+                "description": "K 线周期，默认 day",
+            },
+        },
+        "required": ["code"],
+    },
+    "run": lambda params: stock_service.get_stock_kline(params),
+    "category": "行情工具",
+    "source": "新浪财经（不复权）",
+}
 
 EXTRACT_VIDEO_TOOL = {
     "name": "extract_video",
@@ -38,7 +88,7 @@ EXTRACT_VIDEO_TOOL = {
     "source": "抖音分享页",
 }
 
-TOOLS = list(_base.TOOLS) + [EXTRACT_VIDEO_TOOL]
+TOOLS = list(_base.TOOLS) + [EXTRACT_VIDEO_TOOL, STOCK_QUOTE_TOOL, STOCK_KLINE_TOOL]
 BY_NAME = {t["name"]: t for t in TOOLS}
 _ok = _base._ok
 _err = _base._err

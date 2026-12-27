@@ -31,6 +31,7 @@ _SERVICES_DIR = str(Path(__file__).resolve().parent)
 while _SERVICES_DIR in sys.path:
     sys.path.remove(_SERVICES_DIR)
 sys.path.insert(0, _SERVICES_DIR)
+from go_agent_prompt import default_go_agent
 
 # 容器（nanoserver 精简系统）缺少部分公共根证书，urllib 默认校验外网 HTTPS 会报
 # "self-signed certificate in certificate chain"。统一改用 certifi 公共根证书包建
@@ -176,7 +177,7 @@ DEFAULT_CONFIG = {
     },
     "voice": {"enabled": True, "language": "zh-CN"},
     "conversation_retention": {"max_rows": 10000, "max_days": 90},
-    "agents": {"customer_service": default_agent()},
+    "agents": {"customer_service": default_agent(), "go": default_go_agent()},
     "entries": {
         "chat": True,
         "go": True,
@@ -298,6 +299,7 @@ def merge_defaults(saved):
     cs = saved_agents.get("customer_service") if isinstance(saved_agents.get("customer_service"), dict) else {}
     agents = dict(saved_agents)
     agents["customer_service"] = default_agent(cs, scenes=saved_scenes)
+    agents["go"] = default_go_agent(saved_agents.get("go"))
     out["agents"] = agents
     return out
 

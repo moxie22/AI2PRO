@@ -74,6 +74,7 @@ export const api = {
   agentPreview: (payload) => postJson('/api/agent/preview', payload),
   saveConfig: (cfg) => postJson('/api/config', cfg),
   tools: () => getJson('/api/tools'),
+  toolUsage: (name, limit) => getJson('/api/tool/usage?' + qs({ name, limit })),
   status: () => getJson('/api/status'),
   baseline: () => getJson('/api/baseline'),
   chat: (messages, extra) => postJson('/api/chat', Object.assign({ messages }, extra || {})),

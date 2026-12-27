@@ -20,6 +20,10 @@
           </div>
           <div class="tool-desc">{{ t.description }}</div>
           <div class="tool-params">参数：{{ propNames(t).length ? propNames(t).join(', ') : '无' }}</div>
+          <div class="tool-usage" :id="'toolUsage_' + t.name">
+            <span class="tool-calls">累计调用 <b>{{ t.call_count || 0 }}</b> 次</span>
+            <button class="ui-btn ui-btn-default ui-btn-sm" @click="openUsage(t.name)">调用记录</button>
+          </div>
           <div class="tool-actions">
             <button class="ui-btn ui-btn-default ui-btn-sm" @click="togglePanel(t.name)">测试接口</button>
           </div>
@@ -36,6 +40,30 @@
       <Pager :page="store.toolPage" :pages="toolPages" :total="filtered.length" :size="store.toolSize"
         @page="onPage" @size="onSize" />
     </div>
+
+    <DrawerPanel :model-value="!!usageName" @update:model-value="closeUsage"
+      :title="'调用记录 · ' + usageName" width="640px">
+      <div id="toolUsageDrawer" class="tu-wrap">
+        <div class="tu-scope">
+          累计调用 <b>{{ usageTotal }}</b> 次 · 统计口径：客服对话中实际触发的工具调用，按 chat_log.tool_calls 累计
+        </div>
+        <div v-if="usageLoading" class="ui-alert">加载中…</div>
+        <div v-else-if="!usageRecords.length" class="ui-empty-card">暂无调用记录</div>
+        <div v-else class="tu-list">
+          <article v-for="(r, idx) in usageRecords" :key="(r.id || 0) + '-' + r.time + '-' + idx" class="tu-item">
+            <div class="tu-head">
+              <span class="tu-time">{{ r.time }}</span>
+              <span class="ui-tag" :class="r.ok ? 'ui-tag-green' : 'ui-tag-red'">{{ r.ok ? '成功' : '失败' }}</span>
+              <span class="tu-meta">访客 {{ r.visitor_id || '—' }} · 会话 {{ r.session_id ? r.session_id.slice(0, 8) : '—' }}</span>
+            </div>
+            <div class="tu-q">提问：{{ r.question || '—' }}</div>
+            <div class="tu-params">参数：{{ fmtJson(r.params) }}</div>
+            <div v-if="r.error" class="tu-error">错误：{{ r.error }}</div>
+            <div v-else class="tu-result">结果：{{ r.result_summary || '—' }}</div>
+          </article>
+        </div>
+      </div>
+    </DrawerPanel>
   </section>
 </template>
 
@@ -46,6 +74,7 @@ import { api } from '../../api'
 import Pager from '../../components/Pager.vue'
 import FilterCard from '../../components/FilterCard.vue'
 import ActionBar from '../../components/dash/ActionBar.vue'
+import DrawerPanel from '../../components/dash/DrawerPanel.vue'
 
 const cats = computed(() => ['全部'].concat(Array.from(new Set(store.tools.map(t => t.category)))))
 const filtered = computed(() => {
@@ -65,6 +94,10 @@ const pageTools = computed(() => {
 const openPanel = ref('')
 const argValues = reactive({})
 const testResults = reactive({})
+const usageName = ref('')
+const usageRecords = ref([])
+const usageTotal = ref(0)
+const usageLoading = ref(false)
 
 function propNames(t) { return Object.keys((t.parameters && t.parameters.properties) || {}) }
 function isRequired(t, k) { return ((t.parameters && t.parameters.required) || []).includes(k) }
@@ -75,6 +108,23 @@ function onSize(sz) { store.toolSize = sz; store.toolPage = 1 }
 function toggleTool(t, e) { t.enabled = e.target.checked; markDirty() }
 function togglePanel(name) { openPanel.value = openPanel.value === name ? '' : name }
 function onBarAction(key) { if (key === 'save') saveConfig() }
+function fmtJson(v) { try { return JSON.stringify(v || {}) } catch (e) { return String(v || '') } }
+function closeUsage() { usageName.value = '' }
+async function openUsage(name) {
+  usageName.value = name
+  usageRecords.value = []
+  usageTotal.value = 0
+  usageLoading.value = true
+  try {
+    const res = await api.toolUsage(name, 50)
+    usageRecords.value = Array.isArray(res && res.records) ? res.records : []
+    usageTotal.value = Number(res && res.total_calls) || 0
+  } catch (e) {
+    usageRecords.value = []
+  } finally {
+    usageLoading.value = false
+  }
+}
 
 async function runTest(t) {
   const params = {}
@@ -101,3 +151,20 @@ async function runTest(t) {
   }
 }
 </script>
+
+<style scoped>
+.tool-usage{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line2)}
+.tool-calls{font-size:var(--font-size-aux);color:var(--color-text-secondary)}
+.tool-calls b{color:var(--brand);font-weight:600}
+.tu-wrap{display:flex;flex-direction:column;gap:12px}
+.tu-scope{font-size:var(--font-size-aux);color:var(--color-text-secondary);background:var(--card2);border:1px solid var(--line2);border-radius:6px;padding:8px 10px;line-height:1.6}
+.tu-scope b{color:var(--brand)}
+.tu-list{display:flex;flex-direction:column;gap:10px}
+.tu-item{border:1px solid var(--line2);border-radius:8px;padding:10px 12px;background:var(--card)}
+.tu-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.tu-time{font-family:var(--mono);font-size:var(--font-size-caption);color:var(--txt)}
+.tu-meta{margin-left:auto;font-size:var(--font-size-caption);color:var(--dim)}
+.tu-q,.tu-params,.tu-result,.tu-error{font-size:var(--font-size-aux);line-height:1.6;color:var(--color-text-secondary);word-break:break-word}
+.tu-error{color:var(--err)}
+.tu-params,.tu-result{font-family:var(--mono);font-size:var(--font-size-caption)}
+</style>

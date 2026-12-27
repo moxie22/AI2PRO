@@ -138,6 +138,7 @@ API_PERM_RULES = (
     ("/api/conversations", "DELETE", ("btn:conversations:query",)),
     # 工具中心与智能体
     ("/api/tool/test", "POST", ("btn:tools:test",)),
+    ("/api/tool/usage", "GET", ("menu:tools", "btn:tools:query")),
     ("/api/tools", "GET", ("menu:tools", "btn:tools:query")),
     ("/api/tools", "POST", ("btn:tools:save",)),
     ("/api/tools", "PUT", ("btn:tools:save",)),

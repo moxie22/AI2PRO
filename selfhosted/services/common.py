@@ -24,7 +24,6 @@ from http.server import BaseHTTPRequestHandler
 import tools
 import db
 from agent_prompt import default_agent, DEFAULT_MAIN_PROMPTS
-from go_agent_prompt import default_go_agent
 
 # agent_prompt 导入时把父目录插到搜索路径首位，使后续业务模块误加载镜像内旧文件；
 # 这里把挂载覆盖目录重新置顶，保证 services/ 下的新版始终优先。
@@ -177,7 +176,7 @@ DEFAULT_CONFIG = {
     },
     "voice": {"enabled": True, "language": "zh-CN"},
     "conversation_retention": {"max_rows": 10000, "max_days": 90},
-    "agents": {"customer_service": default_agent(), "go": default_go_agent()},
+    "agents": {"customer_service": default_agent()},
     "entries": {
         "chat": True,
         "go": True,
@@ -214,6 +213,7 @@ API_ROUTES = (
     ("/api/chat/file", "file"),
     ("/api/chat", "chat"),
     ("/api/tool/test", "chat"),
+    ("/api/tool/usage", "chat"),
     ("/api/tools", "chat"),
     ("/api/embeddings", "chat"),
     ("/api/kb/search", "kb"),
@@ -297,7 +297,6 @@ def merge_defaults(saved):
     cs = saved_agents.get("customer_service") if isinstance(saved_agents.get("customer_service"), dict) else {}
     agents = dict(saved_agents)
     agents["customer_service"] = default_agent(cs, scenes=saved_scenes)
-    agents["go"] = default_go_agent(saved_agents.get("go"))
     out["agents"] = agents
     return out
 

@@ -554,3 +554,101 @@ def dashboard_stats(status=None):
                 except Exception:
                     pass
     return out
+
+
+TOOL_COUNT_CACHE_KEY = "cs:tool:call_counts"
+TOOL_COUNT_CACHE_TTL = 60
+TOOL_RECORD_SCAN_LIMIT = 1000
+
+
+def tool_call_counts():
+    """按工具汇总客服对话中的实际调用次数，来源 chat_log.tool_calls，Redis 缓存 60 秒。"""
+    try:
+        client = db._redis()
+        if client is not None:
+            raw = client.get(TOOL_COUNT_CACHE_KEY)
+            if raw:
+                return json.loads(raw or "{}")
+    except Exception:
+        client = None
+    counts = {}
+    conn = None
+    try:
+        conn = db._connect()
+        with conn.cursor() as cur:
+            cur.execute("SELECT `tool_calls` FROM chat_log")
+            for (raw,) in cur.fetchall():
+                try:
+                    arr = json.loads(raw or "[]")
+                except Exception:
+                    continue
+                for tc in arr:
+                    if isinstance(tc, dict) and tc.get("name"):
+                        nm = str(tc["name"])
+                        counts[nm] = counts.get(nm, 0) + 1
+    except Exception:
+        return {}
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+    try:
+        if client is not None:
+            client.setex(TOOL_COUNT_CACHE_KEY, TOOL_COUNT_CACHE_TTL,
+                         json.dumps(counts, ensure_ascii=False))
+    except Exception:
+        pass
+    return counts
+
+
+def tool_call_records(name, limit=50):
+    """返回指定工具最近的实际调用明细，按对话轮次倒序。"""
+    name = str(name or "").strip()
+    if not name:
+        return []
+    limit = max(1, min(100, int(limit or 50)))
+    rows = []
+    conn = None
+    try:
+        conn = db._connect()
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT `id`,`session_id`,`visitor_id`,`asked_at`,`question`,`total_ms`,`tool_calls` "
+                "FROM chat_log ORDER BY `asked_at` DESC, `id` DESC LIMIT %s",
+                (TOOL_RECORD_SCAN_LIMIT,))
+            for rid, sid, vid, asked_at, question, total_ms, raw in cur.fetchall():
+                try:
+                    arr = json.loads(raw or "[]")
+                except Exception:
+                    continue
+                for tc in arr:
+                    if not isinstance(tc, dict) or tc.get("name") != name:
+                        continue
+                    result = tc.get("result")
+                    ok = bool(result.get("ok")) if isinstance(result, dict) else False
+                    err = result.get("error", "") if isinstance(result, dict) else ""
+                    summary = json.dumps(result, ensure_ascii=False) if result is not None else ""
+                    rows.append({
+                        "id": rid,
+                        "time": asked_at.strftime("%Y-%m-%d %H:%M:%S") if hasattr(asked_at, "strftime") else str(asked_at),
+                        "session_id": sid or "",
+                        "visitor_id": vid or "",
+                        "question": (question or "")[:300],
+                        "params": tc.get("params") or {},
+                        "ok": ok,
+                        "error": str(err or "")[:200],
+                        "result_summary": summary[:300],
+                    })
+                    if len(rows) >= limit:
+                        return rows
+    except Exception:
+        return []
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+    return rows

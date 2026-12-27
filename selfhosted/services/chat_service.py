@@ -10,9 +10,9 @@ from http.server import ThreadingHTTPServer
 
 from common import ServiceHandler, SERVICE_PORTS, SERVICE_BIND, load_config
 import tools
+import visitlog
 import embedding_rebuild
 from agent_prompt import default_agent, preview_agent
-from go_agent_prompt import AGENT_ID as GO_AGENT_ID, default_go_agent, preview_go_agent
 from chat_core import handle_chat
 
 
@@ -21,21 +21,38 @@ class Handler(ServiceHandler):
         parsed = urlparse(self.path)
         path = parsed.path
         if path == "/api/agent/defaults":
-            qs = {k: v[0] for k, v in parse_qs(parsed.query).items()}
-            if qs.get("agent") == GO_AGENT_ID:
-                self._send(200, default_go_agent())
-            else:
-                self._send(200, default_agent())
+            self._send(200, default_agent())
         elif path == "/api/tools":
             cfg = load_config()
             enabled = set(cfg.get("tools_enabled", []))
+            counts = visitlog.tool_call_counts()
             items = []
             for t in tools.catalog():
                 item = dict(t)
                 item["enabled"] = t["name"] in enabled
+                item["call_count"] = int(counts.get(t["name"], 0))
                 items.append(item)
             self._send(200, {"tools": items, "total": len(items),
-                             "enabled_count": len(enabled)})
+                             "enabled_count": len(enabled),
+                             "total_calls": sum(int(v) for v in counts.values())})
+        elif path == "/api/tool/usage":
+            qs = {k: v[0] for k, v in parse_qs(parsed.query).items()}
+            name = str(qs.get("name", "") or "").strip()
+            if not name:
+                self._send(400, {"error": "name required"})
+                return
+            try:
+                limit = int(qs.get("limit", "50"))
+            except (TypeError, ValueError):
+                limit = 50
+            counts = visitlog.tool_call_counts()
+            records = visitlog.tool_call_records(name, limit)
+            self._send(200, {
+                "name": name,
+                "total_calls": int(counts.get(name, 0)),
+                "records": records,
+                "scope": "客服对话中实际触发的工具调用，按 chat_log.tool_calls 累计",
+            })
         else:
             self._send(404, {"error": "not found", "service": "chat"})
 
@@ -50,13 +67,10 @@ class Handler(ServiceHandler):
             return
 
         if path == "/api/agent/preview":
-            agent_id = str(data.get("agent") or "customer_service")
-            if agent_id not in ("customer_service", GO_AGENT_ID):
+            if str(data.get("agent") or "customer_service") != "customer_service":
                 self._send(400, {"error": "unknown agent"})
                 return
-            cfg = load_config()
-            result = (preview_go_agent(cfg, data) if agent_id == GO_AGENT_ID
-                      else preview_agent(cfg, data))
+            result = preview_agent(load_config(), data)
             if result.get("error"):
                 self._send(400, result)
                 return

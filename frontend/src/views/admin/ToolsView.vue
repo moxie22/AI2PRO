@@ -20,12 +20,12 @@
           </div>
           <div class="tool-desc">{{ t.description }}</div>
           <div class="tool-params">参数：{{ propNames(t).length ? propNames(t).join(', ') : '无' }}</div>
-          <div class="tool-usage" :id="'toolUsage_' + t.name">
+          <div class="tool-actions" :id="'toolUsage_' + t.name">
             <span class="tool-calls">累计调用 <b>{{ t.call_count || 0 }}</b> 次</span>
-            <button class="ui-btn ui-btn-default ui-btn-sm" @click="openUsage(t.name)">调用记录</button>
-          </div>
-          <div class="tool-actions">
-            <button class="ui-btn ui-btn-default ui-btn-sm" @click="togglePanel(t.name)">测试接口</button>
+            <div class="ui-row-actions">
+              <button class="ui-btn ui-btn-default ui-btn-sm" @click="openUsage(t.name)">调用记录</button>
+              <button class="ui-btn ui-btn-default ui-btn-sm" @click="togglePanel(t.name)">测试接口</button>
+            </div>
           </div>
           <div class="testpanel" :class="{ open: openPanel === t.name }">
             <div class="arg" v-for="k in propNames(t)" :key="k">
@@ -153,7 +153,8 @@ async function runTest(t) {
 </script>
 
 <style scoped>
-.tool-usage{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line2)}
+.tool-actions{margin-top:10px;padding-top:10px;border-top:1px solid var(--line2);display:flex;align-items:center;gap:8px}
+.tool-actions .ui-row-actions{margin-left:auto}
 .tool-calls{font-size:var(--font-size-aux);color:var(--color-text-secondary)}
 .tool-calls b{color:var(--brand);font-weight:600}
 .tu-wrap{display:flex;flex-direction:column;gap:12px}

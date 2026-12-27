@@ -79,6 +79,11 @@ PERMISSION_CATALOG = [
                 {"code": "btn:agents:preview", "name": "生成提示词预览"},
                 {"code": "btn:agents:entry", "name": "配置客服与围棋入口"},
             ]},
+            {"code": "menu:skills", "name": "技能中心", "buttons": [
+                {"code": "btn:skills:save", "name": "保存技能编排"},
+                {"code": "btn:skills:delete", "name": "删除技能"},
+                {"code": "btn:skills:run", "name": "试运行技能编排"},
+            ]},
         ],
     },
     {
@@ -113,6 +118,7 @@ VIEW_MENU_PERM = {
     "kb": "menu:kb",
     "tools": "menu:tools",
     "agents": "menu:agents",
+    "skills": "menu:skills",
     "users": "menu:users",
     "permissions": "menu:permissions",
 }
@@ -140,6 +146,13 @@ API_PERM_RULES = (
     ("/api/tool/test", "POST", ("btn:tools:test",)),
     ("/api/tool/usage", "GET", ("menu:tools", "btn:tools:query")),
     ("/api/tools", "GET", ("menu:tools", "btn:tools:query")),
+    # 技能中心：编排维护按按钮权限，试运行与查看按菜单权限
+    ("/api/skills/preview", "POST", ("menu:skills", "btn:skills:run")),
+    ("/api/skills/usage", "GET", ("menu:skills", "btn:skills:save")),
+    ("/api/skills", "GET", ("menu:skills", "btn:skills:save")),
+    ("/api/skills", "POST", ("btn:skills:save",)),
+    ("/api/skills", "PUT", ("btn:skills:save",)),
+    ("/api/skills", "DELETE", ("btn:skills:delete",)),
     ("/api/tools", "POST", ("btn:tools:save",)),
     ("/api/tools", "PUT", ("btn:tools:save",)),
     ("/api/tools", "DELETE", ("btn:tools:save",)),
@@ -379,6 +392,28 @@ def init_auth():
                     )
                     uid = cur.lastrowid
                 # 初始化账号补齐全权限（只增不删，保留管理员后续调整）
+                for code in ALL_PERMS:
+                    cur.execute(
+                        "INSERT IGNORE INTO sys_user_permission (`user_id`,`perm_code`,`created_at`) VALUES (%s,%s,%s)",
+                        (uid, code, now),
+                    )
+    finally:
+        conn.close()
+    return True
+
+
+def grant_init_permissions():
+    """为初始化账号补齐权限目录中的新增权限，不依赖建表 DDL，只增不删。"""
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            now = _now()
+            for username in INIT_USERS:
+                cur.execute("SELECT id FROM sys_user WHERE username=%s", (username,))
+                row = cur.fetchone()
+                if not row:
+                    continue
+                uid = row[0]
                 for code in ALL_PERMS:
                     cur.execute(
                         "INSERT IGNORE INTO sys_user_permission (`user_id`,`perm_code`,`created_at`) VALUES (%s,%s,%s)",

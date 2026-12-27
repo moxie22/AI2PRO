@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""对话编排服务：/api/chat、/api/tools、/api/tool/test。
+"""对话编排服务：/api/chat、/api/tools、/api/tool/test、/api/skills。
 
 监听本地回环，由网关转发。业务对象与 server.py 一致：
 调 DeepSeek、多轮工具调用、拼 system、记 trace。
@@ -11,6 +11,7 @@ from http.server import ThreadingHTTPServer
 from common import ServiceHandler, SERVICE_PORTS, SERVICE_BIND, load_config
 import tools
 import visitlog
+import skill_center
 import embedding_rebuild
 from agent_prompt import default_agent, preview_agent
 from chat_core import handle_chat
@@ -53,8 +54,56 @@ class Handler(ServiceHandler):
                 "records": records,
                 "scope": "客服对话中实际触发的工具调用，按 chat_log.tool_calls 累计",
             })
+        elif path == "/api/skills":
+            cfg = load_config()
+            catalog = tools.catalog()
+            items = skill_center.get_skills(cfg)
+            self._send(200, {
+                "skills": items,
+                "tools": [{"name": t["name"], "description": t["description"],
+                           "category": t["category"]} for t in catalog],
+                "total": len(items),
+                "usage": skill_center.usage_stats(),
+            })
+        elif path == "/api/skills/usage":
+            qs = {k: v[0] for k, v in parse_qs(parsed.query).items()}
+            try:
+                limit = int(qs.get("limit", "1000"))
+            except (TypeError, ValueError):
+                limit = 1000
+            self._send(200, skill_center.usage_stats(limit))
         else:
             self._send(404, {"error": "not found", "service": "chat"})
+
+    def do_PUT(self):
+        path = urlparse(self.path).path
+        if path != "/api/skills":
+            self._send(404, {"error": "not found", "service": "chat"})
+            return
+        length = int(self.headers.get("Content-Length", "0"))
+        try:
+            data = json.loads(self.rfile.read(length) or b"{}")
+        except Exception:
+            self._send(400, {"error": "invalid json"})
+            return
+        if not isinstance(data, dict):
+            self._send(400, {"error": "invalid payload"})
+            return
+        code, body = skill_center.save_skill(data, skill_id=data.get("id"))
+        self._send(code, body)
+
+    def do_DELETE(self):
+        parsed = urlparse(self.path)
+        if parsed.path != "/api/skills":
+            self._send(404, {"error": "not found", "service": "chat"})
+            return
+        qs = {k: v[0] for k, v in parse_qs(parsed.query).items()}
+        skill_id = str(qs.get("id", "") or "").strip()
+        if not skill_id:
+            self._send(400, {"error": "id required"})
+            return
+        code, body = skill_center.delete_skill(skill_id)
+        self._send(code, body)
 
     def do_POST(self):
         path = urlparse(self.path).path
@@ -83,6 +132,25 @@ class Handler(ServiceHandler):
             name = data.get("name", "")
             params = data.get("params", {})
             self._send(200, tools.execute(name, params))
+            return
+        if path == "/api/skills/preview":
+            skill = data.get("skill")
+            if not isinstance(skill, dict):
+                self._send(400, {"error": "skill required"})
+                return
+            code, body = skill_center.preview_skill(skill, data.get("sample_input", ""))
+            self._send(code, body)
+            return
+        if path == "/api/skills":
+            if not isinstance(data, dict):
+                self._send(400, {"error": "invalid payload"})
+                return
+            sid = str(data.get("id") or "")
+            if sid and any(x["id"] == sid for x in skill_center.get_skills()):
+                self._send(409, {"error": "技能标识已存在"})
+                return
+            code, body = skill_center.save_skill(data)
+            self._send(code, body)
             return
         if path == "/api/embeddings/rebuild":
             ref_type = str(data.get("ref_type") or "product")

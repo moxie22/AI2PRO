@@ -362,6 +362,11 @@ if __name__ == "__main__":
         import traceback
         traceback.print_exc()
     try:
+        auth.grant_init_permissions()
+    except Exception:
+        import traceback
+        traceback.print_exc()
+    try:
         auth.enforce_session_ttl()
     except Exception:
         import traceback

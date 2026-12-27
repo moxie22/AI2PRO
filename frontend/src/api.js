@@ -75,6 +75,17 @@ export const api = {
   saveConfig: (cfg) => postJson('/api/config', cfg),
   tools: () => getJson('/api/tools'),
   toolUsage: (name, limit) => getJson('/api/tool/usage?' + qs({ name, limit })),
+
+  // ---- 技能中心：编排、试运行与调用统计 ----
+  skills: () => getJson('/api/skills'),
+  saveSkill: (payload) => sendJson('/api/skills', 'PUT', payload),
+  deleteSkill: (id) => sendJson('/api/skills?id=' + encodeURIComponent(id), 'DELETE'),
+  previewSkill: async (skill, sampleInput) => {
+    const res = await postJson('/api/skills/preview', { skill, sample_input: sampleInput })
+    if (!res.ok) throw new Error((res.data && res.data.error) || res.status)
+    return res.data
+  },
+  skillUsage: (limit) => getJson('/api/skills/usage' + (limit ? '?limit=' + limit : '')),
   status: () => getJson('/api/status'),
   baseline: () => getJson('/api/baseline'),
   chat: (messages, extra) => postJson('/api/chat', Object.assign({ messages }, extra || {})),

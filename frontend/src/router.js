@@ -40,6 +40,7 @@ export const VIEW_PERM = {
   governance: 'menu:governance',
   kb: 'menu:kb',
   tools: 'menu:tools',
+  skills: 'menu:skills',
   agents: 'menu:agents',
   users: 'menu:users',
   permissions: 'menu:permissions'

@@ -215,6 +215,7 @@ API_ROUTES = (
     ("/api/tool/test", "chat"),
     ("/api/tool/usage", "chat"),
     ("/api/tools", "chat"),
+    ("/api/skills", "chat"),
     ("/api/embeddings", "chat"),
     ("/api/kb/search", "kb"),
     ("/api/doc/search", "kb"),

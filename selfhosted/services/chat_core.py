@@ -9,6 +9,7 @@ import json
 import re
 import time
 import urllib.error
+import urllib.parse
 
 from common import (
     KB_FILE, DEEPSEEK_KEY, MAX_TOOL_ROUNDS,
@@ -63,16 +64,209 @@ def strip_phantom_card_claims(text):
     return "\n".join(kept).strip()
 
 
-def execute_tool(name, params):
+PRODUCT_RECOMMEND_LIMIT = 3
+
+_PRODUCT_SYNONYMS = {
+    "排插": ("接线板", "插线板", "插座总控", "电源插座"),
+    "插座": ("排插", "接线板", "插线板", "插座总控"),
+    "接线板": ("排插", "插线板", "插座总控", "插座"),
+    "插线板": ("排插", "接线板", "插座总控", "插座"),
+}
+
+_STOP_PHRASES = (
+    "我想买一个", "我想买个", "我想买", "我要买一个", "我要买个", "我要买",
+    "帮我推荐", "帮我找", "帮我查", "推荐一下", "推荐几个", "推荐",
+    "请问一下", "请问", "有没有", "有吗", "买一个", "买个", "买",
+    "一下", "一个", "哪些", "什么", "怎么", "如何", "可以", "能",
+    "吗", "呢", "啊", "呀", "吧", "的", "了", "最", "合适", "合理",
+)
+
+
+def _question_terms(text):
+    """从用户问题提取用于商品相关性打分的词项：(词, 是否同义词)。"""
+    s = str(text or "").lower()
+    for phrase in _STOP_PHRASES:
+        s = s.replace(phrase, " ")
+    raw = re.findall(r"[a-z0-9][a-z0-9\-_/]*|[\u4e00-\u9fff]+", s, re.U)
+    terms = []
+    seen = set()
+
+    def add(word, synonym=False):
+        w = str(word or "").strip().lower()
+        if len(w) < 2 or w in seen:
+            return
+        seen.add(w)
+        terms.append((w, synonym))
+
+    for part in raw:
+        if re.search(r"\d", part) or re.match(r"^[a-z]+$", part):
+            add(part, False)
+            continue
+        add(part, False)
+        for n in range(2, min(len(part), 6) + 1):
+            for i in range(len(part) - n + 1):
+                add(part[i:i + n], False)
+    for word, _ in list(terms):
+        for key, syns in _PRODUCT_SYNONYMS.items():
+            if key in word:
+                for syn in syns:
+                    add(syn, True)
+    return terms
+
+
+def _score_product(item, terms):
+    """按用户词项与商品字段的命中强度打分，型号/编码命中权重最高。"""
+    name = " ".join(str(item.get(k) or "") for k in ("name", "title", "stdTitle")).lower()
+    cat = " ".join(str(item.get(k) or "") for k in ("category", "categoryName", "categoryPath")).lower()
+    brand = str(item.get("brand") or "").lower()
+    attrs = " ".join(
+        "%s %s" % (a.get("name", ""), a.get("value", ""))
+        for a in (item.get("attrs") or []) if isinstance(a, dict)
+    ).lower()
+    code = str(item.get("id") or item.get("code") or "").lower()
+    score = 0
+    for word, synonym in terms:
+        w = 0.65 if synonym else 1.0
+        if word in name:
+            score += 12 * w
+        if word in cat:
+            score += 6 * w
+        if word in brand:
+            score += 5 * w
+        if word in attrs:
+            score += 4 * w
+        if word in code:
+            score += 10 * w
+    return round(score, 2)
+
+
+_CATEGORY_WORDS = frozenset(
+    ["排插", "插座", "接线板", "插线板", "插座总控", "电源插座"]
+)
+
+
+def _product_hay(item):
+    parts = [
+        item.get("name"), item.get("title"), item.get("stdTitle"),
+        item.get("category"), item.get("categoryName"), item.get("categoryPath"),
+    ]
+    parts.extend(
+        "%s %s" % (a.get("name", ""), a.get("value", ""))
+        for a in (item.get("attrs") or []) if isinstance(a, dict)
+    )
+    return " ".join(str(p or "") for p in parts).lower()
+
+
+def _filter_by_category(items, terms):
+    """用户明确提到品类词时，只保留命中该品类（含同义）的商品。"""
+    must = [w for w, syn in terms if not syn and w in _CATEGORY_WORDS]
+    if not must:
+        return items
+    kept = [it for it in items if any(w in _product_hay(it) for w in must)]
+    return kept or items
+
+
+def _product_images():
+    """返回商品图片映射：{商品编码: 图片地址}，兼容内嵌 data URL 的 images 表。"""
+    try:
+        import product_center
+        doc = product_center._load_doc()
+        out = {}
+        for it in (doc.get("items") or []):
+            if isinstance(it, dict):
+                img = it.get("image")
+                if img:
+                    out[str(it.get("id") or "")] = img
+        for key, val in (doc.get("images") or {}).items():
+            out.setdefault(str(key), val)
+        return out
+    except Exception:
+        return {}
+
+
+def _product_card_from_item(item, images=None):
+    """工具未带卡片时，从商品条目兜底生成客服商品卡片。"""
+    code = str(item.get("id") or item.get("code") or "")
+    img = str(item.get("image") or "")
+    if not img:
+        img = str((images or {}).get(code) or "")
+    if img.startswith("data:image/"):
+        img = ""
+        for key, val in (images or {}).items():
+            if val == img:
+                img = "/api/products/image?key=" + urllib.parse.quote(str(key))
+                break
+    return {
+        "type": "product",
+        "title": item.get("title") or item.get("stdTitle") or item.get("name") or "",
+        "image": img,
+        "code": item.get("id") or item.get("code") or "",
+        "brand": item.get("brand") or "",
+        "category": item.get("categoryName") or item.get("category") or "",
+        "price": None,
+    }
+
+
+def rank_products_result(result, question="", limit=PRODUCT_RECOMMEND_LIMIT):
+    """对商品查询结果按相关性打分，取最合理的 limit 个并补齐卡片。"""
+    if not isinstance(result, dict) or result.get("ok") is not True:
+        return result
+    items = result.get("items") or []
+    if not items:
+        return result
+    terms = _question_terms(question)
+    candidates = _filter_by_category(items, terms)
+    ranked = sorted(enumerate(candidates), key=lambda x: (-_score_product(x[1], terms), x[0]))
+    top = [it for _, it in ranked[:limit]]
+    out = dict(result)
+    out["items"] = top
+    existing = {}
+    for c in (result.get("cards") or []):
+        if isinstance(c, dict):
+            key = c.get("code") or c.get("id") or ""
+            if key:
+                existing[key] = c
+    images = None if len(existing) >= len(top) else _product_images()
+    cards = []
+    for it in top:
+        code = str(it.get("id") or it.get("code") or "")
+        cards.append(existing.get(code) or _product_card_from_item(it, images))
+    out["cards"] = cards[:limit]
+    return out
+
+
+def rank_collected_cards(cards, question="", limit=PRODUCT_RECOMMEND_LIMIT):
+    """多轮工具累计的卡片去重、按用户问题统一重排，最多保留 limit 个。"""
+    if not cards:
+        return cards
+    terms = _question_terms(question)
+    seen = set()
+    unique = []
+    for card in cards:
+        key = str(card.get("code") or card.get("id") or card.get("title") or "")
+        if key and key in seen:
+            continue
+        if key:
+            seen.add(key)
+        unique.append(card)
+    candidates = _filter_by_category(unique, terms)
+    ranked = sorted(enumerate(candidates), key=lambda x: (-_score_product(x[1], terms), x[0]))
+    return [c for _, c in ranked[:limit]]
+
+
+def execute_tool(name, params, question=""):
     """执行工具；商品查询整串未命中时按词降级重试，返回 (结果, 实际参数)。"""
-    result = tools.execute(name, params)
+    probe_params = dict(params or {})
+    if name == "query_products":
+        probe_params["limit"] = 20
+    result = tools.execute(name, probe_params)
     if name != "query_products" or not isinstance(result, dict) or result.get("ok") is not True:
-        return result, params
+        return result, probe_params
     if (result.get("total") or 0) > 0:
-        return result, params
-    q = str((params or {}).get("query") or (params or {}).get("q") or "").strip()
+        return rank_products_result(result, question), probe_params
+    q = str(probe_params.get("query") or probe_params.get("q") or "").strip()
     if not q:
-        return result, params
+        return result, probe_params
     parts = re.findall(r"[A-Za-z0-9]+|[\u4e00-\u9fff]+", q)
     models = [p for p in parts if re.search(r"\d", p)]
     candidates = list(models)
@@ -86,13 +280,13 @@ def execute_tool(name, params):
     for cand in candidates:
         if cand == q:
             continue
-        probe = dict(params or {})
+        probe = dict(probe_params)
         probe["query"] = cand
         probe.pop("q", None)
         retry = tools.execute(name, probe)
         if isinstance(retry, dict) and retry.get("ok") and (retry.get("total") or 0) > 0:
-            return retry, probe
-    return result, params
+            return rank_products_result(retry, question), probe
+    return result, probe_params
 
 
 def handle_chat(data, send):
@@ -251,6 +445,7 @@ def handle_chat(data, send):
         }
         if attachments:
             trace["attachments"] = attachments
+        collected_cards[:] = rank_collected_cards(collected_cards, last_user)
         if skill_info:
             trace["skill"] = skill_info
         # 澄清场景：只呈现模型按当前工具能力生成的「选项：xx」，解析不到就不凑选项；
@@ -341,15 +536,15 @@ def handle_chat(data, send):
                 except Exception:
                     params = {}
                 tool_started = time.time()
-                result, params = execute_tool(name, params)
+                result, params = execute_tool(name, params, last_user)
                 tool_ms = round((time.time() - tool_started) * 1000)
                 if isinstance(result, dict) and result.get("ok"):
                     data = result.get("data") if isinstance(result.get("data"), dict) else {}
                     card = data.get("card") or result.get("card")
-                    if isinstance(card, dict) and card.get("type") and len(collected_cards) < 4:
+                    if isinstance(card, dict) and card.get("type") and len(collected_cards) < 6:
                         collected_cards.append(card)
                     for c in (data.get("cards") or result.get("cards") or []):
-                        if isinstance(c, dict) and c.get("type") and len(collected_cards) < 4:
+                        if isinstance(c, dict) and c.get("type") and len(collected_cards) < 6:
                             collected_cards.append(c)
                 calls_log.append({"name": name, "params": params, "result": result})
                 tool_logs.append({"name": name, "params": params,

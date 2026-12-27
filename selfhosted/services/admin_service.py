@@ -79,8 +79,13 @@ def validate_config(data):
     }
     cfg["entries"] = entries
     from agent_prompt import validate_agent
+    from go_agent_prompt import validate_go_agent
     agent = (cfg.get("agents") or {}).get("customer_service")
     ok, path = validate_agent(agent)
+    if not ok:
+        raise ValueError(path)
+    go_agent = (cfg.get("agents") or {}).get("go")
+    ok, path = validate_go_agent(go_agent)
     if not ok:
         raise ValueError(path)
     return cfg

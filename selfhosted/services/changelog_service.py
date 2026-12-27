@@ -1,30 +1,81 @@
 # -*- coding: utf-8 -*-
-"""更新日志数据读取与按日游标分页。
+"""更新日志数据读取与缓存。
 
 初始化数据取自 GitHub 仓库提交记录，落盘为同目录 changelog_data.json。
-每次请求只返回若干天，避免一次性传输全部日志。
+L1 进程内缓存按文件 mtime 失效，L2 复用 db._redis() 共享缓存，
+Redis 不可用时静默退化为 L1。全量数据一次性返回，前端按天折叠。
 """
 import json
 import os
 import re
 
+try:
+    import db
+except ImportError:
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    import db
+
 DATA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "changelog_data.json")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+REDIS_KEY = "cs:changelog:blob"
+REDIS_TTL = 3600
 _cache = None
 _cache_mtime = None
 
 
 def load_all():
+    """返回全量更新日志数据，优先 L1，其次 Redis，最后读文件并回填。"""
     global _cache, _cache_mtime
     mtime = os.path.getmtime(DATA_FILE)
-    if _cache is None or mtime != _cache_mtime:
-        with open(DATA_FILE, encoding="utf-8") as f:
-            _cache = json.load(f)
-        _cache_mtime = mtime
+    if _cache is not None and mtime == _cache_mtime:
+        return _cache
+
+    try:
+        client = db._redis()
+        if client is not None:
+            raw = client.get(REDIS_KEY)
+            if raw:
+                blob = json.loads(raw)
+                if blob.get("mtime") == mtime and isinstance(blob.get("data"), dict):
+                    _cache = blob["data"]
+                    _cache_mtime = mtime
+                    return _cache
+    except Exception:
+        pass
+
+    with open(DATA_FILE, encoding="utf-8") as f:
+        _cache = json.load(f)
+    _cache_mtime = mtime
+
+    try:
+        client = db._redis()
+        if client is not None:
+            blob = json.dumps({"mtime": mtime, "data": _cache}, ensure_ascii=False)
+            if len(blob.encode("utf-8")) <= 4 * 1024 * 1024:
+                client.set(REDIS_KEY, blob, ex=REDIS_TTL)
+    except Exception:
+        pass
     return _cache
 
 
+def get_all():
+    """一次性返回全部按日日志，供前端按天折叠展示。"""
+    data = load_all()
+    days = data.get("days") or []
+    return {
+        "days": days,
+        "has_more": False,
+        "next_cursor": "",
+        "total_days": data.get("total_days", len(days)),
+        "total_commits": data.get("total_commits", 0),
+        "source": data.get("source", ""),
+    }
+
+
 def get_page(before="", size=2):
+    """按日游标分页，兼容旧调用。"""
     data = load_all()
     try:
         size = int(size)

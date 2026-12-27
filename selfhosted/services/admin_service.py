@@ -79,13 +79,8 @@ def validate_config(data):
     }
     cfg["entries"] = entries
     from agent_prompt import validate_agent
-    from go_agent_prompt import validate_go_agent
     agent = (cfg.get("agents") or {}).get("customer_service")
     ok, path = validate_agent(agent)
-    if not ok:
-        raise ValueError(path)
-    go_agent = (cfg.get("agents") or {}).get("go")
-    ok, path = validate_go_agent(go_agent)
     if not ok:
         raise ValueError(path)
     return cfg
@@ -186,7 +181,11 @@ class Handler(ServiceHandler):
         elif path == "/api/changelog":
             from urllib.parse import parse_qs
             qs = {k: v[0] for k, v in parse_qs(parsed.query).items()}
-            self._send(200, changelog_service.get_page(qs.get("before", ""), qs.get("size", "2")))
+            size = qs.get("size", "")
+            if not size or size == "all":
+                self._send(200, changelog_service.get_all())
+            else:
+                self._send(200, changelog_service.get_page(qs.get("before", ""), size))
         elif path == "/api/status":
             self._send(200, build_status())
         elif path == "/api/baseline":

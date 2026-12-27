@@ -1,7 +1,7 @@
 <template>
   <DrawerPanel :model-value="visible" @update:model-value="onVisibleChange"
     title="更新日志" width="560px">
-    <div ref="rootRef" class="cl-wrap">
+    <div class="cl-wrap">
       <div v-if="loading && !days.length" class="ui-alert">加载中…</div>
       <div v-else-if="!loading && !days.length" class="ui-alert">暂无更新日志</div>
 
@@ -21,15 +21,13 @@
         </ul>
       </section>
 
-      <div v-if="loading && days.length" class="ui-alert">加载中…</div>
-      <div v-else-if="hasMore" class="ui-alert cl-more" @click="loadMore">加载更多</div>
-      <div v-else-if="days.length" class="ui-alert cl-end">已显示全部更新日志</div>
+      <div v-if="days.length" class="ui-alert cl-end">已显示全部更新日志</div>
     </div>
   </DrawerPanel>
 </template>
 
 <script setup>
-import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 import DrawerPanel from './DrawerPanel.vue'
 import { api } from '../../api'
 
@@ -37,28 +35,14 @@ const props = defineProps({ modelValue: { type: Boolean, default: false } })
 const emit = defineEmits(['update:modelValue'])
 
 const visible = ref(props.modelValue)
-const rootRef = ref(null)
 const days = ref([])
 const openMap = ref({})
-const cursor = ref('')
-const hasMore = ref(true)
 const loading = ref(false)
-let scrollEl = null
+let inFlight = false
 
 watch(() => props.modelValue, async (val) => {
   visible.value = val
-  if (val) {
-    days.value = []
-    openMap.value = {}
-    cursor.value = ''
-    hasMore.value = true
-    loading.value = false
-    await nextTick()
-    bindScroll()
-    await loadMore()
-  } else {
-    unbindScroll()
-  }
+  if (val) await loadAll()
 })
 
 function onVisibleChange(val) {
@@ -66,45 +50,28 @@ function onVisibleChange(val) {
   emit('update:modelValue', val)
 }
 
-function bindScroll() {
-  unbindScroll()
-  scrollEl = rootRef.value ? rootRef.value.closest('.dr-body') : null
-  if (scrollEl) scrollEl.addEventListener('scroll', onScroll, { passive: true })
-}
-function unbindScroll() {
-  if (scrollEl) scrollEl.removeEventListener('scroll', onScroll)
-  scrollEl = null
-}
-function onScroll() {
-  if (!scrollEl || loading.value || !hasMore.value) return
-  if (scrollEl.scrollTop + scrollEl.clientHeight >= scrollEl.scrollHeight - 48) {
-    loadMore()
-  }
-}
-
-async function loadMore() {
-  if (loading.value || !hasMore.value) return
+async function loadAll() {
+  if (inFlight) return
+  inFlight = true
   loading.value = true
+  days.value = []
+  openMap.value = {}
   try {
-    const res = await api.changelog(cursor.value, 2)
+    const res = await api.changelog()
     const list = Array.isArray(res && res.days) ? res.days : []
-    if (list.length) {
-      if (!days.value.length) openMap.value[list[0].date] = true
-      days.value = days.value.concat(list)
-      cursor.value = res.next_cursor || list[list.length - 1].date
-    }
-    hasMore.value = !!res && !!res.has_more && list.length > 0
+    days.value = list
+    if (list.length) openMap.value[list[0].date] = true
   } catch (e) {
-    hasMore.value = false
+    days.value = []
   } finally {
     loading.value = false
+    inFlight = false
   }
 }
 
 function toggle(date) {
   openMap.value[date] = !openMap.value[date]
 }
-onBeforeUnmount(unbindScroll)
 </script>
 
 <style scoped>
@@ -124,7 +91,4 @@ onBeforeUnmount(unbindScroll)
   text-decoration:none;border-bottom:1px dotted transparent}
 .cl-sha:hover{border-bottom-color:var(--color-primary)}
 .cl-msg{min-width:0;word-break:break-word}
-.cl-hint{padding:12px 0;text-align:center;font-size:var(--font-size-caption);color:var(--color-text-tertiary)}
-.cl-more{cursor:pointer}
-.cl-more:hover{color:var(--color-primary)}
 </style>

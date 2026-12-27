@@ -61,6 +61,7 @@
                 <button id="addReasonNode" class="ui-btn ui-btn-default ui-btn-sm" @click="addNode('reason')">+ 推理节点</button>
                 <button id="addEndNode" class="ui-btn ui-btn-default ui-btn-sm" @click="addNode('end')">+ 输出节点</button>
                 <button class="ui-btn ui-btn-default ui-btn-sm" @click="autoLayout">整理布局</button>
+                <button id="exportSkillImage" class="ui-btn ui-btn-default ui-btn-sm" @click="exportImage">导出图片</button>
               </div>
             </div>
             <div class="sk-canvas-wrap">
@@ -444,6 +445,245 @@ async function runPreview() {
   }
 }
 
+function exportImage() {
+  if (!draft.id || !draft.nodes.length) {
+    showToast('当前没有可导出的编排', 'err')
+    return
+  }
+  const cs = getComputedStyle(document.documentElement)
+  const cv = (k, fb) => (cs.getPropertyValue(k) || '').trim() || fb
+  const C = {
+    primary: cv('--color-primary', '#3370ff'),
+    success: cv('--color-success', '#2ea121'),
+    warning: cv('--color-warning', '#ff8800'),
+    text: cv('--color-text', '#1f2329'),
+    sub: cv('--color-text-secondary', '#646a73'),
+    mute: cv('--color-text-tertiary', '#8f959e'),
+    line: cv('--color-border', '#dee0e3'),
+    line2: cv('--color-border-light', '#eff0f1'),
+    bg: cv('--color-bg', '#ffffff'),
+    font: cv('--font-family', 'sans-serif'),
+    mono: cv('--font-mono', 'monospace'),
+  }
+  const KIND_COLOR = { start: C.success, tool: C.primary, reason: C.warning, end: C.sub }
+  const PAD = 28
+
+  const measure = document.createElement('canvas').getContext('2d')
+  measure.font = '12px ' + C.font
+  const wrap = (text, maxW, maxLines, font) => {
+    if (font) measure.font = font
+    else measure.font = '12px ' + C.font
+    const src = String(text || '').replace(/\s+/g, ' ').trim()
+    if (!src) return []
+    const lines = []
+    let cur = ''
+    for (let i = 0; i < src.length; i++) {
+      const next = cur + src[i]
+      if (measure.measureText(next).width > maxW && cur) {
+        if (lines.length + 1 === maxLines) {
+          let tail = next + src.slice(i + 1)
+          while (tail.length > 1 && measure.measureText(tail + '…').width > maxW) tail = tail.slice(0, -1)
+          lines.push(tail + '…')
+          return lines
+        }
+        lines.push(cur)
+        cur = src[i]
+      } else cur = next
+    }
+    if (cur) lines.push(cur)
+    return lines
+  }
+  const ellipsis = (text, maxW, font) => {
+    if (font) measure.font = font
+    const src = String(text || '')
+    if (measure.measureText(src).width <= maxW) return src
+    let s = src
+    while (s.length > 1 && measure.measureText(s + '…').width > maxW) s = s.slice(0, -1)
+    return s + '…'
+  }
+  const roundRect = (ctx, x, y, w, h, r) => {
+    ctx.beginPath()
+    ctx.moveTo(x + r, y)
+    ctx.arcTo(x + w, y, x + w, y + h, r)
+    ctx.arcTo(x + w, y + h, x, y + h, r)
+    ctx.arcTo(x, y + h, x, y, r)
+    ctx.arcTo(x, y, x + w, y, r)
+    ctx.closePath()
+  }
+
+  const maxNx = Math.max(0, ...draft.nodes.map(n => Number(n.x) || 0))
+  const maxNy = Math.max(0, ...draft.nodes.map(n => Number(n.y) || 0))
+  let maxEdgeX = 0
+  for (const e of draft.edges) {
+    const a = nodeById(e.from), b = nodeById(e.to)
+    if (!a || !b) continue
+    const x1 = a.x + NODE_W, x2 = b.x
+    maxEdgeX = Math.max(maxEdgeX, x1 + Math.max(36, Math.abs(x2 - x1) * 0.45))
+  }
+  const graphW = Math.max(760, maxNx + NODE_W + 40, maxEdgeX + 24)
+  const graphH = Math.max(360, maxNy + NODE_H + 40)
+  const W = PAD * 2 + graphW
+  const textW = graphW - 140
+  const descLines = wrap(draft.description, textW, 2)
+  const promptLines = wrap(draft.prompt, textW, 2)
+  const headH = 78 + (descLines.length ? 10 + descLines.length * 18 : 0)
+    + (promptLines.length ? 10 + promptLines.length * 18 : 0) + 14
+  const H = PAD + headH + graphH + PAD
+
+  const scale = 2
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(W * scale)
+  canvas.height = Math.round(H * scale)
+  const ctx = canvas.getContext('2d')
+  ctx.scale(scale, scale)
+
+  ctx.fillStyle = C.bg
+  ctx.fillRect(0, 0, W, H)
+
+  ctx.fillStyle = C.text
+  ctx.font = '600 20px ' + C.font
+  ctx.textBaseline = 'middle'
+  ctx.fillText(ellipsis(draft.name || '未命名技能', W - PAD * 2 - 120, ctx.font), PAD, PAD + 12)
+
+  const badge = draft.enabled ? '启用' : '停用'
+  ctx.font = '12px ' + C.font
+  const badgeW = ctx.measureText(badge).width + 18
+  roundRect(ctx, W - PAD - badgeW, PAD + 2, badgeW, 22, 11)
+  ctx.fillStyle = draft.enabled ? '#e8f7e6' : '#f1f2f3'
+  ctx.fill()
+  ctx.fillStyle = draft.enabled ? C.success : C.mute
+  ctx.fillText(badge, W - PAD - badgeW + 9, PAD + 13)
+
+  const kw = (draft.keywords || []).join('、') || '无'
+  ctx.fillStyle = C.mute
+  ctx.font = '12px ' + C.mono
+  ctx.fillText(ellipsis(draft.id + '  ·  关键词：' + kw + '  ·  优先级 ' + (draft.priority ?? 0)
+    + '  ·  ' + draft.nodes.length + ' 节点 / ' + compiledTools.value.length + ' 工具', W - PAD * 2, ctx.font), PAD, PAD + 46)
+
+  let y = PAD + 68
+  ctx.strokeStyle = C.line2
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  ctx.moveTo(PAD, y)
+  ctx.lineTo(W - PAD, y)
+  ctx.stroke()
+  y += 10
+
+  ctx.font = '12px ' + C.font
+  if (descLines.length) {
+    ctx.fillStyle = C.mute
+    ctx.fillText('说明', PAD, y + 9)
+    ctx.fillStyle = C.sub
+    descLines.forEach((ln, i) => ctx.fillText(ln, PAD + 40, y + 9 + i * 18))
+    y += 10 + descLines.length * 18
+  }
+  if (promptLines.length) {
+    ctx.fillStyle = C.mute
+    ctx.fillText('要求', PAD, y + 9)
+    ctx.fillStyle = C.sub
+    promptLines.forEach((ln, i) => ctx.fillText(ln, PAD + 40, y + 9 + i * 18))
+    y += 10 + promptLines.length * 18
+  }
+
+  const gx = PAD, gy = PAD + headH
+  roundRect(ctx, gx, gy, graphW, graphH, 10)
+  ctx.fillStyle = '#fafbfc'
+  ctx.fill()
+  ctx.strokeStyle = C.line2
+  ctx.stroke()
+  ctx.fillStyle = C.line
+  for (let x = gx + 9; x < gx + graphW - 4; x += 18) {
+    for (let z = gy + 9; z < gy + graphH - 4; z += 18) ctx.fillRect(x, z, 1, 1)
+  }
+
+  ctx.strokeStyle = C.primary
+  ctx.lineWidth = 2
+  for (const e of draft.edges) {
+    const a = nodeById(e.from), b = nodeById(e.to)
+    if (!a || !b) continue
+    const x1 = gx + a.x + NODE_W, y1 = gy + a.y + NODE_H / 2
+    const x2 = gx + b.x, y2 = gy + b.y + NODE_H / 2
+    const dx = Math.max(36, Math.abs(x2 - x1) * 0.45)
+    ctx.beginPath()
+    ctx.moveTo(x1, y1)
+    ctx.bezierCurveTo(x1 + dx, y1, x2 - dx, y2, x2, y2)
+    ctx.stroke()
+    ctx.fillStyle = C.primary
+    ctx.beginPath()
+    ctx.moveTo(x2, y2)
+    ctx.lineTo(x2 - 9, y2 - 4.5)
+    ctx.lineTo(x2 - 9, y2 + 4.5)
+    ctx.closePath()
+    ctx.fill()
+  }
+
+  for (const n of draft.nodes) {
+    const nx = gx + n.x, ny = gy + n.y
+    const accent = KIND_COLOR[n.type] || C.sub
+    ctx.save()
+    ctx.shadowColor = 'rgba(31,35,41,.08)'
+    ctx.shadowBlur = 8
+    ctx.shadowOffsetY = 2
+    roundRect(ctx, nx, ny, NODE_W, NODE_H, 10)
+    ctx.fillStyle = C.bg
+    ctx.fill()
+    ctx.restore()
+    ctx.strokeStyle = C.line
+    ctx.lineWidth = 1
+    ctx.stroke()
+    ctx.save()
+    roundRect(ctx, nx, ny, NODE_W, NODE_H, 10)
+    ctx.clip()
+    ctx.fillStyle = accent
+    ctx.fillRect(nx, ny, 3, NODE_H)
+    ctx.restore()
+
+    ctx.font = '11px ' + C.font
+    ctx.fillStyle = C.mute
+    ctx.fillText(typeLabel(n.type), nx + 12, ny + 19)
+    ctx.font = '600 13px ' + C.font
+    ctx.fillStyle = C.text
+    ctx.fillText(ellipsis(n.name, NODE_W - 66, ctx.font), nx + 46, ny + 19)
+    ctx.font = n.type === 'tool' ? '11px ' + C.mono : '11px ' + C.font
+    ctx.fillStyle = n.type === 'tool' ? C.primary : C.sub
+    const body = n.type === 'tool' ? (n.tool || '未选择工具') : (n.prompt || '未填写提示词')
+    const lines = wrap(body, NODE_W - 24, 2, ctx.font)
+    lines.forEach((ln, i) => ctx.fillText(ln, nx + 12, ny + 45 + i * 16))
+
+    if (n.type !== 'start') {
+      ctx.beginPath()
+      ctx.arc(nx, ny + 34, 5, 0, Math.PI * 2)
+      ctx.fillStyle = C.bg
+      ctx.fill()
+      ctx.strokeStyle = C.primary
+      ctx.lineWidth = 2
+      ctx.stroke()
+    }
+    if (n.type !== 'end') {
+      ctx.beginPath()
+      ctx.arc(nx + NODE_W, ny + 34, 5, 0, Math.PI * 2)
+      ctx.fillStyle = C.bg
+      ctx.fill()
+      ctx.strokeStyle = C.primary
+      ctx.lineWidth = 2
+      ctx.stroke()
+    }
+  }
+
+  try {
+    const url = canvas.toDataURL('image/png')
+    const a = document.createElement('a')
+    a.href = url
+    a.download = String(draft.name || draft.id).replace(/[\\/:*?"<>|]/g, '_') + '_编排图.png'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    showToast('编排图片已导出', 'ok')
+  } catch (e) {
+    showToast('导出图片失败：' + e.message, 'err')
+  }
+}
+
 function onBarAction(key) { if (key === 'save') save() }
 
 onMounted(() => {
@@ -478,6 +718,7 @@ onBeforeUnmount(() => {
 .sk-switch{padding-bottom:7px}
 .sk-meta .ui-field{display:flex;flex-direction:column;gap:4px;margin-bottom:8px;font-size:var(--font-size-aux);color:var(--color-text-secondary)}
 .sk-canvas-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.sk-canvas-head .ui-row-actions{flex-wrap:nowrap}
 .sk-canvas-wrap{overflow:auto;border:1px solid var(--line2);border-radius:var(--radius);background:var(--color-bg-layout)}
 .sk-canvas{position:relative;background-image:radial-gradient(var(--color-border) 1px,transparent 1px);background-size:18px 18px}
 .sk-canvas.linking{cursor:crosshair}

@@ -9,11 +9,12 @@
   var SIZE_KEY = 'cw_panel_size';
   var POS_KEY = 'cw_widget_pos';
   var POS_KEY_GO = 'gw_widget_pos';
+  var POS_KEY_VE = 've_widget_pos';
   var DRAFT_KEY = 'cw_input_draft';
   var MIN_W = 300, MIN_H = 360;
   var history = [];
   var busy = false;
-  var suppressClick = { chat: false, go: false };
+  var suppressClick = { chat: false, go: false, video_extract: false };
   var botName = '客服';
   var welcome = '你好，有什么可以帮你？';
   var pendingFiles = [];
@@ -36,6 +37,7 @@
       '.cw-entry{position:fixed;right:24px;bottom:24px;pointer-events:auto;touch-action:none;cursor:grab;will-change:transform}',
       '#cw-entry{right:24px;bottom:24px}',
       '#gw-entry{right:86px;bottom:24px}',
+      '#ve-entry{right:148px;bottom:24px}',
       '.cw-panel{--cw-h:520px;width:360px;height:520px;max-width:calc(100vw - 32px);max-height:calc(100vh - 96px);background:#fff;border:1px solid var(--color-border-light,#eff0f1);border-radius:10px;overflow:hidden;box-shadow:0 8px 24px -8px rgba(0,0,0,.10);display:flex;flex-direction:column;position:fixed;pointer-events:auto;transform-origin:bottom right;transition:opacity .18s,transform .18s}',
       '.cw-panel.hidden{opacity:0;transform:scale(.92) translateY(10px);pointer-events:none;visibility:hidden}',
       '.cw-rz{position:absolute;z-index:5;touch-action:none}',
@@ -102,6 +104,8 @@
       '.cw-lightbox-close{position:absolute;right:20px;top:16px;border:0;background:rgba(255,255,255,.18);color:#fff;width:34px;height:34px;border-radius:50%;font-size:20px;line-height:1;cursor:pointer}',
       '.gw-fab{background:rgba(24,92,64,.72)!important}',
       '.gw-fab:hover{background:rgba(24,92,64,.9)!important}',
+      '.ve-fab{background:rgba(24,72,108,.72)!important}',
+      '.ve-fab:hover{background:rgba(24,72,108,.9)!important}',
       '.cw-entry.off{display:none!important}',
       '.cw-fab{width:52px;height:52px;border-radius:50%;background:rgba(0,0,0,.38);border:1px solid rgba(255,255,255,.55);cursor:grab;touch-action:none;box-shadow:0 6px 16px -8px rgba(0,0,0,.32);display:flex;align-items:center;justify-content:center;position:relative;color:#fff;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);transition:background .18s,transform .18s}',
       '.cw-entry.cw-dragging,.cw-entry.cw-dragging .cw-fab{cursor:grabbing}',
@@ -278,12 +282,14 @@
     return { x: 0, y: 0 };
   }
 
-  var pos = { chat: loadPos(POS_KEY), go: loadPos(POS_KEY_GO) };
-  var ENTRY_IDS = { chat: 'cw-entry', go: 'gw-entry' };
+  var pos = { chat: loadPos(POS_KEY), go: loadPos(POS_KEY_GO), video_extract: loadPos(POS_KEY_VE) };
+  var ENTRY_IDS = { chat: 'cw-entry', go: 'gw-entry', video_extract: 've-entry' };
+  var PANEL_IDS = { chat: 'cw-panel', go: 'gw-panel', video_extract: 've-panel' };
+  var POS_KEYS = { chat: POS_KEY, go: POS_KEY_GO, video_extract: POS_KEY_VE };
 
   function savePosLocal(key) {
     var next = { x: Math.round(pos[key].x), y: Math.round(pos[key].y) };
-    try { window.localStorage.setItem(key === 'chat' ? POS_KEY : POS_KEY_GO, JSON.stringify(next)); } catch (e) {}
+    try { window.localStorage.setItem(POS_KEYS[key], JSON.stringify(next)); } catch (e) {}
     return next;
   }
 
@@ -333,7 +339,7 @@
       pos[key].y += top - fr.top;
       entry.style.transform = 'translate3d(' + pos[key].x + 'px,' + pos[key].y + 'px,0)';
     }
-    var panel = document.getElementById(key === 'chat' ? 'cw-panel' : 'gw-panel');
+    var panel = document.getElementById(PANEL_IDS[key]);
     if (panel) anchorPanel(entry, panel);
   }
 
@@ -394,7 +400,7 @@
   function startDrag(e, key) {
     if (e.button != null && e.button !== 0) return;
     var entry = e.currentTarget;
-    var panel = document.getElementById(key === 'chat' ? 'cw-panel' : 'gw-panel');
+    var panel = document.getElementById(PANEL_IDS[key]);
     var p = pos[key];
     var sx = e.clientX, sy = e.clientY;
     var ox = p.x, oy = p.y;
@@ -1226,6 +1232,7 @@
     } else {
       anchorPanel(document.getElementById('cw-entry'), panel);
       if (window.GoWidget) window.GoWidget.close();
+      if (window.VideoExtractWidget) window.VideoExtractWidget.close();
       var badge = document.getElementById('cw-badge');
       if (badge) badge.classList.remove('show');
       document.getElementById('cw-input').focus();
@@ -1236,10 +1243,13 @@
     if (!entries) return;
     var chatEntry = document.getElementById('cw-entry');
     var goEntry = document.getElementById('gw-entry');
+    var veEntry = document.getElementById('ve-entry');
     if (chatEntry) chatEntry.classList.toggle('off', entries.chat === false);
     if (goEntry) goEntry.classList.toggle('off', entries.go === false);
+    if (veEntry) veEntry.classList.toggle('off', entries.video_extract === false);
     if (entries.chat === false) close();
     if (entries.go === false && window.GoWidget) window.GoWidget.close();
+    if (entries.video_extract === false && window.VideoExtractWidget) window.VideoExtractWidget.close();
     var saved = entries.pos || {};
     var chatPos = saved.chat || (typeof saved.x === 'number' && typeof saved.y === 'number' ? saved : null);
     if (chatPos && typeof chatPos.x === 'number' && typeof chatPos.y === 'number') {
@@ -1251,6 +1261,11 @@
       pos.go = { x: saved.go.x, y: saved.go.y };
       savePosLocal('go');
       applyPos('go');
+    }
+    if (saved.video_extract && typeof saved.video_extract.x === 'number' && typeof saved.video_extract.y === 'number') {
+      pos.video_extract = { x: saved.video_extract.x, y: saved.video_extract.y };
+      savePosLocal('video_extract');
+      applyPos('video_extract');
     }
   }
 
@@ -1324,10 +1339,16 @@
           '<svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM9 4v16M15 4v16M4 9h16M4 15h16"/><circle cx="9" cy="9" r="1.6" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.6" fill="#fff" stroke="currentColor"/></svg>' +
         '</button>' +
       '</div>' +
+      '<div class="cw-entry" id="ve-entry" title="按住拖动移动视频提取入口">' +
+        '<button class="cw-fab ve-fab" id="ve-fab" title="按住拖动，点击提取视频" aria-label="按住拖动，点击提取视频">' +
+          '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="13" rx="2"/><path d="M10 6.5l5 3-5 3z" fill="currentColor" stroke="none"/><path d="M12 16v5m0 0-3-3m3 3 3-3"/></svg>' +
+        '</button>' +
+      '</div>' +
       '<div class="cw-lightbox" id="cw-lightbox"></div>';
     document.body.appendChild(root);
     applyPos('chat');
     applyPos('go');
+    applyPos('video_extract');
 
     var panel = document.getElementById('cw-panel');
     var saved = loadSize();
@@ -1340,12 +1361,15 @@
       applySize(panel, r.width, r.height);
       applyPos('chat');
       applyPos('go');
+      applyPos('video_extract');
     });
 
     var chatEntry = document.getElementById('cw-entry');
     var goEntry = document.getElementById('gw-entry');
+    var veEntry = document.getElementById('ve-entry');
     chatEntry.addEventListener('pointerdown', function (e) { startDrag(e, 'chat'); });
     goEntry.addEventListener('pointerdown', function (e) { startDrag(e, 'go'); });
+    veEntry.addEventListener('pointerdown', function (e) { startDrag(e, 'video_extract'); });
     document.getElementById('cw-fab').addEventListener('click', function () {
       if (suppressClick.chat) return;
       toggle();
@@ -1353,7 +1377,19 @@
     document.getElementById('gw-fab').addEventListener('click', function () {
       if (suppressClick.go) return;
       close();
+      if (window.VideoExtractWidget) window.VideoExtractWidget.close();
       if (window.GoWidget) window.GoWidget.toggle();
+    });
+    document.getElementById('ve-fab').addEventListener('click', function () {
+      if (suppressClick.video_extract) return;
+      close();
+      if (window.GoWidget) window.GoWidget.close();
+      var open = function () { if (window.VideoExtractWidget) window.VideoExtractWidget.toggle(); };
+      if (window.VideoExtractWidget) { open(); return; }
+      var vs = document.createElement('script');
+      vs.src = '/video_extract.js';
+      vs.onload = open;
+      document.head.appendChild(vs);
     });
     document.getElementById('cw-close').addEventListener('click', toggle);
     document.getElementById('cw-send').addEventListener('click', function () {

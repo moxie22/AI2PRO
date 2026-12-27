@@ -45,6 +45,8 @@ RATE_LIMITS = (
     ("/api/chat/file/upload", "POST", 20, 60),
     ("/api/chat", "POST", 60, 60),
     ("/api/go", None, 120, 60),
+    ("/api/video/extract", "POST", 12, 60),
+    ("/api/video/stream", "GET", 200, 60),
 )
 _RATE_BUCKETS = {}
 _RATE_LOCK = threading.Lock()
@@ -75,13 +77,14 @@ def rate_check(path, method, ip):
             return True, 0
     return True, 0
 
-# 非登录访客可访问的接口：仅首页视频页的客服与围棋所需，以及登录接口本身。
+# 非登录访客可访问的接口：仅首页视频页的客服、围棋与视频提取所需，以及登录接口本身。
 PUBLIC_API = (
     ("/api/auth/login", ("POST",)),
     ("/api/config", ("GET",)),
     ("/api/chat", ("POST",)),
     ("/api/chat/file/upload", ("POST",)),
     ("/api/go", ("GET", "POST", "PUT", "DELETE", "OPTIONS")),
+    ("/api/video", ("GET", "POST", "OPTIONS")),
 )
 
 
@@ -215,7 +218,7 @@ class Gateway(BaseHTTPRequestHandler):
         body = self.rfile.read(length) if length else None
         headers = {}
         for h in ("Content-Type", "X-API-Key",
-                  "Authorization", "X-Forwarded-Proto"):
+                  "Authorization", "X-Forwarded-Proto", "Range"):
             v = self.headers.get(h)
             if v:
                 headers[h] = v
@@ -231,11 +234,19 @@ class Gateway(BaseHTTPRequestHandler):
             with urllib.request.urlopen(req, timeout=600) as resp:
                 payload = resp.read()
                 ctype = resp.headers.get("Content-Type", "application/json; charset=utf-8")
-                self._send(resp.status, payload, ctype, public=public, sensitive=sensitive)
+                extra = tuple((k, resp.headers[k]) for k in
+                              ("Content-Disposition", "Content-Range", "Accept-Ranges")
+                              if resp.headers.get(k))
+                self._send(resp.status, payload, ctype, public=public, sensitive=sensitive,
+                           extra_headers=extra)
         except urllib.error.HTTPError as e:
             payload = e.read()
             ctype = e.headers.get("Content-Type", "application/json; charset=utf-8")
-            self._send(e.code, payload, ctype, public=public, sensitive=sensitive)
+            extra = tuple((k, e.headers[k]) for k in
+                          ("Content-Disposition", "Content-Range", "Accept-Ranges")
+                          if e.headers.get(k))
+            self._send(e.code, payload, ctype, public=public, sensitive=sensitive,
+                       extra_headers=extra)
         except urllib.error.URLError as e:
             self._send(502, {"error": "service unavailable", "service": service,
                              "detail": str(e.reason)[:200]}, public=public, sensitive=sensitive)

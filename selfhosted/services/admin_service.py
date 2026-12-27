@@ -59,7 +59,7 @@ def validate_config(data):
     retention["max_days"] = int(_clamp(retention.get("max_days"), 1, 3650, 90))
     cfg["conversation_retention"] = retention
     entries = cfg.get("entries") or {}
-    for key in ("chat", "go"):
+    for key in ("chat", "go", "video_extract"):
         val = entries.get(key, True)
         entries[key] = val if isinstance(val, bool) else str(val).strip().lower() not in ("0", "false", "off", "no")
     pos = entries.get("pos") or {}
@@ -76,16 +76,22 @@ def validate_config(data):
     entries["pos"] = {
         "chat": _entry_pos(pos.get("chat") if isinstance(pos.get("chat"), dict) else legacy),
         "go": _entry_pos(pos.get("go") if isinstance(pos.get("go"), dict) else None),
+        "video_extract": _entry_pos(pos.get("video_extract") if isinstance(pos.get("video_extract"), dict) else None),
     }
     cfg["entries"] = entries
     from agent_prompt import validate_agent
     from go_agent_prompt import validate_go_agent
+    from video_agent_prompt import validate_video_agent
     agent = (cfg.get("agents") or {}).get("customer_service")
     ok, path = validate_agent(agent)
     if not ok:
         raise ValueError(path)
     go_agent = (cfg.get("agents") or {}).get("go")
     ok, path = validate_go_agent(go_agent)
+    if not ok:
+        raise ValueError(path)
+    video_agent = (cfg.get("agents") or {}).get("video_extract")
+    ok, path = validate_video_agent(video_agent)
     if not ok:
         raise ValueError(path)
     return cfg

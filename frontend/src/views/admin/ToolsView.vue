@@ -45,7 +45,7 @@
       :title="'调用记录 · ' + usageName" width="640px">
       <div id="toolUsageDrawer" class="tu-wrap">
         <div class="tu-scope">
-          累计调用 <b>{{ usageTotal }}</b> 次 · 统计口径：客服对话中实际触发的工具调用，按 chat_log.tool_calls 累计
+          累计调用 <b>{{ usageTotal }}</b> 次 · 统计口径：客服对话与视频提取智能体实际触发的工具调用，按 chat_log.tool_calls 与智能体调用累计
         </div>
         <div v-if="usageLoading" class="ui-alert">加载中…</div>
         <div v-else-if="!usageRecords.length" class="ui-empty-card">暂无调用记录</div>

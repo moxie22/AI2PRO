@@ -13,12 +13,32 @@ import tools
 import visitlog
 import skill_center
 import embedding_rebuild
+import video_extract
 from agent_prompt import default_agent, preview_agent
 from go_agent_prompt import AGENT_ID as GO_AGENT_ID, default_go_agent, preview_go_agent
+from video_agent_prompt import (AGENT_ID as VIDEO_AGENT_ID,
+                                default_video_agent, preview_video_agent)
 from chat_core import handle_chat
 
 
 class Handler(ServiceHandler):
+    def _send(self, code, body, ctype="application/json; charset=utf-8",
+              cache_control=None, extra_headers=None):
+        """扩展响应头支持：视频流代理需要透传 Content-Disposition / Content-Range。"""
+        if isinstance(body, (dict, list)):
+            body = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        elif isinstance(body, str):
+            body = body.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cache-Control", cache_control or "no-store")
+        for k, v in (extra_headers or ()):
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
         parsed = urlparse(self.path)
         path = parsed.path
@@ -26,6 +46,8 @@ class Handler(ServiceHandler):
             qs = {k: v[0] for k, v in parse_qs(parsed.query).items()}
             if qs.get("agent") == GO_AGENT_ID:
                 self._send(200, default_go_agent())
+            elif qs.get("agent") == VIDEO_AGENT_ID:
+                self._send(200, default_video_agent())
             else:
                 self._send(200, default_agent())
         elif path == "/api/tools":
@@ -57,7 +79,7 @@ class Handler(ServiceHandler):
                 "name": name,
                 "total_calls": int(counts.get(name, 0)),
                 "records": records,
-                "scope": "客服对话中实际触发的工具调用，按 chat_log.tool_calls 累计",
+                "scope": "客服对话与视频提取智能体实际触发的工具调用，按 chat_log.tool_calls 与智能体调用累计",
             })
         elif path == "/api/skills":
             cfg = load_config()
@@ -77,6 +99,26 @@ class Handler(ServiceHandler):
             except (TypeError, ValueError):
                 limit = 1000
             self._send(200, skill_center.usage_stats(limit))
+        elif path == "/api/video/stream":
+            qs = {k: v[0] for k, v in parse_qs(parsed.query).items()}
+            token = str(qs.get("id", "") or "").strip()
+            download = str(qs.get("download", "") or "").strip().lower() in ("1", "true", "yes")
+            status, headers, body = video_extract.proxy_stream(
+                token, self.headers.get("Range", ""), download)
+            ctype = "application/json; charset=utf-8"
+            for k, v in headers:
+                if k.lower() == "content-type":
+                    ctype = v
+            self._send(status, body, ctype, extra_headers=headers)
+        elif path == "/api/video/status":
+            qs = {k: v[0] for k, v in parse_qs(parsed.query).items()}
+            entry = video_extract.get_cached(qs.get("id", ""))
+            if not entry:
+                self._send(404, {"error": "视频链接已过期"})
+                return
+            self._send(200, {"title": entry["title"], "author": entry["author"],
+                             "aweme_id": entry["aweme_id"], "duration": entry["duration"],
+                             "size": entry["size"], "platform": "抖音"})
         else:
             self._send(404, {"error": "not found", "service": "chat"})
 
@@ -122,16 +164,28 @@ class Handler(ServiceHandler):
 
         if path == "/api/agent/preview":
             agent_id = str(data.get("agent") or "customer_service")
-            if agent_id not in ("customer_service", GO_AGENT_ID):
+            if agent_id not in ("customer_service", GO_AGENT_ID, VIDEO_AGENT_ID):
                 self._send(400, {"error": "unknown agent"})
                 return
             cfg = load_config()
-            result = (preview_go_agent(cfg, data) if agent_id == GO_AGENT_ID
-                      else preview_agent(cfg, data))
+            if agent_id == GO_AGENT_ID:
+                result = preview_go_agent(cfg, data)
+            elif agent_id == VIDEO_AGENT_ID:
+                result = preview_video_agent(cfg, data)
+            else:
+                result = preview_agent(cfg, data)
             if result.get("error"):
                 self._send(400, result)
                 return
             self._send(200, result)
+            return
+        if path == "/api/video/extract":
+            raw_url = str(data.get("url") or "").strip()
+            result = tools.execute("extract_video", {"url": raw_url})
+            visitlog.record_tool_call("extract_video", {"url": raw_url[:300]}, result,
+                                      question=raw_url[:300],
+                                      visitor_id=str(data.get("visitor_id") or "")[:64])
+            self._send(200 if result.get("ok") else 400, result)
             return
         if path == "/api/chat":
             handle_chat(data, self._send)

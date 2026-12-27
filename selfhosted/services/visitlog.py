@@ -557,18 +557,93 @@ def dashboard_stats(status=None):
 
 
 TOOL_COUNT_CACHE_KEY = "cs:tool:call_counts"
+TOOL_EXT_COUNTS_KEY = "cs:tool:ext_counts"
+TOOL_EXT_RECORD_PREFIX = "cs:tool:ext:"
+TOOL_EXT_KEEP = 200
+TOOL_EXT_TTL = 30 * 86400
 TOOL_COUNT_CACHE_TTL = 60
 TOOL_RECORD_SCAN_LIMIT = 1000
 
 
+def _ext_counts():
+    """视频提取等智能体直接触发的工具调用计数，来源 Redis，不污染 chat_log。"""
+    try:
+        client = db._redis()
+        if client is None:
+            return {}
+        raw = client.hgetall(TOOL_EXT_COUNTS_KEY) or {}
+        return {k.decode("utf-8", "ignore") if isinstance(k, bytes) else str(k):
+                int(v) for k, v in raw.items()}
+    except Exception:
+        return {}
+
+
+def _ext_records(name, limit):
+    try:
+        client = db._redis()
+        if client is None:
+            return []
+        raw = client.lrange(TOOL_EXT_RECORD_PREFIX + str(name), 0, limit - 1) or []
+        out = []
+        for item in raw:
+            try:
+                d = json.loads(item.decode("utf-8", "ignore") if isinstance(item, bytes) else item)
+            except Exception:
+                continue
+            d.setdefault("session_id", "")
+            d.setdefault("visitor_id", "")
+            out.append(d)
+        return out
+    except Exception:
+        return []
+
+
+def record_tool_call(name, params=None, result=None, question="", visitor_id=""):
+    """记录非对话链路直接触发的工具调用（视频提取智能体），供工具中心统计。"""
+    name = str(name or "").strip()
+    if not name:
+        return
+    ok = bool(result.get("ok")) if isinstance(result, dict) else False
+    err = result.get("error", "") if isinstance(result, dict) else ""
+    summary = json.dumps(result, ensure_ascii=False) if result is not None else ""
+    row = {
+        "id": "ext-" + uuid.uuid4().hex[:12],
+        "time": _now().strftime("%Y-%m-%d %H:%M:%S"),
+        "session_id": "",
+        "visitor_id": str(visitor_id or "")[:64],
+        "question": str(question or "")[:300],
+        "params": params if isinstance(params, dict) else {},
+        "ok": ok,
+        "error": str(err or "")[:200],
+        "result_summary": summary[:300],
+    }
+    try:
+        client = db._redis()
+        if client is None:
+            return
+        key = TOOL_EXT_RECORD_PREFIX + name
+        client.lpush(key, json.dumps(row, ensure_ascii=False))
+        client.ltrim(key, 0, TOOL_EXT_KEEP - 1)
+        client.expire(key, TOOL_EXT_TTL)
+        client.hincrby(TOOL_EXT_COUNTS_KEY, name, 1)
+        client.expire(TOOL_EXT_COUNTS_KEY, TOOL_EXT_TTL)
+        client.delete(TOOL_COUNT_CACHE_KEY)
+    except Exception:
+        pass
+
+
 def tool_call_counts():
-    """按工具汇总客服对话中的实际调用次数，来源 chat_log.tool_calls，Redis 缓存 60 秒。"""
+    """按工具汇总实际调用次数，来源 chat_log.tool_calls 与智能体直接调用，Redis 缓存 60 秒。"""
+    ext = _ext_counts()
     try:
         client = db._redis()
         if client is not None:
             raw = client.get(TOOL_COUNT_CACHE_KEY)
             if raw:
-                return json.loads(raw or "{}")
+                cached = json.loads(raw or "{}")
+                for k, v in ext.items():
+                    cached[k] = cached.get(k, 0) + v
+                return cached
     except Exception:
         client = None
     counts = {}
@@ -594,10 +669,13 @@ def tool_call_counts():
                 conn.close()
             except Exception:
                 pass
+    for k, v in ext.items():
+        counts[k] = counts.get(k, 0) + v
     try:
         if client is not None:
+            base_counts = {k: v for k, v in counts.items() if k not in ext}
             client.setex(TOOL_COUNT_CACHE_KEY, TOOL_COUNT_CACHE_TTL,
-                         json.dumps(counts, ensure_ascii=False))
+                         json.dumps(base_counts, ensure_ascii=False))
     except Exception:
         pass
     return counts
@@ -609,6 +687,7 @@ def tool_call_records(name, limit=50):
     if not name:
         return []
     limit = max(1, min(100, int(limit or 50)))
+    ext_rows = list(_ext_records(name, limit))
     rows = []
     conn = None
     try:
@@ -642,13 +721,15 @@ def tool_call_records(name, limit=50):
                         "result_summary": summary[:300],
                     })
                     if len(rows) >= limit:
-                        return rows
+                        break
+                if len(rows) >= limit:
+                    break
     except Exception:
-        return []
+        pass
     finally:
         if conn is not None:
             try:
                 conn.close()
             except Exception:
                 pass
-    return rows
+    return sorted(ext_rows + rows, key=lambda r: r.get("time", ""), reverse=True)[:limit]

@@ -21,7 +21,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg>
             基本资料
           </button>
-          <button type="button" class="pd-nav-item" :class="{ active: tab === 'security' }" @click="tab = 'security'">
+          <button type="button" class="pd-nav-item" :class="{ active: tab === 'security' }" @click="openSecurity">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
             账号安全
           </button>
@@ -40,9 +40,9 @@
             <p>修改后将同步显示在顶栏与系统内。</p>
           </div>
 
-          <div class="pd-field">
-            <label>头像</label>
-            <div class="pd-field-body">
+          <div class="pd-box">
+            <div class="pd-setting">
+              <div class="pd-setting-label">头像</div>
               <div class="pd-avatar-line">
                 <span class="pd-avatar-sm">
                   <img v-if="avatarUrl" :src="avatarUrl" alt="头像">
@@ -58,63 +58,142 @@
                 </div>
                 <input ref="fileInput" type="file" class="pd-file" accept="image/jpeg,image/png,image/webp" @change="onFileChange">
               </div>
-              <div class="pd-hint">支持 jpg / png / webp，单张不超过 2MB；不上传时使用姓名首字母头像。</div>
             </div>
-          </div>
 
-          <div class="pd-field">
-            <label>显示名称</label>
-            <div class="pd-field-body">
+            <div class="pd-divider"></div>
+
+            <div class="pd-setting">
+              <label class="pd-setting-label" for="pd-display-name">显示名称</label>
               <div class="pd-inline">
-                <input class="ui-input" v-model="displayName" maxlength="32" placeholder="1–32 个字符">
+                <input id="pd-display-name" class="ui-input" v-model="displayName" maxlength="32" placeholder="请输入显示名称">
                 <button type="button" class="ui-btn ui-btn-primary" :disabled="savingName" @click="saveName">
                   {{ savingName ? '保存中…' : '保存' }}
                 </button>
               </div>
-              <div class="pd-hint">1–32 个字符，保存后立即生效。</div>
             </div>
-          </div>
 
-          <div class="pd-field">
-            <label>登录账号</label>
-            <div class="pd-field-body">
-              <input class="ui-input" :value="user.username || ''" disabled>
-              <div class="pd-hint">登录账号不可修改，如需调整请联系管理员。</div>
+            <div class="pd-divider"></div>
+
+            <div class="pd-setting">
+              <label class="pd-setting-label" for="pd-login-account">登录账号</label>
+              <div class="pd-account-line">
+                <input id="pd-login-account" class="ui-input" :value="user.username || ''" disabled>
+                <span class="ui-tag ui-tag-gray pd-readonly-tag">不可修改</span>
+              </div>
             </div>
           </div>
         </div>
 
-        <!-- 账号安全 -->
+        <!-- 账号安全：安全项列表 -->
         <div v-else class="pd-panel">
-          <div class="pd-panel-head">
-            <h4>修改密码</h4>
-            <p>修改成功后，当前账号在所有设备上需重新登录。</p>
-          </div>
-          <div class="pd-field">
-            <label>原密码</label>
-            <div class="pd-field-body">
-              <input class="ui-input" type="password" v-model="pwd.old" autocomplete="current-password" placeholder="请输入当前登录密码">
+          <template v-if="securityView === 'list'">
+            <div class="pd-panel-head">
+              <h4>账号安全</h4>
+              <p>管理账号密码与登录安全。</p>
             </div>
-          </div>
-          <div class="pd-field">
-            <label>新密码</label>
-            <div class="pd-field-body">
-              <input class="ui-input" type="password" v-model="pwd.next" autocomplete="new-password" placeholder="10–64 位，需同时包含字母和数字">
-              <div class="pd-hint">10–64 位，需同时包含字母和数字，且不能与原密码相同。</div>
+
+            <div class="pd-sec-list">
+              <div class="pd-sec-card">
+                <span class="pd-sec-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+                </span>
+                <div class="pd-sec-body">
+                  <div class="pd-sec-title-row">
+                    <span class="pd-sec-title">登录密码</span>
+                    <span class="ui-tag ui-tag-pill ui-tag-green">已设置</span>
+                  </div>
+                  <div class="pd-sec-desc">定期更换登录密码，可提升账号安全性。</div>
+                </div>
+                <button type="button" class="ui-btn ui-btn-default" @click="openPasswordForm">修改密码</button>
+              </div>
+
+              <div class="pd-sec-card">
+                <span class="pd-sec-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg>
+                </span>
+                <div class="pd-sec-body">
+                  <div class="pd-sec-title-row">
+                    <span class="pd-sec-title">登录账号</span>
+                    <span class="ui-tag ui-tag-pill ui-tag-green">正常</span>
+                  </div>
+                  <div class="pd-sec-desc">当前账号 @{{ user.username || '—' }}，登录账号不可修改。</div>
+                </div>
+              </div>
+
+              <div class="pd-sec-card">
+                <span class="pd-sec-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                </span>
+                <div class="pd-sec-body">
+                  <div class="pd-sec-title-row">
+                    <span class="pd-sec-title">最近登录</span>
+                  </div>
+                  <div class="pd-sec-desc">{{ user.last_login_at || '暂无登录记录' }}</div>
+                </div>
+              </div>
             </div>
-          </div>
-          <div class="pd-field">
-            <label>确认新密码</label>
-            <div class="pd-field-body">
-              <input class="ui-input" type="password" v-model="pwd.confirm" autocomplete="new-password" placeholder="请再次输入新密码">
-            </div>
-          </div>
-          <div class="pd-pwd-foot">
-            <span class="pd-hint">原密码输错次数过多将临时锁定登录，请谨慎输入。</span>
-            <button type="button" class="ui-btn ui-btn-primary" :disabled="changingPwd" @click="changePwd">
-              {{ changingPwd ? '提交中…' : '确认修改' }}
+          </template>
+
+          <!-- 修改密码 -->
+          <template v-else>
+            <button type="button" class="pd-back" @click="backSecurity">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+              返回账号安全
             </button>
-          </div>
+
+            <div class="pd-panel-head">
+              <h4>修改密码</h4>
+              <p>修改成功后，当前账号在所有设备上需重新登录。</p>
+            </div>
+
+            <div class="pd-pwd-form">
+              <div class="pd-form-item">
+                <label for="pd-old-pwd">原密码</label>
+                <div class="pd-pwd-wrap">
+                  <input id="pd-old-pwd" class="ui-input" :type="showOld ? 'text' : 'password'" v-model="pwd.old"
+                    autocomplete="current-password" placeholder="请输入当前登录密码">
+                  <button type="button" class="pd-eye" :title="showOld ? '隐藏密码' : '显示密码'"
+                    :aria-label="showOld ? '隐藏密码' : '显示密码'" @click="showOld = !showOld">
+                    <svg v-if="!showOld" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/></svg>
+                    <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 6.2A10.7 10.7 0 0 1 12 6c6.5 0 10 6 10 6a17.6 17.6 0 0 1-3.1 3.8"/><path d="M6.2 6.6A17 17 0 0 0 2 12s3.5 6 10 6c1.5 0 2.8-.3 4-.8"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="pd-form-item">
+                <label for="pd-new-pwd">新密码</label>
+                <div class="pd-pwd-wrap">
+                  <input id="pd-new-pwd" class="ui-input" :type="showNext ? 'text' : 'password'" v-model="pwd.next"
+                    autocomplete="new-password" placeholder="请输入 10–64 位新密码（需包含字母和数字）">
+                  <button type="button" class="pd-eye" :title="showNext ? '隐藏密码' : '显示密码'"
+                    :aria-label="showNext ? '隐藏密码' : '显示密码'" @click="showNext = !showNext">
+                    <svg v-if="!showNext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/></svg>
+                    <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 6.2A10.7 10.7 0 0 1 12 6c6.5 0 10 6 10 6a17.6 17.6 0 0 1-3.1 3.8"/><path d="M6.2 6.6A17 17 0 0 0 2 12s3.5 6 10 6c1.5 0 2.8-.3 4-.8"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="pd-form-item">
+                <label for="pd-confirm-pwd">确认新密码</label>
+                <div class="pd-pwd-wrap">
+                  <input id="pd-confirm-pwd" class="ui-input" :type="showConfirm ? 'text' : 'password'" v-model="pwd.confirm"
+                    autocomplete="new-password" placeholder="请再次输入新密码">
+                  <button type="button" class="pd-eye" :title="showConfirm ? '隐藏密码' : '显示密码'"
+                    :aria-label="showConfirm ? '隐藏密码' : '显示密码'" @click="showConfirm = !showConfirm">
+                    <svg v-if="!showConfirm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/></svg>
+                    <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 6.2A10.7 10.7 0 0 1 12 6c6.5 0 10 6 10 6a17.6 17.6 0 0 1-3.1 3.8"/><path d="M6.2 6.6A17 17 0 0 0 2 12s3.5 6 10 6c1.5 0 2.8-.3 4-.8"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="pd-pwd-actions">
+                <button type="button" class="ui-btn ui-btn-default" :disabled="changingPwd" @click="backSecurity">取消</button>
+                <button type="button" class="ui-btn ui-btn-primary" :disabled="changingPwd" @click="changePwd">
+                  {{ changingPwd ? '提交中…' : '确认修改' }}
+                </button>
+              </div>
+            </div>
+          </template>
         </div>
       </section>
     </div>
@@ -138,21 +217,50 @@ const router = useRouter()
 const user = computed(() => store.user || {})
 const initial = computed(() => String(user.value.display_name || user.value.username || '?').slice(0, 1).toUpperCase())
 const tab = ref('profile')
+const securityView = ref('list')
 const displayName = ref('')
 const fileInput = ref(null)
 const uploading = ref(false)
 const savingAvatar = ref(false)
 const savingName = ref(false)
 const changingPwd = ref(false)
+const showOld = ref(false)
+const showNext = ref(false)
+const showConfirm = ref(false)
 const pwd = reactive({ old: '', next: '', confirm: '' })
+
+function resetPwd() {
+  pwd.old = ''
+  pwd.next = ''
+  pwd.confirm = ''
+  showOld.value = false
+  showNext.value = false
+  showConfirm.value = false
+}
+
+function openSecurity() {
+  tab.value = 'security'
+  securityView.value = 'list'
+  resetPwd()
+}
+
+function openPasswordForm() {
+  resetPwd()
+  securityView.value = 'password'
+}
+
+function backSecurity() {
+  if (changingPwd.value) return
+  securityView.value = 'list'
+  resetPwd()
+}
 
 watch(() => props.modelValue, (open) => {
   if (!open) return
   tab.value = 'profile'
+  securityView.value = 'list'
   displayName.value = user.value.display_name || user.value.username || ''
-  pwd.old = ''
-  pwd.next = ''
-  pwd.confirm = ''
+  resetPwd()
 }, { immediate: true })
 
 const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp']
@@ -265,7 +373,7 @@ async function changePwd() {
 </script>
 
 <style scoped>
-.pd{display:flex;align-items:stretch;gap:22px;min-height:420px}
+.pd{display:flex;align-items:stretch;gap:22px;min-height:440px}
 .pd-side{flex:0 0 190px;display:flex;flex-direction:column;gap:12px}
 .pd-card{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:18px 12px 16px;background:var(--color-bg-layout);border-radius:8px}
 .pd-avatar{width:72px;height:72px;border-radius:50%;overflow:hidden;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:28px;flex:none;box-shadow:0 0 0 3px #fff}
@@ -286,22 +394,53 @@ async function changePwd() {
 .pd-main{flex:1;min-width:0}
 .pd-panel{display:flex;flex-direction:column;gap:16px;padding:2px 4px}
 .pd-panel-head h4{margin:0;font-size:var(--font-size-section);font-weight:600;color:var(--txt)}
-.pd-panel-head p{margin:4px 0 0;font-size:var(--font-size-aux);color:var(--dim)}
-.pd-field{display:flex;align-items:flex-start;gap:12px}
-.pd-field>label{flex:0 0 76px;padding-top:5px;font-size:var(--font-size-sm);color:var(--muted);text-align:right}
-.pd-field-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
-.pd-inline{display:flex;align-items:center;gap:8px}
+.pd-panel-head p{margin:5px 0 0;font-size:var(--font-size-aux);color:var(--muted);line-height:1.5}
+.pd-box{border:1px solid var(--line2);border-radius:10px;padding:18px 18px 16px;background:var(--color-bg);display:flex;flex-direction:column;gap:16px}
+.pd-setting{display:flex;align-items:center;gap:16px}
+.pd-setting-label{flex:0 0 72px;font-size:var(--font-size-sm);color:var(--muted);text-align:right}
+.pd-setting>.pd-avatar-line,.pd-setting>.pd-inline,.pd-setting>.pd-account-line{flex:1;min-width:0}
+.pd-inline{display:flex;align-items:center;gap:10px}
 .pd-inline .ui-input{flex:1;min-width:0}
-.pd-avatar-line{display:flex;align-items:center;gap:14px}
-.pd-avatar-sm{width:56px;height:56px;border-radius:50%;overflow:hidden;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:22px;flex:none}
+.pd-account-line{display:flex;align-items:center;gap:10px}
+.pd-account-line .ui-input{flex:1;min-width:0}
+.pd-readonly-tag{flex:none}
+.pd-avatar-line{display:flex;align-items:center;gap:16px}
+.pd-avatar-sm{width:64px;height:64px;border-radius:50%;overflow:hidden;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:24px;flex:none}
 .pd-avatar-sm img{width:100%;height:100%;object-fit:cover;display:block}
-.pd-avatar-ops{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.pd-avatar-ops{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .pd-file{display:none}
-.pd-hint{font-size:var(--font-size-aux);color:var(--dim);line-height:1.5}
-.pd-pwd-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:6px;border-top:1px solid var(--line2)}
+.pd-divider{height:1px;background:var(--line2)}
+
+/* 账号安全 */
+.pd-sec-list{display:flex;flex-direction:column;gap:12px}
+.pd-sec-card{display:flex;align-items:center;gap:14px;padding:16px 18px;border:1px solid var(--line2);border-radius:10px;background:var(--color-bg);transition:border-color .15s,box-shadow .15s}
+.pd-sec-card:hover{border-color:var(--color-border);box-shadow:0 4px 14px rgba(31,35,41,.05)}
+.pd-sec-icon{width:40px;height:40px;border-radius:10px;background:var(--color-primary-bg);color:var(--brand);display:flex;align-items:center;justify-content:center;flex:none}
+.pd-sec-icon svg{width:20px;height:20px}
+.pd-sec-body{flex:1;min-width:0}
+.pd-sec-title-row{display:flex;align-items:center;gap:8px}
+.pd-sec-title{font-size:var(--font-size-body);font-weight:600;color:var(--txt)}
+.pd-sec-desc{margin-top:4px;font-size:var(--font-size-aux);color:var(--muted);line-height:1.5}
+
+/* 修改密码 */
+.pd-back{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;border:0;background:transparent;padding:2px 0;color:var(--muted);font-size:var(--font-size-sm);font-family:inherit;cursor:pointer;transition:color .15s}
+.pd-back:hover{color:var(--brand)}
+.pd-back svg{width:16px;height:16px}
+.pd-pwd-form{display:flex;flex-direction:column;gap:16px;max-width:420px;padding-top:2px}
+.pd-form-item{display:flex;flex-direction:column;gap:7px}
+.pd-form-item>label{font-size:var(--font-size-sm);color:var(--txt);font-weight:500}
+.pd-pwd-wrap{position:relative;display:flex;align-items:center}
+.pd-pwd-wrap .ui-input{width:100%;padding-right:40px;height:38px}
+.pd-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:28px;height:28px;border:0;border-radius:6px;background:transparent;color:var(--dim);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.pd-eye:hover{background:var(--color-bg-hover);color:var(--txt)}
+.pd-eye svg{width:17px;height:17px}
+.pd-pwd-actions{display:flex;justify-content:flex-end;gap:10px;padding-top:4px}
 @media (max-width:640px){
   .pd{flex-direction:column;gap:14px}
   .pd-side{flex:none}
   .pd-meta{display:none}
+  .pd-setting{flex-direction:column;align-items:stretch;gap:8px}
+  .pd-setting-label{flex:none;text-align:left}
+  .pd-sec-card{flex-wrap:wrap}
 }
 </style>

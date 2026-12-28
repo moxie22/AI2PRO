@@ -9,12 +9,11 @@ import re
 
 # 模块基线：name 展示名，prefix 固定前缀，version 当前版本号（不含前缀）
 BASELINE = {
-    "workspace": {"name": "工作台", "prefix": "WORK", "version": "1.0.1.7"},
-    "service":   {"name": "客服中心", "prefix": "CHAT", "version": "1.0.0.8"},
+    "workspace": {"name": "工作台", "prefix": "WORK", "version": "1.0.2.4"},
+    "service":   {"name": "客服中心", "prefix": "CHAT", "version": "1.0.1.2"},
     "product":   {"name": "商品中心", "prefix": "ITEM", "version": "1.0.0.9"},
-    "orchestration": {"name": "编排中心", "prefix": "FLOW", "version": "1.0.0.7"},
-    "front":     {"name": "前端", "prefix": "FRONT", "version": "1.0.0.4"},
-    "system":    {"name": "系统管理", "prefix": "SYST", "version": "1.0.0.2"},
+    "orchestration": {"name": "编排中心", "prefix": "FLOW", "version": "1.0.1.8"},
+    "system":    {"name": "系统管理", "prefix": "SYST", "version": "1.0.0.5"},
 }
 
 RULE = "四段十进制个位，从最右段起加1，满10归0向左进1，前缀不变。"

@@ -422,11 +422,11 @@ def dashboard_stats(status=None):
             # ---- 系统用户看板 ----
             out["users"]["today_visitors"] = _scalar(
                 cur, "SELECT COUNT(DISTINCT `visitor_id`) FROM visitor_session "
-                     "WHERE DATE(`started_at`)=CURDATE()")
+                     "WHERE `started_at`>=CURDATE() AND `started_at`<CURDATE()+INTERVAL 1 DAY")
             out["users"]["total_visitors"] = _scalar(
                 cur, "SELECT COUNT(DISTINCT `visitor_id`) FROM visitor_session")
             out["users"]["today_sessions"] = _scalar(
-                cur, "SELECT COUNT(*) FROM visitor_session WHERE DATE(`started_at`)=CURDATE()")
+                cur, "SELECT COUNT(*) FROM visitor_session WHERE `started_at`>=CURDATE() AND `started_at`<CURDATE()+INTERVAL 1 DAY")
             out["users"]["active_sessions"] = _scalar(
                 cur, "SELECT COUNT(*) FROM visitor_session WHERE `last_active_at`>=DATE_SUB(NOW(), INTERVAL 30 MINUTE)")
             try:
@@ -471,22 +471,22 @@ def dashboard_stats(status=None):
             # 历史行 scene/intent 为空时按旧口径计入分母（视为业务查询）。
             denom = ("(`intent` IN ('product_query','knowledge_query')) "
                      "OR (`scene`='' AND `intent`='')")
-            tot = _scalar(cur, "SELECT COUNT(*) FROM chat_log WHERE DATE(`asked_at`)=CURDATE()")
-            hits = _scalar(cur, "SELECT COUNT(*) FROM chat_log WHERE DATE(`asked_at`)=CURDATE() AND `hit`=1")
+            tot = _scalar(cur, "SELECT COUNT(*) FROM chat_log WHERE `asked_at`>=CURDATE() AND `asked_at`<CURDATE()+INTERVAL 1 DAY")
+            hits = _scalar(cur, "SELECT COUNT(*) FROM chat_log WHERE `asked_at`>=CURDATE() AND `asked_at`<CURDATE()+INTERVAL 1 DAY AND `hit`=1")
             out["service"]["today_rounds"] = tot
             out["service"]["total_rounds"] = _scalar(cur, "SELECT COUNT(*) FROM chat_log")
-            d_tot = _scalar(cur, "SELECT COUNT(*) FROM chat_log WHERE DATE(`asked_at`)=CURDATE() "
+            d_tot = _scalar(cur, "SELECT COUNT(*) FROM chat_log WHERE `asked_at`>=CURDATE() AND `asked_at`<CURDATE()+INTERVAL 1 DAY "
                                  "AND (" + denom + ")")
-            d_hit = _scalar(cur, "SELECT COUNT(*) FROM chat_log WHERE DATE(`asked_at`)=CURDATE() "
+            d_hit = _scalar(cur, "SELECT COUNT(*) FROM chat_log WHERE `asked_at`>=CURDATE() AND `asked_at`<CURDATE()+INTERVAL 1 DAY "
                                  "AND `hit`=1 AND (" + denom + ")")
             d_tot = int(d_tot or 0)
             d_hit = int(d_hit or 0)
             out["service"]["hit_rate"] = round(d_hit / d_tot * 100, 1) if d_tot else 0
             out["service"]["miss_rate"] = round((d_tot - d_hit) / d_tot * 100, 1) if d_tot else 0
-            avg = _scalar(cur, "SELECT AVG(`total_ms`) FROM chat_log WHERE DATE(`asked_at`)=CURDATE()")
+            avg = _scalar(cur, "SELECT AVG(`total_ms`) FROM chat_log WHERE `asked_at`>=CURDATE() AND `asked_at`<CURDATE()+INTERVAL 1 DAY")
             out["service"]["avg_ms"] = round(avg) if avg is not None else 0
             try:
-                cur.execute("SELECT `tool_calls` FROM chat_log WHERE DATE(`asked_at`)=CURDATE()")
+                cur.execute("SELECT `tool_calls` FROM chat_log WHERE `asked_at`>=CURDATE() AND `asked_at`<CURDATE()+INTERVAL 1 DAY")
                 call_count = 0
                 by_tool = {}
                 for (raw,) in cur.fetchall():

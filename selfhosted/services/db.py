@@ -13,6 +13,9 @@ Redis 缓存本体、商品、配置、知识库四类热点，进程内再缓�
 import datetime
 import json
 import os
+import queue
+import threading
+import time
 from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
@@ -48,6 +51,16 @@ _L2_TTL = 600
 _REDIS_RETRY = 30
 _redis_client = None
 _redis_checked_at = 0.0
+
+# 慢查询观测：超过阈值把 SQL 摘要写入 data/slow_sql.log，不依赖 MySQL SUPER 权限。
+SLOW_SQL_MS = max(1, int(os.environ.get("SLOW_SQL_MS", "300") or 300))
+SLOW_SQL_LOG = DATA / "slow_sql.log"
+_SLOW_LOG_LOCK = threading.Lock()
+_SLOW_LOG_MAX = 512 * 1024
+
+# 有限连接池：避免每个请求新建 TCP 与 MySQL 握手；线程归还前恢复 autocommit。
+_POOL_MAX = max(1, int(os.environ.get("MYSQL_POOL_SIZE", "12") or 12))
+_POOL = queue.Queue(maxsize=_POOL_MAX)
 
 
 def mysql_enabled():
@@ -207,7 +220,91 @@ def _l1_set(key, value):
     _L1[key] = (time.time() + _L1_TTL, ver, value)
 
 
-def _connect():
+def _slow_sql(sql, ms, rows):
+    """记录超过阈值的 SQL；文件超限时截断保留最近记录。"""
+    if ms < SLOW_SQL_MS:
+        return
+    text = " ".join(str(sql or "").split())[:400]
+    line = "%s %7.1fms rows=%-6s %s\n" % (
+        datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"), ms, rows, text)
+    try:
+        with _SLOW_LOG_LOCK:
+            DATA.mkdir(parents=True, exist_ok=True)
+            if SLOW_SQL_LOG.exists() and SLOW_SQL_LOG.stat().st_size > _SLOW_LOG_MAX:
+                old = SLOW_SQL_LOG.read_text(encoding="utf-8", errors="ignore").splitlines(True)
+                SLOW_SQL_LOG.write_text("".join(old[-200:]), encoding="utf-8")
+            with SLOW_SQL_LOG.open("a", encoding="utf-8") as fp:
+                fp.write(line)
+    except Exception:
+        pass
+
+
+class _TimedCursor:
+    """包装游标统计执行耗时，超阈值落慢查询日志。"""
+
+    def __init__(self, raw, owner):
+        self._raw = raw
+        self._owner = owner
+
+    def execute(self, sql, args=None):
+        t = time.perf_counter()
+        try:
+            out = self._raw.execute(sql, args) if args is not None else self._raw.execute(sql)
+            return out
+        finally:
+            _slow_sql(sql, (time.perf_counter() - t) * 1000, self._raw.rowcount)
+
+    def executemany(self, sql, args):
+        t = time.perf_counter()
+        try:
+            return self._raw.executemany(sql, args)
+        finally:
+            _slow_sql(sql, (time.perf_counter() - t) * 1000, self._raw.rowcount)
+
+    def __getattr__(self, name):
+        return getattr(self._raw, name)
+
+    def __enter__(self):
+        self._raw.__enter__()
+        return self
+
+    def __exit__(self, *exc):
+        return self._raw.__exit__(*exc)
+
+
+class _PooledConn:
+    """带慢查询计时的池化连接，close 时归还并恢复 autocommit。"""
+
+    def __init__(self, raw):
+        self._raw = raw
+        self._closed = False
+
+    def cursor(self, *args, **kwargs):
+        return _TimedCursor(self._raw.cursor(*args, **kwargs), self)
+
+    def close(self):
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            self._raw.rollback()
+            self._raw.autocommit(True)
+        except Exception:
+            try:
+                self._raw.close()
+            except Exception:
+                pass
+            return
+        try:
+            _POOL.put_nowait(self._raw)
+        except queue.Full:
+            self._raw.close()
+
+    def __getattr__(self, name):
+        return getattr(self._raw, name)
+
+
+def _new_mysql_conn():
     import pymysql
     return pymysql.connect(
         host=os.environ["MYSQL_HOST"],
@@ -218,6 +315,22 @@ def _connect():
         charset="utf8mb4",
         autocommit=True,
     )
+
+
+def _connect():
+    while True:
+        try:
+            raw = _POOL.get_nowait()
+        except queue.Empty:
+            return _PooledConn(_new_mysql_conn())
+        try:
+            raw.ping(reconnect=True)
+            return _PooledConn(raw)
+        except Exception:
+            try:
+                raw.close()
+            except Exception:
+                pass
 
 
 DDL = (
@@ -629,6 +742,119 @@ def _migrate_product_center_schema(cur):
                 )
 
 
+# ---------- 本体轻量检索索引（不依赖 DDL 权限） ----------
+# 线上业务账号仅具备 SELECT/INSERT/UPDATE/DELETE，无法 ALTER 表加检索列。
+# 用 config 表分片保存 [[id, [检索字段...]], ...]（TEXT 上限 64KB），Redis 做跨服务缓存；
+# 搜索时只在内存中匹配 id，再按命中页 id 精确读取 payload，避免 61MB 全表扫描。
+
+CACHE_ONTOLOGY_SEARCH = CACHE_PREFIX + "ontology_search_index"
+_INDEX_PREFIX = "ontology_search_index_"
+_INDEX_META = "ontology_search_index_meta"
+_INDEX_CHUNK_BYTES = 56000
+_ONTOLOGY_SEARCH_READY = False
+
+
+def _ontology_search_fields(cat):
+    """提取参与检索的字段，与 ontology_tool.paginate 的精确过滤口径一致。"""
+    if not isinstance(cat, dict):
+        return []
+    fields = [cat.get("name", ""), cat.get("ontologyId", ""), cat.get("categoryCode", "")]
+    fields += list(cat.get("synonyms") or []) + list(cat.get("terms") or [])
+    return [str(x or "").lower() for x in fields]
+
+
+def _build_ontology_search_index():
+    """一次性从 ontology 表构建检索索引，分片落到 config 表与 Redis。"""
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT `id`, `payload` FROM ontology ORDER BY `id`")
+            index = []
+            for oid, payload in cur.fetchall():
+                try:
+                    cat = json.loads(payload)
+                except Exception:
+                    continue
+                index.append([int(oid), _ontology_search_fields(cat)])
+            chunks, buf, size = [], [], 0
+            for row in index:
+                s = json.dumps(row, ensure_ascii=False, separators=(",", ":"))
+                b = len(s.encode("utf-8")) + 1
+                if buf and size + b > _INDEX_CHUNK_BYTES:
+                    chunks.append("[" + ",".join(buf) + "]")
+                    buf, size = [], 0
+                buf.append(s)
+                size += b
+            if buf:
+                chunks.append("[" + ",".join(buf) + "]")
+            cur.execute("DELETE FROM config WHERE `key` LIKE %s", (_INDEX_PREFIX + "%",))
+            for i, chunk in enumerate(chunks):
+                cur.execute("REPLACE INTO config (`key`, `value`) VALUES (%s,%s)",
+                            (_INDEX_PREFIX + "%03d" % i, chunk))
+            cur.execute("REPLACE INTO config (`key`, `value`) VALUES (%s,%s)",
+                        (_INDEX_META, json.dumps(len(chunks))))
+        _cache_set(CACHE_ONTOLOGY_SEARCH, index)
+        return index
+    except Exception:
+        return None
+    finally:
+        conn.close()
+
+
+def ensure_ontology_search_index():
+    """返回 [[id, fields], ...]；缺失时构建一次，供本体搜索按 id 精确定位。"""
+    global _ONTOLOGY_SEARCH_READY
+    cached = _cache_get(CACHE_ONTOLOGY_SEARCH)
+    if cached is not None:
+        return cached
+    if _ONTOLOGY_SEARCH_READY or not mysql_enabled():
+        return None
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT `value` FROM config WHERE `key`=%s", (_INDEX_META,))
+            meta = cur.fetchone()
+            index = []
+            if meta:
+                n = int(json.loads(meta[0]))
+                cur.execute("SELECT `key`, `value` FROM config WHERE `key` LIKE %s ORDER BY `key`",
+                            (_INDEX_PREFIX + "%",))
+                parts = dict(cur.fetchall())
+                for i in range(n):
+                    index.extend(json.loads(parts[_INDEX_PREFIX + "%03d" % i]))
+    finally:
+        conn.close()
+    if index:
+        _cache_set(CACHE_ONTOLOGY_SEARCH, index)
+        _ONTOLOGY_SEARCH_READY = True
+        return index
+    index = _build_ontology_search_index()
+    _ONTOLOGY_SEARCH_READY = index is not None
+    return index
+
+
+def invalidate_ontology_search_index():
+    """本体整表导入或回滚后清空检索索引，下次搜索重建。"""
+    global _ONTOLOGY_SEARCH_READY
+    _ONTOLOGY_SEARCH_READY = False
+    _L1.pop(CACHE_ONTOLOGY_SEARCH, None)
+    try:
+        client = _redis()
+        if client is not None:
+            client.delete(CACHE_ONTOLOGY_SEARCH)
+    except Exception:
+        pass
+    try:
+        conn = _connect()
+        try:
+            with conn.cursor() as cur:
+                cur.execute("DELETE FROM config WHERE `key` LIKE %s", (_INDEX_PREFIX + "%",))
+        finally:
+            conn.close()
+    except Exception:
+        pass
+
+
 def init_db():
     """建表，幂等。迁移脚本与首次连接前调用。"""
     if not mysql_enabled():
@@ -684,6 +910,8 @@ def load_config():
             cur.execute("SELECT `key`, `value` FROM config")
             out = {}
             for key, value in cur.fetchall():
+                if str(key).startswith(_INDEX_PREFIX) or key == _INDEX_META:
+                    continue
                 try:
                     out[key] = json.loads(value)
                 except Exception:
@@ -897,14 +1125,14 @@ def query_products_page(page=1, size=10, q="", bound="all", allowed_ids=None,
     if brand:
         where.append(
             "EXISTS (SELECT 1 FROM `product_attrs` ba WHERE ba.`product_id`=p.`id` "
-            "AND ba.`attr_name`='品牌' AND LOWER(ba.`attr_value`)=LOWER(%s))"
+            "AND ba.`attr_name`='品牌' AND ba.`attr_value`=%s)"
         )
         args.append(str(brand).strip())
     if category:
-        where.append("LOWER(p.`category`)=LOWER(%s)")
+        where.append("p.`category`=%s")
         args.append(str(category).strip())
     if category_code:
-        where.append("LOWER(p.`category_code`)=LOWER(%s)")
+        where.append("p.`category_code`=%s")
         args.append(str(category_code).strip())
     if updated_since:
         where.append("p.`updated_at` >= %s")
@@ -1806,6 +2034,7 @@ def commit_ontology_import(meta, items):
     finally:
         conn.close()
     _cache_del(CACHE_ONTOLOGY)
+    invalidate_ontology_search_index()
     return {"ok": True, "batchNo": batch_no, "categoryCount": written,
             "backupCount": backup_count}
 
@@ -1925,6 +2154,7 @@ def rollback_ontology_import(batch_no):
     finally:
         conn.close()
     _cache_del(CACHE_ONTOLOGY)
+    invalidate_ontology_search_index()
     return {"ok": True, "batchNo": batch_no, "restored": restored}
 
 
@@ -2455,9 +2685,12 @@ def backfill_governance_task_summaries():
 
 
 def load_governance_tasks():
-    """读取治理批次文档；未启用 MySQL 返回 None，由调用方回退 JSON 文件。"""
+    """读取治理批次文档；未启用 MySQL 返回 None，带进程内缓存与治理版本失效。"""
     if not mysql_enabled():
         return None
+    cached = _l1_get(CACHE_GOV_ALL)
+    if cached is not None:
+        return cached
     _ensure_governance_schema()
     conn = _connect()
     try:
@@ -2477,7 +2710,9 @@ def load_governance_tasks():
                     seq = max(seq, int(str(tid).rsplit("-", 1)[-1]))
                 except Exception:
                     pass
-            return {"seq": seq, "tasks": tasks}
+            out = {"seq": seq, "tasks": tasks}
+            _l1_set(CACHE_GOV_ALL, out)
+            return out
     finally:
         conn.close()
 
@@ -2592,6 +2827,7 @@ def save_governance_tasks(doc):
         raise
     finally:
         conn.close()
+    _cache_del(CACHE_GOV_ALL)
     return True
 
 

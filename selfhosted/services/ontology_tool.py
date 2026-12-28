@@ -89,32 +89,57 @@ def paginate(page=1, size=20, q=""):
     # 直接按库分页或粗筛，避免为 20 条展示传输并解析全部 26MB 本体
     if db.mysql_enabled():
         try:
+            db.ensure_ontology_search_index()
             conn = db._connect()
             try:
                 with conn.cursor() as cur:
                     if kw:
-                        cur.execute("SELECT `payload` FROM ontology WHERE LOWER(`payload`) LIKE %s",
-                                    ("%" + kw + "%",))
-                        matched = []
-                        for (payload,) in cur.fetchall():
+                        index = db.ensure_ontology_search_index()
+                        if index is None:
+                            # 索引不可用时退回原路径，保证检索功能不中断
+                            cur.execute("SELECT `payload` FROM ontology WHERE LOWER(`payload`) LIKE %s",
+                                        ("%" + kw + "%",))
+                            matched = []
+                            for (payload,) in cur.fetchall():
+                                try:
+                                    it = json.loads(payload)
+                                except Exception:
+                                    continue
+                                fields = [it.get("name", ""), it.get("ontologyId", ""),
+                                          it.get("categoryCode", "")]
+                                fields += list(it.get("synonyms") or []) + list(it.get("terms") or [])
+                                if any(kw in str(f).lower() for f in fields):
+                                    matched.append(it)
+                            total = len(matched)
+                            pages = max(1, (total + psize - 1) // psize)
                             try:
-                                it = json.loads(payload)
-                            except Exception:
-                                continue
-                            fields = [it.get("name", ""), it.get("ontologyId", ""),
-                                      it.get("categoryCode", "")]
-                            fields += list(it.get("synonyms") or []) + list(it.get("terms") or [])
-                            if any(kw in str(f).lower() for f in fields):
-                                matched.append(it)
-                        total = len(matched)
+                                pnum = max(1, min(pages, int(page)))
+                            except (TypeError, ValueError):
+                                pnum = 1
+                            return {"total": total, "page": pnum, "size": psize,
+                                    "pages": pages,
+                                    "items": matched[(pnum - 1) * psize:pnum * psize]}
+                        hit_ids = [oid for oid, fields in index
+                                   if any(kw in str(f) for f in fields)]
+                        total = len(hit_ids)
                         pages = max(1, (total + psize - 1) // psize)
                         try:
                             pnum = max(1, min(pages, int(page)))
                         except (TypeError, ValueError):
                             pnum = 1
+                        page_ids = hit_ids[(pnum - 1) * psize:pnum * psize]
+                        items = []
+                        if page_ids:
+                            ph = ",".join(["%s"] * len(page_ids))
+                            cur.execute("SELECT `payload` FROM ontology WHERE `id` IN (" + ph + ") "
+                                        "ORDER BY `id`", page_ids)
+                            for (payload,) in cur.fetchall():
+                                try:
+                                    items.append(json.loads(payload))
+                                except Exception:
+                                    continue
                         return {"total": total, "page": pnum, "size": psize,
-                                "pages": pages,
-                                "items": matched[(pnum - 1) * psize:pnum * psize]}
+                                "pages": pages, "items": items}
                     cur.execute("SELECT COUNT(*) FROM ontology")
                     total = int(cur.fetchone()[0])
                     pages = max(1, (total + psize - 1) // psize)

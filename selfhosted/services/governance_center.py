@@ -8,11 +8,17 @@ import json
 import math
 import os
 import re
+import ssl
 import time
 import urllib.error
 import urllib.request
 from datetime import datetime
 from pathlib import Path
+
+try:
+    import certifi
+except Exception:  # pragma: no cover
+    certifi = None
 
 import calc_cache
 import db
@@ -30,13 +36,24 @@ MARKETING_WORDS = [
     "超值", "包邮", "正品保证", "限时抢购", "值得拥有", "好用不贵", "强烈推荐",
     "官方", "正品", "特价", "限时", "秒杀", "清仓", "亏本", "抢购", "新品上市",
     "销量第一", "全网第一", "行业第一", "排名第一", "第一品牌", "最好", "最强",
-    "最低价", "最便宜", "全网最低", "顶级", "极致", "京东同款", "淘宝同款",
+    "最低价", "最便宜", "全网最低", "全网最低价", "顶级", "极致", "京东同款", "淘宝同款",
     "拼多多同款", "京东价", "淘宝价",
+    # 第二章 1.2.9.2/1.2.9.5：绝对化、医疗功效、诱导性用语
+    "第一", "最佳", "治疗", "消炎", "降三高", "点击有惊喜", "今日必抢",
 ]
+# 第二章 1.2.9.2：长度 30-60 字符（15-30 个汉字，汉字按 2 个字符宽计算）
 TITLE_MAX_LEN = 60
-TITLE_MIN_LEN = 8
+TITLE_MIN_LEN = 30
 ATTR_PRIORITY_HINTS = ("型号", "规格", "材质", "容量", "功率", "尺寸", "颜色", "重量",
                        "内存", "存储", "电压", "电流", "屏幕", "分辨率", "适用", "包装")
+# 第二章 1.2.9.3 分品类标题模板：一级类目 → 参数优先级
+TITLE_LEVEL1_HINTS = {
+    "办公用品": ("型号", "规格", "核心", "分辨率", "黑白", "彩色", "双面", "功能", "尺寸", "颜色"),
+    "制冷暖通": ("规格", "型号", "匹", "功率", "能效", "变频", "功能", "容量", "尺寸"),
+    "工具五金": ("规格", "型号", "材质", "尺寸", "长度", "额定", "扭矩"),
+    "泵阀管路": ("型号", "流量", "扬程", "额定", "功率", "口径", "材质"),
+    "个人防护": ("型号", "指标", "防护", "规格", "适用", "材质", "场景"),
+}
 CONF_AUTO = float(os.environ.get("GOV_CONF_AUTO", "0.85"))
 CONF_PENDING = float(os.environ.get("GOV_CONF_PENDING", "0.5"))
 MEASURABLE_HINTS = ("尺寸", "容量", "重量", "功率", "电压", "电流", "内存", "分辨率",
@@ -45,6 +62,13 @@ MEASURABLE_HINTS = ("尺寸", "容量", "重量", "功率", "电压", "电流", 
 
 def _now():
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _ssl_context():
+    """使用 certifi 根证书，修复 Windows 容器内模型 HTTPS 报自签证书链失败的问题。"""
+    if certifi is not None:
+        return ssl.create_default_context(cafile=certifi.where())
+    return ssl.create_default_context()
 
 
 def _read_json(path, default):
@@ -175,6 +199,7 @@ def _build_category_ctx(onto_items):
     gram_index = {}
     name_index = {}
     code_index = {}
+    fallback_index = {}
     for idx, it in enumerate(items):
         name = str(it.get("name") or "").strip()
         code = str(it.get("categoryCode") or "").strip()
@@ -187,6 +212,10 @@ def _build_category_ctx(onto_items):
         path_index.setdefault(_norm_cat_path(path), []).append(idx)
         if name:
             name_index.setdefault(name.lower(), []).append(idx)
+        segs = _cat_segments(path)
+        if len(segs) >= 4 and name.startswith("其他"):
+            # 第二章 1.2.6.1：无匹配四级叶时优先挂“其他+三级名”兜底类目
+            fallback_index.setdefault(">".join(s.lower() for s in segs[:3]), []).append(idx)
         for term in all_terms:
             low = term.lower()
             term_index.setdefault(low, []).append(idx)
@@ -194,12 +223,13 @@ def _build_category_ctx(onto_items):
                 if len(gram) >= 1:
                     gram_index.setdefault(gram, set()).add(idx)
         # 路径各级也进索引，三级同名兜底用
-        for seg in _cat_segments(path):
+        for seg in segs:
             term_index.setdefault(seg.lower(), []).append(idx)
         # 类目编码层级（同分优先更深层级）
         it["_govDepth"] = code.count(".")
     return {"items": items, "term_index": term_index, "path_index": path_index,
-            "gram_index": gram_index, "name_index": name_index, "code_index": code_index}
+            "gram_index": gram_index, "name_index": name_index, "code_index": code_index,
+            "fallback_index": fallback_index}
 
 
 def _cat_entry_from_item(it, conf, layer, reason, hits=None, bucket=None, decision=""):
@@ -431,10 +461,17 @@ def _category_govern(raw, ctx, budget=None, ai_first=False):
         model_entry = _category_model_match(prod, ctx, top)
     if model_entry:
         return model_entry
-    if entry:
-        return entry
     if fallback_rule:
         return fallback_rule
+    # 第二章 1.2.6.1：无匹配四级叶时按完整路径挂对应“其他+三级名”兜底叶，不强行挂相近类目
+    segs = _cat_segments(str(prod.get("category") or prod.get("categoryPath") or ""))
+    if len(segs) >= 3:
+        fb_ids = ctx.get("fallback_index", {}).get(">".join(s.lower() for s in segs[:3])) or []
+        if fb_ids:
+            return _cat_entry_from_item(
+                ctx["items"][fb_ids[0]], 0.55, "rule",
+                "无匹配四级叶，按规则建议挂入「其他+三级名」兜底类目，需人工确认",
+                ["兜底类目"], bucket="pending", decision="建议确认")
     # 原类目编码已在本地库但商品信息无法匹配：保留编码待人工确认，不自动落库
     code = str(prod.get("categoryCode") or "").strip()
     if code:
@@ -454,12 +491,27 @@ def _has_marketing(text):
 
 
 _TITLE_SPLIT_RE = re.compile(r"[·•|｜/\\]+")
-_TITLE_PUNCT_RE = re.compile(r"[【】\[\]()（）<>《》\"'“”‘’]+")
+_TITLE_PUNCT_RE = re.compile(r"[【】\[\]()（）<>《》\"'“”‘’※★☆✦✧◆◇■□●○▲△▼▽]+")
 _TITLE_WORD_RE = re.compile(r"[a-z]+|\d+(?:\.\d+)?", re.I)
 
 
+def _title_width(text):
+    """标题字符宽度：汉字/全角按 2 个字符，英文数字按 1 个字符（第二章 30-60 字符口径）。"""
+    w = 0
+    for ch in str(text or ""):
+        w += 2 if ord(ch) > 127 else 1
+    return w
+
+
+def _title_signature(text):
+    """只保留中英文和数字并排序，用于判断标题是否只是改了符号/空格/词序。"""
+    s = str(text or "").lower()
+    s = re.sub(r"[^0-9a-z\u4e00-\u9fff]+", "", s)
+    return "".join(sorted(s))
+
+
 def _clean_title_text(text):
-    """去营销词、促销词、极限词和无意义分隔符，供标题拼装前清洗。"""
+    """去营销词、促销词、极限词、特殊符号和无意义分隔符，供标题拼装前清洗。"""
     s = str(text or "")
     s = _TITLE_SPLIT_RE.sub(" ", s)
     s = _TITLE_PUNCT_RE.sub(" ", s)
@@ -491,8 +543,14 @@ def _normalize_brand(brand):
     return b.upper() if re.search(r"[a-z]", b, re.I) else b
 
 
-def _attr_priority(name):
+def _attr_priority(name, level1=""):
     n = str(name or "")
+    hints = TITLE_LEVEL1_HINTS.get(str(level1 or "").strip())
+    if hints:
+        for i, h in enumerate(hints):
+            if h in n:
+                return i
+        return len(hints)
     for i, h in enumerate(ATTR_PRIORITY_HINTS):
         if h in n:
             return i
@@ -503,16 +561,21 @@ def build_title_candidate(raw):
     """规则层标题拼装：品牌 + 清洗后的核心名称 + 2~4 个关键特征属性。
 
     只使用品牌、名称、属性值里的词；原标题不参与拼装，不新增未验证规格。
+    第二章 1.2.9：无品牌标“其他”，长度 30-60 字符，禁止特殊符号和绝对化/功效/诱导词。
     """
     prod = pc._normalize(raw)
     name_raw = prod["name"]
     brand_raw = _normalize_brand(prod["brand"])
     brand = _clean_title_text(brand_raw) or brand_raw
+    if not brand:
+        brand = "其他"
     attrs = [a for a in prod["attrs"] if str(a.get("value") or "").strip()]
-    if not name_raw and not brand and not attrs:
+    if not name_raw and not brand_raw and not attrs:
         return {"status": "待属性补齐", "candidate": "", "evidence": [],
                 "reason": "品牌、名称与属性均缺失，无可用标题要素", "selfCheck": "拦截",
                 "detailCandidate": "", "sourceLayer": "rule", "confidence": 0}
+    cat_path = str(prod.get("categoryPath") or prod.get("category") or "")
+    level1 = _cat_segments(cat_path)[0] if _cat_segments(cat_path) else ""
     base = _clean_title_text(name_raw)
     if brand:
         brand_low = brand.lower()
@@ -539,8 +602,8 @@ def build_title_candidate(raw):
             continue
         eligible.append((pos, n, v))
         seen_vals.add(v)
-    # 选关键属性：按特征优先级取前 4，再还原模板顺序
-    main_specs = sorted(sorted(eligible, key=lambda x: (_attr_priority(x[1]), x[0]))[:4],
+    # 选关键属性：按一级类目标题模板的优先级取前 4，再还原模板顺序
+    main_specs = sorted(sorted(eligible, key=lambda x: (_attr_priority(x[1], level1), x[0]))[:4],
                         key=lambda x: x[0])
     detail_specs = eligible[:6]
     spec_vals = [(n, v) for _p, n, v in main_specs]
@@ -548,7 +611,7 @@ def build_title_candidate(raw):
     truncated = False
     for n, v in spec_vals:
         trial = re.sub(r"\s+", " ", (base + (" " + " ".join(main_vals + [v]))).strip())
-        if len(trial) > TITLE_MAX_LEN:
+        if _title_width(trial) > TITLE_MAX_LEN:
             truncated = True
             continue
         main_vals.append(v)
@@ -556,7 +619,7 @@ def build_title_candidate(raw):
     detail_vals = []
     for _pos, n, v in detail_specs:
         trial = re.sub(r"\s+", " ", (base + " " + " ".join(detail_vals + [v])).strip())
-        if len(trial) > TITLE_MAX_LEN:
+        if _title_width(trial) > TITLE_MAX_LEN:
             truncated = True
             break
         detail_vals.append(v)
@@ -586,9 +649,14 @@ def build_title_candidate(raw):
         return {"status": "待属性补齐", "candidate": "", "evidence": [],
                 "reason": "自检拦截：出现属性表外英文/数字词 " + "、".join(outside),
                 "selfCheck": "拦截", "detailCandidate": "", "sourceLayer": "rule", "confidence": 0}
-    if len(candidate) < TITLE_MIN_LEN:
+    # 仅去符号/空格、核心信息未变化的，不算治理结果（避免 1444 条伪变更）
+    if _title_signature(candidate) == _title_signature(prod.get("title") or name_raw):
+        return {"status": "无需治理", "candidate": "", "evidence": [],
+                "reason": "规则清洗后与原标题等价，仅符号/空格差异，不产生标题变更",
+                "selfCheck": "通过", "detailCandidate": "", "sourceLayer": "rule", "confidence": 0}
+    if _title_width(candidate) < TITLE_MIN_LEN:
         return {"status": "待属性补齐", "candidate": candidate, "evidence": [],
-                "reason": "自检拦截：候选少于 %d 字符，信息不足，需补属性或进入模型兜底" % TITLE_MIN_LEN,
+                "reason": "自检拦截：候选少于 %d 字符（约 15 个汉字），信息不足，需补属性或进入模型兜底" % TITLE_MIN_LEN,
                 "selfCheck": "拦截", "detailCandidate": detail_candidate,
                 "sourceLayer": "rule", "confidence": 0}
     reason = "由品牌/核心名称与关键特征属性拼装，已清洗营销词并去除重复词"
@@ -622,7 +690,7 @@ def _llm_json_call(system_prompt, user_payload, max_tokens=600):
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with urllib.request.urlopen(req, timeout=30, context=_ssl_context()) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         content = data["choices"][0]["message"].get("content") or ""
         m = re.search(r"\{[\s\S]*\}", content)
@@ -642,9 +710,9 @@ def _call_llm_title(raw, onto=None):
                              for a in prod["attrs"]])
     sys_prompt = (
         "你是商品标题规范化助手。只能使用给定商品字段里已有的品牌、名称、型号、数字和属性值，"
-        "不能新增任何品牌、规格、型号或卖点。删除营销词、促销词、极限词、重复词和平台同款词；"
-        "英文品牌大写；标题按“品牌 + 核心名称/型号 + 2~4 个关键特征属性”拼装，"
-        "总长度不超过 60 字符，少于 8 字符时返回空字符串。只输出 JSON：{\"title\":\"...\"}"
+        "不能新增任何品牌、规格、型号或卖点。删除营销词、促销词、极限词、特殊符号、重复词和平台同款词；"
+        "英文品牌大写，无品牌时品牌位写“其他”；标题按“品牌 + 核心名称/品类词 + 规格/型号 + 2~4 个关键特征属性”拼装，"
+        "总长度 30~60 字符（约 15~30 个汉字），少于 30 字符时返回空字符串。只输出 JSON：{\"title\":\"...\"}"
     )
     obj, _err = _llm_json_call(sys_prompt, {
         "品牌": brand, "商品名称": prod["name"], "原标题": prod["title"],
@@ -654,7 +722,7 @@ def _call_llm_title(raw, onto=None):
     if not obj:
         return None
     cand = _clean_title_text(str(obj.get("title") or ""))
-    if not cand or len(cand) > TITLE_MAX_LEN or len(cand) < TITLE_MIN_LEN:
+    if not cand or _title_width(cand) > TITLE_MAX_LEN or _title_width(cand) < TITLE_MIN_LEN:
         return None
     if _has_marketing(cand):
         return None
@@ -726,7 +794,7 @@ def _existing_attr_map(product):
 
 def _validate_attr_value(spec, value):
     spec = spec if isinstance(spec, dict) else {}
-    val = str(value or "").strip()
+    val = pc.standardize_attr_value(spec, value)
     if not val or len(val) > 80:
         return ""
     if _has_marketing(val):

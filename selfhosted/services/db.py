@@ -931,7 +931,7 @@ def save_config(cfg):
     conn = _connect()
     try:
         with conn.cursor() as cur:
-            cur.execute("DELETE FROM config")
+            cur.execute("DELETE FROM config WHERE `key` NOT LIKE %s", (_INDEX_PREFIX + "%",))
             for key, value in cfg.items():
                 cur.execute(
                     "INSERT INTO config (`key`, `value`) VALUES (%s, %s)",

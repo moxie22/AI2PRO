@@ -143,8 +143,12 @@ def paginate(page=1, size=20, q=""):
                                     continue
                         return {"total": total, "page": pnum, "size": psize,
                                 "pages": pages, "items": items}
-                    cur.execute("SELECT COUNT(*) FROM ontology")
-                    total = int(cur.fetchone()[0])
+                    index = db.ensure_ontology_search_index()
+                    if index is not None:
+                        total = len(index)
+                    else:
+                        cur.execute("SELECT COUNT(*) FROM ontology")
+                        total = int(cur.fetchone()[0])
                     pages = max(1, (total + psize - 1) // psize)
                     try:
                         pnum = max(1, min(pages, int(page)))

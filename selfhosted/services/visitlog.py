@@ -511,7 +511,9 @@ def dashboard_stats(status=None):
             out["products"]["image_rate"] = round(pwith / ptotal * 100, 1) if ptotal else 0
             vec = _scalar(cur, "SELECT COUNT(*) FROM embedding WHERE `ref_type`='product'")
             out["products"]["vector_rate"] = round(vec / ptotal * 100, 1) if ptotal else 0
-            out["products"]["ontology_count"] = _scalar(cur, "SELECT COUNT(*) FROM ontology")
+            idx = db.ensure_ontology_search_index()
+            out["products"]["ontology_count"] = (len(idx) if idx is not None
+                                                 else _scalar(cur, "SELECT COUNT(*) FROM ontology"))
     except Exception:
         pass
     finally:

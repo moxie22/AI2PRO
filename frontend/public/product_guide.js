@@ -51,7 +51,22 @@
       '.pg-src-name{font-weight:600;color:#1f2329}',
       '.pg-src-meta{color:#8f959e;margin-top:2px}',
       '.pg-prods{display:flex;flex-direction:column;gap:8px;max-width:92%}',
-      '.pg-prod{display:flex;gap:10px;background:#fff;border:1px solid #e6e8eb;border-radius:10px;padding:10px;box-shadow:0 2px 8px rgba(0,0,0,.04)}',
+      '.pg-prod{display:flex;gap:10px;background:#fff;border:1px solid #e6e8eb;border-radius:10px;padding:10px;box-shadow:0 2px 8px rgba(0,0,0,.04);cursor:pointer;transition:border-color .15s,box-shadow .15s}',
+      '.pg-prod:hover{border-color:#a9c7dc;box-shadow:0 3px 12px rgba(31,95,139,.12)}',
+      '.pg-prod-tip{font-size:11px;color:#1f5f8b;margin-top:5px}',
+      '.pg-detail{position:absolute;inset:0;z-index:20;background:rgba(31,35,41,.32);display:flex;align-items:flex-end;justify-content:center;padding:10px}',
+      '.pg-detail.hidden{display:none}',
+      '.pg-detail-card{width:100%;max-height:88%;background:#fff;border-radius:12px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.18)}',
+      '.pg-detail-head{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #eff0f1;font-size:14px;font-weight:600;flex:0 0 auto}',
+      '.pg-detail-body{overflow:auto;padding:14px}',
+      '.pg-detail-cover{width:100%;height:150px;border-radius:10px;background:#f7f8fa;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#9aa0a8;font-size:12px}',
+      '.pg-detail-cover img{width:100%;height:100%;object-fit:contain;display:block}',
+      '.pg-detail-name{font-size:15px;font-weight:600;line-height:1.5;color:#1f2329;margin:10px 0 4px}',
+      '.pg-detail-meta{font-size:12.5px;color:#646a73;line-height:1.6}',
+      '.pg-detail-block{margin-top:10px;font-size:12.5px;line-height:1.65;color:#3c4148}',
+      '.pg-detail-label{font-weight:600;color:#1f2329;margin-bottom:3px}',
+      '.pg-detail-foot{display:flex;gap:8px;padding:10px 14px;border-top:1px solid #eff0f1;flex:0 0 auto;background:#fff}',
+      '.pg-detail-foot .pg-send{flex:1}',
       '.pg-prod-img{width:72px;height:72px;flex:0 0 auto;border-radius:8px;background:#f3f5f7;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:11px;color:#9aa0a8}',
       '.pg-prod-img img{width:100%;height:100%;object-fit:cover;display:block}',
       '.pg-prod-main{min-width:0;flex:1}',
@@ -154,6 +169,83 @@
     return row;
   }
 
+  function openDetail(p) {
+    var box = document.getElementById('pg-detail');
+    var body = document.getElementById('pg-detail-body');
+    if (!p || !box || !body) return;
+    body.innerHTML = '';
+    var cover = document.createElement('div');
+    cover.className = 'pg-detail-cover';
+    var url = String(p.imageUrl || p.image || '').trim();
+    if (url) {
+      var img = document.createElement('img');
+      img.alt = p.name || '商品图片';
+      img.src = url;
+      img.addEventListener('error', function () { cover.textContent = '暂无图片'; });
+      cover.appendChild(img);
+    } else {
+      cover.textContent = '暂无图片';
+    }
+    body.appendChild(cover);
+    var name = document.createElement('div');
+    name.className = 'pg-detail-name';
+    name.textContent = (p.brand || '未标注品牌') + ' ' + (p.name || '');
+    body.appendChild(name);
+    if (p.category) {
+      var cat = document.createElement('div');
+      cat.className = 'pg-detail-meta';
+      cat.textContent = '标准类目：' + p.category;
+      body.appendChild(cat);
+    }
+    var attrs = p.attrs || [];
+    if (attrs.length) {
+      var attrBlock = document.createElement('div');
+      attrBlock.className = 'pg-detail-block';
+      var al = document.createElement('div');
+      al.className = 'pg-detail-label';
+      al.textContent = '商品属性';
+      attrBlock.appendChild(al);
+      var chips = document.createElement('div');
+      chips.className = 'pg-chips';
+      attrs.forEach(function (a) {
+        var chip = document.createElement('span');
+        chip.className = 'pg-chip';
+        chip.textContent = a.name + '=' + a.value;
+        chips.appendChild(chip);
+      });
+      attrBlock.appendChild(chips);
+      body.appendChild(attrBlock);
+    }
+    [['推荐理由', p.reason], ['适合场景', p.suitable], ['注意事项', p.note]].forEach(function (pair) {
+      if (!pair[1]) return;
+      var block = document.createElement('div');
+      block.className = 'pg-detail-block';
+      var label = document.createElement('div');
+      label.className = 'pg-detail-label';
+      label.textContent = pair[0];
+      var text = document.createElement('div');
+      text.textContent = pair[1];
+      block.appendChild(label);
+      block.appendChild(text);
+      body.appendChild(block);
+    });
+    var askBtn = document.getElementById('pg-detail-ask');
+    askBtn.onclick = function () {
+      closeDetail();
+      var input = document.getElementById('pg-input');
+      if (input) {
+        input.value = '介绍一下「' + (p.brand ? p.brand + ' ' : '') + (p.name || '') + '」的特点和适合场景';
+        input.focus();
+      }
+    };
+    box.classList.remove('hidden');
+  }
+
+  function closeDetail() {
+    var box = document.getElementById('pg-detail');
+    if (box) box.classList.add('hidden');
+  }
+
   function addProducts(products) {
     var body = document.getElementById('pg-body');
     if (!body || !products || !products.length) return;
@@ -220,6 +312,16 @@
         suit.textContent = '适合场景：' + p.suitable;
         main.appendChild(suit);
       }
+      var tip = document.createElement('div');
+      tip.className = 'pg-prod-tip';
+      tip.textContent = '点击查看详情 ›';
+      main.appendChild(tip);
+      card.addEventListener('click', function () { openDetail(p); });
+      card.setAttribute('role', 'button');
+      card.setAttribute('tabindex', '0');
+      card.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(p); }
+      });
       card.appendChild(imgBox);
       card.appendChild(main);
       box.appendChild(card);
@@ -256,6 +358,7 @@
     if (btn) btn.disabled = true;
     input.value = '';
     addMsg('user', text);
+    closeDetail();
     var samplesBox = document.getElementById('pg-samples');
     if (samplesBox) samplesBox.style.display = 'none';
     var wait = addMsg('bot', '正在检索商品库并生成推荐…', 'pg-wait');
@@ -346,8 +449,23 @@
           '<button class="pg-send" id="pg-send" type="button">发送</button>' +
         '</div>' +
       '</div>' +
-      '<div class="pg-toast" id="pg-toast"></div>';
+      '<div class="pg-toast" id="pg-toast"></div>' +
+      '<div class="pg-detail hidden" id="pg-detail" role="dialog" aria-modal="true" aria-label="商品详情">' +
+        '<div class="pg-detail-card">' +
+          '<div class="pg-detail-head"><span>商品详情</span><button class="pg-close" id="pg-detail-close" type="button" title="关闭">&times;</button></div>' +
+          '<div class="pg-detail-body" id="pg-detail-body"></div>' +
+          '<div class="pg-detail-foot">' +
+            '<button class="pg-sample" id="pg-detail-back" type="button">返回列表</button>' +
+            '<button class="pg-send" id="pg-detail-ask" type="button">继续问这款</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
     document.body.appendChild(p);
+    document.getElementById('pg-detail-close').addEventListener('click', closeDetail);
+    document.getElementById('pg-detail-back').addEventListener('click', closeDetail);
+    document.getElementById('pg-detail').addEventListener('click', function (e) {
+      if (e.target === this) closeDetail();
+    });
     document.getElementById('pg-close').addEventListener('click', close);
     document.getElementById('pg-send').addEventListener('click', send);
     document.getElementById('pg-input').addEventListener('keydown', function (e) {
@@ -377,6 +495,7 @@
   }
 
   function close() {
+    closeDetail();
     var p = panel();
     if (p) p.classList.add('hidden');
   }

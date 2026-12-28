@@ -25,7 +25,8 @@
   - 请求：`{ message: string, history?: [{role:"user"|"assistant", content:string}], context_ids?: string[], visitor_id?: string }`
   - 响应：`{ ok: true, type: "recommend|clarify|compare|no_match|info", reply: string, products: [...], context_ids: string[], model_used: boolean, source: "商品中心商品库" }`
   - `products` 只返回最终推荐或对比的 3～5 款商品（按匹配度排名），每款包含 `rank`、`id`、`name`、`brand`、`category`、`title`、`imageUrl`、`attrs`、`reason`、`suitable`、`note`；不返回检索候选池。
-  - 模型按 JSON 协议返回类型、推荐商品 ID 与理由，后端按真实商品数据重排并渲染规格要求的编号格式，避免模型直出内部字段。
+  - 推荐轮回复只给简短引导语，前端用按匹配度排名的图文卡片承载品牌、名称、类目、关键属性、理由和适用场景，避免完整文字和卡片重复；点击卡片打开详情抽屉查看全部属性与注意事项，并支持“继续问这款”。
+- 模型按 JSON 协议返回类型、推荐商品 ID 与理由，后端按真实商品数据重排并封装商品卡片字段，避免模型直出内部字段；无图片时卡片显示“暂无图片”，不编造图片。
   - 只读商品库，不修改商品、治理、本体或导入数据。
 - 智能体默认配置增加 `agents.product_guide`，`entries` 增加 `product_guide` 开关与 `pos.product_guide` 坐标。
 - `/api/agent/defaults?agent=product_guide`、`/api/agent/preview` 的 `agent=product_guide` 支持导购智能体。

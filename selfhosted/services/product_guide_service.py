@@ -593,6 +593,18 @@ def _format_recommend(items, meta_by_id, intro=""):
     return "\n".join(lines)
 
 
+def _recommend_intro(items, intro=""):
+    """推荐轮只给简短引导语，完整信息由前端按排名渲染为图文卡片，避免长文重复。"""
+    intro = _safe_text(intro, 160)
+    banned = ("候选池", "候选商品", "本轮", "商品ID", "匹配度", "排名", "商品库", "检索")
+    if intro and not any(w in intro for w in banned):
+        return intro
+    n = len(items)
+    if n < 3:
+        return "符合条件的有 %d 款，先为您展示：" % n
+    return "为您挑选了以下 %d 款，按推荐顺序供您参考：" % n
+
+
 def _no_match_reply(message):
     return (
         "商品库中暂未找到与「%s」匹配的商品。建议放宽条件，比如减少属性限制、"
@@ -744,7 +756,7 @@ def chat(data):
                 items = _fallback_items(candidates)
                 meta_by_id = _fallback_meta(items, message)
             if items:
-                reply = _format_recommend(items, meta_by_id, raw_reply)
+                reply = _recommend_intro(items, raw_reply)
                 result_type = "recommend"
             else:
                 reply = raw_reply or _no_match_reply(message)
@@ -784,7 +796,7 @@ def chat(data):
         if candidates:
             items = _fallback_items(candidates)
             meta_by_id = _fallback_meta(items, message)
-            reply = _format_recommend(items, meta_by_id)
+            reply = _recommend_intro(items)
             result_type = "recommend"
         else:
             reply = _no_match_reply(message)

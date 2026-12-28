@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-"""系统用户、会话与菜单/按钮级权限。
+"""系统用户、角色、会话与菜单/按钮级权限。
 
-权威数据存 MySQL（sys_user / sys_user_permission / sys_session），
+权威数据存 MySQL（sys_user / sys_role / sys_role_permission / sys_user_role / sys_session），
 权限目录以代码为准，由本文件下发前端渲染菜单与按钮勾选树。
+权限来源：用户 → 角色 → 权限码；旧表 sys_user_permission 仅保留作回退兼容，不参与判定。
 所有后台接口由网关统一验令牌，令牌由本模块签发与校验。
 """
 import datetime
@@ -94,6 +95,11 @@ PERMISSION_CATALOG = [
                 {"code": "btn:users:edit", "name": "编辑与启停系统用户"},
                 {"code": "btn:users:reset_password", "name": "重置用户密码"},
             ]},
+            {"code": "menu:roles", "name": "角色管理", "buttons": [
+                {"code": "btn:roles:create", "name": "创建角色"},
+                {"code": "btn:roles:edit", "name": "编辑角色"},
+                {"code": "btn:roles:delete", "name": "删除角色"},
+            ]},
             {"code": "menu:permissions", "name": "权限管理", "buttons": [
                 {"code": "btn:permissions:view", "name": "查看用户权限"},
                 {"code": "btn:permissions:save", "name": "保存权限配置"},
@@ -120,6 +126,7 @@ VIEW_MENU_PERM = {
     "agents": "menu:agents",
     "skills": "menu:skills",
     "users": "menu:users",
+    "roles": "menu:roles",
     "permissions": "menu:permissions",
 }
 
@@ -128,13 +135,18 @@ VIEW_MENU_PERM = {
 API_PERM_RULES = (
     # 系统管理
     ("/api/users/password", "POST", ("btn:users:reset_password",)),
+    ("/api/users/roles", "POST", ("btn:users:edit",)),
     ("/api/users", "POST", ("btn:users:create",)),
     ("/api/users", "PUT", ("btn:users:edit",)),
     ("/api/users", "DELETE", ("btn:users:edit",)),
     ("/api/users", "GET", ("menu:users",)),
-    ("/api/permissions/catalog", "GET", ("btn:permissions:view", "btn:permissions:save")),
-    ("/api/permissions", "GET", ("btn:permissions:view", "btn:permissions:save")),
-    ("/api/permissions", "POST", ("btn:permissions:save",)),
+    ("/api/roles/permissions", "POST", ("btn:permissions:save",)),
+    ("/api/roles", "GET", ("menu:roles", "menu:users", "menu:permissions")),
+    ("/api/roles", "POST", ("btn:roles:create",)),
+    ("/api/roles", "PUT", ("btn:roles:edit",)),
+    ("/api/roles", "DELETE", ("btn:roles:delete",)),
+    ("/api/permissions/catalog", "GET", ("menu:roles", "menu:permissions",
+                                         "btn:permissions:view", "btn:permissions:save")),
     # 工作台
     ("/api/changelog", "GET", ("btn:overview:changelog",)),
     # 对话管理
@@ -337,6 +349,28 @@ DDL = (
         PRIMARY KEY (`user_id`, `perm_code`),
         KEY `idx_perm_code` (`perm_code`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS sys_role (
+        `id` INT AUTO_INCREMENT PRIMARY KEY,
+        `name` VARCHAR(64) NOT NULL UNIQUE,
+        `description` VARCHAR(255) NOT NULL DEFAULT '',
+        `is_builtin` TINYINT NOT NULL DEFAULT 0,
+        `created_at` VARCHAR(24) NOT NULL DEFAULT '',
+        `updated_at` VARCHAR(24) NOT NULL DEFAULT ''
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS sys_role_permission (
+        `role_id` INT NOT NULL,
+        `perm_code` VARCHAR(96) NOT NULL,
+        `created_at` VARCHAR(24) NOT NULL DEFAULT '',
+        PRIMARY KEY (`role_id`, `perm_code`),
+        KEY `idx_role_perm_code` (`perm_code`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
+    """CREATE TABLE IF NOT EXISTS sys_user_role (
+        `user_id` INT NOT NULL,
+        `role_id` INT NOT NULL,
+        `created_at` VARCHAR(24) NOT NULL DEFAULT '',
+        PRIMARY KEY (`user_id`, `role_id`),
+        KEY `idx_user_role_role` (`role_id`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
     """CREATE TABLE IF NOT EXISTS sys_session (
         `token_hash` VARCHAR(64) NOT NULL PRIMARY KEY,
         `user_id` INT NOT NULL,
@@ -390,8 +424,86 @@ def log_security_event(username, client_ip, action, detail=""):
         pass
 
 
+BUILTIN_ROLE_NAME = "系统管理员"
+
+
+def _system_perm_codes():
+    """系统管理模块下的全部权限码，用于内置角色保护校验。"""
+    codes = set()
+    for mod in PERMISSION_CATALOG:
+        if mod.get("key") != "system":
+            continue
+        for menu in mod.get("menus") or []:
+            codes.add(menu["code"])
+            codes.update(b["code"] for b in (menu.get("buttons") or []))
+    return codes
+
+
+def _ensure_builtin_admin_role(cur, now=None):
+    """确保内置「系统管理员」角色存在并补齐权限目录全部权限，返回角色 id。幂等。"""
+    now = now or _now()
+    cur.execute("SELECT id FROM sys_role WHERE is_builtin=1 ORDER BY id LIMIT 1")
+    row = cur.fetchone()
+    if row:
+        rid = row[0]
+    else:
+        cur.execute("SELECT id FROM sys_role WHERE name=%s", (BUILTIN_ROLE_NAME,))
+        row = cur.fetchone()
+        if row:
+            rid = row[0]
+            cur.execute("UPDATE sys_role SET is_builtin=1, updated_at=%s WHERE id=%s", (now, rid))
+        else:
+            cur.execute(
+                "INSERT INTO sys_role (`name`,`description`,`is_builtin`,`created_at`,`updated_at`) "
+                "VALUES (%s,%s,1,%s,%s)",
+                (BUILTIN_ROLE_NAME, "内置管理员角色，拥有后台全部功能权限", now, now),
+            )
+            rid = cur.lastrowid
+    for code in sorted(ALL_PERMS):
+        cur.execute(
+            "INSERT IGNORE INTO sys_role_permission (`role_id`,`perm_code`,`created_at`) VALUES (%s,%s,%s)",
+            (rid, code, now),
+        )
+    return rid
+
+
+def _migrate_user_permissions(cur, now=None):
+    """存量直授权限迁移：尚无角色的用户若有 sys_user_permission 记录，生成个人角色完成切换。幂等。"""
+    now = now or _now()
+    cur.execute("SELECT id, username FROM sys_user ORDER BY id")
+    for uid, username in cur.fetchall():
+        cur.execute("SELECT COUNT(*) FROM sys_user_role WHERE user_id=%s", (uid,))
+        if int(cur.fetchone()[0] or 0) > 0:
+            continue
+        cur.execute("SELECT perm_code FROM sys_user_permission WHERE user_id=%s", (uid,))
+        perms = sorted({r[0] for r in cur.fetchall() if r[0] in ALL_PERMS})
+        if not perms:
+            continue
+        role_name = ("%s 的原权限" % username)[:64]
+        cur.execute("SELECT id FROM sys_role WHERE name=%s", (role_name,))
+        row = cur.fetchone()
+        if row:
+            rid = row[0]
+        else:
+            cur.execute(
+                "INSERT INTO sys_role (`name`,`description`,`is_builtin`,`created_at`,`updated_at`) "
+                "VALUES (%s,%s,0,%s,%s)",
+                (role_name, "由原用户直授权限自动迁移生成", now, now),
+            )
+            rid = cur.lastrowid
+        for code in perms:
+            cur.execute(
+                "INSERT IGNORE INTO sys_role_permission (`role_id`,`perm_code`,`created_at`) VALUES (%s,%s,%s)",
+                (rid, code, now),
+            )
+        cur.execute(
+            "INSERT IGNORE INTO sys_user_role (`user_id`,`role_id`,`created_at`) VALUES (%s,%s,%s)",
+            (uid, rid, now),
+        )
+
+
 def init_auth():
-    """建表并初始化两个系统账号，重复执行不覆盖已有口令与权限。"""
+    """建表并初始化系统账号与内置管理员角色，重复执行不覆盖已有口令与角色调整。"""
     conn = _connect()
     try:
         with conn.cursor() as cur:
@@ -410,29 +522,45 @@ def init_auth():
                         (username, hash_password(INIT_PASSWORD), username, now, now),
                     )
                     uid = cur.lastrowid
-                # 初始化账号补齐全权限（只增不删，保留管理员后续调整）
+                # 旧表兼容：初始化账号继续保留全量直授权限，回退旧版本时仍可登录
                 for code in ALL_PERMS:
                     cur.execute(
                         "INSERT IGNORE INTO sys_user_permission (`user_id`,`perm_code`,`created_at`) VALUES (%s,%s,%s)",
                         (uid, code, now),
                     )
+            admin_rid = _ensure_builtin_admin_role(cur, now)
+            for username in INIT_USERS:
+                cur.execute("SELECT id FROM sys_user WHERE username=%s", (username,))
+                row = cur.fetchone()
+                if row:
+                    cur.execute(
+                        "INSERT IGNORE INTO sys_user_role (`user_id`,`role_id`,`created_at`) VALUES (%s,%s,%s)",
+                        (row[0], admin_rid, now),
+                    )
+            _migrate_user_permissions(cur, now)
     finally:
         conn.close()
     return True
 
 
 def grant_init_permissions():
-    """为初始化账号补齐权限目录中的新增权限，不依赖建表 DDL，只增不删。"""
+    """为内置管理员角色补齐权限目录新增权限并确保初始化账号绑定，不依赖建表 DDL，只增不删。"""
     conn = _connect()
     try:
         with conn.cursor() as cur:
             now = _now()
+            admin_rid = _ensure_builtin_admin_role(cur, now)
             for username in INIT_USERS:
                 cur.execute("SELECT id FROM sys_user WHERE username=%s", (username,))
                 row = cur.fetchone()
                 if not row:
                     continue
                 uid = row[0]
+                cur.execute(
+                    "INSERT IGNORE INTO sys_user_role (`user_id`,`role_id`,`created_at`) VALUES (%s,%s,%s)",
+                    (uid, admin_rid, now),
+                )
+                # 旧表兼容：与初始化账号权限保持一致，方便回退旧版本
                 for code in ALL_PERMS:
                     cur.execute(
                         "INSERT IGNORE INTO sys_user_permission (`user_id`,`perm_code`,`created_at`) VALUES (%s,%s,%s)",
@@ -466,11 +594,28 @@ def enforce_session_ttl():
 
 
 def _user_perms(cur, user_id):
-    cur.execute("SELECT perm_code FROM sys_user_permission WHERE user_id=%s", (user_id,))
+    """用户权限 = 所挂全部角色权限的并集。"""
+    cur.execute(
+        "SELECT DISTINCT rp.perm_code FROM sys_user_role ur "
+        "JOIN sys_role_permission rp ON rp.role_id = ur.role_id WHERE ur.user_id=%s",
+        (user_id,),
+    )
     return {r[0] for r in cur.fetchall() if r[0] in ALL_PERMS}
 
 
-def _user_out(row, perms):
+def _user_roles(cur, user_id):
+    cur.execute(
+        "SELECT r.id, r.name, r.description, r.is_builtin FROM sys_user_role ur "
+        "JOIN sys_role r ON r.id = ur.role_id WHERE ur.user_id=%s ORDER BY r.id ASC",
+        (user_id,),
+    )
+    return [
+        {"id": r[0], "name": r[1], "description": r[2] or "", "is_builtin": bool(r[3])}
+        for r in cur.fetchall()
+    ]
+
+
+def _user_out(row, perms, roles=None):
     return {
         "id": row[0],
         "username": row[1],
@@ -479,6 +624,7 @@ def _user_out(row, perms):
         "created_at": row[4] or "",
         "last_login_at": row[5] or "",
         "permissions": sorted(perms),
+        "roles": roles or [],
         "is_init": row[1] in INIT_USERS,
     }
 
@@ -499,8 +645,9 @@ def authenticate(username, password):
             if not row or int(row[3]) != 1 or not verify_password(password, row[4]):
                 return None
             perms = _user_perms(cur, row[0])
+            roles = _user_roles(cur, row[0])
             cur.execute("UPDATE sys_user SET last_login_at=%s WHERE id=%s", (_now(), row[0]))
-            return _user_out((row[0], row[1], row[2], row[3], row[4], row[5], row[6]), perms)
+            return _user_out((row[0], row[1], row[2], row[3], row[4], row[5], row[6]), perms, roles)
     finally:
         conn.close()
 
@@ -567,7 +714,7 @@ def get_session(token):
                     client.expire(IDLE_KEY_PREFIX + token_hash, SESSION_IDLE_TTL)
                 except Exception:
                     pass
-            return _user_out(row[:6], _user_perms(cur, row[0]))
+            return _user_out(row[:6], _user_perms(cur, row[0]), _user_roles(cur, row[0]))
     finally:
         conn.close()
 
@@ -601,6 +748,17 @@ def invalidate_user_sessions(user_id):
     return True
 
 
+def _invalidate_users(cur, user_ids):
+    """清空指定用户的全部会话并返回对应用户名列表。"""
+    ids = sorted({int(x) for x in (user_ids or [])})
+    if not ids:
+        return []
+    marks = ",".join(["%s"] * len(ids))
+    cur.execute("DELETE FROM sys_session WHERE user_id IN (%s)" % marks, ids)
+    cur.execute("SELECT username FROM sys_user WHERE id IN (%s) ORDER BY id ASC" % marks, ids)
+    return [r[0] for r in cur.fetchall()]
+
+
 def list_users():
     conn = _connect()
     try:
@@ -613,13 +771,32 @@ def list_users():
             out = []
             for row in rows:
                 perms = _user_perms(cur, row[0])
-                out.append(_user_out((row[0], row[1], row[2], row[3], row[4], row[5]), perms))
+                roles = _user_roles(cur, row[0])
+                out.append(_user_out((row[0], row[1], row[2], row[3], row[4], row[5]), perms, roles))
             return out
     finally:
         conn.close()
 
 
-def create_user(username, password, display_name="", status=1, permissions=None):
+def _clean_role_ids(cur, role_ids):
+    ids = []
+    for x in (role_ids or []):
+        try:
+            v = int(x)
+        except (TypeError, ValueError):
+            raise ValueError("角色参数不合法")
+        if v not in ids:
+            ids.append(v)
+    if ids:
+        marks = ",".join(["%s"] * len(ids))
+        cur.execute("SELECT id FROM sys_role WHERE id IN (%s)" % marks, ids)
+        found = {r[0] for r in cur.fetchall()}
+        if len(found) != len(ids):
+            raise ValueError("包含不存在的角色")
+    return ids
+
+
+def create_user(username, password, display_name="", status=1, role_ids=None):
     username = str(username or "").strip()
     password = str(password or "")
     display_name = str(display_name or "").strip() or username
@@ -633,20 +810,20 @@ def create_user(username, password, display_name="", status=1, permissions=None)
             cur.execute("SELECT id FROM sys_user WHERE username=%s", (username,))
             if cur.fetchone():
                 raise ValueError("账户名已存在")
+            ids = _clean_role_ids(cur, role_ids)
             cur.execute(
                 "INSERT INTO sys_user (`username`,`password_hash`,`display_name`,`status`,`created_at`,`updated_at`) "
                 "VALUES (%s,%s,%s,%s,%s,%s)",
                 (username, hash_password(password), display_name, 1 if status else 0, now, now),
             )
             uid = cur.lastrowid
-            for code in (permissions if permissions is not None else []):
-                if code in ALL_PERMS:
-                    cur.execute(
-                        "INSERT IGNORE INTO sys_user_permission (`user_id`,`perm_code`,`created_at`) VALUES (%s,%s,%s)",
-                        (uid, str(code), now),
-                    )
+            for rid in ids:
+                cur.execute(
+                    "INSERT IGNORE INTO sys_user_role (`user_id`,`role_id`,`created_at`) VALUES (%s,%s,%s)",
+                    (uid, rid, now),
+                )
             return _user_out((uid, username, display_name, 1 if status else 0, now, ""),
-                             _user_perms(cur, uid))
+                             _user_perms(cur, uid), _user_roles(cur, uid))
     finally:
         conn.close()
 
@@ -677,7 +854,8 @@ def update_user(uid, display_name=None, status=None, password=None):
                     "UPDATE sys_user SET display_name=%s,status=%s,updated_at=%s WHERE id=%s",
                     (name, st, _now(), uid),
                 )
-            return _user_out((uid, row[1], name, st, row[4], row[5]), _user_perms(cur, uid))
+            return _user_out((uid, row[1], name, st, row[4], row[5]),
+                             _user_perms(cur, uid), _user_roles(cur, uid))
     finally:
         conn.close()
 
@@ -693,6 +871,7 @@ def delete_user(uid):
                 raise ValueError("用户不存在")
             if row[0] in INIT_USERS:
                 raise ValueError("初始化账号不可删除")
+            cur.execute("DELETE FROM sys_user_role WHERE user_id=%s", (uid,))
             cur.execute("DELETE FROM sys_user_permission WHERE user_id=%s", (uid,))
             cur.execute("DELETE FROM sys_session WHERE user_id=%s", (uid,))
             cur.execute("DELETE FROM sys_user WHERE id=%s", (uid,))
@@ -701,45 +880,183 @@ def delete_user(uid):
     return True
 
 
-def get_user_permissions(username):
-    username = str(username or "").strip()
+def set_user_roles(uid, role_ids):
+    """整表替换用户角色；角色变化后清空该用户会话。返回 (user, affected_usernames)。"""
+    uid = int(uid)
     conn = _connect()
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT id,username,display_name,status,created_at,last_login_at FROM sys_user WHERE username=%s",
-                (username,)
+                "SELECT id,username,display_name,status,created_at,last_login_at FROM sys_user WHERE id=%s", (uid,)
             )
             row = cur.fetchone()
             if not row:
                 raise ValueError("用户不存在")
-            return _user_out(row, _user_perms(cur, row[0]))
+            ids = _clean_role_ids(cur, role_ids)
+            cur.execute("SELECT role_id FROM sys_user_role WHERE user_id=%s", (uid,))
+            old_ids = {r[0] for r in cur.fetchall()}
+            affected = []
+            if old_ids != set(ids):
+                cur.execute("DELETE FROM sys_user_role WHERE user_id=%s", (uid,))
+                now = _now()
+                for rid in ids:
+                    cur.execute(
+                        "INSERT INTO sys_user_role (`user_id`,`role_id`,`created_at`) VALUES (%s,%s,%s)",
+                        (uid, rid, now),
+                    )
+                affected = _invalidate_users(cur, [uid])
+            user = _user_out(row, _user_perms(cur, uid), _user_roles(cur, uid))
+            return user, affected
     finally:
         conn.close()
 
 
-def set_user_permissions(username, permissions):
-    username = str(username or "").strip()
-    codes = [str(c) for c in (permissions or []) if str(c) in ALL_PERMS]
+def _role_out(cur, row):
+    rid, name, desc, is_builtin, created_at, updated_at = row
+    cur.execute("SELECT perm_code FROM sys_role_permission WHERE role_id=%s", (rid,))
+    perms = sorted({r[0] for r in cur.fetchall() if r[0] in ALL_PERMS})
+    cur.execute("SELECT COUNT(*) FROM sys_user_role WHERE role_id=%s", (rid,))
+    return {
+        "id": rid,
+        "name": name,
+        "description": desc or "",
+        "is_builtin": bool(is_builtin),
+        "permissions": perms,
+        "user_count": int(cur.fetchone()[0] or 0),
+        "created_at": created_at or "",
+        "updated_at": updated_at or "",
+    }
+
+
+def _validate_role_name(name):
+    name = str(name or "").strip()
+    if not name:
+        raise ValueError("角色名不能为空")
+    if len(name) > 64:
+        raise ValueError("角色名不能超过 64 个字符")
+    return name
+
+
+def _clean_perms(permissions):
+    if permissions is None:
+        return []
+    if not isinstance(permissions, (list, tuple, set)):
+        raise ValueError("权限参数格式不正确")
+    return sorted({str(c) for c in permissions if str(c) in ALL_PERMS})
+
+
+def list_roles():
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT id,name,description,is_builtin,created_at,updated_at FROM sys_role "
+                "ORDER BY is_builtin DESC, id ASC"
+            )
+            items = [_role_out(cur, r) for r in cur.fetchall()]
+            return {"items": items, "total": len(items)}
+    finally:
+        conn.close()
+
+
+def create_role(name, description="", permissions=None):
+    name = _validate_role_name(name)
+    desc = str(description or "").strip()[:255]
+    codes = _clean_perms(permissions)
     now = _now()
     conn = _connect()
     try:
         with conn.cursor() as cur:
-            cur.execute("SELECT id,username,display_name,status,created_at,last_login_at FROM sys_user WHERE username=%s",
-                        (username,))
+            cur.execute("SELECT id FROM sys_role WHERE name=%s", (name,))
+            if cur.fetchone():
+                raise ValueError("角色名已存在")
+            cur.execute(
+                "INSERT INTO sys_role (`name`,`description`,`is_builtin`,`created_at`,`updated_at`) "
+                "VALUES (%s,%s,0,%s,%s)",
+                (name, desc, now, now),
+            )
+            rid = cur.lastrowid
+            for code in codes:
+                cur.execute(
+                    "INSERT INTO sys_role_permission (`role_id`,`perm_code`,`created_at`) VALUES (%s,%s,%s)",
+                    (rid, code, now),
+                )
+            cur.execute(
+                "SELECT id,name,description,is_builtin,created_at,updated_at FROM sys_role WHERE id=%s", (rid,)
+            )
+            return _role_out(cur, cur.fetchone())
+    finally:
+        conn.close()
+
+
+def update_role(role_id, name=None, description=None, permissions=None):
+    """编辑角色；内置角色名称不可改且至少保留一项系统管理权限。返回 (role, affected_usernames)。"""
+    rid = int(role_id)
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT id,name,description,is_builtin,created_at,updated_at FROM sys_role WHERE id=%s", (rid,)
+            )
             row = cur.fetchone()
             if not row:
-                raise ValueError("用户不存在")
-            uid = row[0]
-            cur.execute("DELETE FROM sys_user_permission WHERE user_id=%s", (uid,))
-            for code in sorted(set(codes)):
-                cur.execute(
-                    "INSERT INTO sys_user_permission (`user_id`,`perm_code`,`created_at`) VALUES (%s,%s,%s)",
-                    (uid, code, now),
-                )
-            # 权限变更后强制该用户重新登录
-            cur.execute("DELETE FROM sys_session WHERE user_id=%s", (uid,))
-            return _user_out(row, _user_perms(cur, uid))
+                raise ValueError("角色不存在")
+            cur_name, cur_desc, is_builtin = row[1], row[2] or "", int(row[3] or 0)
+            new_name = cur_name if name is None else _validate_role_name(name)
+            new_desc = cur_desc if description is None else str(description or "").strip()[:255]
+            if is_builtin and new_name != cur_name:
+                raise ValueError("内置角色名称不可修改")
+            if new_name != cur_name:
+                cur.execute("SELECT id FROM sys_role WHERE name=%s AND id<>%s", (new_name, rid))
+                if cur.fetchone():
+                    raise ValueError("角色名已存在")
+            affected = []
+            if permissions is not None:
+                codes = set(_clean_perms(permissions))
+                if is_builtin and not (codes & _system_perm_codes()):
+                    raise ValueError("内置角色至少需保留一项系统管理权限")
+                cur.execute("SELECT perm_code FROM sys_role_permission WHERE role_id=%s", (rid,))
+                old_codes = {r[0] for r in cur.fetchall() if r[0] in ALL_PERMS}
+                if codes != old_codes:
+                    cur.execute("DELETE FROM sys_role_permission WHERE role_id=%s", (rid,))
+                    now = _now()
+                    for code in sorted(codes):
+                        cur.execute(
+                            "INSERT INTO sys_role_permission (`role_id`,`perm_code`,`created_at`) VALUES (%s,%s,%s)",
+                            (rid, code, now),
+                        )
+                    cur.execute("SELECT user_id FROM sys_user_role WHERE role_id=%s", (rid,))
+                    affected = _invalidate_users(cur, [r[0] for r in cur.fetchall()])
+            cur.execute(
+                "UPDATE sys_role SET name=%s,description=%s,updated_at=%s WHERE id=%s",
+                (new_name, new_desc, _now(), rid),
+            )
+            cur.execute(
+                "SELECT id,name,description,is_builtin,created_at,updated_at FROM sys_role WHERE id=%s", (rid,)
+            )
+            return _role_out(cur, cur.fetchone()), affected
+    finally:
+        conn.close()
+
+
+def delete_role(role_id):
+    """删除角色并解除用户绑定；内置角色不可删除。返回受影响用户名列表。"""
+    rid = int(role_id)
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id,name,is_builtin FROM sys_role WHERE id=%s", (rid,))
+            row = cur.fetchone()
+            if not row:
+                raise ValueError("角色不存在")
+            if int(row[2] or 0):
+                raise ValueError("内置角色不可删除")
+            cur.execute("SELECT user_id FROM sys_user_role WHERE role_id=%s", (rid,))
+            uids = [r[0] for r in cur.fetchall()]
+            cur.execute("DELETE FROM sys_role_permission WHERE role_id=%s", (rid,))
+            cur.execute("DELETE FROM sys_user_role WHERE role_id=%s", (rid,))
+            cur.execute("DELETE FROM sys_role WHERE id=%s", (rid,))
+            return _invalidate_users(cur, uids)
     finally:
         conn.close()
 

@@ -187,15 +187,8 @@ class Handler(ServiceHandler):
                 "view_menu_perm": auth.VIEW_MENU_PERM,
             })
             return
-        elif path == "/api/permissions":
-            from urllib.parse import parse_qs
-            qs = parse_qs(parsed.query)
-            username = qs.get("username", [""])[0]
-            try:
-                user = auth.get_user_permissions(username)
-                self._send(200, user)
-            except ValueError as e:
-                self._send(400, {"error": str(e)})
+        elif path == "/api/roles":
+            self._send(200, auth.list_roles())
             return
         elif path == "/api/users":
             items = auth.list_users()
@@ -267,6 +260,39 @@ class Handler(ServiceHandler):
             auth.delete_session(_bearer(self))
             self._send(200, {"ok": True})
             return
+        elif path == "/api/roles/permissions":
+            data = _body(self)
+            if data is None:
+                self._send(400, {"error": "invalid json"})
+                return
+            try:
+                role, affected = auth.update_role(data.get("id"), permissions=data.get("permissions"))
+                self._send(200, {"ok": True, "role": role, "affected_users": affected})
+            except (ValueError, TypeError) as e:
+                self._send(400, {"error": str(e)})
+            return
+        elif path == "/api/roles":
+            data = _body(self)
+            if data is None:
+                self._send(400, {"error": "invalid json"})
+                return
+            try:
+                role = auth.create_role(data.get("name"), data.get("description"), data.get("permissions"))
+                self._send(200, {"ok": True, "role": role, "affected_users": []})
+            except ValueError as e:
+                self._send(400, {"error": str(e)})
+            return
+        elif path == "/api/users/roles":
+            data = _body(self)
+            if data is None:
+                self._send(400, {"error": "invalid json"})
+                return
+            try:
+                user, affected = auth.set_user_roles(data.get("id"), data.get("role_ids"))
+                self._send(200, {"ok": True, "user": user, "affected_users": affected})
+            except (ValueError, TypeError) as e:
+                self._send(400, {"error": str(e)})
+            return
         elif path == "/api/users":
             data = _body(self)
             if data is None:
@@ -276,7 +302,7 @@ class Handler(ServiceHandler):
                 user = auth.create_user(
                     data.get("username"), data.get("password"),
                     data.get("display_name"), data.get("status", 1),
-                    data.get("permissions"),
+                    data.get("role_ids"),
                 )
                 self._send(200, {"ok": True, "user": user})
             except ValueError as e:
@@ -292,17 +318,6 @@ class Handler(ServiceHandler):
                 auth.invalidate_user_sessions(user["id"])
                 self._send(200, {"ok": True, "user": user})
             except (ValueError, TypeError) as e:
-                self._send(400, {"error": str(e)})
-            return
-        elif path == "/api/permissions":
-            data = _body(self)
-            if data is None:
-                self._send(400, {"error": "invalid json"})
-                return
-            try:
-                user = auth.set_user_permissions(data.get("username"), data.get("permissions"))
-                self._send(200, {"ok": True, "user": user})
-            except ValueError as e:
                 self._send(400, {"error": str(e)})
             return
         if path == "/api/config":
@@ -346,12 +361,37 @@ class Handler(ServiceHandler):
             except (ValueError, TypeError) as e:
                 self._send(400, {"error": str(e)})
             return
+        if path == "/api/roles":
+            data = _body(self)
+            if data is None:
+                self._send(400, {"error": "invalid json"})
+                return
+            try:
+                role, affected = auth.update_role(
+                    data.get("id"),
+                    name=data.get("name"),
+                    description=data.get("description"),
+                    permissions=data.get("permissions"),
+                )
+                self._send(200, {"ok": True, "role": role, "affected_users": affected})
+            except (ValueError, TypeError) as e:
+                self._send(400, {"error": str(e)})
+            return
         self._send(404, {"error": "not found", "service": "admin"})
 
     def do_DELETE(self):
         from urllib.parse import parse_qs
         parsed = urlparse(self.path)
         path = parsed.path
+        if path == "/api/roles":
+            qs = parse_qs(parsed.query)
+            rid = qs.get("id", [""])[0]
+            try:
+                affected = auth.delete_role(rid)
+                self._send(200, {"ok": True, "affected_users": affected})
+            except (ValueError, TypeError) as e:
+                self._send(400, {"error": str(e)})
+            return
         if path == "/api/users":
             qs = parse_qs(parsed.query)
             uid = qs.get("id", [""])[0]

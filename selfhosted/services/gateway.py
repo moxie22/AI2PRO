@@ -111,7 +111,7 @@ def is_public_path(path):
 
 
 def is_sensitive(path):
-    return path.startswith(("/api/auth/", "/api/users", "/api/permissions"))
+    return path.startswith(("/api/auth/", "/api/users", "/api/permissions", "/api/roles"))
 
 
 def _bearer_token(headers):

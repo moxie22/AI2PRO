@@ -218,6 +218,7 @@ def service_host(name):
 API_ROUTES = (
     ("/api/auth", "admin"),
     ("/api/users", "admin"),
+    ("/api/roles", "admin"),
     ("/api/permissions", "admin"),
     ("/api/agent/defaults", "chat"),
     ("/api/agent/preview", "chat"),

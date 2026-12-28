@@ -51,6 +51,7 @@ import ToolsView from './admin/ToolsView.vue'
 import SkillView from './admin/SkillView.vue'
 import AgentView from './admin/AgentView.vue'
 import UsersView from './admin/UsersView.vue'
+import RolesView from './admin/RolesView.vue'
 import PermissionsView from './admin/PermissionsView.vue'
 
 const route = useRoute()
@@ -61,9 +62,9 @@ const allModules = [
   { key: 'service', label: '客服中心', icon: '<svg viewBox="0 0 24 24"><path d="M4 5h16v12H8l-4 4V5z"/><path d="M8 10h8M8 13h5"/></svg>', items: [{ view: 'service', title: '客服配置' }, { view: 'conversations', title: '对话管理' }] },
   { key: 'product', label: '商品中心', icon: '<svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/></svg>', items: [{ view: 'products', title: '商品库' }, { view: 'category-standards', title: '品类标准' }, { view: 'governance', title: '商品治理' }] },
   { key: 'orchestration', label: '编排中心', icon: '<svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5M3 16l9 5 9-5"/></svg>', items: [{ view: 'kb', title: '知识库' }, { view: 'tools', title: '工具中心' }, { view: 'skills', title: '技能中心' }, { view: 'agents', title: '智能体管理' }] },
-  { key: 'system', label: '系统管理', icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/><path d="M19 4h2v3M3 17h2"/></svg>', items: [{ view: 'users', title: '用户管理' }, { view: 'permissions', title: '权限管理' }] }
+  { key: 'system', label: '系统管理', icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/><path d="M19 4h2v3M3 17h2"/></svg>', items: [{ view: 'users', title: '用户管理' }, { view: 'roles', title: '角色管理' }, { view: 'permissions', title: '权限管理' }] }
 ]
-const VIEW_PERM = { overview: 'menu:overview', service: 'menu:service', conversations: 'menu:conversations', products: 'menu:products', 'category-standards': 'menu:category-standards', governance: 'menu:governance', kb: 'menu:kb', tools: 'menu:tools', skills: 'menu:skills', agents: 'menu:agents', users: 'menu:users', permissions: 'menu:permissions' }
+const VIEW_PERM = { overview: 'menu:overview', service: 'menu:service', conversations: 'menu:conversations', products: 'menu:products', 'category-standards': 'menu:category-standards', governance: 'menu:governance', kb: 'menu:kb', tools: 'menu:tools', skills: 'menu:skills', agents: 'menu:agents', users: 'menu:users', roles: 'menu:roles', permissions: 'menu:permissions' }
 const modules = computed(() => allModules.map(m => Object.assign({}, m, {
   items: m.items.filter(it => can(VIEW_PERM[it.view]))
 })).filter(m => m.items.length))
@@ -74,7 +75,7 @@ const userInitial = computed(() => userName.value.slice(0, 1).toUpperCase())
 const comps = {
   overview: OverviewView, service: ServiceView, conversations: ConversationView, products: ProductsView,
   governance: GovernanceView, 'category-standards': CategoryStandardsView, kb: KbView, tools: ToolsView, skills: SkillView, agents: AgentView,
-  users: UsersView, permissions: PermissionsView
+  users: UsersView, roles: RolesView, permissions: PermissionsView
 }
 
 const currentView = computed(() => {

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """商品导购智能体：只读商品库检索候选，再交给大模型生成推荐与对比。
 
-代码负责查库、过滤和拼装真实商品字段；模型只能基于本轮候选回答。
+代码负责查库、过滤、排名和按固定格式渲染；模型只能从本轮候选中选择商品并给理由。
 不写商品库、治理数据或本体数据。
 """
 import json
@@ -15,7 +15,9 @@ import product_center as pc
 from common import tls_context
 import product_guide_prompt as guide_prompt
 
-MAX_CANDIDATES = 8
+MAX_CANDIDATES = 10
+MAX_RECOMMEND = 5
+MIN_SCORE = 4.0
 MAX_HISTORY = 8
 MAX_HISTORY_CHARS = 1500
 MODEL_URL = "https://api.deepseek.com/chat/completions"
@@ -27,12 +29,16 @@ _GENERIC_TERMS = {
     "一点", "以及", "或者", "还是", "有哪些", "要求", "支持", "使用", "哪个好",
     "好一点", "便宜", "这个", "那个", "这些", "那些", "我们", "你们", "他们",
     "的话", "一个", "一些", "有点", "一点", "东西", "看看", "查看", "了解",
-    "以及", "并且", "而且", "但是", "如果", "因为", "所以", "然后", "还有",
+    "并且", "而且", "但是", "如果", "因为", "所以", "然后", "还有",
     "工程", "工业", "专业", "专用", "设备", "用品", "配件", "系列", "型号", "规格",
+    "区别", "差异", "对比", "第一款", "第二款", "第三款", "第四款", "第五款",
+    "第一款和", "哪个更", "换一个", "简单一点", "便宜一点", "符合", "怎么样",
 }
 _ANY_RE = re.compile(r"(随便|不限|都行|都可以|任意|没要求|无所谓|你看着|你决定|帮我挑|看着推荐)")
 _PRICE_RE = re.compile(r"(多少钱|价格|价位|报价|便宜|贵不贵|预算|优惠)")
 _STOCK_RE = re.compile(r"(库存|现货|有货吗|缺货|销量|卖得怎么样)")
+_FOLLOWUP_RE = re.compile(r"(第[一二三四五六七八九十0-9]+款|上面|刚才|前面|这些|它们|对比|区别|差异|哪个好|选哪个|换一个)")
+_ALNUM_RE = re.compile(r"[a-z0-9][a-z0-9._\-/]*")
 _GENERIC_STRIP = sorted({
     "随便推荐", "帮我推荐", "推荐几款", "推荐一些", "推荐点", "推荐一下", "随便",
     "不限", "都行", "都可以", "任意", "没要求", "无所谓", "你看着", "你决定", "帮我挑",
@@ -41,6 +47,18 @@ _GENERIC_STRIP = sorted({
     "工程", "工业", "专业", "专用", "设备", "用品", "配件", "系列", "型号", "规格",
     "的", "了", "吧", "吗", "呢", "和", "与", "或", "有", "啊",
 }, key=len, reverse=True)
+
+
+def _core_cn_chunks(message):
+    """去掉泛化词后的中文核心短语，用于判断是否需要更严格的中文词覆盖。"""
+    out = []
+    for chunk in re.findall(r"[\u4e00-\u9fa5]+", str(message or "")):
+        s = chunk
+        for w in _GENERIC_STRIP:
+            s = s.replace(w, "")
+        if len(s) >= 2 and s not in out:
+            out.append(s)
+    return out
 
 
 def _has_substantive_terms(message):
@@ -86,17 +104,23 @@ def _clean_id_list(values, limit=10):
 
 
 def _load_catalog():
-    """读取商品中心当前商品库（只读），统一归一化为标准字段。"""
+    """读取商品中心当前商品库（只读），统一归一化为标准字段并附带真实图片地址。"""
     doc = pc._load_doc() or {}
     items = doc.get("items") or []
+    images = doc.get("images") or {}
     out = []
     for raw in items:
         try:
             it = pc._normalize(raw)
         except Exception:
             continue
-        if it.get("id"):
-            out.append(it)
+        if not it.get("id"):
+            continue
+        try:
+            it["imageUrl"] = str(pc._image_url(it.get("image"), images) or "")
+        except Exception:
+            it["imageUrl"] = str(it.get("image") or "")
+        out.append(it)
     return out
 
 
@@ -120,21 +144,31 @@ def _title_label(item):
     return _safe_text(item.get("stdTitle") or item.get("title") or item.get("name"), 240)
 
 
-def _product_view(item):
-    return {
+def _product_view(item, rank=None, meta=None):
+    image_url = str(item.get("imageUrl") or item.get("image") or "")
+    view = {
         "id": item.get("id", ""),
         "name": item.get("name", ""),
         "brand": item.get("brand", ""),
         "category": _category_label(item),
         "title": _title_label(item),
+        "imageUrl": image_url,
+        "image": image_url,
         "attrs": _attr_list(item),
         "governed": bool(item.get("categoryCode") or item.get("stdTitle")),
     }
+    if rank is not None:
+        view["rank"] = rank
+    if isinstance(meta, dict):
+        for key in ("reason", "suitable", "note"):
+            if meta.get(key):
+                view[key] = meta[key]
+    return view
 
 
 def _haystack(item):
     parts = [
-        item.get("id", ""), item.get("name", ""), item.get("brand", ""),
+        item.get("name", ""), item.get("brand", ""),
         item.get("category", ""), item.get("categoryName", ""), item.get("categoryPath", ""),
         item.get("title", ""), item.get("stdTitle", ""),
     ]
@@ -180,7 +214,6 @@ def _split_categories(catalog):
             piece = piece.strip()
             if piece:
                 out.append(piece)
-    # 去重并只保留有意义的词
     seen, res = set(), []
     for t in out:
         t = t.lower()
@@ -190,16 +223,20 @@ def _split_categories(catalog):
     return sorted(res, key=len, reverse=True)
 
 
+def _alnum_tokens(message):
+    out = []
+    for t in _ALNUM_RE.findall(str(message or "").lower()):
+        if len(t) >= 2 and t not in ("a", "an", "the") and t not in out:
+            out.append(t)
+    return out
+
+
 def _query_tokens(message):
     msg = str(message or "").lower()
     tokens = []
-    # 英文/数字型号、电压、防护等级等关键词优先
-    for t in re.findall(r"[a-z0-9][a-z0-9._\-/]*", msg):
-        if len(t) >= 1 and t not in ("a", "an", "the"):
-            tokens.append(t)
-    # 中文连续片段拆 2~4 字 n-gram，覆盖没有分词器的场景
+    tokens.extend(_alnum_tokens(msg))
     for chunk in re.findall(r"[\u4e00-\u9fa5]+", msg):
-        if len(chunk) <= 8 and chunk not in _GENERIC_TERMS:
+        if 2 <= len(chunk) <= 10 and chunk not in _GENERIC_TERMS:
             tokens.append(chunk)
         for n in (2, 3, 4):
             if len(chunk) < n:
@@ -209,33 +246,112 @@ def _query_tokens(message):
                 if piece in _GENERIC_TERMS:
                     continue
                 tokens.append(piece)
-    # 去重，优先长词
     seen, out = set(), []
     for t in sorted(tokens, key=len, reverse=True):
-        if t and t not in seen:
+        if t and t not in seen and t not in _GENERIC_TERMS:
             seen.add(t)
             out.append(t)
-    return out[:60]
+    return out[:80]
 
 
-def _match_score(item, msg_lower, query_tokens, brands_hit, category_terms_hit):
+def _match_score(item, msg_lower, query_tokens, brands_hit, category_terms_hit, alnum_tokens,
+                 strict_cn_core=False):
+    name_text = " ".join([
+        str(item.get("name") or ""), str(item.get("title") or ""),
+        str(item.get("stdTitle") or ""),
+    ]).lower()
+    cat_text = " ".join([
+        str(item.get("category") or ""), str(item.get("categoryName") or ""),
+        str(item.get("categoryPath") or ""),
+    ]).lower()
+    cat_segments = set()
+    for raw_cat in (item.get("category"), item.get("categoryName"), item.get("categoryPath")):
+        for piece in re.split(r"[>/、,，|｜\-]+", str(raw_cat or "").lower()):
+            piece = piece.strip()
+            if piece:
+                cat_segments.add(piece)
+    cat_segments.add(cat_text)
+    attrs = _attr_list(item)
+    attr_text = " ".join("%s %s" % (a["name"], a["value"]) for a in attrs).lower()
     hay = _haystack(item)
-    score = 0.0
     brand = str(item.get("brand") or "").strip().lower()
+
+    score = 0.0
+    evidence = 0
     if brands_hit and brand in brands_hit:
-        score += 8
+        score += 12
+        evidence += 1
+
+    cat_hit_count = 0
     for term in category_terms_hit:
-        if term in hay:
-            score += 5
-    for t in query_tokens:
-        if t in hay:
-            score += 3 if len(t) >= 3 else 2
-    # 属性值直接出现给予更高权重
-    for a in _attr_list(item):
+        if strict_cn_core and len(term) < 3:
+            continue
+        if term in cat_segments:
+            score += 10
+            evidence += 1
+            cat_hit_count += 1
+        elif term in name_text:
+            score += 8
+            evidence += 1
+            cat_hit_count += 1
+        if cat_hit_count >= 2:
+            break
+
+    # 属性值（如 24V、IP65、防爆）直接命中；中文属性值命中可视为有效匹配证据
+    attr_value_cn_hit = 0
+    for a in attrs:
         val = a["value"].lower()
         if len(val) >= 2 and val in msg_lower:
+            score += 8
+            evidence += 1
+            if re.search(r"[\u4e00-\u9fa5]", val):
+                attr_value_cn_hit += 1
+
+    # 用户给了型号/规格/电压等英文数字条件时，商品必须至少有其一命中
+    if alnum_tokens:
+        if not any(tok in hay for tok in alnum_tokens):
+            return 0
+        score += 6
+        evidence += 1
+
+    token_hits = 0
+    cn_token_hits = 0
+    matched_cn_tokens = set()
+    for t in query_tokens:
+        matched = False
+        if t in name_text:
+            score += 5 if len(t) >= 3 else 4
+            matched = True
+        elif t in cat_text:
             score += 4
-    if score <= 0:
+            matched = True
+        elif t in attr_text:
+            score += 4
+            matched = True
+        elif t in hay:
+            score += 1
+            matched = True
+        if matched:
+            token_hits += 1
+            if re.search(r"[\u4e00-\u9fa5]", t):
+                cn_token_hits += 1
+                matched_cn_tokens.add(t)
+    if token_hits:
+        evidence += 1
+
+    # 用户明确说了中文品类/用途/属性词时，商品必须至少命中一个中文词（或品牌、类目、中文属性值），
+    # 避免只靠 24V 等英文数字条件把不相关商品带进候选。
+    has_cn_terms = any(re.search(r"[\u4e00-\u9fa5]", t) for t in query_tokens)
+    brand_hit = bool(brands_hit and brand in brands_hit)
+    if has_cn_terms and cn_token_hits == 0 and attr_value_cn_hit == 0 and not brand_hit and not cat_hit_count:
+        return 0
+    # 核心中文短语较长（≥3 字）时，避免只靠其中一个 2 字词边缘命中（如“防爆开关”只命中“开关”）
+    if strict_cn_core and not brand_hit and not cat_hit_count and attr_value_cn_hit == 0:
+        max_len = max((len(t) for t in matched_cn_tokens), default=0)
+        if max_len < 3 and len(matched_cn_tokens) < 2:
+            return 0
+
+    if not evidence or score < MIN_SCORE:
         return 0
     if item.get("categoryCode") or item.get("stdTitle"):
         score += 0.5
@@ -259,8 +375,10 @@ def _retrieve(message, context_ids=None):
             brands_hit.add(brand)
 
     category_terms = _split_categories(catalog)
-    category_terms_hit = [t for t in category_terms if t in msg_lower][:8]
+    category_terms_hit = [t for t in category_terms if t in msg_lower][:6]
+    alnum_tokens = _alnum_tokens(message)
     query_tokens = _query_tokens(message)
+    strict_cn_core = any(len(c) >= 3 for c in _core_cn_chunks(message))
 
     scored = []
     for it in catalog:
@@ -268,21 +386,26 @@ def _retrieve(message, context_ids=None):
             brand = str(it.get("brand") or "").strip().lower()
             if brand not in brands_hit:
                 continue
-        score = _match_score(it, msg_lower, query_tokens, brands_hit, category_terms_hit)
+        score = _match_score(it, msg_lower, query_tokens, brands_hit, category_terms_hit,
+                             alnum_tokens, strict_cn_core=strict_cn_core)
         if score > 0:
             scored.append((score, it))
     scored.sort(key=lambda x: (-x[0], -int(bool(x[1].get("categoryCode") or x[1].get("stdTitle"))),
                                x[1].get("id", "")))
 
     any_match = bool(_ANY_RE.search(str(message or "")))
-    # 只有“随便推荐几款”这类没有具体条件的请求，才允许给通用候选
+    # 只有“随便推荐几款”这类没有具体条件的请求，才给商品库通用候选
     if (not scored and any_match and not brands_hit and not category_terms_hit
             and not _has_substantive_terms(message)):
         scored = [(0.1, it) for it in catalog]
         scored.sort(key=lambda x: (-int(bool(x[1].get("categoryCode") or x[1].get("stdTitle"))),
                                    -int(bool(x[1].get("brand"))), x[1].get("id", "")))
 
-    result = list(context_items)
+    followup = bool(_FOLLOWUP_RE.search(str(message or "")))
+    result = []
+    # 追问对比时优先保留上一轮推荐商品；新一轮独立需求不混入旧候选
+    if followup or not scored:
+        result.extend(context_items)
     for _, it in scored:
         if len(result) >= MAX_CANDIDATES:
             break
@@ -292,14 +415,14 @@ def _retrieve(message, context_ids=None):
 
 
 def _candidate_block(candidates):
-    lines = ["【本轮商品库候选（最多 %d 件，只能引用这些商品）】" % MAX_CANDIDATES]
+    lines = ["【本轮商品库候选（最多 %d 件；已按匹配度从高到低排名，只能引用这些商品）】" % MAX_CANDIDATES]
     if not candidates:
-        lines.append("本轮没有检索到匹配商品。请如实说明未找到，并建议用户放宽或调整品类、品牌、关键条件。")
+        lines.append("本轮没有检索到匹配商品。请使用 no_match 类型如实说明未找到，并建议用户放宽或调整品类、品牌、关键条件。")
     else:
         for idx, item in enumerate(candidates, 1):
             attrs = "；".join("%s=%s" % (a["name"], a["value"]) for a in _attr_list(item)[:10])
             lines.append(
-                "%d. 商品ID：%s｜品牌：%s｜商品名称：%s｜标准类目：%s｜标题：%s｜关键属性：%s" % (
+                "排名%d｜商品ID：%s｜品牌：%s｜商品名称：%s｜标准类目：%s｜标题：%s｜关键属性：%s" % (
                     idx, item.get("id", ""), item.get("brand") or "未标注", item.get("name", ""),
                     _category_label(item) or "未标注", _title_label(item) or "未标注",
                     _safe_text(attrs, 520) or "暂无",
@@ -345,34 +468,117 @@ def _llm_chat(system_prompt, messages, cfg):
         return None, "模型调用失败：" + str(e)[:160]
 
 
-def _fallback_reply(message, candidates, catalog):
-    if not candidates:
-        return (
-            "商品库中暂未找到与「%s」匹配的商品。建议放宽条件，比如减少属性限制、"
-            "换一个同义品类词，或明确品类/品牌后再试。" % _safe_text(message, 80)
-        )
+def _parse_llm_json(content):
+    s = str(content or "").strip()
+    if not s:
+        return None
+    s = re.sub(r"^```(?:json)?\s*", "", s, flags=re.I)
+    s = re.sub(r"\s*```$", "", s)
+    try:
+        data = json.loads(s)
+        if isinstance(data, dict):
+            return data
+    except Exception:
+        pass
+    start, end = s.find("{"), s.rfind("}")
+    if start >= 0 and end > start:
+        try:
+            data = json.loads(s[start:end + 1])
+            if isinstance(data, dict):
+                return data
+        except Exception:
+            pass
+    return None
+
+
+def _default_reason(item):
+    attrs = _attr_list(item)
+    if attrs:
+        sample = "、".join("%s=%s" % (a["name"], a["value"]) for a in attrs[:2])
+        return "商品库真实记录与需求条件匹配（%s）。" % sample
+    return "商品库真实记录与需求条件匹配。"
+
+
+def _default_suitable(item):
+    attrs = _attr_list(item)
+    names = [a["name"] for a in attrs[:2]]
+    if names:
+        return "适合重点关注%s的场景。" % "、".join(names)
+    return "适合按商品名称和类目进一步确认需求的场景。"
+
+
+def _format_recommend(items, meta_by_id, intro=""):
     lines = []
-    if _PRICE_RE.search(str(message or "")) or _STOCK_RE.search(str(message or "")):
-        lines.append("商品库暂无价格、库存、销量、评价数据，以下仅按商品名称、类目和现有属性匹配。")
-    elif len(candidates) < 3:
-        lines.append("商品库本轮检索到 %d 款匹配商品（不足 3 款，按实际数量展示）。" % len(candidates))
-    lines.append("根据商品库现有信息，为您找到以下匹配商品：")
-    for idx, item in enumerate(candidates[:5], 1):
-        attrs = _attr_list(item)
-        key_attrs = "；".join("%s=%s" % (a["name"], a["value"]) for a in attrs[:4]) or "暂无属性"
-        names = [a["name"] for a in attrs[:2]]
-        fit = ("适合关注%s的用户。" % "、".join(names)) if names else "适合按商品名称和类目进一步确认需求的场景。"
-        lines.append(
-            "%d. %s %s\n"
-            "   - 标准类目：%s\n"
-            "   - 关键属性：%s\n"
-            "   - 推荐理由：商品库信息与您的需求条件匹配，以上属性来自商品库真实记录。\n"
-            "   - 适合场景：%s\n"
-            "   - 注意事项：商品库暂无价格、库存、销量及评价数据，请结合业务需要进一步确认。"
-            % (idx, item.get("brand") or "未标注品牌", item.get("name", ""),
-               _category_label(item) or "未标注", key_attrs, fit)
-        )
+    intro = _safe_text(intro, 240)
+    if intro and "商品ID" not in intro and "排名" not in intro:
+        lines.append(intro)
+    if len(items) < 3:
+        lines.append("商品库匹配到 %d 款商品（不足 3 款，按实际数量展示）：" % len(items))
+    else:
+        lines.append("根据商品库现有信息，按匹配度为您推荐以下商品：")
+    for idx, item in enumerate(items, 1):
+        meta = meta_by_id.get(item.get("id", "")) or {}
+        attrs = "；".join("%s=%s" % (a["name"], a["value"]) for a in _attr_list(item)[:6]) or "暂无属性"
+        reason = _safe_text(meta.get("reason"), 260) or _default_reason(item)
+        suitable = _safe_text(meta.get("suitable"), 200) or _default_suitable(item)
+        note = _safe_text(meta.get("note"), 160)
+        lines.append("%d. %s %s" % (idx, item.get("brand") or "未标注品牌", item.get("name", "")))
+        lines.append("   - 标准类目：%s" % (_category_label(item) or "未标注标准类目"))
+        lines.append("   - 关键属性：%s" % attrs)
+        lines.append("   - 推荐理由：%s" % reason)
+        lines.append("   - 适合场景：%s" % suitable)
+        if note:
+            lines.append("   - 注意事项：%s" % note)
     return "\n".join(lines)
+
+
+def _no_match_reply(message):
+    return (
+        "商品库中暂未找到与「%s」匹配的商品。建议放宽条件，比如减少属性限制、"
+        "换一个同义品类词，或明确品类/品牌后再试。" % _safe_text(message, 80)
+    )
+
+
+def _meta_from_recommended(parsed, valid_order):
+    meta_by_id = {}
+    raw = parsed.get("recommended") if isinstance(parsed, dict) else None
+    if not isinstance(raw, list):
+        return meta_by_id
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        pid = str(item.get("id") or "").strip()
+        if pid not in valid_order or pid in meta_by_id:
+            continue
+        meta_by_id[pid] = {
+            "reason": _safe_text(item.get("reason"), 260),
+            "suitable": _safe_text(item.get("suitable"), 200),
+            "note": _safe_text(item.get("note"), 160),
+        }
+    return meta_by_id
+
+
+def _select_ranked(meta_by_id, candidates, limit=MAX_RECOMMEND):
+    valid_order = {c.get("id", ""): i for i, c in enumerate(candidates)}
+    ids = sorted(meta_by_id.keys(), key=lambda pid: valid_order.get(pid, 9999))[:limit]
+    by_id = {c.get("id", ""): c for c in candidates}
+    return [by_id[pid] for pid in ids if pid in by_id]
+
+
+def _fallback_items(candidates, limit=MAX_RECOMMEND):
+    return candidates[:min(limit, len(candidates))]
+
+
+def _fallback_meta(items, message=""):
+    meta = {}
+    asked_gap = bool(_PRICE_RE.search(str(message or "")) or _STOCK_RE.search(str(message or "")))
+    for item in items:
+        meta[item.get("id", "")] = {
+            "reason": _default_reason(item),
+            "suitable": _default_suitable(item),
+            "note": "商品库暂无价格、库存、销量及评价数据，请结合业务需要进一步确认。" if asked_gap else "",
+        }
+    return meta
 
 
 def _ensure_data_gap_note(message, reply):
@@ -394,34 +600,50 @@ def _agent_config():
         return guide_prompt.default_product_guide_agent()
 
 
-def _log_guide(visitor_id, message, reply, candidates, model_used, elapsed_ms, error=""):
+def _log_guide(visitor_id, message, reply, products, candidate_count, model_used,
+               elapsed_ms, error="", result_type=""):
     try:
         import visitlog
         visitor = str(visitor_id or "").strip() or "v-guide-anon"
         session_id = visitlog.ensure_session(visitor, "product_guide")
-        tool_calls = [{"name": "query_products", "count": len(candidates), "ok": True}]
+        tool_calls = [{"name": "query_products", "count": candidate_count, "ok": True}]
         visitlog.log_chat(
-            session_id, visitor, message, bool(candidates), "商品中心商品库",
+            session_id, visitor, message, bool(products), "商品中心商品库",
             elapsed_ms, tool_calls, scene="product_guide", intent="product_guide",
         )
         visitlog.log_trace(
             session_id=session_id, visitor_id=visitor,
             raw_input=message, normalized_input=_safe_text(message, 4000),
             input_source="text", intent="product_guide", intent_confidence=1,
-            entities=[{"type": "product_id", "value": c.get("id", "")} for c in candidates],
+            entities=[{"type": "product_id", "value": p.get("id", "")} for p in products],
             ner=[], route_scene="product_guide", route_reason="商品导购智能体只读检索",
-            scene_params={"candidate_count": len(candidates)},
+            scene_params={"candidate_count": candidate_count, "result_type": result_type},
             rag_hits=[], tool_calls=tool_calls, reply=reply, options=[],
             selected_option="", trace={"scene": "product_guide", "model_used": model_used,
-                                       "error": error[:200]},
+                                       "result_type": result_type, "error": error[:200]},
             total_ms=elapsed_ms,
         )
     except Exception:
         pass
 
 
+def _build_result(result_type, reply, items, meta_by_id, context_ids, model_used, source="商品中心商品库"):
+    products = []
+    for idx, item in enumerate(items, 1):
+        products.append(_product_view(item, rank=idx, meta=(meta_by_id.get(item.get("id", "")) or None)))
+    return {
+        "ok": True,
+        "type": result_type,
+        "reply": reply,
+        "products": products,
+        "context_ids": [p.get("id", "") for p in products] or context_ids,
+        "model_used": model_used,
+        "source": source,
+    }
+
+
 def chat(data):
-    """导购对话入口：只读商品库，返回推荐/追问/对比文本与真实候选商品。"""
+    """导购对话入口：只读商品库，返回固定格式推荐/追问/对比与排名商品列表。"""
     data = data if isinstance(data, dict) else {}
     message = _safe_text(data.get("message"), 2000)
     if not message:
@@ -430,32 +652,92 @@ def chat(data):
     started = time.time()
     agent_cfg = _agent_config()
     history = _clean_history(data.get("history"))
-    context_ids = _clean_id_list(data.get("context_ids"))
-    candidates, catalog = _retrieve(message, context_ids)
+    incoming_context = _clean_id_list(data.get("context_ids"))
+    candidates, catalog = _retrieve(message, incoming_context)
+    valid_order = {c.get("id", ""): i for i, c in enumerate(candidates)}
 
     base_system, _ = guide_prompt.build_system_prompt(agent_cfg)
     system_prompt = base_system + "\n\n" + _candidate_block(candidates)
     messages = list(history) + [{"role": "user", "content": message}]
 
-    reply, model_error = _llm_chat(system_prompt, messages, agent_cfg)
-    model_used = bool(reply)
-    if not reply:
-        reply = _fallback_reply(message, candidates, catalog)
-    reply = _ensure_data_gap_note(message, reply)
+    content, model_error = _llm_chat(system_prompt, messages, agent_cfg)
+    parsed = _parse_llm_json(content) if content else None
+    model_used = bool(content)
+    model_note = ""
+    result_type = ""
+    items = []
+    meta_by_id = {}
+    reply = ""
 
-    products = [_product_view(c) for c in candidates]
-    result = {
-        "ok": True,
-        "reply": reply,
-        "products": products,
-        "context_ids": [c.get("id", "") for c in candidates],
-        "model_used": model_used,
-        "source": "商品中心商品库",
-    }
+    if parsed:
+        raw_type = str(parsed.get("type") or "info").strip().lower()
+        raw_reply = _safe_text(parsed.get("reply"), 2000)
+        meta_by_id = _meta_from_recommended(parsed, valid_order)
+        if raw_type not in ("recommend", "clarify", "compare", "no_match", "info"):
+            raw_type = "recommend" if meta_by_id else ("info" if not candidates else "no_match")
+
+        if raw_type == "recommend":
+            items = _select_ranked(meta_by_id, candidates)
+            if not items and candidates:
+                items = _fallback_items(candidates)
+                meta_by_id = _fallback_meta(items, message)
+            if items:
+                reply = _format_recommend(items, meta_by_id, raw_reply)
+                result_type = "recommend"
+            else:
+                reply = raw_reply or _no_match_reply(message)
+                result_type = "no_match"
+                items = []
+        elif raw_type == "compare":
+            items = _select_ranked(meta_by_id, candidates)
+            if not items:
+                # 未给出 ID 时，只用上一轮推荐商品或排名最前的候选做对比
+                compare_ids = [pid for pid in incoming_context if pid in {c["id"] for c in candidates}]
+                if compare_ids:
+                    lookup = {c["id"]: c for c in candidates}
+                    items = [lookup[pid] for pid in compare_ids[:MAX_RECOMMEND]]
+                else:
+                    items = candidates[:min(3, len(candidates))]
+            reply = raw_reply or (
+                "请从上一轮推荐商品中选择要对比的款式，我再按属性逐项说明差异。" if not items
+                else _format_recommend(items, meta_by_id)
+            )
+            result_type = "compare"
+        elif raw_type == "clarify":
+            reply = raw_reply or "还需要了解哪些关键条件？请补充品类、用途或关键属性，最多 2 项即可。"
+            result_type = "clarify"
+            items = []
+        elif raw_type == "no_match":
+            reply = raw_reply or _no_match_reply(message)
+            result_type = "no_match"
+            items = []
+        else:
+            reply = raw_reply or _no_match_reply(message)
+            result_type = "info"
+            items = []
+    else:
+        if content:
+            model_note = "模型返回格式异常，已使用商品库检索结果兜底"
+            model_error = model_error or "模型返回非 JSON 内容"
+        if candidates:
+            items = _fallback_items(candidates)
+            meta_by_id = _fallback_meta(items, message)
+            reply = _format_recommend(items, meta_by_id)
+            result_type = "recommend"
+        else:
+            reply = _no_match_reply(message)
+            result_type = "no_match"
+            items = []
+
+    reply = _ensure_data_gap_note(message, reply)
+    keep_context = incoming_context if result_type in ("clarify", "info") else []
+    result = _build_result(result_type, reply, items, meta_by_id, keep_context, model_used)
+    if model_note:
+        result["model_note"] = model_note
     if model_error and not model_used:
-        result["model_note"] = "模型暂不可用，已返回商品库检索汇总"
+        result["model_note"] = "模型暂不可用，已返回商品库检索结果"
 
     elapsed_ms = int((time.time() - started) * 1000)
-    _log_guide(data.get("visitor_id"), message, reply, candidates, model_used,
-               elapsed_ms, model_error)
+    _log_guide(data.get("visitor_id"), message, reply, result.get("products") or [],
+               len(candidates), model_used, elapsed_ms, model_error, result_type)
     return result

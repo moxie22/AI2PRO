@@ -50,6 +50,17 @@
       '.pg-src-item:first-of-type{border-top:0}',
       '.pg-src-name{font-weight:600;color:#1f2329}',
       '.pg-src-meta{color:#8f959e;margin-top:2px}',
+      '.pg-prods{display:flex;flex-direction:column;gap:8px;max-width:92%}',
+      '.pg-prod{display:flex;gap:10px;background:#fff;border:1px solid #e6e8eb;border-radius:10px;padding:10px;box-shadow:0 2px 8px rgba(0,0,0,.04)}',
+      '.pg-prod-img{width:72px;height:72px;flex:0 0 auto;border-radius:8px;background:#f3f5f7;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:11px;color:#9aa0a8}',
+      '.pg-prod-img img{width:100%;height:100%;object-fit:cover;display:block}',
+      '.pg-prod-main{min-width:0;flex:1}',
+      '.pg-prod-head{display:flex;align-items:center;gap:6px}',
+      '.pg-rank{font-size:10px;font-weight:600;color:#fff;background:#1f5f8b;border-radius:4px;padding:1px 5px;flex:0 0 auto}',
+      '.pg-prod-name{font-size:13px;font-weight:600;line-height:1.45;color:#1f2329;word-break:break-word}',
+      '.pg-prod-meta{font-size:11.5px;color:#646a73;line-height:1.55;margin-top:2px;word-break:break-word}',
+      '.pg-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}',
+      '.pg-chip{font-size:11px;color:#1f5f8b;background:#eef7fc;border-radius:4px;padding:2px 6px;line-height:1.4}',
       '.pg-samples{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}',
       '.pg-sample{border:1px solid #d6e4f0;background:#fff;color:#1f5f8b;border-radius:14px;padding:5px 10px;font-size:12px;cursor:pointer}',
       '.pg-sample:hover{background:#eef7fc}',
@@ -146,24 +157,72 @@
   function addProducts(products) {
     var body = document.getElementById('pg-body');
     if (!body || !products || !products.length) return;
-    var box = document.createElement('details');
-    box.className = 'pg-src';
-    var sum = document.createElement('summary');
-    sum.textContent = '查看本轮从商品库检索到的商品（' + products.length + ' 款）';
-    box.appendChild(sum);
+    var box = document.createElement('div');
+    box.className = 'pg-prods';
     products.forEach(function (p, i) {
-      var item = document.createElement('div');
-      item.className = 'pg-src-item';
-      var name = document.createElement('div');
-      name.className = 'pg-src-name';
-      name.textContent = (i + 1) + '. ' + (p.brand || '未标注品牌') + ' ' + (p.name || '');
-      var meta = document.createElement('div');
-      meta.className = 'pg-src-meta';
-      var attrs = (p.attrs || []).slice(0, 5).map(function (a) { return a.name + '=' + a.value; }).join('；');
-      meta.textContent = '类目：' + (p.category || '未标注') + (attrs ? ' · 属性：' + attrs : '');
-      item.appendChild(name);
-      item.appendChild(meta);
-      box.appendChild(item);
+      var card = document.createElement('div');
+      card.className = 'pg-prod';
+      var imgBox = document.createElement('div');
+      imgBox.className = 'pg-prod-img';
+      var url = String(p.imageUrl || p.image || '').trim();
+      if (url) {
+        var img = document.createElement('img');
+        img.alt = p.name || '商品图片';
+        img.loading = 'lazy';
+        img.src = url;
+        img.addEventListener('error', function () {
+          imgBox.textContent = '暂无图片';
+        });
+        imgBox.appendChild(img);
+      } else {
+        imgBox.textContent = '暂无图片';
+      }
+      var main = document.createElement('div');
+      main.className = 'pg-prod-main';
+      var head = document.createElement('div');
+      head.className = 'pg-prod-head';
+      var rank = document.createElement('span');
+      rank.className = 'pg-rank';
+      rank.textContent = 'TOP ' + (p.rank || i + 1);
+      var name = document.createElement('span');
+      name.className = 'pg-prod-name';
+      name.textContent = (p.brand || '未标注品牌') + ' ' + (p.name || '');
+      head.appendChild(rank);
+      head.appendChild(name);
+      main.appendChild(head);
+      if (p.category) {
+        var cat = document.createElement('div');
+        cat.className = 'pg-prod-meta';
+        cat.textContent = '标准类目：' + p.category;
+        main.appendChild(cat);
+      }
+      var attrs = (p.attrs || []).slice(0, 4);
+      if (attrs.length) {
+        var chips = document.createElement('div');
+        chips.className = 'pg-chips';
+        attrs.forEach(function (a) {
+          var chip = document.createElement('span');
+          chip.className = 'pg-chip';
+          chip.textContent = a.name + '=' + a.value;
+          chips.appendChild(chip);
+        });
+        main.appendChild(chips);
+      }
+      if (p.reason) {
+        var reason = document.createElement('div');
+        reason.className = 'pg-prod-meta';
+        reason.textContent = '推荐理由：' + p.reason;
+        main.appendChild(reason);
+      }
+      if (p.suitable) {
+        var suit = document.createElement('div');
+        suit.className = 'pg-prod-meta';
+        suit.textContent = '适合场景：' + p.suitable;
+        main.appendChild(suit);
+      }
+      card.appendChild(imgBox);
+      card.appendChild(main);
+      box.appendChild(card);
     });
     body.appendChild(box);
     scrollBottom();
@@ -214,7 +273,9 @@
         return;
       }
       addMsg('bot', d.reply || '暂时没有可展示的回复');
-      if (d.products && d.products.length) addProducts(d.products);
+      if (d.products && d.products.length && (d.type === 'recommend' || d.type === 'compare')) {
+        addProducts(d.products);
+      }
       history.push({ role: 'user', content: text });
       history.push({ role: 'assistant', content: d.reply || '' });
       if (history.length > 12) history = history.slice(-12);

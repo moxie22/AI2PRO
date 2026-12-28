@@ -23,7 +23,9 @@
 
 - 新增 `POST /api/products/guide/chat`
   - 请求：`{ message: string, history?: [{role:"user"|"assistant", content:string}], context_ids?: string[], visitor_id?: string }`
-  - 响应：`{ ok: true, reply: string, products: [...], context_ids: string[], model_used: boolean, source: "商品中心商品库" }`
+  - 响应：`{ ok: true, type: "recommend|clarify|compare|no_match|info", reply: string, products: [...], context_ids: string[], model_used: boolean, source: "商品中心商品库" }`
+  - `products` 只返回最终推荐或对比的 3～5 款商品（按匹配度排名），每款包含 `rank`、`id`、`name`、`brand`、`category`、`title`、`imageUrl`、`attrs`、`reason`、`suitable`、`note`；不返回检索候选池。
+  - 模型按 JSON 协议返回类型、推荐商品 ID 与理由，后端按真实商品数据重排并渲染规格要求的编号格式，避免模型直出内部字段。
   - 只读商品库，不修改商品、治理、本体或导入数据。
 - 智能体默认配置增加 `agents.product_guide`，`entries` 增加 `product_guide` 开关与 `pos.product_guide` 坐标。
 - `/api/agent/defaults?agent=product_guide`、`/api/agent/preview` 的 `agent=product_guide` 支持导购智能体。
@@ -36,11 +38,11 @@
 
 ## 实现要点
 
-- 检索先由代码完成：读取商品中心 `_load_doc()` 与 `_normalize()`，将品牌、类目/品类路径、标准标题（未治理回退原标题）、属性名/属性值、商品名称拼成检索文本，按品牌、类目、属性、关键词命中的加权评分排序；已治理商品优先使用标准信息展示。
-- 明确支持“随便推荐/不限/都行”时跳过追问并取有货商品；有明确条件但无命中时返回空候选，由模型如实说明未找到并建议放宽条件，不硬推。
-- 支持 `context_ids` 保留上一轮候选商品，用于“第二款和第三款有什么区别”等追问对比。
-- 大模型只接收代码筛出的候选列表（最多 8 件），系统提示词明确禁止引用候选外商品、禁止编造价格/库存/销量/评价；模型密钥复用 `DEEPSEEK_KEY`、`deepseek-chat`。
-- 模型不可用时返回基于真实候选的兜底说明，并标记 `model_used=false`，不编造数据。
+- 检索先由代码完成：读取商品中心 `_load_doc()`、`_normalize()` 与 `_image_url()`，将品牌、类目/品类路径、标准标题（未治理回退原标题）、属性名/属性值、商品名称拼成检索文本；按品牌、类目、属性值、型号/规格关键词加权评分并设定最低匹配阈值，过滤弱相关候选，按得分从高到低排序。
+- 明确支持“随便推荐/不限/都行”时跳过追问并取商品库通用候选；有明确条件但无命中时返回空候选，由模型如实说明未找到并建议放宽条件，不硬推。
+- 支持 `context_ids` 保留上一轮推荐商品，仅用于“第二款和第三款有什么区别”等追问对比；新一轮独立需求不混入上一轮候选。
+- 大模型只接收代码筛出的候选列表（最多 10 件），输出 JSON 协议；后端校验商品 ID 必须来自候选池，按候选匹配排名排序并只保留 3～5 款，渲染固定导购输出格式；图片取商品库真实图片链接。
+- 模型不可用或未按 JSON 返回时，使用基于真实候选的确定性格式兜底，并标记 `model_used` 状态，不编造数据。
 - 后台预览与运行共用同一份 `product_guide_prompt.build_system_prompt()`，保证预览和真实对话同源。
 - 悬浮入口复用现有 `widget.js` 的位置保存、拖拽、启停控制机制；导购面板脚本按需加载，样式前缀 `pg-` 避免与客服/围棋/视频/股票冲突。
 

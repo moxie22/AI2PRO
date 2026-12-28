@@ -76,8 +76,16 @@ def build_system_prompt(agent):
         str(cfg.get("main_prompt") or DEFAULT_MAIN_PROMPT),
         "【数据约束】商品信息只能来自本轮系统提供的候选商品列表；不引用候选之外的任何商品，"
         "不编造商品 ID、品牌、属性、价格、库存、销量、评价或优惠。商品库暂无价格、库存、销量、评价数据。",
-        "【输出口径】使用中文、客观简洁；推荐时按商品编号输出，说明品牌、商品名称、标准类目、关键属性、"
+        "【输出口径】使用中文、客观简洁；推荐时说明品牌、商品名称、标准类目、关键属性、"
         "推荐理由、适合与不适合场景；候选不足 3 款时按实际数量说明；无候选时明确说未找到，并给出放宽条件的建议。",
+        "【输出协议】只输出一个 JSON 对象，不要 Markdown 代码块、不要额外解释文字。格式："
+        '{"type":"recommend|clarify|compare|no_match|info","reply":"给用户看的自然语言回复",'
+        '"recommended":[{"id":"候选商品ID","reason":"推荐理由","suitable":"适合场景","note":"注意事项"}]}。'
+        "type 规则：条件不足先追问用 clarify（reply 最多问 2 个关键条件，recommended 为空数组）；"
+        "条件足够且需要推荐用 recommend（recommended 选 3～5 款，按匹配度从高到低排序，id 必须来自"
+        "本轮候选且不能重复，不足 3 款按实际数量）；用户对比商品用 compare（recommended 列出被对比商品 ID，"
+        "reply 逐项列出属性差异）；没有匹配或候选不满足条件用 no_match；其他问答用 info。"
+        "recommend 时由系统按 id 回填真实商品字段并渲染固定格式，reply 可写简短引导语，不要把候选池全部列出。",
     ]
     text = "\n".join(parts)
     truncated = len(text) > MAX_SYSTEM_CHARS

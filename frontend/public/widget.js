@@ -11,11 +11,12 @@
   var POS_KEY_GO = 'gw_widget_pos';
   var POS_KEY_VE = 've_widget_pos';
   var POS_KEY_SA = 'sa_widget_pos';
+  var POS_KEY_PG = 'pg_widget_pos';
   var DRAFT_KEY = 'cw_input_draft';
   var MIN_W = 300, MIN_H = 360;
   var history = [];
   var busy = false;
-  var suppressClick = { chat: false, go: false, video_extract: false, stock: false };
+  var suppressClick = { chat: false, go: false, video_extract: false, stock: false, product_guide: false };
   var botName = '客服';
   var welcome = '你好，有什么可以帮你？';
   var pendingFiles = [];
@@ -40,6 +41,7 @@
       '#gw-entry{right:86px;bottom:24px}',
       '#ve-entry{right:148px;bottom:24px}',
       '#sa-entry{right:210px;bottom:24px}',
+      '#pg-entry{right:272px;bottom:24px}',
       '.cw-panel{--cw-h:520px;width:360px;height:520px;max-width:calc(100vw - 32px);max-height:calc(100vh - 96px);background:#fff;border:1px solid var(--color-border-light,#eff0f1);border-radius:10px;overflow:hidden;box-shadow:0 8px 24px -8px rgba(0,0,0,.10);display:flex;flex-direction:column;position:fixed;pointer-events:auto;transform-origin:bottom right;transition:opacity .18s,transform .18s}',
       '.cw-panel.hidden{opacity:0;transform:scale(.92) translateY(10px);pointer-events:none;visibility:hidden}',
       '.cw-rz{position:absolute;z-index:5;touch-action:none}',
@@ -110,6 +112,8 @@
       '.ve-fab:hover{background:rgba(24,72,108,.9)!important}',
       '.sa-fab{background:rgba(126,42,48,.72)!important}',
       '.sa-fab:hover{background:rgba(126,42,48,.9)!important}',
+      '.pg-fab{background:rgba(31,95,139,.74)!important}',
+      '.pg-fab:hover{background:rgba(24,75,110,.92)!important}',
       '.cw-entry.off{display:none!important}',
       '.cw-fab{width:52px;height:52px;border-radius:50%;background:rgba(0,0,0,.38);border:1px solid rgba(255,255,255,.55);cursor:grab;touch-action:none;box-shadow:0 6px 16px -8px rgba(0,0,0,.32);display:flex;align-items:center;justify-content:center;position:relative;color:#fff;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);transition:background .18s,transform .18s}',
       '.cw-entry.cw-dragging,.cw-entry.cw-dragging .cw-fab{cursor:grabbing}',
@@ -286,10 +290,10 @@
     return { x: 0, y: 0 };
   }
 
-  var pos = { chat: loadPos(POS_KEY), go: loadPos(POS_KEY_GO), video_extract: loadPos(POS_KEY_VE), stock: loadPos(POS_KEY_SA) };
-  var ENTRY_IDS = { chat: 'cw-entry', go: 'gw-entry', video_extract: 've-entry', stock: 'sa-entry' };
-  var PANEL_IDS = { chat: 'cw-panel', go: 'gw-panel', video_extract: 've-panel', stock: 'sa-panel' };
-  var POS_KEYS = { chat: POS_KEY, go: POS_KEY_GO, video_extract: POS_KEY_VE, stock: POS_KEY_SA };
+  var pos = { chat: loadPos(POS_KEY), go: loadPos(POS_KEY_GO), video_extract: loadPos(POS_KEY_VE), stock: loadPos(POS_KEY_SA), product_guide: loadPos(POS_KEY_PG) };
+  var ENTRY_IDS = { chat: 'cw-entry', go: 'gw-entry', video_extract: 've-entry', stock: 'sa-entry', product_guide: 'pg-entry' };
+  var PANEL_IDS = { chat: 'cw-panel', go: 'gw-panel', video_extract: 've-panel', stock: 'sa-panel', product_guide: 'pg-panel' };
+  var POS_KEYS = { chat: POS_KEY, go: POS_KEY_GO, video_extract: POS_KEY_VE, stock: POS_KEY_SA, product_guide: POS_KEY_PG };
 
   function savePosLocal(key) {
     var next = { x: Math.round(pos[key].x), y: Math.round(pos[key].y) };
@@ -1238,6 +1242,7 @@
       if (window.GoWidget) window.GoWidget.close();
       if (window.VideoExtractWidget) window.VideoExtractWidget.close();
       if (window.StockWidget) window.StockWidget.close();
+      if (window.ProductGuideWidget) window.ProductGuideWidget.close();
       var badge = document.getElementById('cw-badge');
       if (badge) badge.classList.remove('show');
       document.getElementById('cw-input').focus();
@@ -1250,14 +1255,17 @@
     var goEntry = document.getElementById('gw-entry');
     var veEntry = document.getElementById('ve-entry');
     var saEntry = document.getElementById('sa-entry');
+    var pgEntry = document.getElementById('pg-entry');
     if (chatEntry) chatEntry.classList.toggle('off', entries.chat === false);
     if (goEntry) goEntry.classList.toggle('off', entries.go === false);
     if (veEntry) veEntry.classList.toggle('off', entries.video_extract === false);
     if (saEntry) saEntry.classList.toggle('off', entries.stock === false);
+    if (pgEntry) pgEntry.classList.toggle('off', entries.product_guide === false);
     if (entries.chat === false) close();
     if (entries.go === false && window.GoWidget) window.GoWidget.close();
     if (entries.video_extract === false && window.VideoExtractWidget) window.VideoExtractWidget.close();
     if (entries.stock === false && window.StockWidget) window.StockWidget.close();
+    if (entries.product_guide === false && window.ProductGuideWidget) window.ProductGuideWidget.close();
     var saved = entries.pos || {};
     var chatPos = saved.chat || (typeof saved.x === 'number' && typeof saved.y === 'number' ? saved : null);
     if (chatPos && typeof chatPos.x === 'number' && typeof chatPos.y === 'number') {
@@ -1279,6 +1287,11 @@
       pos.stock = { x: saved.stock.x, y: saved.stock.y };
       savePosLocal('stock');
       applyPos('stock');
+    }
+    if (saved.product_guide && typeof saved.product_guide.x === 'number' && typeof saved.product_guide.y === 'number') {
+      pos.product_guide = { x: saved.product_guide.x, y: saved.product_guide.y };
+      savePosLocal('product_guide');
+      applyPos('product_guide');
     }
   }
 
@@ -1362,12 +1375,18 @@
           '<svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 3 8-8"/><path d="M15 7h5v5"/><path d="M3 21h18"/></svg>' +
         '</button>' +
       '</div>' +
+      '<div class="cw-entry" id="pg-entry" title="按住拖动移动商品导购入口">' +
+        '<button class="cw-fab pg-fab" id="pg-fab" title="按住拖动，点击商品导购" aria-label="按住拖动，点击商品导购">' +
+          '<svg viewBox="0 0 24 24"><path d="M4 7h16l-1.2 12H5.2L4 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/><path d="M9 12h6"/></svg>' +
+        '</button>' +
+      '</div>' +
       '<div class="cw-lightbox" id="cw-lightbox"></div>';
     document.body.appendChild(root);
     applyPos('chat');
     applyPos('go');
     applyPos('video_extract');
     applyPos('stock');
+    applyPos('product_guide');
 
     var panel = document.getElementById('cw-panel');
     var saved = loadSize();
@@ -1382,16 +1401,19 @@
       applyPos('go');
       applyPos('video_extract');
       applyPos('stock');
+      applyPos('product_guide');
     });
 
     var chatEntry = document.getElementById('cw-entry');
     var goEntry = document.getElementById('gw-entry');
     var veEntry = document.getElementById('ve-entry');
     var saEntry = document.getElementById('sa-entry');
+    var pgEntry = document.getElementById('pg-entry');
     chatEntry.addEventListener('pointerdown', function (e) { startDrag(e, 'chat'); });
     goEntry.addEventListener('pointerdown', function (e) { startDrag(e, 'go'); });
     veEntry.addEventListener('pointerdown', function (e) { startDrag(e, 'video_extract'); });
     saEntry.addEventListener('pointerdown', function (e) { startDrag(e, 'stock'); });
+    pgEntry.addEventListener('pointerdown', function (e) { startDrag(e, 'product_guide'); });
     document.getElementById('cw-fab').addEventListener('click', function () {
       if (suppressClick.chat) return;
       toggle();
@@ -1401,6 +1423,7 @@
       close();
       if (window.VideoExtractWidget) window.VideoExtractWidget.close();
       if (window.StockWidget) window.StockWidget.close();
+      if (window.ProductGuideWidget) window.ProductGuideWidget.close();
       if (window.GoWidget) window.GoWidget.toggle();
     });
     document.getElementById('ve-fab').addEventListener('click', function () {
@@ -1408,6 +1431,7 @@
       close();
       if (window.GoWidget) window.GoWidget.close();
       if (window.StockWidget) window.StockWidget.close();
+      if (window.ProductGuideWidget) window.ProductGuideWidget.close();
       var open = function () { if (window.VideoExtractWidget) window.VideoExtractWidget.toggle(); };
       if (window.VideoExtractWidget) { open(); return; }
       var vs = document.createElement('script');
@@ -1420,12 +1444,26 @@
       close();
       if (window.GoWidget) window.GoWidget.close();
       if (window.VideoExtractWidget) window.VideoExtractWidget.close();
+      if (window.ProductGuideWidget) window.ProductGuideWidget.close();
       var open = function () { if (window.StockWidget) window.StockWidget.toggle(); };
       if (window.StockWidget) { open(); return; }
       var ss = document.createElement('script');
       ss.src = '/stock_agent.js';
       ss.onload = open;
       document.head.appendChild(ss);
+    });
+    document.getElementById('pg-fab').addEventListener('click', function () {
+      if (suppressClick.product_guide) return;
+      close();
+      if (window.GoWidget) window.GoWidget.close();
+      if (window.VideoExtractWidget) window.VideoExtractWidget.close();
+      if (window.StockWidget) window.StockWidget.close();
+      var open = function () { if (window.ProductGuideWidget) window.ProductGuideWidget.toggle(); };
+      if (window.ProductGuideWidget) { open(); return; }
+      var ps = document.createElement('script');
+      ps.src = '/product_guide.js';
+      ps.onload = open;
+      document.head.appendChild(ps);
     });
     document.getElementById('cw-close').addEventListener('click', toggle);
     document.getElementById('cw-send').addEventListener('click', function () {

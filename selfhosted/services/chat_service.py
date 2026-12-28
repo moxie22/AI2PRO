@@ -21,6 +21,8 @@ from video_agent_prompt import (AGENT_ID as VIDEO_AGENT_ID,
                                 default_video_agent, preview_video_agent)
 from stock_agent_prompt import (AGENT_ID as STOCK_AGENT_ID,
                                 default_stock_agent, preview_stock_agent)
+from product_guide_prompt import (AGENT_ID as PRODUCT_GUIDE_AGENT_ID,
+                                  default_product_guide_agent, preview_product_guide_agent)
 from chat_core import handle_chat
 
 
@@ -53,6 +55,8 @@ class Handler(ServiceHandler):
                 self._send(200, default_video_agent())
             elif qs.get("agent") == STOCK_AGENT_ID:
                 self._send(200, default_stock_agent())
+            elif qs.get("agent") == PRODUCT_GUIDE_AGENT_ID:
+                self._send(200, default_product_guide_agent())
             else:
                 self._send(200, default_agent())
         elif path == "/api/tools":
@@ -174,7 +178,8 @@ class Handler(ServiceHandler):
 
         if path == "/api/agent/preview":
             agent_id = str(data.get("agent") or "customer_service")
-            if agent_id not in ("customer_service", GO_AGENT_ID, VIDEO_AGENT_ID, STOCK_AGENT_ID):
+            if agent_id not in ("customer_service", GO_AGENT_ID, VIDEO_AGENT_ID, STOCK_AGENT_ID,
+                               PRODUCT_GUIDE_AGENT_ID):
                 self._send(400, {"error": "unknown agent"})
                 return
             cfg = load_config()
@@ -184,6 +189,8 @@ class Handler(ServiceHandler):
                 result = preview_video_agent(cfg, data)
             elif agent_id == STOCK_AGENT_ID:
                 result = preview_stock_agent(cfg, data)
+            elif agent_id == PRODUCT_GUIDE_AGENT_ID:
+                result = preview_product_guide_agent(cfg, data)
             else:
                 result = preview_agent(cfg, data)
             if result.get("error"):

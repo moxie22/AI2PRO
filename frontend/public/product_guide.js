@@ -51,27 +51,40 @@
       '.pg-src-name{font-weight:600;color:#1f2329}',
       '.pg-src-meta{color:#8f959e;margin-top:2px}',
       '.pg-prods{display:flex;flex-direction:column;gap:8px;max-width:92%}',
-      '.pg-prod{display:flex;gap:10px;background:#fff;border:1px solid #e6e8eb;border-radius:10px;padding:10px;box-shadow:0 2px 8px rgba(0,0,0,.04);cursor:pointer;transition:border-color .15s,box-shadow .15s}',
-      '.pg-prod:hover{border-color:#a9c7dc;box-shadow:0 3px 12px rgba(31,95,139,.12)}',
-      '.pg-prod-tip{font-size:11px;color:#1f5f8b;margin-top:5px}',
+      '.pg-prod{display:flex;gap:10px;background:#fff;border:1px solid #eceef1;border-radius:12px;padding:10px;box-shadow:0 1px 4px rgba(0,0,0,.03);cursor:pointer;transition:border-color .15s,box-shadow .15s}',
+      '.pg-prod:hover{border-color:#b9d2e4;box-shadow:0 4px 14px rgba(31,95,139,.10)}',
       '.pg-detail{position:absolute;inset:0;z-index:20;background:rgba(31,35,41,.32);display:flex;align-items:flex-end;justify-content:center;padding:10px}',
       '.pg-detail.hidden{display:none}',
-      '.pg-detail-card{width:100%;max-height:88%;background:#fff;border-radius:12px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.18)}',
+      '.pg-detail-card{width:100%;max-height:90%;background:#fff;border-radius:14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.18)}',
       '.pg-detail-head{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #eff0f1;font-size:14px;font-weight:600;flex:0 0 auto}',
-      '.pg-detail-body{overflow:auto;padding:14px}',
-      '.pg-detail-cover{width:100%;height:150px;border-radius:10px;background:#f7f8fa;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#9aa0a8;font-size:12px}',
-      '.pg-detail-cover img{width:100%;height:100%;object-fit:contain;display:block}',
-      '.pg-detail-name{font-size:15px;font-weight:600;line-height:1.5;color:#1f2329;margin:10px 0 4px}',
-      '.pg-detail-meta{font-size:12.5px;color:#646a73;line-height:1.6}',
-      '.pg-detail-block{margin-top:10px;font-size:12.5px;line-height:1.65;color:#3c4148}',
-      '.pg-detail-label{font-weight:600;color:#1f2329;margin-bottom:3px}',
-      '.pg-follow{margin-top:14px;padding-top:12px;border-top:1px solid #eff0f1}',
-      '.pg-follow-title{font-size:13px;font-weight:600;color:#1f2329;margin-bottom:8px}',
-      '.pg-follow-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}',
-      '.pg-opt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:1px solid #dfe9f2;background:#f7fbfe;border-radius:9px;padding:10px 11px;text-align:left;cursor:pointer;font-family:inherit;transition:border-color .15s,background .15s}',
-      '.pg-opt:hover{border-color:#8fb7d4;background:#eef7fc}',
-      '.pg-opt-title{font-size:12.5px;font-weight:600;color:#1f5f8b;line-height:1.4}',
-      '.pg-opt-desc{font-size:11px;color:#646a73;line-height:1.45}',
+      '.pg-detail-body{overflow:auto;padding:12px 14px 14px}',
+      '.pg-detail-cover{width:100%;height:128px;border-radius:10px;background:#f7f8fa;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#9aa0a8;font-size:12px}',
+      '.pg-detail-cover img{width:100%;height:100%;object-fit:contain;display:block;padding:4px;box-sizing:border-box}',
+      '.pg-detail-name{font-size:15px;font-weight:600;line-height:1.45;color:#1f2329;margin:10px 0 3px;word-break:break-word}',
+      '.pg-detail-meta{font-size:12px;color:#8f959e;line-height:1.55}',
+      '.pg-detail-block{margin-top:10px;font-size:12.5px;line-height:1.6;color:#3c4148}',
+      '.pg-detail-label{font-size:12px;font-weight:600;color:#1f2329;margin-bottom:5px}',
+      '.pg-spec-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}',
+      '.pg-spec{background:#f7f8fa;border-radius:7px;padding:6px 8px;min-width:0}',
+      '.pg-spec-k{display:block;font-size:10.5px;color:#8f959e;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.pg-spec-v{display:block;font-size:12px;color:#1f2329;line-height:1.45;margin-top:1px;word-break:break-word}',
+      '.pg-prod-img{width:80px;height:80px;flex:0 0 auto;border-radius:9px;background:#f7f8fa;border:1px solid #f0f1f3;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:11px;color:#9aa0a8}',
+      '.pg-prod-img img{width:100%;height:100%;object-fit:contain;display:block;padding:2px;box-sizing:border-box}',
+      '.pg-prod-main{min-width:0;flex:1;display:flex;flex-direction:column}',
+      '.pg-prod-head{display:flex;align-items:flex-start;gap:6px}',
+      '.pg-rank{font-size:10px;font-weight:600;color:#1f5f8b;background:#eef7fc;border-radius:5px;padding:1px 6px;flex:0 0 auto;line-height:1.6;margin-top:1px}',
+      '.pg-prod-name{font-size:13px;font-weight:600;line-height:1.45;color:#1f2329;word-break:break-word;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}',
+      '.pg-prod-meta{font-size:11.5px;color:#8f959e;line-height:1.5;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.pg-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}',
+      '.pg-chip{font-size:11px;color:#646a73;background:#f2f3f5;border-radius:5px;padding:2px 6px;line-height:1.4}',
+      '.pg-prod-reason{font-size:11.5px;color:#3c4148;line-height:1.5;margin-top:6px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}',
+      '.pg-prod-foot{display:flex;justify-content:flex-end;align-items:center;margin-top:6px}',
+      '.pg-prod-link{font-size:11.5px;color:#1f5f8b;font-weight:500}',
+      '.pg-follow{margin-top:12px;padding-top:10px;border-top:1px solid #eff0f1}',
+      '.pg-follow-title{font-size:12px;font-weight:600;color:#646a73;margin-bottom:8px}',
+      '.pg-follow-chips{display:flex;flex-wrap:wrap;gap:6px}',
+      '.pg-follow-chip{border:1px solid #dbe7f1;background:#fff;color:#1f5f8b;border-radius:16px;padding:6px 12px;font-size:12px;line-height:1.35;cursor:pointer;font-family:inherit;transition:background .15s,border-color .15s}',
+      '.pg-follow-chip:hover{background:#eef7fc;border-color:#a9c8dc}',
       '.pg-cmp{margin-top:12px;border:1px solid #e3ebf2;border-radius:10px;padding:10px;background:#fafcfe}',
       '.pg-cmp-head{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;font-weight:600;color:#1f2329;margin-bottom:8px}',
       '.pg-cmp-back{border:0;background:transparent;color:#1f5f8b;font-size:12px;cursor:pointer;padding:2px 4px;font-family:inherit}',
@@ -79,19 +92,10 @@
       '.pg-cmp-item{display:flex;align-items:center;gap:8px;width:100%;border:1px solid #e6e8eb;background:#fff;border-radius:8px;padding:8px;cursor:pointer;text-align:left;font-family:inherit}',
       '.pg-cmp-item:hover{border-color:#8fb7d4;background:#f4fafe}',
       '.pg-cmp-thumb{width:44px;height:44px;flex:0 0 44px;border-radius:6px;background:#f3f5f7;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:10px;color:#9aa0a8}',
-      '.pg-cmp-thumb img{width:100%;height:100%;object-fit:cover;display:block}',
+      '.pg-cmp-thumb img{width:100%;height:100%;object-fit:contain;display:block;padding:2px;box-sizing:border-box}',
       '.pg-cmp-main{min-width:0;flex:1}',
       '.pg-cmp-name{font-size:12.5px;font-weight:600;color:#1f2329;line-height:1.45;word-break:break-word}',
       '.pg-cmp-meta{font-size:11px;color:#646a73;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.pg-prod-img{width:72px;height:72px;flex:0 0 auto;border-radius:8px;background:#f3f5f7;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:11px;color:#9aa0a8}',
-      '.pg-prod-img img{width:100%;height:100%;object-fit:cover;display:block}',
-      '.pg-prod-main{min-width:0;flex:1}',
-      '.pg-prod-head{display:flex;align-items:center;gap:6px}',
-      '.pg-rank{font-size:10px;font-weight:600;color:#fff;background:#1f5f8b;border-radius:4px;padding:1px 5px;flex:0 0 auto}',
-      '.pg-prod-name{font-size:13px;font-weight:600;line-height:1.45;color:#1f2329;word-break:break-word}',
-      '.pg-prod-meta{font-size:11.5px;color:#646a73;line-height:1.55;margin-top:2px;word-break:break-word}',
-      '.pg-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}',
-      '.pg-chip{font-size:11px;color:#1f5f8b;background:#eef7fc;border-radius:4px;padding:2px 6px;line-height:1.4}',
       '.pg-samples{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}',
       '.pg-sample{border:1px solid #d6e4f0;background:#fff;color:#1f5f8b;border-radius:14px;padding:5px 10px;font-size:12px;cursor:pointer}',
       '.pg-sample:hover{background:#eef7fc}',
@@ -205,15 +209,15 @@
     body.appendChild(cover);
     var name = document.createElement('div');
     name.className = 'pg-detail-name';
-    name.textContent = (p.brand || '未标注品牌') + ' ' + (p.name || '');
+    name.textContent = productName(p);
     body.appendChild(name);
     if (p.category) {
       var cat = document.createElement('div');
       cat.className = 'pg-detail-meta';
-      cat.textContent = '标准类目：' + p.category;
+      cat.textContent = p.category;
       body.appendChild(cat);
     }
-    var attrs = p.attrs || [];
+    var attrs = (p.attrs || []).filter(function (a) { return a && a.name && a.value; });
     if (attrs.length) {
       var attrBlock = document.createElement('div');
       attrBlock.className = 'pg-detail-block';
@@ -221,15 +225,22 @@
       al.className = 'pg-detail-label';
       al.textContent = '商品属性';
       attrBlock.appendChild(al);
-      var chips = document.createElement('div');
-      chips.className = 'pg-chips';
+      var specs = document.createElement('div');
+      specs.className = 'pg-spec-grid';
       attrs.forEach(function (a) {
-        var chip = document.createElement('span');
-        chip.className = 'pg-chip';
-        chip.textContent = a.name + '=' + a.value;
-        chips.appendChild(chip);
+        var item = document.createElement('div');
+        item.className = 'pg-spec';
+        var k = document.createElement('span');
+        k.className = 'pg-spec-k';
+        k.textContent = a.name;
+        var v = document.createElement('span');
+        v.className = 'pg-spec-v';
+        v.textContent = a.value;
+        item.appendChild(k);
+        item.appendChild(v);
+        specs.appendChild(item);
       });
-      attrBlock.appendChild(chips);
+      attrBlock.appendChild(specs);
       body.appendChild(attrBlock);
     }
     [['推荐理由', p.reason], ['适合场景', p.suitable], ['注意事项', p.note]].forEach(function (pair) {
@@ -245,7 +256,7 @@
       block.appendChild(text);
       body.appendChild(block);
     });
-    var label = ((p.brand ? p.brand + ' ' : '') + (p.name || '')).trim();
+    var followLabel = productName(p);
     var related = (products || []).filter(function (x) { return x && x.id && x.id !== p.id; });
     var follow = document.createElement('div');
     follow.className = 'pg-follow';
@@ -253,38 +264,31 @@
     ftitle.className = 'pg-follow-title';
     ftitle.textContent = '继续了解这款';
     follow.appendChild(ftitle);
-    var grid = document.createElement('div');
-    grid.className = 'pg-follow-grid';
-    function addOption(title, desc, handler) {
+    var chips = document.createElement('div');
+    chips.className = 'pg-follow-chips';
+    function addOption(title, handler) {
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'pg-opt';
-      var t = document.createElement('span');
-      t.className = 'pg-opt-title';
-      t.textContent = title;
-      var d = document.createElement('span');
-      d.className = 'pg-opt-desc';
-      d.textContent = desc;
-      btn.appendChild(t);
-      btn.appendChild(d);
+      btn.className = 'pg-follow-chip';
+      btn.textContent = title;
       btn.addEventListener('click', handler);
-      grid.appendChild(btn);
+      chips.appendChild(btn);
     }
-    addOption('适合场景', '适合什么样的人群和用途', function () {
-      askFollow('「' + label + '」适合什么场景？', [p.id]);
+    addOption('适合场景', function () {
+      askFollow('「' + followLabel + '」适合什么场景？', [p.id]);
     });
-    addOption('优缺点', '主要优点和需要注意的地方', function () {
-      askFollow('「' + label + '」有什么优缺点？', [p.id]);
+    addOption('优缺点', function () {
+      askFollow('「' + followLabel + '」有什么优缺点？', [p.id]);
     });
-    addOption('同类替代', '看看其他相近的商品', function () {
-      askFollow('除了「' + label + '」，还有哪些同类商品可以考虑？', [p.id]);
+    addOption('同类替代', function () {
+      askFollow('除了「' + followLabel + '」，还有哪些同类商品可以考虑？', [p.id]);
     });
     if (related.length) {
-      addOption('对比另一款', '选择一款逐项对比差异', function () {
+      addOption('对比另一款', function () {
         showComparePicker(p, related);
       });
     }
-    follow.appendChild(grid);
+    follow.appendChild(chips);
     body.appendChild(follow);
     box.classList.remove('hidden');
   }
@@ -311,7 +315,7 @@
     box.appendChild(head);
     var list = document.createElement('div');
     list.className = 'pg-cmp-list';
-    var labelA = ((p.brand ? p.brand + ' ' : '') + (p.name || '')).trim();
+    var labelA = productName(p);
     related.forEach(function (o) {
       var btn = document.createElement('button');
       btn.type = 'button';
@@ -332,17 +336,17 @@
       main.className = 'pg-cmp-main';
       var nm = document.createElement('div');
       nm.className = 'pg-cmp-name';
-      nm.textContent = (o.rank ? 'TOP ' + o.rank + ' · ' : '') + (o.brand || '未标注品牌') + ' ' + (o.name || '');
+      nm.textContent = (o.rank ? 'TOP ' + o.rank + ' · ' : '') + productName(o);
       var meta = document.createElement('div');
       meta.className = 'pg-cmp-meta';
-      var attrs = (o.attrs || []).slice(0, 2).map(function (a) { return a.name + '=' + a.value; }).join('；');
+      var attrs = (o.attrs || []).filter(function (a) { return a && a.name && a.value; }).slice(0, 2).map(function (a) { return a.name + ' ' + a.value; }).join(' · ');
       meta.textContent = attrs || (o.category || '点击与当前款对比');
       main.appendChild(nm);
       main.appendChild(meta);
       btn.appendChild(thumb);
       btn.appendChild(main);
       btn.addEventListener('click', function () {
-        var labelB = ((o.brand ? o.brand + ' ' : '') + (o.name || '')).trim();
+        var labelB = productName(o);
         askFollow('对比「' + labelA + '」和「' + labelB + '」的区别', [p.id, o.id]);
       });
       list.appendChild(btn);
@@ -360,6 +364,14 @@
   function closeDetail() {
     var box = document.getElementById('pg-detail');
     if (box) box.classList.add('hidden');
+  }
+
+  function productName(p) {
+    var name = String((p && p.name) || '').trim();
+    var brand = String((p && p.brand) || '').trim();
+    if (!name) return brand || '未命名商品';
+    if (!brand) return name;
+    return name.toLowerCase().indexOf(brand.toLowerCase()) === 0 ? name : brand + ' ' + name;
   }
 
   function addProducts(products) {
@@ -394,44 +406,41 @@
       rank.textContent = 'TOP ' + (p.rank || i + 1);
       var name = document.createElement('span');
       name.className = 'pg-prod-name';
-      name.textContent = (p.brand || '未标注品牌') + ' ' + (p.name || '');
+      name.textContent = productName(p);
       head.appendChild(rank);
       head.appendChild(name);
       main.appendChild(head);
       if (p.category) {
         var cat = document.createElement('div');
         cat.className = 'pg-prod-meta';
-        cat.textContent = '标准类目：' + p.category;
+        cat.textContent = p.category;
         main.appendChild(cat);
       }
-      var attrs = (p.attrs || []).slice(0, 4);
+      var attrs = (p.attrs || []).filter(function (a) { return a && a.name && a.value; }).slice(0, 3);
       if (attrs.length) {
         var chips = document.createElement('div');
         chips.className = 'pg-chips';
         attrs.forEach(function (a) {
           var chip = document.createElement('span');
           chip.className = 'pg-chip';
-          chip.textContent = a.name + '=' + a.value;
+          chip.textContent = a.name + ' ' + a.value;
           chips.appendChild(chip);
         });
         main.appendChild(chips);
       }
       if (p.reason) {
         var reason = document.createElement('div');
-        reason.className = 'pg-prod-meta';
-        reason.textContent = '推荐理由：' + p.reason;
+        reason.className = 'pg-prod-reason';
+        reason.textContent = '推荐：' + p.reason;
         main.appendChild(reason);
       }
-      if (p.suitable) {
-        var suit = document.createElement('div');
-        suit.className = 'pg-prod-meta';
-        suit.textContent = '适合场景：' + p.suitable;
-        main.appendChild(suit);
-      }
-      var tip = document.createElement('div');
-      tip.className = 'pg-prod-tip';
-      tip.textContent = '点击查看详情 ›';
-      main.appendChild(tip);
+      var foot = document.createElement('div');
+      foot.className = 'pg-prod-foot';
+      var link = document.createElement('span');
+      link.className = 'pg-prod-link';
+      link.textContent = '查看详情 →';
+      foot.appendChild(link);
+      main.appendChild(foot);
       card.addEventListener('click', function () { openDetail(p, products); });
       card.setAttribute('role', 'button');
       card.setAttribute('tabindex', '0');

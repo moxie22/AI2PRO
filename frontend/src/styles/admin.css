@@ -35,7 +35,7 @@ body{font-family:var(--font-family);background:var(--color-bg-layout);color:var(
 
 /* 主区 */
 .main{margin-left:216px;flex:1;min-width:0;height:100vh;overflow:hidden;display:flex;flex-direction:column}
-.topbar{height:60px;flex:0 0 60px;background:rgba(255,255,255,.95);backdrop-filter:blur(12px);border-bottom:1px solid var(--line2);display:flex;align-items:center;gap:14px;padding:0 24px}
+.topbar{height:60px;flex:0 0 60px;background:rgba(255,255,255,.95);backdrop-filter:blur(12px);border-bottom:1px solid var(--line2);display:flex;align-items:center;gap:14px;padding:0 24px;position:relative;z-index:120}
 .topbar h2{font-size:var(--font-size-section);font-weight:600}
 .version-pill{display:flex;align-items:center;gap:8px;font-size:var(--font-size-aux);color:var(--muted);background:var(--card2);border:1px solid var(--line);padding:6px 12px;border-radius:20px}
 .version-pill code{font-family:var(--font-mono);font-size:var(--font-size-aux);color:var(--brand);font-weight:600;letter-spacing:.3px}

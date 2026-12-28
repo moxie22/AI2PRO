@@ -56,6 +56,10 @@
 		header Cache-Control "no-cache"
 		file_server
 	}
+	handle /product_guide.js {
+		header Cache-Control "no-cache"
+		file_server
+	}
 	handle /earth.gif {
 		header Cache-Control "public, max-age=3600"
 		file_server

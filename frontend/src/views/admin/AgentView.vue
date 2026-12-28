@@ -187,6 +187,46 @@
             </div>
           </template>
 
+          <template v-else-if="selected === 'product_guide'">
+            <div class="ui-card">
+              <div class="ag-panel-head">
+                <h4 class="ui-card-title">场景主提示词</h4>
+                <span class="ui-muted">{{ guideMainChars }} / 2000</span>
+              </div>
+              <textarea class="ui-textarea" rows="8" v-model="guideAgent.main_prompt" @input="touch"
+                placeholder="填写商品导购智能体主提示词"></textarea>
+            </div>
+
+            <div class="ui-card">
+              <div class="ag-panel-head"><h4 class="ui-card-title">模型参数</h4></div>
+              <div class="ag-go-params">
+                <label class="ui-field">温度
+                  <input class="ui-input" type="number" min="0" max="2" step="0.1" v-model.number="guideAgent.temperature" @input="touch">
+                </label>
+                <label class="ui-field">最大输出
+                  <input class="ui-input" type="number" min="100" max="2000" step="50" v-model.number="guideAgent.max_tokens" @input="touch">
+                </label>
+              </div>
+            </div>
+
+            <div class="ui-card">
+              <div class="ag-panel-head"><h4 class="ui-card-title">组装预览</h4></div>
+              <div class="ag-preview-input">
+                <textarea class="ui-textarea" rows="2" v-model="guideSample" placeholder="填写样例商品咨询问题"></textarea>
+                <button v-perm="'btn:agents:preview'" class="ui-btn ui-btn-primary ui-btn-sm" @click="runPreview">生成预览</button>
+              </div>
+              <div v-if="guidePreview" class="ag-preview">
+                <div class="ag-preview-left">
+                  <div class="ag-pv-line">主提示词：{{ guidePreview.main_prompt_chars }} 字</div>
+                  <div class="ag-pv-line">系统提示词共 {{ guidePreview.system_chars }} 字</div>
+                  <div class="ag-pv-line">调用工具：{{ (guidePreview.tools || []).join('、') }}</div>
+                  <div class="ag-pv-line">温度 {{ guidePreview.model_params.temperature }} · 最大输出 {{ guidePreview.model_params.max_tokens }}</div>
+                </div>
+                <div class="ag-preview-right"><pre class="ag-pv-text">{{ guidePreview.system }}</pre></div>
+              </div>
+            </div>
+          </template>
+
           <template v-else>
             <div class="ui-card">
               <div class="ag-panel-head">
@@ -315,10 +355,12 @@ const agent = computed(() => store.cfg && store.cfg.agents && store.cfg.agents.c
 const goAgent = computed(() => (store.cfg && store.cfg.agents && store.cfg.agents.go) || {})
 const videoAgent = computed(() => (store.cfg && store.cfg.agents && store.cfg.agents.video_extract) || {})
 const stockAgent = computed(() => (store.cfg && store.cfg.agents && store.cfg.agents.stock) || {})
-const agentList = computed(() => [agent.value, goAgent.value, videoAgent.value, stockAgent.value].filter(Boolean))
+const guideAgent = computed(() => (store.cfg && store.cfg.agents && store.cfg.agents.product_guide) || {})
+const agentList = computed(() => [agent.value, goAgent.value, videoAgent.value, stockAgent.value, guideAgent.value].filter(Boolean))
 const goMainChars = computed(() => (goAgent.value.main_prompt || '').length)
 const videoMainChars = computed(() => (videoAgent.value.main_prompt || '').length)
 const stockMainChars = computed(() => (stockAgent.value.main_prompt || '').length)
+const guideMainChars = computed(() => (guideAgent.value.main_prompt || '').length)
 const stage = ref('S4')
 const scene = ref('query')
 const currentStage = computed(() => stages.find(s => s.code === stage.value) || stages[3])
@@ -345,6 +387,8 @@ const videoSample = ref('')
 const videoPreview = ref(null)
 const stockSample = ref('')
 const stockPreview = ref(null)
+const guideSample = ref('')
+const guidePreview = ref(null)
 
 function touch() { markDirty() }
 function goto(v) { window.dispatchEvent(new CustomEvent('cs-goto', { detail: v })) }
@@ -356,6 +400,7 @@ function targetAgent(id) {
   if (id === 'go') return goAgent.value
   if (id === 'video_extract') return videoAgent.value
   if (id === 'stock') return stockAgent.value
+  if (id === 'product_guide') return guideAgent.value
   return agent.value
 }
 async function toggleAgent(id, e) {
@@ -384,7 +429,8 @@ function toggleScope(key, e) {
 async function defaults(which = selected.value) {
   return api.agentDefaults(which === 'go' ? 'go'
     : which === 'video_extract' ? 'video_extract'
-      : which === 'stock' ? 'stock' : '')
+      : which === 'stock' ? 'stock'
+        : which === 'product_guide' ? 'product_guide' : '')
 }
 async function resetAll() {
   const d = await defaults()
@@ -394,6 +440,7 @@ async function resetAll() {
   goPreview.value = null
   videoPreview.value = null
   stockPreview.value = null
+  guidePreview.value = null
   showToast('已恢复默认，点击保存配置生效', 'ok')
 }
 async function runPreview() {
@@ -404,6 +451,8 @@ async function runPreview() {
     payload = { agent: 'video_extract', draft: videoAgent.value, sample_input: videoSample.value }
   } else if (selected.value === 'stock') {
     payload = { agent: 'stock', draft: stockAgent.value, sample_input: stockSample.value }
+  } else if (selected.value === 'product_guide') {
+    payload = { agent: 'product_guide', draft: guideAgent.value, sample_input: guideSample.value }
   } else {
     payload = { sample_input: sampleInput.value, agent: 'customer_service', draft: agent.value }
   }
@@ -416,6 +465,7 @@ async function runPreview() {
   if (selected.value === 'go') goPreview.value = res.data
   else if (selected.value === 'video_extract') videoPreview.value = res.data
   else if (selected.value === 'stock') stockPreview.value = res.data
+  else if (selected.value === 'product_guide') guidePreview.value = res.data
   else preview.value = res.data
 }
 </script>

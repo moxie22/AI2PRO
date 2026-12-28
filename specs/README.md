@@ -26,6 +26,8 @@ specs/
     README.md
     038-角色权限/
       spec.md
+    039-个人中心/
+      spec.md
   001-功能名/
     spec.md
     plan.md

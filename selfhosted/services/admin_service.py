@@ -7,12 +7,15 @@ build_status 逻辑与 server.py 一致，START_TIME 用本服务进程启动时
 import json
 import time
 import datetime
+import urllib.request
+import urllib.error
 from urllib.parse import urlparse
 from http.server import ThreadingHTTPServer
 
 from common import (
     ServiceHandler, SERVICE_PORTS, SERVICE_BIND, CONFIG_FILE, KB_FILE,
     DEFAULT_CONFIG, DEEPSEEK_KEY, load_config, save_config, merge_defaults,
+    service_host,
 )
 import tools
 import rag
@@ -23,6 +26,26 @@ import changelog_service
 import auth
 
 START_TIME = time.time()
+
+
+def _file_service_request(method, path, payload=None, timeout=30):
+    """服务内部调用文件服务（不经网关），返回 (status, headers, body bytes)。"""
+    url = "http://%s:%d%s" % (service_host("file"), SERVICE_PORTS["file"], path)
+    data = None
+    headers = {}
+    if payload is not None:
+        data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        headers["Content-Type"] = "application/json; charset=utf-8"
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.status, resp.headers, resp.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.headers, e.read()
+    except Exception as e:
+        body = json.dumps({"error": "file service unavailable", "detail": str(e)[:120]},
+                          ensure_ascii=False).encode("utf-8")
+        return 502, {}, body
 
 
 def _clamp(value, lo, hi, default):
@@ -180,6 +203,23 @@ class Handler(ServiceHandler):
             user = auth.get_session(token)
             self._send(200 if user else 401, user or {"error": "未登录或登录已过期"})
             return
+        elif path == "/api/auth/avatar":
+            token = _bearer(self)
+            user = auth.get_session(token)
+            if not user:
+                self._send(401, {"error": "未登录或登录已过期"})
+                return
+            fid = user.get("avatar_file_id")
+            if not fid:
+                self._send(404, {"error": "尚未设置头像"})
+                return
+            status, headers, payload = _file_service_request("GET", "/api/file/download?id=%d" % int(fid))
+            if status != 200:
+                self._send(404, {"error": "头像文件不可用"})
+                return
+            ctype = (headers.get("Content-Type") if headers else "") or "image/jpeg"
+            self._send(200, payload, ctype)
+            return
         elif path == "/api/permissions/catalog":
             self._send(200, {
                 "modules": auth.PERMISSION_CATALOG,
@@ -259,6 +299,76 @@ class Handler(ServiceHandler):
         elif path == "/api/auth/logout":
             auth.delete_session(_bearer(self))
             self._send(200, {"ok": True})
+            return
+        elif path == "/api/auth/password":
+            token = _bearer(self)
+            user = auth.get_session(token)
+            if not user:
+                self._send(401, {"error": "未登录或登录已过期"})
+                return
+            client_ip = (self.headers.get("X-Real-Client-IP") or self.client_address[0]).strip()
+            user_key = "user:" + user["username"]
+            allowed, remain = auth.login_allowed(user_key)
+            if not allowed:
+                auth.log_login(user["username"], client_ip, "locked", "password change too many failures")
+                self._send(429, {"error": "原密码错误次数过多，请 %d 秒后重试" % remain, "retry_after": remain})
+                return
+            data = _body(self)
+            if data is None:
+                self._send(400, {"error": "invalid json"})
+                return
+            try:
+                auth.change_own_password(user["id"], data.get("old_password"), data.get("new_password"))
+            except ValueError as e:
+                if str(e) == "原密码不正确":
+                    auth.note_login_failure(user_key)
+                    auth.log_security_event(user["username"], client_ip, "password_change_fail",
+                                            "old password incorrect")
+                self._send(400, {"error": str(e)})
+                return
+            auth.clear_login_fails(user_key)
+            auth.log_security_event(user["username"], client_ip, "password_change", "ok")
+            self._send(200, {"ok": True, "relogin": True})
+            return
+        elif path == "/api/auth/avatar":
+            token = _bearer(self)
+            user = auth.get_session(token)
+            if not user:
+                self._send(401, {"error": "未登录或登录已过期"})
+                return
+            data = _body(self)
+            if data is None:
+                self._send(400, {"error": "invalid json"})
+                return
+            name = str(data.get("original_name") or "").strip()
+            b64 = data.get("data") or ""
+            if not name or not b64:
+                self._send(400, {"error": "请选择头像图片"})
+                return
+            try:
+                fstatus, _, fbody = _file_service_request(
+                    "POST", "/api/file/upload",
+                    {"biz_type": "avatar", "original_name": name, "data": b64},
+                )
+                fres = json.loads(fbody.decode("utf-8")) if fbody else {}
+            except Exception:
+                fstatus, fres = 502, {}
+            if fstatus != 200 or not fres.get("ok"):
+                err = fres.get("error") or "头像上传失败"
+                if fstatus == 413:
+                    err = "头像不能超过 2MB"
+                elif err.startswith("avatar only accepts"):
+                    err = "头像仅支持 jpg / png / webp 图片"
+                elif err.startswith("invalid extension"):
+                    err = "头像仅支持 jpg / png / webp 图片"
+                self._send(400 if 400 <= fstatus < 500 else 502, {"error": err})
+                return
+            try:
+                updated = auth.update_own_profile(user["id"], avatar_file_id=fres.get("fileId"))
+            except ValueError as e:
+                self._send(400, {"error": str(e)})
+                return
+            self._send(200, {"ok": True, "user": updated})
             return
         elif path == "/api/roles/permissions":
             data = _body(self)
@@ -343,6 +453,27 @@ class Handler(ServiceHandler):
 
     def do_PUT(self):
         path = urlparse(self.path).path
+        if path == "/api/auth/profile":
+            token = _bearer(self)
+            user = auth.get_session(token)
+            if not user:
+                self._send(401, {"error": "未登录或登录已过期"})
+                return
+            data = _body(self)
+            if not isinstance(data, dict):
+                self._send(400, {"error": "invalid json"})
+                return
+            kwargs = {}
+            if "display_name" in data:
+                kwargs["display_name"] = data.get("display_name")
+            if "avatar_file_id" in data:
+                kwargs["avatar_file_id"] = data.get("avatar_file_id")
+            try:
+                updated = auth.update_own_profile(user["id"], **kwargs)
+                self._send(200, {"ok": True, "user": updated})
+            except (ValueError, TypeError) as e:
+                self._send(400, {"error": str(e)})
+            return
         if path == "/api/users":
             data = _body(self)
             if data is None:

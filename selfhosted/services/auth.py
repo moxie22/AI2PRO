@@ -340,7 +340,8 @@ DDL = (
         `status` TINYINT NOT NULL DEFAULT 1,
         `created_at` VARCHAR(24) NOT NULL DEFAULT '',
         `updated_at` VARCHAR(24) NOT NULL DEFAULT '',
-        `last_login_at` VARCHAR(24) NOT NULL DEFAULT ''
+        `last_login_at` VARCHAR(24) NOT NULL DEFAULT '',
+        `avatar_file_id` INT NULL DEFAULT NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
     """CREATE TABLE IF NOT EXISTS sys_user_permission (
         `user_id` INT NOT NULL,
@@ -502,6 +503,13 @@ def _migrate_user_permissions(cur, now=None):
         )
 
 
+def _ensure_avatar_column(cur):
+    """旧库 sys_user 没有 avatar_file_id 列时自动补列。幂等。"""
+    cur.execute("SHOW COLUMNS FROM sys_user LIKE 'avatar_file_id'")
+    if not cur.fetchone():
+        cur.execute("ALTER TABLE sys_user ADD COLUMN `avatar_file_id` INT NULL DEFAULT NULL")
+
+
 def init_auth():
     """建表并初始化系统账号与内置管理员角色，重复执行不覆盖已有口令与角色调整。"""
     conn = _connect()
@@ -509,6 +517,7 @@ def init_auth():
         with conn.cursor() as cur:
             for sql in DDL:
                 cur.execute(sql)
+            _ensure_avatar_column(cur)
             now = _now()
             for username in INIT_USERS:
                 cur.execute("SELECT id FROM sys_user WHERE username=%s", (username,))
@@ -615,7 +624,7 @@ def _user_roles(cur, user_id):
     ]
 
 
-def _user_out(row, perms, roles=None):
+def _user_out(row, perms, roles=None, avatar_file_id=None):
     return {
         "id": row[0],
         "username": row[1],
@@ -623,6 +632,7 @@ def _user_out(row, perms, roles=None):
         "status": int(row[3]),
         "created_at": row[4] or "",
         "last_login_at": row[5] or "",
+        "avatar_file_id": avatar_file_id,
         "permissions": sorted(perms),
         "roles": roles or [],
         "is_init": row[1] in INIT_USERS,
@@ -638,7 +648,7 @@ def authenticate(username, password):
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT id,username,display_name,status,password_hash,created_at,last_login_at "
+                "SELECT id,username,display_name,status,password_hash,created_at,last_login_at,avatar_file_id "
                 "FROM sys_user WHERE username=%s", (username,)
             )
             row = cur.fetchone()
@@ -647,7 +657,7 @@ def authenticate(username, password):
             perms = _user_perms(cur, row[0])
             roles = _user_roles(cur, row[0])
             cur.execute("UPDATE sys_user SET last_login_at=%s WHERE id=%s", (_now(), row[0]))
-            return _user_out((row[0], row[1], row[2], row[3], row[4], row[5], row[6]), perms, roles)
+            return _user_out((row[0], row[1], row[2], row[3], row[5], row[6]), perms, roles, row[7])
     finally:
         conn.close()
 
@@ -702,19 +712,19 @@ def get_session(token):
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT u.id,u.username,u.display_name,u.status,u.created_at,u.last_login_at,s.expires_at "
+                "SELECT u.id,u.username,u.display_name,u.status,u.created_at,u.last_login_at,u.avatar_file_id,s.expires_at "
                 "FROM sys_session s JOIN sys_user u ON u.id=s.user_id "
                 "WHERE s.token_hash=%s", (token_hash,)
             )
             row = cur.fetchone()
-            if not row or int(row[6]) < int(time.time()) or int(row[3]) != 1:
+            if not row or int(row[7]) < int(time.time()) or int(row[3]) != 1:
                 return None
             if client is not None:
                 try:
                     client.expire(IDLE_KEY_PREFIX + token_hash, SESSION_IDLE_TTL)
                 except Exception:
                     pass
-            return _user_out(row[:6], _user_perms(cur, row[0]), _user_roles(cur, row[0]))
+            return _user_out(row[:6], _user_perms(cur, row[0]), _user_roles(cur, row[0]), row[6])
     finally:
         conn.close()
 
@@ -764,7 +774,7 @@ def list_users():
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT id,username,display_name,status,created_at,last_login_at "
+                "SELECT id,username,display_name,status,created_at,last_login_at,avatar_file_id "
                 "FROM sys_user ORDER BY id ASC"
             )
             rows = cur.fetchall()
@@ -772,7 +782,7 @@ def list_users():
             for row in rows:
                 perms = _user_perms(cur, row[0])
                 roles = _user_roles(cur, row[0])
-                out.append(_user_out((row[0], row[1], row[2], row[3], row[4], row[5]), perms, roles))
+                out.append(_user_out((row[0], row[1], row[2], row[3], row[4], row[5]), perms, roles, row[6]))
             return out
     finally:
         conn.close()
@@ -823,7 +833,7 @@ def create_user(username, password, display_name="", status=1, role_ids=None):
                     (uid, rid, now),
                 )
             return _user_out((uid, username, display_name, 1 if status else 0, now, ""),
-                             _user_perms(cur, uid), _user_roles(cur, uid))
+                             _user_perms(cur, uid), _user_roles(cur, uid), None)
     finally:
         conn.close()
 
@@ -834,7 +844,7 @@ def update_user(uid, display_name=None, status=None, password=None):
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT id,username,display_name,status,created_at,last_login_at FROM sys_user WHERE id=%s", (uid,)
+                "SELECT id,username,display_name,status,created_at,last_login_at,avatar_file_id FROM sys_user WHERE id=%s", (uid,)
             )
             row = cur.fetchone()
             if not row:
@@ -855,7 +865,7 @@ def update_user(uid, display_name=None, status=None, password=None):
                     (name, st, _now(), uid),
                 )
             return _user_out((uid, row[1], name, st, row[4], row[5]),
-                             _user_perms(cur, uid), _user_roles(cur, uid))
+                             _user_perms(cur, uid), _user_roles(cur, uid), row[6])
     finally:
         conn.close()
 
@@ -887,7 +897,7 @@ def set_user_roles(uid, role_ids):
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT id,username,display_name,status,created_at,last_login_at FROM sys_user WHERE id=%s", (uid,)
+                "SELECT id,username,display_name,status,created_at,last_login_at,avatar_file_id FROM sys_user WHERE id=%s", (uid,)
             )
             row = cur.fetchone()
             if not row:
@@ -905,8 +915,108 @@ def set_user_roles(uid, role_ids):
                         (uid, rid, now),
                     )
                 affected = _invalidate_users(cur, [uid])
-            user = _user_out(row, _user_perms(cur, uid), _user_roles(cur, uid))
+            user = _user_out(row[:6], _user_perms(cur, uid), _user_roles(cur, uid), row[6])
             return user, affected
+    finally:
+        conn.close()
+
+
+_AVATAR_UNSET = object()
+AVATAR_MIMES = frozenset(("image/jpeg", "image/png", "image/webp"))
+AVATAR_MAX_BYTES = 2 * 1024 * 1024
+DISPLAY_NAME_MAX = 32
+
+
+def _validate_avatar_file(avatar_file_id):
+    """校验头像文件引用：必须存在、为 jpg/png/webp 图片且不超过 2MB；None/空值表示清空。"""
+    if avatar_file_id in (None, "", 0, "0"):
+        return None
+    try:
+        fid = int(avatar_file_id)
+    except (TypeError, ValueError):
+        raise ValueError("头像文件不合法")
+    try:
+        import db
+        meta = db.get_file_by_id(fid)
+    except Exception:
+        meta = None
+    if not meta:
+        raise ValueError("头像文件不存在")
+    if str(meta.get("mime") or "").lower() not in AVATAR_MIMES:
+        raise ValueError("头像仅支持 jpg / png / webp 图片")
+    try:
+        size = int(meta.get("size") or 0)
+    except (TypeError, ValueError):
+        size = 0
+    if size > AVATAR_MAX_BYTES:
+        raise ValueError("头像不能超过 2MB")
+    return fid
+
+
+def update_own_profile(uid, display_name=_AVATAR_UNSET, avatar_file_id=_AVATAR_UNSET):
+    """本人在线修改自己的显示名称与头像文件引用；只处理传入的字段。"""
+    uid = int(uid)
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT id,username,display_name,status,created_at,last_login_at,avatar_file_id FROM sys_user WHERE id=%s",
+                (uid,),
+            )
+            if not cur.fetchone():
+                raise ValueError("用户不存在")
+            sets, args = [], []
+            if display_name is not _AVATAR_UNSET:
+                name = str(display_name or "").strip()
+                if not name:
+                    raise ValueError("显示名称不能为空")
+                if len(name) > DISPLAY_NAME_MAX:
+                    raise ValueError("显示名称不能超过 %d 个字符" % DISPLAY_NAME_MAX)
+                sets.append("display_name=%s")
+                args.append(name)
+            if avatar_file_id is not _AVATAR_UNSET:
+                fid = _validate_avatar_file(avatar_file_id)
+                sets.append("avatar_file_id=%s")
+                args.append(fid)
+            if sets:
+                sets.append("updated_at=%s")
+                args.extend([_now(), uid])
+                cur.execute("UPDATE sys_user SET " + ", ".join(sets) + " WHERE id=%s", args)
+            cur.execute(
+                "SELECT id,username,display_name,status,created_at,last_login_at,avatar_file_id FROM sys_user WHERE id=%s",
+                (uid,),
+            )
+            row = cur.fetchone()
+            return _user_out(row[:6], _user_perms(cur, uid), _user_roles(cur, uid), row[6])
+    finally:
+        conn.close()
+
+
+def change_own_password(uid, old_password, new_password):
+    """本人修改密码：校验原密码与强度、禁止与原密码相同，成功后清空该账号全部会话。返回用户名。"""
+    uid = int(uid)
+    old = str(old_password or "")
+    new = str(new_password or "")
+    if not old:
+        raise ValueError("请输入原密码")
+    pwd = validate_password_strength(new)
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id,username,password_hash FROM sys_user WHERE id=%s", (uid,))
+            row = cur.fetchone()
+            if not row:
+                raise ValueError("用户不存在")
+            if not verify_password(old, row[2]):
+                raise ValueError("原密码不正确")
+            if verify_password(pwd, row[2]):
+                raise ValueError("新密码不能与原密码相同")
+            cur.execute(
+                "UPDATE sys_user SET password_hash=%s,updated_at=%s WHERE id=%s",
+                (hash_password(pwd), _now(), uid),
+            )
+            cur.execute("DELETE FROM sys_session WHERE user_id=%s", (uid,))
+            return row[1]
     finally:
         conn.close()
 

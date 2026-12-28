@@ -54,11 +54,25 @@ async function postJson(url, body) {
   return sendJson(url, 'POST', body)
 }
 
+async function getBlob(url) {
+  try {
+    const r = await fetch(url, { headers: authHeaders() })
+    if (!r.ok) return null
+    return await r.blob()
+  } catch (e) {
+    return null
+  }
+}
+
 export const api = {
   // ---- 系统管理：登录、用户、角色与权限 ----
   login: (username, password) => postJson('/api/auth/login', { username, password }),
   logout: () => postJson('/api/auth/logout', {}),
   me: () => getJson('/api/auth/me'),
+  updateProfile: (payload) => sendJson('/api/auth/profile', 'PUT', payload),
+  changeOwnPassword: (payload) => postJson('/api/auth/password', payload),
+  uploadAvatar: (payload) => postJson('/api/auth/avatar', payload),
+  avatarBlob: () => getBlob('/api/auth/avatar'),
   permissionCatalog: () => getJson('/api/permissions/catalog'),
   roles: () => getJson('/api/roles'),
   createRole: (payload) => postJson('/api/roles', payload),

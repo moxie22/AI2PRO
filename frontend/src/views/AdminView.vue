@@ -21,7 +21,9 @@
       <header class="topbar">
         <div class="version-pill"><code id="versionCode">{{ versionCode }}</code></div>
         <div class="spacer"></div>
-        <div class="user-chip"><span class="avatar">{{ userInitial }}</span><b>{{ userName }}</b></div>
+        <button type="button" class="user-chip" title="个人中心" @click="profileOpen = true">
+          <span class="avatar"><img v-if="avatarUrl" :src="avatarUrl" alt="头像"><template v-else>{{ userInitial }}</template></span><b>{{ userName }}</b>
+        </button>
         <button class="ui-btn ui-btn-default ui-btn-sm" @click="doLogout">退出登录</button>
       </header>
 
@@ -32,14 +34,18 @@
         <button class="ui-btn ui-btn-primary ui-btn-sm" @click="doLogout">切换账号</button>
       </div>
     </main>
+
+    <ProfileDialog v-model="profileOpen" :avatar-url="avatarUrl" />
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { store, VIEW_MODULE, VALID_VIEWS, can, loadAll, loadMe, logout } from '../store'
+import { api } from '../api'
 import { mountWidget } from '../widget'
+import ProfileDialog from '../components/ProfileDialog.vue'
 import OverviewView from './admin/OverviewView.vue'
 import ServiceView from './admin/ServiceView.vue'
 import ConversationView from './admin/ConversationView.vue'
@@ -71,6 +77,28 @@ const modules = computed(() => allModules.map(m => Object.assign({}, m, {
 const visibleModules = computed(() => modules.value.length)
 const userName = computed(() => (store.user && (store.user.display_name || store.user.username)) || '未登录')
 const userInitial = computed(() => userName.value.slice(0, 1).toUpperCase())
+
+const profileOpen = ref(false)
+const avatarUrl = ref('')
+let avatarObjectUrl = ''
+let avatarReqSeq = 0
+function clearAvatar() {
+  avatarReqSeq++
+  if (avatarObjectUrl) { URL.revokeObjectURL(avatarObjectUrl); avatarObjectUrl = '' }
+  avatarUrl.value = ''
+}
+async function refreshAvatar() {
+  const fid = store.user && store.user.avatar_file_id
+  if (!fid) { clearAvatar(); return }
+  const seq = ++avatarReqSeq
+  const blob = await api.avatarBlob()
+  if (seq !== avatarReqSeq) return
+  if (!blob) { clearAvatar(); return }
+  if (avatarObjectUrl) URL.revokeObjectURL(avatarObjectUrl)
+  avatarObjectUrl = URL.createObjectURL(blob)
+  avatarUrl.value = avatarObjectUrl
+}
+watch(() => store.user && store.user.avatar_file_id, () => { refreshAvatar() })
 
 const comps = {
   overview: OverviewView, service: ServiceView, conversations: ConversationView, products: ProductsView,
@@ -119,13 +147,16 @@ onMounted(async () => {
 })
 onUnmounted(() => {
   window.removeEventListener('cs-goto', onGoto)
+  clearAvatar()
 })
 </script>
 
 <style scoped>
 .nav-mod :deep(svg) { width:17px; height:17px; flex:0 0 17px; stroke:var(--brand); fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .nav-mod :deep(*) { display:inline; }
-.user-chip{display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;border:1px solid var(--line);border-radius:20px;background:var(--card2);font-size:var(--font-size-aux);color:var(--muted)}
-.user-chip .avatar{width:24px;height:24px;border-radius:50%;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px}
+.user-chip{display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;border:1px solid var(--line);border-radius:20px;background:var(--card2);font-size:var(--font-size-aux);color:var(--muted);cursor:pointer;font-family:inherit}
+.user-chip:hover{border-color:var(--brand)}
+.user-chip .avatar{width:24px;height:24px;border-radius:50%;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;overflow:hidden}
+.user-chip .avatar img{width:100%;height:100%;object-fit:cover;display:block}
 .user-chip b{color:var(--txt);font-weight:600}
 </style>

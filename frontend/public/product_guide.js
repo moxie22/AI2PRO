@@ -333,11 +333,11 @@
     p.innerHTML =
       '<div class="pg-head">' +
         '<div class="pg-title">商品导购智能体</div>' +
-        '<span class="pg-tag">商品库 · 只读推荐</span>' +
+        '<span class="pg-tag">选品助手</span>' +
         '<button class="pg-close" id="pg-close" title="收起">&times;</button>' +
       '</div>' +
       '<div class="pg-body" id="pg-body">' +
-        '<div class="pg-row bot"><div class="pg-bubble">你好，我是商品导购智能体。告诉我品类、品牌、用途或关键属性，我从商品库帮你筛选合适商品；也可以说“随便推荐几款”。\n商品库暂不支持按价格、库存、销量、评价筛选。</div></div>' +
+        '<div class="pg-row bot"><div class="pg-bubble">你好，我是商品导购智能体。告诉我品类、品牌、用途或关键属性，我从商品库帮你筛选合适商品；也可以说“随便推荐几款”。</div></div>' +
         '<div class="pg-samples" id="pg-samples"></div>' +
       '</div>' +
       '<div class="pg-foot">' +
@@ -345,7 +345,6 @@
           '<textarea class="pg-input" id="pg-input" rows="1" placeholder="描述你的选品需求，例如：推荐一款 24V 工程车灯" maxlength="1000"></textarea>' +
           '<button class="pg-send" id="pg-send" type="button">发送</button>' +
         '</div>' +
-        '<div class="pg-hint">只读取商品中心商品库；推荐结果来自真实商品，不编造参数与价格。</div>' +
       '</div>' +
       '<div class="pg-toast" id="pg-toast"></div>';
     document.body.appendChild(p);

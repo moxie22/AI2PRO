@@ -38,6 +38,28 @@ _ANY_RE = re.compile(r"(随便|不限|都行|都可以|任意|没要求|无所�
 _PRICE_RE = re.compile(r"(多少钱|价格|价位|报价|便宜|贵不贵|预算|优惠)")
 _STOCK_RE = re.compile(r"(库存|现货|有货吗|缺货|销量|卖得怎么样)")
 _FOLLOWUP_RE = re.compile(r"(第[一二三四五六七八九十0-9]+款|上面|刚才|前面|这些|它们|对比|区别|差异|哪个好|选哪个|换一个)")
+_QUALIFIER_RE = re.compile(r"(不限|都可以?|都行|随便|没要求|无所谓|没有要求|不限制|你决定|你看着办)")
+_QUALIFIER_WORDS = sorted({
+    "预算不限", "价格不限", "价位不限", "品牌不限", "型号不限", "规格不限", "尺寸不限",
+    "电压不限", "功率不限", "用途不限", "功能不限", "颜色不限", "其他不限", "其它不限",
+    "不限", "都可以", "都行", "随便", "没要求", "无所谓", "没有要求", "不限制", "你决定", "你看着办",
+    "预算", "价格", "价位", "品牌", "型号", "规格", "尺寸", "电压", "功率", "用途", "场景",
+    "功能", "颜色", "其他", "其它", "条件", "按", "选", "筛选", "来", "给我", "一点", "吧",
+    "的", "了", "吗", "呢", "好的", "那就", "就", "都", "可以", "是", "我", "想", "要", "买",
+}, key=len, reverse=True)
+_USER_WORDING_FIXES = (
+    ("候选池中排名最高", "综合来看很合适"),
+    ("候选池中排名第一", "综合来看很合适"),
+    ("候选池中唯一", "其中"),
+    ("候选池中", "其中"),
+    ("候选池", ""),
+    ("本轮候选商品", "商品"),
+    ("本轮候选", ""),
+    ("候选商品", "商品"),
+    ("本轮商品库", "商品库"),
+    ("商品ID", ""),
+    ("按匹配度排序", ""),
+)
 _ALNUM_RE = re.compile(r"[a-z0-9][a-z0-9._\-/]*")
 _GENERIC_STRIP = sorted({
     "随便推荐", "帮我推荐", "推荐几款", "推荐一些", "推荐点", "推荐一下", "随便",
@@ -46,6 +68,9 @@ _GENERIC_STRIP = sorted({
     "想要", "有没有", "什么", "哪个", "怎么", "可以", "适合", "合适", "使用", "用于",
     "工程", "工业", "专业", "专用", "设备", "用品", "配件", "系列", "型号", "规格",
     "的", "了", "吧", "吗", "呢", "和", "与", "或", "有", "啊",
+    "我想", "想买", "我要", "买个", "买一台", "买一部", "一台", "一部", "一个", "打算", "准备",
+    "是", "的是", "想", "要", "买", "请", "找", "看", "选", "按", "按照", "条件", "大概", "左右", "以内", "以下", "以上",
+    "我", "你", "他", "她", "它", "我们", "你们", "咱们", "这", "那", "个", "款", "台", "部",
 }, key=len, reverse=True)
 
 
@@ -59,6 +84,39 @@ def _core_cn_chunks(message):
         if len(s) >= 2 and s not in out:
             out.append(s)
     return out
+
+
+def _is_qualifier_only(message):
+    """是否为“不限/预算不限/都行”这类只补充条件、没有新品类信息的短回复。"""
+    s = re.sub(r"[^\u4e00-\u9fa5a-z0-9]+", "", str(message or "").lower())
+    if not s or not _QUALIFIER_RE.search(s):
+        return False
+    for w in _QUALIFIER_WORDS:
+        s = s.replace(w, "")
+    return not s
+
+
+def _effective_query(message, history):
+    """把“不限/都行”接到上一轮用户的具体需求上，避免丢掉“想买手机”等条件。"""
+    if not _is_qualifier_only(message) or not history:
+        return message
+    last_user = ""
+    for item in reversed(history):
+        if isinstance(item, dict) and item.get("role") == "user":
+            last_user = _safe_text(item.get("content"), 500)
+            break
+    if last_user and _has_substantive_terms(last_user):
+        return last_user + " " + message
+    return message
+
+
+def _clean_user_wording(text):
+    s = str(text or "")
+    for old, new in _USER_WORDING_FIXES:
+        s = s.replace(old, new)
+    s = re.sub(r"[ \t]+", " ", s)
+    s = re.sub(r" {2,}", " ", s)
+    return s.strip()
 
 
 def _has_substantive_terms(message):
@@ -510,18 +568,21 @@ def _default_suitable(item):
 def _format_recommend(items, meta_by_id, intro=""):
     lines = []
     intro = _safe_text(intro, 240)
-    if intro and "商品ID" not in intro and "排名" not in intro:
+    if intro and "商品ID" not in intro and "排名" not in intro and "候选" not in intro and "本轮" not in intro:
         lines.append(intro)
     if len(items) < 3:
-        lines.append("商品库匹配到 %d 款商品（不足 3 款，按实际数量展示）：" % len(items))
+        lines.append("符合条件的有 %d 款商品，为您展示：" % len(items))
     else:
-        lines.append("根据商品库现有信息，按匹配度为您推荐以下商品：")
+        lines.append("为您挑选了以下 %d 款商品：" % len(items))
     for idx, item in enumerate(items, 1):
         meta = meta_by_id.get(item.get("id", "")) or {}
         attrs = "；".join("%s=%s" % (a["name"], a["value"]) for a in _attr_list(item)[:6]) or "暂无属性"
         reason = _safe_text(meta.get("reason"), 260) or _default_reason(item)
         suitable = _safe_text(meta.get("suitable"), 200) or _default_suitable(item)
         note = _safe_text(meta.get("note"), 160)
+        reason = _clean_user_wording(reason)
+        suitable = _clean_user_wording(suitable)
+        note = _clean_user_wording(note)
         lines.append("%d. %s %s" % (idx, item.get("brand") or "未标注品牌", item.get("name", "")))
         lines.append("   - 标准类目：%s" % (_category_label(item) or "未标注标准类目"))
         lines.append("   - 关键属性：%s" % attrs)
@@ -551,9 +612,9 @@ def _meta_from_recommended(parsed, valid_order):
         if pid not in valid_order or pid in meta_by_id:
             continue
         meta_by_id[pid] = {
-            "reason": _safe_text(item.get("reason"), 260),
-            "suitable": _safe_text(item.get("suitable"), 200),
-            "note": _safe_text(item.get("note"), 160),
+            "reason": _clean_user_wording(_safe_text(item.get("reason"), 260)),
+            "suitable": _clean_user_wording(_safe_text(item.get("suitable"), 200)),
+            "note": _clean_user_wording(_safe_text(item.get("note"), 160)),
         }
     return meta_by_id
 
@@ -653,7 +714,8 @@ def chat(data):
     agent_cfg = _agent_config()
     history = _clean_history(data.get("history"))
     incoming_context = _clean_id_list(data.get("context_ids"))
-    candidates, catalog = _retrieve(message, incoming_context)
+    retrieval_message = _effective_query(message, history)
+    candidates, catalog = _retrieve(retrieval_message, incoming_context)
     valid_order = {c.get("id", ""): i for i, c in enumerate(candidates)}
 
     base_system, _ = guide_prompt.build_system_prompt(agent_cfg)
@@ -729,7 +791,9 @@ def chat(data):
             result_type = "no_match"
             items = []
 
-    reply = _ensure_data_gap_note(message, reply)
+    reply = _clean_user_wording(_ensure_data_gap_note(message, reply))
+    if result_type == "recommend":
+        reply = _clean_user_wording(reply)
     keep_context = incoming_context if result_type in ("clarify", "info") else []
     result = _build_result(result_type, reply, items, meta_by_id, keep_context, model_used)
     if model_note:

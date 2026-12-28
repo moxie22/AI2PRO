@@ -10,11 +10,14 @@ jobs:
   baseline-gate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
+      - name: 检出仓库（SHA-256 对象格式）
+        env:
+          TARGET_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          git init --object-format=sha256
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --no-tags origin '+refs/heads/*:refs/remotes/origin/*'
+          git fetch --no-tags origin "$TARGET_SHA" || true
+          git checkout -f "$TARGET_SHA"
       - name: 核对三处基线与迭代递增
-        run: python tools/baseline_gate.py --check-head
+        run: python3 tools/baseline_gate.py --check-head

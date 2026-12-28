@@ -16,7 +16,6 @@
               :class="{ active: selectedId === s.id }" :data-skill="s.id" @click="selectSkill(s.id)">
               <div class="sk-item-top">
                 <b>{{ s.name }}</b>
-                <span class="ui-tag" :class="s.enabled ? 'ui-tag-green' : 'ui-tag-gray'">{{ s.enabled ? '启用' : '停用' }}</span>
               </div>
               <div class="sk-item-code">{{ s.id }} · {{ s.nodes.length }} 节点</div>
             </button>

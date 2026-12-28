@@ -11,7 +11,6 @@
             :class="{ active: selected === item.id }" @click="selected = item.id">
             <div class="ag-agent-name">{{ item.name }}</div>
             <div class="ag-agent-id">{{ item.id }}</div>
-            <span class="ag-agent-state" :class="{ off: !item.enabled }">{{ item.enabled ? '已启用' : '已停用' }}</span>
           </div>
         </aside>
 
@@ -20,11 +19,10 @@
             <div class="ag-panel-head">
               <div class="ag-enable-head">
                 <h4 class="ui-card-title">启用</h4>
-                <span class="ui-muted">启用后首页显示对应悬浮入口</span>
               </div>
               <label class="ui-switch">
                 <input type="checkbox" :checked="!!currentAgent.enabled" @change="e => toggleAgent(selected, e)">
-                {{ currentAgent.enabled ? '已启用' : '已停用' }}
+                启用
               </label>
             </div>
           </div>
@@ -45,6 +43,7 @@
               <div class="ag-panel-head">
                 <h4 class="ui-card-title">场景主提示词</h4>
                 <TabBar v-model="scene" :tabs="sceneList" variant="boxed" />
+                <span class="ui-muted">{{ (agent.main_prompts[scene] || '').length }} / 2000</span>
               </div>
               <div class="ag-params">
                 <span>温度 {{ sceneCfg.temperature }}</span>
@@ -52,16 +51,12 @@
               </div>
               <textarea class="ui-textarea" rows="5" v-model="agent.main_prompts[scene]" @input="touch"
                 placeholder="填写场景主提示词"></textarea>
-              <div class="ag-foot-row">
-                <button class="ui-btn ui-btn-text ui-btn-sm" @click="resetMainPrompt">恢复该场景默认</button>
-                <span class="ui-muted">{{ (agent.main_prompts[scene] || '').length }} / 2000</span>
-              </div>
             </div>
 
             <div class="ui-card">
               <div class="ag-panel-head">
                 <h4 class="ui-card-title">动态提示词注入</h4>
-                <span class="ui-muted">按序号升序拼接 · {{ enabledCount }} 项启用</span>
+                <span class="ui-muted">{{ enabledCount }} 项启用</span>
               </div>
               <div class="ag-inj-list">
                 <div v-for="it in sortedInjections" :key="it.id" class="ag-inj" :class="{ off: !it.enabled }">
@@ -73,7 +68,6 @@
                   </div>
                   <div class="ag-inj-ops">
                     <button class="ui-btn ui-btn-default ui-btn-sm" @click="openInj(it)">编辑</button>
-                    <button class="ui-btn ui-btn-text ui-btn-sm" @click="resetInj(it)">恢复默认</button>
                   </div>
                 </div>
               </div>
@@ -122,10 +116,6 @@
               </div>
               <textarea class="ui-textarea" rows="8" v-model="goAgent.main_prompt" @input="touch"
                 placeholder="填写围棋智能体主提示词"></textarea>
-              <div class="ag-foot-row">
-                <button class="ui-btn ui-btn-text ui-btn-sm" @click="resetMainPrompt">恢复该智能体默认</button>
-                <span class="ui-muted">对局中点击 AI支援 时读取当前棋局生成一次建议</span>
-              </div>
             </div>
 
             <div class="ui-card">
@@ -165,10 +155,6 @@
               </div>
               <textarea class="ui-textarea" rows="8" v-model="videoAgent.main_prompt" @input="touch"
                 placeholder="填写视频提取智能体主提示词"></textarea>
-              <div class="ag-foot-row">
-                <button class="ui-btn ui-btn-text ui-btn-sm" @click="resetMainPrompt">恢复该智能体默认</button>
-                <span class="ui-muted">首页悬浮按钮打开窗口，调用工具中心 extract_video 工具提取视频</span>
-              </div>
             </div>
 
             <div class="ui-card">
@@ -209,10 +195,6 @@
               </div>
               <textarea class="ui-textarea" rows="8" v-model="stockAgent.main_prompt" @input="touch"
                 placeholder="填写股票智能体主提示词"></textarea>
-              <div class="ag-foot-row">
-                <button class="ui-btn ui-btn-text ui-btn-sm" @click="resetMainPrompt">恢复该智能体默认</button>
-                <span class="ui-muted">首页悬浮按钮打开窗口，调用工具中心 get_stock_quote / get_stock_kline 查询行情</span>
-              </div>
             </div>
 
             <div class="ui-card">
@@ -404,23 +386,6 @@ async function defaults(which = selected.value) {
     : which === 'video_extract' ? 'video_extract'
       : which === 'stock' ? 'stock' : '')
 }
-async function resetMainPrompt() {
-  const d = await defaults()
-  if (selected.value === 'go') goAgent.value.main_prompt = d.main_prompt
-  else if (selected.value === 'video_extract') videoAgent.value.main_prompt = d.main_prompt
-  else if (selected.value === 'stock') stockAgent.value.main_prompt = d.main_prompt
-  else agent.value.main_prompts[scene.value] = d.main_prompts[scene.value]
-  touch()
-  showToast('已恢复默认，点击保存配置生效', 'ok')
-}
-async function resetInj(item) {
-  const d = await defaults()
-  const def = (d.injections || []).find(x => x.id === item.id)
-  if (!def) return
-  Object.assign(item, def)
-  touch()
-  showToast('已恢复默认，点击保存配置生效', 'ok')
-}
 async function resetAll() {
   const d = await defaults()
   Object.assign(targetAgent(selected.value), d)
@@ -468,14 +433,8 @@ async function runPreview() {
 .ag-agent{border:1px solid var(--color-border-light);border-radius:var(--radius);padding:10px;cursor:pointer;margin-bottom:8px}
 .ag-agent.active{border-color:var(--color-primary);background:var(--color-bg-hover)}
 .ag-agent-name{font-size:var(--font-size-aux);font-weight:600;color:var(--color-text)}
-.ag-agent-id{font-size:var(--font-size-caption);color:var(--color-text-tertiary);margin:2px 0 8px}
-.ag-agent-state{display:inline-block;font-size:var(--font-size-caption);color:var(--color-primary);
-  background:var(--color-bg-hover);border-radius:var(--radius-sm);padding:1px 6px}
-.ag-agent-state.off{color:var(--color-text-tertiary);background:var(--color-bg-layout)}
-.ag-enable-head{display:flex;flex-direction:column;gap:3px}
-.ag-enable-head .ui-card-title{margin:0}
+.ag-agent-id{font-size:var(--font-size-caption);color:var(--color-text-tertiary);margin:2px 0 0}
 .ag-params{display:flex;gap:16px;font-size:var(--font-size-caption);color:var(--color-text-tertiary);margin-bottom:8px}
-.ag-foot-row{display:flex;align-items:center;justify-content:space-between;margin-top:6px}
 .ag-inj-list{display:flex;flex-direction:column;gap:6px}
 .ag-inj{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--color-border-light);
   border-radius:var(--radius)}

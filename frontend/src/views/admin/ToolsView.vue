@@ -20,13 +20,6 @@
           </div>
           <div class="tool-desc">{{ t.description }}</div>
           <div class="tool-params">参数：{{ propNames(t).length ? propNames(t).join(', ') : '无' }}</div>
-          <div class="tool-actions" :id="'toolUsage_' + t.name">
-            <span class="tool-calls">累计调用 <b>{{ t.call_count || 0 }}</b> 次</span>
-            <div class="ui-row-actions">
-              <button class="ui-btn ui-btn-default ui-btn-sm" @click="openUsage(t.name)">调用记录</button>
-              <button class="ui-btn ui-btn-default ui-btn-sm" @click="togglePanel(t.name)">测试接口</button>
-            </div>
-          </div>
           <div class="testpanel" :class="{ open: openPanel === t.name }">
             <div class="arg" v-for="k in propNames(t)" :key="k">
               <label>{{ k }}{{ isRequired(t, k) ? ' *' : '' }}</label>
@@ -34,6 +27,13 @@
             </div>
             <button v-perm="'btn:tools:test'" class="ui-btn ui-btn-primary ui-btn-sm" @click="runTest(t)">运行测试</button>
             <div class="test-result" v-text="testResults[t.name] || ''"></div>
+          </div>
+          <div class="tool-actions" :id="'toolUsage_' + t.name">
+            <span class="tool-calls">累计调用 <b>{{ t.call_count || 0 }}</b> 次</span>
+            <div class="ui-row-actions">
+              <button class="ui-btn ui-btn-default ui-btn-sm" @click="openUsage(t.name)">调用记录</button>
+              <button class="ui-btn ui-btn-default ui-btn-sm" @click="togglePanel(t.name)">测试接口</button>
+            </div>
           </div>
         </div>
       </div></div>
@@ -153,7 +153,7 @@ async function runTest(t) {
 </script>
 
 <style scoped>
-.tool-actions{margin-top:10px;padding-top:10px;border-top:1px solid var(--line2);display:flex;align-items:center;gap:8px}
+.tool-actions{margin-top:auto;padding-top:10px;border-top:1px solid var(--line2);display:flex;align-items:center;gap:8px;flex:0 0 auto}
 .tool-actions .ui-row-actions{margin-left:auto}
 .tool-calls{font-size:var(--font-size-aux);color:var(--color-text-secondary)}
 .tool-calls b{color:var(--brand);font-weight:600}

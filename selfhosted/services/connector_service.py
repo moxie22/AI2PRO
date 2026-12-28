@@ -50,6 +50,11 @@ EVENT_LABELS = {
     "baseline": "基线升级",
 }
 PLATFORM_NAMES = {"wecom": "企业微信", "dingtalk": "钉钉", "feishu": "飞书"}
+BOT_HOSTS = {
+    "wecom": ("qyapi.weixin.qq.com",),
+    "dingtalk": ("oapi.dingtalk.com",),
+    "feishu": ("open.feishu.cn",),
+}
 
 CFG = {
     "wecom": {
@@ -355,6 +360,9 @@ def _send_text(platform, target, content, use_bot=False):
         cfg = dict(_STATE["platforms"][platform])
     bot = str(cfg.get("bot_webhook") or "").strip()
     if use_bot and bot:
+        host = (urllib.parse.urlparse(bot).hostname or "").lower()
+        if host not in BOT_HOSTS[platform]:
+            return False, "群机器人地址域名不在允许范围"
         if platform == "feishu":
             payload = {"msg_type": "text", "content": {"text": content}}
         else:
@@ -426,10 +434,9 @@ def _check_replay(key):
     with _LOCK:
         for k in [k for k, v in _SEEN.items() if now - v > SIGN_WINDOW]:
             _SEEN.pop(k, None)
-        tag = key + ":" + str(int(now))
-        if tag in _SEEN:
+        if key in _SEEN:
             return False
-        _SEEN[tag] = now
+        _SEEN[key] = now
     return True
 
 
@@ -645,12 +652,13 @@ class Handler(BaseHTTPRequestHandler):
         return user
 
     def _origin(self):
-        host = self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or "8.148.176.224:8443"
-        proto = self.headers.get("X-Forwarded-Proto") or "https"
-        if proto != "https":
-            host = host.split(":")[0] + ":8443"
-            proto = "https"
-        return "%s://%s" % (proto, host)
+        # 不采信客户端可伪造的 X-Forwarded-Host / X-Forwarded-Proto，回调地址固定为 HTTPS 8443
+        host = (self.headers.get("Host") or "8.148.176.224:8443").strip()
+        if ":" in host:
+            host = host.rsplit(":", 1)[0] + ":8443"
+        else:
+            host = host + ":8443"
+        return "https://" + host
 
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)

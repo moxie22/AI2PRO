@@ -20,7 +20,10 @@
 
 	# 后端 API 反代：保留原始路径、方法与请求头；缓存策略由网关按接口下发
 	handle /api/* {
-		reverse_proxy 127.0.0.1:8100
+		reverse_proxy 127.0.0.1:8100 {
+			# 覆盖客户端自带的 X-Forwarded-For，阻断伪造来源 IP 绕过限流与登录锁定
+			header_up X-Forwarded-For {remote_host}
+		}
 	}
 
 	# Vite 指纹资源：文件名随内容变化，可长期强缓存

@@ -371,6 +371,25 @@ def log_login(username, client_ip, result, reason=""):
         pass
 
 
+def log_security_event(username, client_ip, action, detail=""):
+    """记录越权拒绝等安全事件，与登录审计共用同一日志文件。"""
+    import json
+    line = json.dumps({
+        "at": _now(),
+        "username": str(username or "")[:64],
+        "ip": str(client_ip or "")[:64],
+        "result": str(action)[:16],
+        "reason": str(detail or "")[:160],
+    }, ensure_ascii=False)
+    print("[SECURITY] " + line, flush=True)
+    try:
+        os.makedirs(os.path.dirname(AUDIT_FILE), exist_ok=True)
+        with open(AUDIT_FILE, "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    except Exception:
+        pass
+
+
 def init_auth():
     """建表并初始化两个系统账号，重复执行不覆盖已有口令与权限。"""
     conn = _connect()

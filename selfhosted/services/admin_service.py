@@ -224,7 +224,8 @@ class Handler(ServiceHandler):
     def do_POST(self):
         path = urlparse(self.path).path
         if path == "/api/auth/login":
-            client_key = (self.headers.get("X-Forwarded-For") or self.client_address[0]).split(",")[0].strip()
+            # 仅采信网关覆盖注入的可信真实 IP，忽略客户端伪造的 X-Forwarded-For
+            client_key = (self.headers.get("X-Real-Client-IP") or self.client_address[0]).strip()
             ip_key, user_key = "ip:" + client_key, ""
             allowed, remain = auth.login_allowed(ip_key)
             data = _body(self)

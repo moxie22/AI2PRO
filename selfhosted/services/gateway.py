@@ -55,9 +55,15 @@ _RATE_LOCK = threading.Lock()
 
 
 def client_ip(headers, peer):
-    """取 Caddy 透传的真实客户端 IP；直连时退回对端地址。"""
-    xff = headers.get("X-Forwarded-For", "")
-    return xff.split(",")[0].strip() if xff else peer
+    """仅采信回环转发方（Caddy）写入的 X-Forwarded-For 最后一段。
+
+    客户端可伪造 XFF 第一段绕过限流与登录锁定；直连非回环来源一律取 TCP 对端 IP。
+    """
+    host = (peer[0] if isinstance(peer, (tuple, list)) and peer else str(peer or ""))
+    if host not in ("127.0.0.1", "::1", "localhost"):
+        return host
+    parts = [x.strip() for x in headers.get("X-Forwarded-For", "").split(",") if x.strip()]
+    return parts[-1] if parts else host
 
 
 def rate_check(path, method, ip):
@@ -225,8 +231,9 @@ class Gateway(BaseHTTPRequestHandler):
             v = self.headers.get(h)
             if v:
                 headers[h] = v
-        xff = self.headers.get("X-Forwarded-For")
-        headers["X-Forwarded-For"] = xff.split(",")[0].strip() if xff else self.client_address[0]
+        real_ip = client_ip(self.headers, self.client_address)
+        headers["X-Forwarded-For"] = real_ip
+        headers["X-Real-Client-IP"] = real_ip
         if user:
             headers["X-Auth-User"] = user["username"]
         incoming_host = self.headers.get("Host")
@@ -285,7 +292,7 @@ class Gateway(BaseHTTPRequestHandler):
         else:
             self._send(404, {"error": "not found"})
 
-    def _auth_gate(self, path, method):
+    def _auth_gate(self, path, method, real_ip=""):
         """后台接口统一验登录态与权限，返回 (user, error_response)。"""
         if is_public_api(path, method):
             return None, None
@@ -295,6 +302,8 @@ class Gateway(BaseHTTPRequestHandler):
             return None, {"error": "未登录或登录已过期", "code": "UNAUTHORIZED"}
         needed = auth.required_permissions(path, method)
         if needed and not (needed & set(user["permissions"])):
+            auth.log_security_event(user["username"], real_ip, "forbidden",
+                                    "%s %s need=%s" % (method, path, ",".join(sorted(needed))))
             return None, {"error": "当前账号无权执行该操作", "code": "FORBIDDEN"}
         return user, None
 
@@ -303,13 +312,14 @@ class Gateway(BaseHTTPRequestHandler):
         if path.startswith("/api/"):
             public = is_public_api(path, method)
             sensitive = is_sensitive(path)
-            allowed, wait = rate_check(path, method, client_ip(self.headers, self.client_address[0]))
+            real_ip = client_ip(self.headers, self.client_address)
+            allowed, wait = rate_check(path, method, real_ip)
             if not allowed:
                 self._send(429, {"error": "请求过于频繁，请稍后重试", "retry_after": wait},
                            public=public, sensitive=sensitive,
                            extra_headers=(("Retry-After", str(wait)),))
                 return
-            user, err = self._auth_gate(path, method)
+            user, err = self._auth_gate(path, method, real_ip)
             if err:
                 self._send(401 if err["code"] == "UNAUTHORIZED" else 403, err,
                            public=public, sensitive=sensitive)

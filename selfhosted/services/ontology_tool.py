@@ -60,8 +60,11 @@ def load():
 
 
 def count():
-    """后台状态显示用：本体条目数。MySQL 模式只读行数，不加载 26MB 本体内容。"""
+    """后台状态显示用：本体条目数，复用轻量检索索引避免扫主键索引。"""
     if db.mysql_enabled():
+        index = db.ensure_ontology_search_index()
+        if index is not None:
+            return len(index)
         try:
             conn = db._connect()
             try:

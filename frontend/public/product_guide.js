@@ -65,8 +65,24 @@
       '.pg-detail-meta{font-size:12.5px;color:#646a73;line-height:1.6}',
       '.pg-detail-block{margin-top:10px;font-size:12.5px;line-height:1.65;color:#3c4148}',
       '.pg-detail-label{font-weight:600;color:#1f2329;margin-bottom:3px}',
-      '.pg-detail-foot{display:flex;gap:8px;padding:10px 14px;border-top:1px solid #eff0f1;flex:0 0 auto;background:#fff}',
-      '.pg-detail-foot .pg-send{flex:1}',
+      '.pg-follow{margin-top:14px;padding-top:12px;border-top:1px solid #eff0f1}',
+      '.pg-follow-title{font-size:13px;font-weight:600;color:#1f2329;margin-bottom:8px}',
+      '.pg-follow-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}',
+      '.pg-opt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:1px solid #dfe9f2;background:#f7fbfe;border-radius:9px;padding:10px 11px;text-align:left;cursor:pointer;font-family:inherit;transition:border-color .15s,background .15s}',
+      '.pg-opt:hover{border-color:#8fb7d4;background:#eef7fc}',
+      '.pg-opt-title{font-size:12.5px;font-weight:600;color:#1f5f8b;line-height:1.4}',
+      '.pg-opt-desc{font-size:11px;color:#646a73;line-height:1.45}',
+      '.pg-cmp{margin-top:12px;border:1px solid #e3ebf2;border-radius:10px;padding:10px;background:#fafcfe}',
+      '.pg-cmp-head{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;font-weight:600;color:#1f2329;margin-bottom:8px}',
+      '.pg-cmp-back{border:0;background:transparent;color:#1f5f8b;font-size:12px;cursor:pointer;padding:2px 4px;font-family:inherit}',
+      '.pg-cmp-list{display:flex;flex-direction:column;gap:6px}',
+      '.pg-cmp-item{display:flex;align-items:center;gap:8px;width:100%;border:1px solid #e6e8eb;background:#fff;border-radius:8px;padding:8px;cursor:pointer;text-align:left;font-family:inherit}',
+      '.pg-cmp-item:hover{border-color:#8fb7d4;background:#f4fafe}',
+      '.pg-cmp-thumb{width:44px;height:44px;flex:0 0 44px;border-radius:6px;background:#f3f5f7;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:10px;color:#9aa0a8}',
+      '.pg-cmp-thumb img{width:100%;height:100%;object-fit:cover;display:block}',
+      '.pg-cmp-main{min-width:0;flex:1}',
+      '.pg-cmp-name{font-size:12.5px;font-weight:600;color:#1f2329;line-height:1.45;word-break:break-word}',
+      '.pg-cmp-meta{font-size:11px;color:#646a73;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '.pg-prod-img{width:72px;height:72px;flex:0 0 auto;border-radius:8px;background:#f3f5f7;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:11px;color:#9aa0a8}',
       '.pg-prod-img img{width:100%;height:100%;object-fit:cover;display:block}',
       '.pg-prod-main{min-width:0;flex:1}',
@@ -169,7 +185,7 @@
     return row;
   }
 
-  function openDetail(p) {
+  function openDetail(p, products) {
     var box = document.getElementById('pg-detail');
     var body = document.getElementById('pg-detail-body');
     if (!p || !box || !body) return;
@@ -229,16 +245,116 @@
       block.appendChild(text);
       body.appendChild(block);
     });
-    var askBtn = document.getElementById('pg-detail-ask');
-    askBtn.onclick = function () {
-      closeDetail();
-      var input = document.getElementById('pg-input');
-      if (input) {
-        input.value = '介绍一下「' + (p.brand ? p.brand + ' ' : '') + (p.name || '') + '」的特点和适合场景';
-        input.focus();
-      }
-    };
+    var label = ((p.brand ? p.brand + ' ' : '') + (p.name || '')).trim();
+    var related = (products || []).filter(function (x) { return x && x.id && x.id !== p.id; });
+    var follow = document.createElement('div');
+    follow.className = 'pg-follow';
+    var ftitle = document.createElement('div');
+    ftitle.className = 'pg-follow-title';
+    ftitle.textContent = '继续了解这款';
+    follow.appendChild(ftitle);
+    var grid = document.createElement('div');
+    grid.className = 'pg-follow-grid';
+    function addOption(title, desc, handler) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pg-opt';
+      var t = document.createElement('span');
+      t.className = 'pg-opt-title';
+      t.textContent = title;
+      var d = document.createElement('span');
+      d.className = 'pg-opt-desc';
+      d.textContent = desc;
+      btn.appendChild(t);
+      btn.appendChild(d);
+      btn.addEventListener('click', handler);
+      grid.appendChild(btn);
+    }
+    addOption('适合场景', '适合什么样的人群和用途', function () {
+      askFollow('「' + label + '」适合什么场景？', [p.id]);
+    });
+    addOption('优缺点', '主要优点和需要注意的地方', function () {
+      askFollow('「' + label + '」有什么优缺点？', [p.id]);
+    });
+    addOption('同类替代', '看看其他相近的商品', function () {
+      askFollow('除了「' + label + '」，还有哪些同类商品可以考虑？', [p.id]);
+    });
+    if (related.length) {
+      addOption('对比另一款', '选择一款逐项对比差异', function () {
+        showComparePicker(p, related);
+      });
+    }
+    follow.appendChild(grid);
+    body.appendChild(follow);
     box.classList.remove('hidden');
+  }
+
+  function showComparePicker(p, related) {
+    var body = document.getElementById('pg-detail-body');
+    if (!body) return;
+    var old = document.getElementById('pg-cmp-box');
+    if (old) old.parentNode.removeChild(old);
+    var box = document.createElement('div');
+    box.id = 'pg-cmp-box';
+    box.className = 'pg-cmp';
+    var head = document.createElement('div');
+    head.className = 'pg-cmp-head';
+    var title = document.createElement('span');
+    title.textContent = '选择要对比的另一款';
+    var back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'pg-cmp-back';
+    back.textContent = '收起';
+    back.addEventListener('click', function () { box.parentNode && box.parentNode.removeChild(box); });
+    head.appendChild(title);
+    head.appendChild(back);
+    box.appendChild(head);
+    var list = document.createElement('div');
+    list.className = 'pg-cmp-list';
+    var labelA = ((p.brand ? p.brand + ' ' : '') + (p.name || '')).trim();
+    related.forEach(function (o) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pg-cmp-item';
+      var thumb = document.createElement('div');
+      thumb.className = 'pg-cmp-thumb';
+      var url = String(o.imageUrl || o.image || '').trim();
+      if (url) {
+        var im = document.createElement('img');
+        im.alt = o.name || '商品图片';
+        im.src = url;
+        im.addEventListener('error', function () { thumb.textContent = '暂无图片'; });
+        thumb.appendChild(im);
+      } else {
+        thumb.textContent = '暂无图片';
+      }
+      var main = document.createElement('div');
+      main.className = 'pg-cmp-main';
+      var nm = document.createElement('div');
+      nm.className = 'pg-cmp-name';
+      nm.textContent = (o.rank ? 'TOP ' + o.rank + ' · ' : '') + (o.brand || '未标注品牌') + ' ' + (o.name || '');
+      var meta = document.createElement('div');
+      meta.className = 'pg-cmp-meta';
+      var attrs = (o.attrs || []).slice(0, 2).map(function (a) { return a.name + '=' + a.value; }).join('；');
+      meta.textContent = attrs || (o.category || '点击与当前款对比');
+      main.appendChild(nm);
+      main.appendChild(meta);
+      btn.appendChild(thumb);
+      btn.appendChild(main);
+      btn.addEventListener('click', function () {
+        var labelB = ((o.brand ? o.brand + ' ' : '') + (o.name || '')).trim();
+        askFollow('对比「' + labelA + '」和「' + labelB + '」的区别', [p.id, o.id]);
+      });
+      list.appendChild(btn);
+    });
+    box.appendChild(list);
+    body.appendChild(box);
+    if (box.scrollIntoView) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  function askFollow(text, focusIds) {
+    closeDetail();
+    sendText(text, focusIds);
   }
 
   function closeDetail() {
@@ -316,11 +432,11 @@
       tip.className = 'pg-prod-tip';
       tip.textContent = '点击查看详情 ›';
       main.appendChild(tip);
-      card.addEventListener('click', function () { openDetail(p); });
+      card.addEventListener('click', function () { openDetail(p, products); });
       card.setAttribute('role', 'button');
       card.setAttribute('tabindex', '0');
       card.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(p); }
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(p, products); }
       });
       card.appendChild(imgBox);
       card.appendChild(main);
@@ -353,10 +469,18 @@
     var input = document.getElementById('pg-input');
     var text = String(input.value || '').trim();
     if (!text) { toast('请输入导购需求'); return; }
+    sendText(text);
+  }
+
+  function sendText(text, focusIds) {
+    if (busy) return;
+    text = String(text || '').trim();
+    if (!text) return;
     busy = true;
+    var input = document.getElementById('pg-input');
     var btn = document.getElementById('pg-send');
     if (btn) btn.disabled = true;
-    input.value = '';
+    if (input) input.value = '';
     addMsg('user', text);
     closeDetail();
     var samplesBox = document.getElementById('pg-samples');
@@ -368,6 +492,7 @@
       history: history.slice(-8),
       context_ids: contextIds
     };
+    if (focusIds && focusIds.length) payload.focus_ids = focusIds.slice(0, 5);
     api('/api/products/guide/chat', payload).then(function (res) {
       var d = res.data || {};
       if (wait && wait.parentNode) wait.parentNode.removeChild(wait);
@@ -454,15 +579,10 @@
         '<div class="pg-detail-card">' +
           '<div class="pg-detail-head"><span>商品详情</span><button class="pg-close" id="pg-detail-close" type="button" title="关闭">&times;</button></div>' +
           '<div class="pg-detail-body" id="pg-detail-body"></div>' +
-          '<div class="pg-detail-foot">' +
-            '<button class="pg-sample" id="pg-detail-back" type="button">返回列表</button>' +
-            '<button class="pg-send" id="pg-detail-ask" type="button">继续问这款</button>' +
-          '</div>' +
-        '</div>' +
+                  '</div>' +
       '</div>';
     document.body.appendChild(p);
     document.getElementById('pg-detail-close').addEventListener('click', closeDetail);
-    document.getElementById('pg-detail-back').addEventListener('click', closeDetail);
     document.getElementById('pg-detail').addEventListener('click', function (e) {
       if (e.target === this) closeDetail();
     });

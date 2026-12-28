@@ -37,7 +37,7 @@ _GENERIC_TERMS = {
 _ANY_RE = re.compile(r"(随便|不限|都行|都可以|任意|没要求|无所谓|你看着|你决定|帮我挑|看着推荐)")
 _PRICE_RE = re.compile(r"(多少钱|价格|价位|报价|便宜|贵不贵|预算|优惠)")
 _STOCK_RE = re.compile(r"(库存|现货|有货吗|缺货|销量|卖得怎么样)")
-_FOLLOWUP_RE = re.compile(r"(第[一二三四五六七八九十0-9]+款|上面|刚才|前面|这些|它们|对比|区别|差异|哪个好|选哪个|换一个)")
+_FOLLOWUP_RE = re.compile(r"(第[一二三四五六七八九十0-9]+款|上面|刚才|前面|这些|它们|对比|区别|差异|哪个好|选哪个|换一个|这款|优缺点|优点|缺点|适合什么|适合哪些|适合谁|同类|替代|特点)")
 _QUALIFIER_RE = re.compile(r"(不限|都可以?|都行|随便|没要求|无所谓|没有要求|不限制|你决定|你看着办)")
 _QUALIFIER_WORDS = sorted({
     "预算不限", "价格不限", "价位不限", "品牌不限", "型号不限", "规格不限", "尺寸不限",
@@ -416,10 +416,11 @@ def _match_score(item, msg_lower, query_tokens, brands_hit, category_terms_hit, 
     return score
 
 
-def _retrieve(message, context_ids=None):
+def _retrieve(message, context_ids=None, focus_ids=None):
     catalog = _load_catalog()
     msg_lower = str(message or "").lower()
     context_ids = _clean_id_list(context_ids)
+    focus_ids = _clean_id_list(focus_ids)
     if not catalog:
         return [], catalog
 
@@ -459,7 +460,7 @@ def _retrieve(message, context_ids=None):
         scored.sort(key=lambda x: (-int(bool(x[1].get("categoryCode") or x[1].get("stdTitle"))),
                                    -int(bool(x[1].get("brand"))), x[1].get("id", "")))
 
-    followup = bool(_FOLLOWUP_RE.search(str(message or "")))
+    followup = bool(_FOLLOWUP_RE.search(str(message or ""))) or bool(focus_ids)
     result = []
     # 追问对比时优先保留上一轮推荐商品；新一轮独立需求不混入旧候选
     if followup or not scored:
@@ -469,6 +470,17 @@ def _retrieve(message, context_ids=None):
             break
         if all(x["id"] != it["id"] for x in result):
             result.append(it)
+    # 卡片上继续追问时，把用户当前选中的商品排到最前，模型聚焦该款
+    if focus_ids:
+        priority = []
+        for pid in focus_ids:
+            it = by_id.get(pid)
+            if it and all(x["id"] != pid for x in priority):
+                priority.append(it)
+        if priority:
+            used = {x["id"] for x in priority}
+            rest = [x for x in result if x["id"] not in used]
+            result = priority + rest
     return result[:MAX_CANDIDATES], catalog
 
 
@@ -726,8 +738,11 @@ def chat(data):
     agent_cfg = _agent_config()
     history = _clean_history(data.get("history"))
     incoming_context = _clean_id_list(data.get("context_ids"))
+    focus_ids = _clean_id_list(data.get("focus_ids"))
+    if data.get("focus_id"):
+        focus_ids = _clean_id_list([data.get("focus_id")] + list(focus_ids))
     retrieval_message = _effective_query(message, history)
-    candidates, catalog = _retrieve(retrieval_message, incoming_context)
+    candidates, catalog = _retrieve(retrieval_message, incoming_context, focus_ids)
     valid_order = {c.get("id", ""): i for i, c in enumerate(candidates)}
 
     base_system, _ = guide_prompt.build_system_prompt(agent_cfg)
@@ -766,9 +781,10 @@ def chat(data):
             items = _select_ranked(meta_by_id, candidates)
             if not items:
                 # 未给出 ID 时，只用上一轮推荐商品或排名最前的候选做对比
-                compare_ids = [pid for pid in incoming_context if pid in {c["id"] for c in candidates}]
+                compare_ids = _clean_id_list(list(focus_ids) + list(incoming_context))
+                lookup = {c["id"]: c for c in candidates}
+                compare_ids = [pid for pid in compare_ids if pid in lookup]
                 if compare_ids:
-                    lookup = {c["id"]: c for c in candidates}
                     items = [lookup[pid] for pid in compare_ids[:MAX_RECOMMEND]]
                 else:
                     items = candidates[:min(3, len(candidates))]

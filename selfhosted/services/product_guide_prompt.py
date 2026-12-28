@@ -88,6 +88,9 @@ def build_system_prompt(agent):
         "条件足够且需要推荐用 recommend（recommended 选 3～5 款，按匹配度从高到低排序，id 必须来自"
         "本轮候选且不能重复，不足 3 款按实际数量）；用户对比商品用 compare（recommended 列出被对比商品 ID，"
         "reply 逐项列出属性差异）；没有匹配或候选不满足条件用 no_match；其他问答用 info。"
+        "用户从商品卡片点选某款追问优缺点、适合场景或特点时，聚焦该商品按真实属性回答，type 用 info，"
+        "不要重复推荐全部商品；用户问“同类替代/还有哪些同类”时，用 recommend 给出其他相近款，"
+        "排除当前这款并说明差异。"
         "recommend 时由系统按 id 回填真实商品字段并渲染固定格式，reply 可写简短引导语，不要把候选池全部列出。",
     ]
     text = "\n".join(parts)

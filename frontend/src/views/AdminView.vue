@@ -132,7 +132,7 @@ async function refreshAvatar() {
   avatarObjectUrl = URL.createObjectURL(blob)
   avatarUrl.value = avatarObjectUrl
 }
-watch(() => store.user && store.user.avatar_file_id, () => { refreshAvatar() })
+watch(() => store.user && store.user.avatar_file_id, () => { refreshAvatar() }, { immediate: true })
 
 const comps = {
   overview: OverviewView, service: ServiceView, conversations: ConversationView, products: ProductsView,

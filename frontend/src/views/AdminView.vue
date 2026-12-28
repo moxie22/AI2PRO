@@ -21,10 +21,30 @@
       <header class="topbar">
         <div class="version-pill"><code id="versionCode">{{ versionCode }}</code></div>
         <div class="spacer"></div>
-        <button type="button" class="user-chip" title="个人中心" @click="profileOpen = true">
-          <span class="avatar"><img v-if="avatarUrl" :src="avatarUrl" alt="头像"><template v-else>{{ userInitial }}</template></span><b>{{ userName }}</b>
-        </button>
-        <button class="ui-btn ui-btn-default ui-btn-sm" @click="doLogout">退出登录</button>
+        <div ref="userMenuRef" class="user-menu">
+          <button type="button" class="user-chip" :class="{ open: userMenuOpen }" title="账号菜单" @click="userMenuOpen = !userMenuOpen">
+            <span class="avatar"><img v-if="avatarUrl" :src="avatarUrl" alt="头像"><template v-else>{{ userInitial }}</template></span>
+            <b>{{ userName }}</b>
+            <svg class="user-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <div v-if="userMenuOpen" class="user-pop">
+            <div class="user-pop-head">
+              <span class="user-pop-avatar"><img v-if="avatarUrl" :src="avatarUrl" alt="头像"><template v-else>{{ userInitial }}</template></span>
+              <div class="user-pop-info">
+                <div class="user-pop-name">{{ userName }}</div>
+                <div class="user-pop-sub">@{{ (store.user && store.user.username) || '—' }}</div>
+              </div>
+            </div>
+            <button type="button" class="user-pop-item" @click="openProfileFromMenu">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg>
+              个人中心
+            </button>
+            <button type="button" class="user-pop-item danger" @click="onMenuLogout">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>
+              退出登录
+            </button>
+          </div>
+        </div>
       </header>
 
       <component :is="activeComponent" v-if="visibleModules > 0" />
@@ -79,6 +99,20 @@ const userName = computed(() => (store.user && (store.user.display_name || store
 const userInitial = computed(() => userName.value.slice(0, 1).toUpperCase())
 
 const profileOpen = ref(false)
+const userMenuOpen = ref(false)
+const userMenuRef = ref(null)
+function openProfileFromMenu() {
+  userMenuOpen.value = false
+  profileOpen.value = true
+}
+function onDocClick(e) {
+  if (!userMenuOpen.value) return
+  if (userMenuRef.value && !userMenuRef.value.contains(e.target)) userMenuOpen.value = false
+}
+function onMenuLogout() {
+  userMenuOpen.value = false
+  doLogout()
+}
 const avatarUrl = ref('')
 let avatarObjectUrl = ''
 let avatarReqSeq = 0
@@ -135,6 +169,7 @@ async function doLogout() {
 
 watch(currentView, (v) => {
   store.currentView = v
+  userMenuOpen.value = false
   document.title = '管理后台 · ' + v
 })
 
@@ -144,9 +179,11 @@ onMounted(async () => {
   loadAll()
   mountWidget()
   window.addEventListener('cs-goto', onGoto)
+  document.addEventListener('click', onDocClick)
 })
 onUnmounted(() => {
   window.removeEventListener('cs-goto', onGoto)
+  document.removeEventListener('click', onDocClick)
   clearAvatar()
 })
 </script>
@@ -154,9 +191,25 @@ onUnmounted(() => {
 <style scoped>
 .nav-mod :deep(svg) { width:17px; height:17px; flex:0 0 17px; stroke:var(--brand); fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .nav-mod :deep(*) { display:inline; }
-.user-chip{display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;border:1px solid var(--line);border-radius:20px;background:var(--card2);font-size:var(--font-size-aux);color:var(--muted);cursor:pointer;font-family:inherit}
-.user-chip:hover{border-color:var(--brand)}
-.user-chip .avatar{width:24px;height:24px;border-radius:50%;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;overflow:hidden}
+.user-menu{position:relative}
+.user-chip{display:flex;align-items:center;gap:8px;padding:4px 8px 4px 4px;border:1px solid transparent;border-radius:20px;background:transparent;font-size:var(--font-size-aux);color:var(--muted);cursor:pointer;font-family:inherit;transition:background .15s,border-color .15s}
+.user-chip:hover,.user-chip.open{background:var(--card2);border-color:var(--line2)}
+.user-chip .avatar{width:28px;height:28px;border-radius:50%;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;overflow:hidden;flex:none}
 .user-chip .avatar img{width:100%;height:100%;object-fit:cover;display:block}
-.user-chip b{color:var(--txt);font-weight:600}
+.user-chip b{color:var(--txt);font-weight:600;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.user-caret{width:12px;height:12px;color:var(--dim);flex:none;transition:transform .15s}
+.user-chip.open .user-caret{transform:rotate(180deg)}
+.user-pop{position:absolute;right:0;top:calc(100% + 8px);z-index:150;width:224px;padding:6px;background:var(--card);border:1px solid var(--line2);border-radius:8px;box-shadow:var(--shadow-pop)}
+.user-pop-head{display:flex;align-items:center;gap:10px;padding:8px 8px 10px;margin-bottom:6px;border-bottom:1px solid var(--line2)}
+.user-pop-avatar{width:38px;height:38px;border-radius:50%;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;overflow:hidden;flex:none}
+.user-pop-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.user-pop-info{min-width:0;display:flex;flex-direction:column;gap:1px}
+.user-pop-name{font-size:var(--font-size-sm);font-weight:600;color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.user-pop-sub{font-size:var(--font-size-aux);color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.user-pop-item{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border:0;border-radius:6px;background:transparent;color:var(--txt);font-size:var(--font-size-sm);font-family:inherit;cursor:pointer;text-align:left;transition:background .15s,color .15s}
+.user-pop-item svg{width:15px;height:15px;flex:none;color:var(--muted)}
+.user-pop-item:hover{background:var(--color-bg-layout)}
+.user-pop-item.danger{color:var(--err)}
+.user-pop-item.danger svg{color:var(--err)}
+.user-pop-item.danger:hover{background:rgba(245,74,69,.08)}
 </style>

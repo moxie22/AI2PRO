@@ -45,7 +45,7 @@
       </div>
 
       <!-- 一级页签 -->
-      <TabBar v-model="activeTab" :tabs="tabs" aria-label="商品治理流程" />
+      <TabBar :model-value="activeTab" :tabs="tabs" aria-label="商品治理流程" @update:model-value="goTab" />
 
       <!-- 1. 治理前商品库 -->
       <div v-show="activeTab === 'before'" class="gv-panel">

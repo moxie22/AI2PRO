@@ -1,0 +1,5 @@
+#!/bin/sh
+# 基线递增门禁：活跃代码提交必须同时携带合法基线递增
+REPO="$(git rev-parse --show-toplevel)"
+PY="$(command -v python || echo '/c/Program Files/Python312/python.exe')"
+BASELINE_GATE_REPO="$REPO" "$PY" "$REPO/tools/baseline_gate.py" --staged

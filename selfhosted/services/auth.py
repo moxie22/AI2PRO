@@ -98,6 +98,10 @@ PERMISSION_CATALOG = [
                 {"code": "btn:permissions:view", "name": "查看用户权限"},
                 {"code": "btn:permissions:save", "name": "保存权限配置"},
             ]},
+            {"code": "menu:connectors", "name": "连接器", "buttons": [
+                {"code": "btn:connectors:save", "name": "保存连接器配置"},
+                {"code": "btn:connectors:push", "name": "发送消息与事件推送"},
+            ]},
         ],
     },
 ]
@@ -121,6 +125,7 @@ VIEW_MENU_PERM = {
     "skills": "menu:skills",
     "users": "menu:users",
     "permissions": "menu:permissions",
+    "connectors": "menu:connectors",
 }
 
 # 网关 API 权限映射：按路径前缀与方法要求权限码（任一满足即可）。
@@ -135,6 +140,13 @@ API_PERM_RULES = (
     ("/api/permissions/catalog", "GET", ("btn:permissions:view", "btn:permissions:save")),
     ("/api/permissions", "GET", ("btn:permissions:view", "btn:permissions:save")),
     ("/api/permissions", "POST", ("btn:permissions:save",)),
+    # 连接器：Caddy 直反代 connector_service，鉴权规则在此统一定义
+    ("/api/connectors/messages", "GET", ("menu:connectors",)),
+    ("/api/connectors/test", "POST", ("btn:connectors:save",)),
+    ("/api/connectors/send", "POST", ("btn:connectors:push",)),
+    ("/api/connectors/event", "POST", ("btn:connectors:push",)),
+    ("/api/connectors", "GET", ("menu:connectors",)),
+    ("/api/connectors", "PUT", ("btn:connectors:save",)),
     # 工作台
     ("/api/changelog", "GET", ("btn:overview:changelog",)),
     # 对话管理

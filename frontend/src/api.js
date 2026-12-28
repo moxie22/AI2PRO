@@ -189,5 +189,13 @@ products: (page, size, q, extra = {}) => {
     postJson('/api/products/governance/titles/rollback', { id }),
 
   rebuildEmbeddings: (refType) =>
-    postJson('/api/embeddings/rebuild', { ref_type: refType })
+    postJson('/api/embeddings/rebuild', { ref_type: refType }),
+
+  // ---- 系统管理：连接器 ----
+  connectors: () => getJson('/api/connectors'),
+  saveConnectors: (payload) => sendJson('/api/connectors', 'PUT', payload),
+  testConnector: (platform) => postJson('/api/connectors/test', { platform }),
+  sendConnectorMsg: (payload) => postJson('/api/connectors/send', payload),
+  pushConnectorEvent: (payload) => postJson('/api/connectors/event', payload),
+  connectorMessages: (params) => getJson('/api/connectors/messages?' + qs(params))
 }

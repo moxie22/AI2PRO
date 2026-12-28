@@ -43,7 +43,8 @@ export const VIEW_PERM = {
   skills: 'menu:skills',
   agents: 'menu:agents',
   users: 'menu:users',
-  permissions: 'menu:permissions'
+  permissions: 'menu:permissions',
+  connectors: 'menu:connectors'
 }
 
 const router = createRouter({

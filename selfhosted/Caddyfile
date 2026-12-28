@@ -18,6 +18,13 @@
 		max_size 40MB
 	}
 
+	# 连接器独立服务：自建应用回调需直连，鉴权与验签由 connector_service 完成
+	handle /api/connectors* {
+		reverse_proxy 127.0.0.1:8107 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
 	# 后端 API 反代：保留原始路径、方法与请求头；缓存策略由网关按接口下发
 	handle /api/* {
 		reverse_proxy 127.0.0.1:8100 {

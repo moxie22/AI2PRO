@@ -45,6 +45,30 @@ services:
       - admin
       - file
       - go
+      - connector
+    restart: unless-stopped
+
+  connector:
+    image: cs-bot:local
+    command: ["C:/Python312/python.exe", "services/connector_service.py"]
+    environment:
+      SERVICE_BIND: "0.0.0.0"
+      CONNECTOR_PORT: "8107"
+      ADMIN_TOKEN: "${ADMIN_TOKEN:?ADMIN_TOKEN is required}"
+      MYSQL_HOST: "${MYSQL_HOST:-}"
+      MYSQL_PORT: "${MYSQL_PORT:-3306}"
+      MYSQL_USER: "${MYSQL_USER:-}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:-}"
+      MYSQL_DB: "${MYSQL_DB:-}"
+      REDIS_HOST: "${REDIS_HOST:-}"
+      REDIS_PORT: "${REDIS_PORT:-6379}"
+      REDIS_DB: "${REDIS_DB:-0}"
+      REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
+    ports:
+      - "8107:8107"
+    volumes:
+      - ./data:C:/app/data
+      - ./services:C:/app/services:ro
     restart: unless-stopped
 
   chat:

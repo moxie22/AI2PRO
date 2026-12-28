@@ -9,6 +9,7 @@ import math
 import os
 import re
 import ssl
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -72,12 +73,16 @@ def _ssl_context():
     return ssl.create_default_context()
 
 
+_BUDGET_LOCK = threading.Lock()
+
+
 def _record_llm_result(budget, ok, err=""):
     if isinstance(budget, dict):
-        if ok:
-            budget["success"] = int(budget.get("success") or 0) + 1
-        elif err:
-            budget.setdefault("errors", []).append(str(err)[:160])
+        with _BUDGET_LOCK:
+            if ok:
+                budget["success"] = int(budget.get("success") or 0) + 1
+            elif err:
+                budget.setdefault("errors", []).append(str(err)[:160])
 
 
 def _read_json(path, default):
@@ -788,12 +793,13 @@ def _take_model_budget(budget, key):
         return True
     if key not in budget:
         return True
-    if int(budget.get(key) or 0) <= 0:
-        budget[key + "Skipped"] = int(budget.get(key + "Skipped") or 0) + 1
-        return False
-    budget[key] = int(budget[key]) - 1
-    budget[key + "Used"] = int(budget.get(key + "Used") or 0) + 1
-    return True
+    with _BUDGET_LOCK:
+        if int(budget.get(key) or 0) <= 0:
+            budget[key + "Skipped"] = int(budget.get(key + "Skipped") or 0) + 1
+            return False
+        budget[key] = int(budget[key]) - 1
+        budget[key + "Used"] = int(budget.get(key + "Used") or 0) + 1
+        return True
 
 
 def _existing_attr_map(product):
@@ -2054,10 +2060,89 @@ def run_task(tid):
         "attribute": {"items": []},
         "title": {"items": []},
     }
-    # 第一步：类目候选（规则 → 置信度 → 模型兜底；AI治理只走模型）
+    exec_scope = scope
+    if ai_first:
+        # AI治理：按商品并发调用模型，缩短整体等待时间（每件仍按类目→属性→标题顺序）
+        from concurrent.futures import ThreadPoolExecutor
+        max_workers = max(1, min(8, int(os.environ.get("GOV_AI_CONCURRENCY", "4") or 4)))
+
+        def _ai_one(raw):
+            pid = str((raw or {}).get("id", "")).strip()
+            prod = _public_raw(raw, images)
+            out = {"category": [], "attributes": [], "title": None}
+            cand = None
+            if "category" in dims:
+                cand = _category_govern(raw, cat_ctx, budget, ai_first=True)
+            if cand:
+                cur_code = str(prod.get("categoryCode") or "").strip()
+                cur_path = str(prod.get("categoryPath") or "").strip()
+                same_code = bool(cur_code and cur_code == cand["code"])
+                path_ok = (not cur_path or not cand.get("path")
+                           or _norm_cat_path(cur_path) == _norm_cat_path(cand.get("path")))
+                if not (same_code and path_ok):
+                    out["category"].append({
+                        "id": pid, "name": prod["name"], "image": prod["image"],
+                        "fromCategory": prod["category"],
+                        "fromPath": cur_path or prod["category"],
+                        "fromCode": cur_code,
+                        "toCode": cand["code"], "toName": cand["name"],
+                        "toPath": cand["path"] or cand["name"],
+                        "confidence": round(float(cand.get("confidence") or 0), 2),
+                        "reason": cand.get("reason", ""),
+                        "bucket": "pending",
+                        "decision": "建议确认",
+                        "sourceLayer": cand.get("sourceLayer", "model"),
+                        "mappingBucket": cand.get("bucket", "pending"),
+                        "needsReview": True,
+                        "hits": cand.get("hits") or [],
+                    })
+            code = str((cand or {}).get("code") or "").strip() or str(prod.get("categoryCode") or "").strip()
+            onto = onto_map.get(code)
+            if onto and "attribute" in dims:
+                items = govern_attributes_for_product(prod, onto, budget, ai_first=True)
+                for a in items:
+                    out["attributes"].append({
+                        "id": pid, "name": prod["name"], "image": prod["image"],
+                        "attrName": a["attrName"], "rawValue": a.get("rawValue", "—"),
+                        "standardValue": a["standardValue"],
+                        "route": a.get("route", "AI治理"), "source": a.get("source", "AI预填"),
+                        "sourceLayer": a.get("sourceLayer", "model"),
+                        "confidence": round(float(a.get("confidence") or 0), 2),
+                        "reason": a.get("reason", ""),
+                        "needsReview": bool(a.get("needsReview")),
+                        "categoryCode": onto.get("categoryCode", ""),
+                    })
+            if "title" in dims:
+                prod_t = pc._normalize(raw)
+                built = title_candidate_for_product(raw, onto, budget, ai_first=True)
+                cand_t = str(built.get("candidate") or "").strip()
+                if (cand_t and not (built.get("status") != "候选" and built.get("selfCheck") == "通过")
+                        and cand_t != str(prod_t.get("title") or "").strip()
+                        and cand_t != str(prod_t.get("stdTitle") or "").strip()):
+                    out["title"] = {
+                        "id": pid, "name": prod_t["name"], "image": pc._image_url(prod_t["image"], images),
+                        "originalTitle": prod_t["title"], "candidate": cand_t,
+                        "evidence": built.get("evidence") or [], "reason": built.get("reason", ""),
+                        "selfCheck": built.get("selfCheck", "拦截"),
+                        "sourceLayer": built.get("sourceLayer", "model"),
+                        "confidence": round(float(built.get("confidence") or 0), 2),
+                        "needsReview": bool(built.get("needsReview")),
+                    }
+            return out
+
+        with ThreadPoolExecutor(max_workers=max_workers) as pool:
+            per = list(pool.map(_ai_one, scope))
+        for out in per:
+            results["category"]["pending"].extend(out["category"])
+            results["attribute"]["items"].extend(out["attributes"])
+            if out["title"]:
+                results["title"]["items"].append(out["title"])
+        exec_scope = []
+    # 规则优先模式按原顺序执行；AI模式已在上方并发完成
+    # 第一步：类目候选（规则 → 置信度 → 模型兜底）
     cat_auto_code = {}
     cat_suggest_code = {}
-    for raw in scope:
+    for raw in exec_scope:
         pid = str((raw or {}).get("id", "")).strip()
         prod = _public_raw(raw, images)
         if "category" in dims:
@@ -2093,7 +2178,7 @@ def run_task(tid):
                         cat_auto_code[pid] = cand["code"]
     # 第二步：属性补全（只补缺失；已有标准类目或本批次自动采纳类目）
     if "attribute" in dims:
-        for raw in scope:
+        for raw in exec_scope:
             pid = str((raw or {}).get("id", "")).strip()
             prod = _public_raw(raw, images)
             code = cat_auto_code.get(pid) or (cat_suggest_code.get(pid) if ai_first else "") or str(prod.get("categoryCode") or "").strip()
@@ -2115,7 +2200,7 @@ def run_task(tid):
                 })
     # 第三步：标题候选（规则清洗 → 置信度自检 → 模型兜底）
     if "title" in dims:
-        for raw in scope:
+        for raw in exec_scope:
             pid = str((raw or {}).get("id", "")).strip()
             prod = pc._normalize(raw)
             code = cat_auto_code.get(pid) or (cat_suggest_code.get(pid) if ai_first else "") or str(prod.get("categoryCode") or "").strip()
@@ -2151,7 +2236,8 @@ def run_task(tid):
     if ai_first:
         ok_calls = int(budget.get("success") or 0)
         errs = budget.get("errors") or []
-        log_text = "AI治理执行完成（仅调用大模型）：类目建议 %d、属性 %d、标题 %d；模型调用 %d 次，成功 %d 次，失败 %d 次；抽取样本 %d 件（待人工判定）" % (
+        log_text = "AI治理执行完成（仅调用大模型，并发 %d）：类目建议 %d、属性 %d、标题 %d；模型调用 %d 次，成功 %d 次，失败 %d 次；抽取样本 %d 件（待人工判定）" % (
+            max_workers if ai_first else 1,
             len(results["category"]["auto"]) + len(results["category"]["pending"]),
             len(results["attribute"]["items"]), len(results["title"]["items"]),
             used, ok_calls, max(0, used - ok_calls), len(sample))

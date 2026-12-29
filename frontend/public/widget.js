@@ -1461,7 +1461,7 @@
       var open = function () { if (window.ProductGuideWidget) window.ProductGuideWidget.toggle(); };
       if (window.ProductGuideWidget) { open(); return; }
       var ps = document.createElement('script');
-      ps.src = '/product_guide.js';
+      ps.src = '/product_guide.js?v=20261229a';
       ps.onload = open;
       document.head.appendChild(ps);
     });

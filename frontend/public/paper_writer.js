@@ -263,6 +263,21 @@
       '.pw-sai-check{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;line-height:1.6;color:#475467;padding:3px 0;border-bottom:1px dashed #eef1f5}',
       '.pw-sai-check:last-child{border-bottom:0}',
       '.pw-sai-check b{color:#25324a;font-weight:600}',
+      '.pw-sai-fold{border:1px solid #e6edf7;border-radius:9px;background:#fbfdff;margin-bottom:8px}',
+      '.pw-sai-fold>summary{cursor:pointer;list-style:none;padding:7px 9px;font-size:11.5px;color:#475467;display:flex;align-items:center;gap:5px;flex-wrap:wrap;line-height:1.5}',
+      '.pw-sai-fold>summary::-webkit-details-marker{display:none}',
+      '.pw-sai-fold>summary::after{content:"展开";margin-left:auto;font-size:10.5px;color:#94a3b8;font-weight:400}',
+      '.pw-sai-fold[open]>summary::after{content:"收起"}',
+      '.pw-sai-fold-body{padding:8px 9px;border-top:1px solid #eef1f5;display:flex;flex-direction:column;gap:5px}',
+      '.pw-ai-detail{border:1px solid #e6edf7;border-radius:9px;background:#fbfdff;overflow:hidden}',
+      '.pw-ai-detail>summary{cursor:pointer;list-style:none;padding:8px 10px;font-size:11.5px;color:#475467;display:flex;align-items:center;gap:5px;flex-wrap:wrap;line-height:1.5}',
+      '.pw-ai-detail>summary::-webkit-details-marker{display:none}',
+      '.pw-ai-detail>summary::after{content:"展开";margin-left:auto;font-size:10.5px;color:#94a3b8;font-weight:400}',
+      '.pw-ai-detail[open]>summary::after{content:"收起"}',
+      '.pw-ai-detail-body{padding:8px 10px;border-top:1px solid #eef1f5;display:flex;flex-direction:column;gap:8px}',
+      '.pw-ai-detail-body .pw-sai-box{margin-bottom:0;background:#fff}',
+      '.pw-detail-line{font-size:11.5px;color:#64748b;line-height:1.6;word-break:break-word}',
+      '.pw-detail-warn{font-size:11.5px;color:#b45309;background:#fff8eb;border:1px solid #fde7bf;border-radius:7px;padding:6px 8px;line-height:1.6}',
       '.pw-dialog.xwide{width:min(980px,calc(100vw - 32px))}',
       '.pw-tpl-card{border:1px solid #e6edf7;border-radius:10px;padding:10px 12px;background:#fff;display:flex;flex-direction:column;gap:7px}',
       '.pw-tpl-card.active{border-color:#93c5fd;background:#f7fbff}',
@@ -693,14 +708,9 @@
     if (d.thinking) {
       out.push('<details class="pw-think"><summary>已深度思考（用时 ' + Math.max(1, Math.round((d.thinking_ms || 0) / 1000)) + ' 秒）</summary><pre>' + esc(d.thinking) + '</pre></details>');
     }
-    out.push('<div class="pw-result-stats"><span>字数 ' + d.word_before + ' → ' + d.word_after + '</span>' + (d.segments > 1 ? '<span>分段 ' + d.segments + ' 段</span>' : '') + (d.model_name ? '<span>' + esc(d.model_name) + '</span>' : '') + '</div>');
-    if (d.context_notes && d.context_notes.length) {
-      out.push('<div class="pw-note">上下文提示：' + esc(d.context_notes.join('；')) + '</div>');
-    }
+    out.push('<div class="pw-result-stats"><span>字数 ' + d.word_before + ' → ' + d.word_after + '</span>' + (d.segments > 1 ? '<span>分段 ' + d.segments + ' 段</span>' : '') + (d.model_name ? '<span style="margin-left:auto;color:#94a3b8">' + esc(d.model_name) + '</span>' : '') + '</div>');
+    var ctxNotes = d.context_notes || [];
     var warnings = (d.checks && d.checks.warnings) || [];
-    if (warnings.length) {
-      out.push('<div class="pw-warn">校验提示：' + warnings.map(esc).join('；') + '</div>');
-    }
     out.push('<div class="pw-field">原文预览<div class="pw-preview" style="max-height:90px">' + esc(d._original || '') + '</div></div>');
     out.push('<div class="pw-field">改写结果<textarea class="pw-preview" id="pw-ai-result-text" readonly>' + esc(d.result || '') + '</textarea></div>');
     out.push('<div class="pw-apply-row">' +
@@ -709,6 +719,20 @@
       '<button class="pw-btn sm" id="pw-apply-snapshot">另存为新版本</button>' +
       '<button class="pw-btn sm" id="pw-apply-copy">复制结果</button>' +
       '<button class="pw-btn sm" id="pw-apply-discard">放弃</button></div>');
+    var detail = [];
+    if (warnings.length) {
+      detail.push('<div class="pw-detail-warn"><b>校验提示</b>' + warnings.map(function (w) { return '<div>· ' + esc(w) + '</div>'; }).join('') + '</div>');
+    }
+    if (ctxNotes.length) {
+      detail.push('<div class="pw-sai-box" style="background:#fff"><div style="font-weight:700;color:#12263f">读取与上下文</div>' +
+        ctxNotes.map(function (n) { return '<div class="pw-detail-line">· ' + esc(n) + '</div>'; }).join('') + '</div>');
+    }
+    if (detail.length) {
+      var detailTags = [];
+      if (warnings.length) detailTags.push('<span class="pw-tag amber">' + warnings.length + ' 项提示</span>');
+      if (ctxNotes.length) detailTags.push('<span class="pw-tag gray">' + ctxNotes.length + ' 条读取说明</span>');
+      out.push('<details class="pw-ai-detail"><summary><span>改写说明与核对</span>' + detailTags.join('') + '</summary><div class="pw-ai-detail-body">' + detail.join('') + '</div></details>');
+    }
     return out.join('');
   }
 
@@ -1029,26 +1053,27 @@
     var req = t.stage_requirements || {};
     var secs = req.sections || [];
     var meta = [t.school, t.template_year].filter(Boolean).join(' · ');
-    var out = ['<div class="pw-sai-box">'];
-    out.push('<div style="font-weight:700;color:#12263f;font-size:12px">当前生效规范</div>');
-    out.push('<div><b style="color:#1d4ed8">' + esc(t.name || '通用规范') + '</b>' + (meta ? ' <span class="pw-tag gray">' + esc(meta) + '</span>' : '') + (t.builtin ? ' <span class="pw-tag amber">通用规范</span>' : ' <span class="pw-tag green">已绑定模板</span>') + '</div>');
-    if ((t.warnings || []).length) {
-      out.push('<div style="color:#b45309">' + esc((t.warnings || []).join('；')) + '</div>');
+    var warnings = t.warnings || [];
+    var out = ['<details class="pw-sai-fold"><summary><span>当前规范：<b style="color:#1d4ed8">' + esc(t.name || '通用规范') + '</b></span>' +
+      (meta ? '<span class="pw-tag gray">' + esc(meta) + '</span>' : '') +
+      (t.builtin ? '<span class="pw-tag amber">通用规范</span>' : '<span class="pw-tag green">已绑定模板</span>') +
+      (warnings.length ? '<span class="pw-tag amber">' + warnings.length + ' 项提示</span>' : '') +
+      '</summary><div class="pw-sai-fold-body">'];
+    if (warnings.length) {
+      out.push('<div class="pw-detail-warn">' + warnings.map(esc).join('；') + '</div>');
     }
     if (secs.length) {
-      out.push('<div class="pw-sai-req">');
       secs.forEach(function (s) {
         var extra = [];
         if (Number(s.min_words || 0) > 0) extra.push('≥' + s.min_words + '字');
         if (s.require_figure) extra.push('需结构图');
-        out.push('<div>· ' + esc(s.title || s.key || '') + (extra.length ? ' <span class="pw-tag ' + (s.require_figure ? 'amber' : 'gray') + '">' + esc(extra.join(' / ')) + '</span>' : '') + '</div>');
+        out.push('<div class="pw-detail-line">· ' + esc(s.title || s.key || '') + (extra.length ? ' <span class="pw-tag ' + (s.require_figure ? 'amber' : 'gray') + '">' + esc(extra.join(' / ')) + '</span>' : '') + '</div>');
       });
-      out.push('</div>');
     }
     if (state.stage === 'opening' && (req.refs_min || req.refs_foreign_min)) {
-      out.push('<div class="pw-sai-req">参考文献：不少于 ' + esc(req.refs_min || 0) + ' 篇' + (req.refs_foreign_min ? '（外文≥' + esc(req.refs_foreign_min) + ' 篇）' : '') + '</div>');
+      out.push('<div class="pw-detail-line">参考文献：不少于 ' + esc(req.refs_min || 0) + ' 篇' + (req.refs_foreign_min ? '（外文≥' + esc(req.refs_foreign_min) + ' 篇）' : '') + '</div>');
     }
-    out.push('</div>');
+    out.push('</div></details>');
     return out.join('');
   }
   function renderStageAiResultHtml() {
@@ -1074,14 +1099,18 @@
     else if (d.stage === 'translation') statText = '原文 ' + esc(d.word_before == null ? '—' : d.word_before) + ' → 译文 ' + esc(d.word_after == null ? '—' : d.word_after) + (Number(d.segments || 1) > 1 ? ' · 分 ' + esc(d.segments) + ' 段翻译' : '');
     else if (d.stage === 'team') statText = (d.action === 'team_minutes' ? '会议记录 ' : '原正文 ') + esc(d.word_before == null ? '—' : d.word_before) + ' 字 → 生成 ' + esc(d.word_after == null ? '—' : d.word_after) + ' 字';
     else statText = '字数 ' + esc(d.word_before == null ? '—' : d.word_before) + ' → ' + esc(d.word_after == null ? '—' : d.word_after);
-    out.push('<div class="pw-result-stats"><span>' + statText + '</span><span>' + esc(d.model_name || '') + '</span></div>');
-    if ((d.context_notes || []).length) {
-      out.push('<div class="pw-note">来源与上下文：' + esc((d.context_notes || []).join('；')) + '</div>');
-    }
+    out.push('<div class="pw-result-stats"><span>' + statText + '</span><span style="margin-left:auto;color:#94a3b8">' + esc(d.model_name || '') + '</span></div>');
     var checks = d.checks || {};
     var warnings = checks.warnings || [];
+    var detail = [];
     if (warnings.length) {
-      out.push('<div class="pw-warn">' + (d.stage === 'translation' ? '译文校验提示：' : (d.stage === 'team' ? '团队文档核对提示：' : '规范校验提示：')) + warnings.map(esc).join('；') + '</div>');
+      detail.push('<div class="pw-detail-warn"><b>' + (d.stage === 'translation' ? '译文校验提示' : (d.stage === 'team' ? '团队文档核对提示' : '规范校验提示')) + '</b>' +
+        warnings.map(function (w) { return '<div>· ' + esc(w) + '</div>'; }).join('') + '</div>');
+    }
+    var ctxNotes = d.context_notes || [];
+    if (ctxNotes.length) {
+      detail.push('<div class="pw-sai-box" style="background:#fff"><div style="font-weight:700;color:#12263f">读取与上下文</div>' +
+        ctxNotes.map(function (n) { return '<div class="pw-detail-line">· ' + esc(n) + '</div>'; }).join('') + '</div>');
     }
     var trCheck = checks.translation;
     if (trCheck) {
@@ -1092,12 +1121,11 @@
       if (trCheck.preserve_numbers) optTags.push('保留数字/公式');
       if (trCheck.lock_terms) optTags.push('术语锁定');
       var termsLine = Number(trCheck.terms_expected || 0) > 0 ?
-        ('术语命中 <b>' + esc(trCheck.terms_matched || 0) + '</b> / ' + esc(trCheck.terms_expected) + ' 条（术语表共 ' + esc(trCheck.terms_total || 0) + ' 条）') :
+        ('术语命中 <b>' + esc(trCheck.terms_matched || 0) + '</b> / ' + esc(trCheck.terms_expected) + ' 条') :
         ('术语表 ' + esc(trCheck.terms_total || 0) + ' 条' + (trCheck.lock_terms ? '，本段未命中术语表条目' : '，未启用术语锁定'));
-      out.push('<div class="pw-sai-box" style="background:#fff"><div style="font-weight:700;color:#12263f">翻译设置与核对</div>' +
-        '<div class="pw-sai-check">分 <b>' + esc(trCheck.segments || d.segments || 1) + '</b> 段处理；' + esc(optTags.join(' / ') || '默认设置') + '</div>' +
-        '<div class="pw-sai-check">' + termsLine + '</div>' +
-        '<div class="pw-note">段落 ' + esc(trCheck.paragraphs_before == null ? '—' : trCheck.paragraphs_before) + ' → ' + esc(trCheck.paragraphs_after == null ? '—' : trCheck.paragraphs_after) + '</div></div>');
+      detail.push('<div class="pw-sai-box" style="background:#fff"><div style="font-weight:700;color:#12263f">翻译设置与核对</div>' +
+        '<div class="pw-sai-check">分 <b>' + esc(trCheck.segments || d.segments || 1) + '</b> 段处理；' + esc(optTags.join(' / ') || '默认设置') + '；段落 ' + esc(trCheck.paragraphs_before == null ? '—' : trCheck.paragraphs_before) + ' → ' + esc(trCheck.paragraphs_after == null ? '—' : trCheck.paragraphs_after) + '</div>' +
+        '<div class="pw-sai-check">' + termsLine + '</div></div>');
     }
     var tcCheck = checks.term_check;
     if (tcCheck) {
@@ -1105,28 +1133,29 @@
       (tcCheck.missing || []).forEach(function (m) {
         tcLines += '<div class="pw-sai-check"><span class="pw-tag amber">待统一</span><b>' + esc(m.term || '') + '</b><span>建议「' + esc(m.expected || '') + '」' + (m.found ? '，当前写作「' + esc(m.found) + '」' : '') + '</span></div>';
       });
-      out.push('<div class="pw-sai-box" style="background:#fff"><div style="font-weight:700;color:#12263f">术语核对（服务端术语表）</div>' + tcLines + '</div>');
+      detail.push('<div class="pw-sai-box" style="background:#fff"><div style="font-weight:700;color:#12263f">术语核对</div>' + tcLines + '</div>');
     }
     var tmCheck = checks.team;
     if (tmCheck) {
       var srcMap = { minutes: '会议记录原文', input: '本次输入', instruction: '补充要求中的团队信息', project: '项目真实阶段与章节', template: '占位模板' };
       var mp = tmCheck.placeholder_used ? '<span class="pw-tag amber">使用成员A/成员B占位，请补充真实姓名</span>' : '<span class="pw-tag green">已按输入/项目资料生成</span>';
-      out.push('<div class="pw-sai-box" style="background:#fff"><div style="font-weight:700;color:#12263f">团队文档核对（服务端）</div>' +
+      detail.push('<div class="pw-sai-box" style="background:#fff"><div style="font-weight:700;color:#12263f">团队文档核对</div>' +
         '<div class="pw-sai-check">' + mp + '<span>来源：' + esc(srcMap[tmCheck.source_type] || tmCheck.source_type || '') + ' · 输入 ' + esc(tmCheck.input_words || 0) + ' 字 · 项目章节 ' + esc(tmCheck.chapters_count || 0) + ' 个</span></div></div>');
     }
     var secs = checks.sections || [];
     if (secs.length) {
-      out.push('<div class="pw-sai-box" style="background:#fff"><div style="font-weight:700;color:#12263f">按规范核对结果</div>');
+      var secLines = '<div class="pw-sai-box" style="background:#fff"><div style="font-weight:700;color:#12263f">按规范核对结果</div>';
       secs.forEach(function (s) {
         var badge = s.present ? (s.min_words && s.words < s.min_words ? '<span class="pw-tag amber">字数不足</span>' : '<span class="pw-tag green">已具备</span>') : '<span class="pw-tag amber">缺栏目</span>';
         if (s.present && s.require_figure) badge += '<span class="pw-tag gray">需核对结构图</span>';
-        out.push('<div class="pw-sai-check">' + badge + '<b>' + esc(s.title || s.key || '') + '</b><span>实际 ' + esc(s.words || 0) + ' 字' + (s.min_words ? ' / 要求 ≥ ' + esc(s.min_words) + ' 字' : '') + '</span></div>');
+        secLines += '<div class="pw-sai-check">' + badge + '<b>' + esc(s.title || s.key || '') + '</b><span>' + esc(s.words || 0) + ' 字' + (s.min_words ? ' / 要求 ≥ ' + esc(s.min_words) + ' 字' : '') + '</span></div>';
       });
-      out.push('</div>');
+      secLines += '</div>';
+      detail.push(secLines);
     }
     var refs = checks.references;
     if (refs) {
-      out.push('<div class="pw-sai-box" style="background:#fff"><div style="font-weight:700;color:#12263f">参考文献核对</div>' +
+      detail.push('<div class="pw-sai-box" style="background:#fff"><div style="font-weight:700;color:#12263f">参考文献核对</div>' +
         '<div class="pw-sai-check">总数 <b>' + esc(refs.count || 0) + '</b> 篇' + (refs.min_count ? ' / 要求 ≥ ' + esc(refs.min_count) + ' 篇' : '') +
         '；外文约 <b>' + esc(refs.foreign || 0) + '</b> 篇' + (refs.foreign_min ? ' / 要求 ≥ ' + esc(refs.foreign_min) + ' 篇' : '') + '</div></div>');
     }
@@ -1135,9 +1164,9 @@
       var progLine = Number(prog.chapter_count || 0) === 0 ?
         '尚未创建写作章节（0 章 · 0 字）' :
         ('章节 <b>' + esc(prog.chapter_count) + '</b> 个 · 共 <b>' + esc(prog.total_words || 0) + '</b> 字 · 已完成 ' + esc(prog.completed || 0) + ' / 进行中 ' + esc(prog.in_progress || 0) + ' / 未开始 ' + esc(prog.not_started || 0));
-      out.push('<div class="pw-sai-box" style="background:#fff"><div style="font-weight:700;color:#12263f">写作进度核对（服务端真实数据）</div>' +
+      detail.push('<div class="pw-sai-box" style="background:#fff"><div style="font-weight:700;color:#12263f">写作进度核对</div>' +
         '<div class="pw-sai-check">' + progLine + '</div>' +
-        (Number(prog.writing_log_count || 0) > 0 ? '<div class="pw-note">写作时间线 ' + esc(prog.writing_log_count) + ' 条记录</div>' : '<div class="pw-note">暂无写作记录</div>') + '</div>');
+        (Number(prog.writing_log_count || 0) > 0 ? '<div class="pw-detail-line">写作时间线 ' + esc(prog.writing_log_count) + ' 条记录</div>' : '<div class="pw-detail-line">暂无写作记录</div>') + '</div>');
     }
     var isReadonly = d.action === 'opening_diagnose' || d.action === 'translation_term_check';
     var resultFieldLabel = d.action === 'opening_diagnose' ? '诊断建议' : (d.action === 'translation_term_check' ? '术语检查报告' : '生成结果预览（可编辑）');
@@ -1153,6 +1182,13 @@
         '<button class="pw-btn sm" id="pw-sai-snapshot">另存为新版本</button>' +
         '<button class="pw-btn sm" id="pw-sai-copy">复制结果</button>' +
         '<button class="pw-btn sm" id="pw-sai-discard">放弃</button></div>');
+    }
+    if (detail.length) {
+      var detailTags = [];
+      if (warnings.length) detailTags.push('<span class="pw-tag amber">' + warnings.length + ' 项提示</span>');
+      if (ctxNotes.length) detailTags.push('<span class="pw-tag gray">' + ctxNotes.length + ' 条读取说明</span>');
+      if (!detailTags.length) detailTags.push('<span class="pw-tag gray">核对明细</span>');
+      out.push('<details class="pw-ai-detail"><summary><span>生成说明与核对</span>' + detailTags.join('') + '</summary><div class="pw-ai-detail-body">' + detail.join('') + '</div></details>');
     }
     return out.join('');
   }
@@ -1201,21 +1237,37 @@
     }
     var autoContextHtml = '';
     if (state.stage === 'initial_check') {
-      autoContextHtml = '<div class="pw-sai-box"><div style="font-weight:700;color:#12263f;font-size:12px">自动读取的项目资料</div><div class="pw-sai-req"><div>· 项目信息、任务书、开题报告、指导记录</div><div>· 写作章节数、总字数、章节状态（服务端真实数据）</div><div>· 缺失的上游材料会在结果中明确标注</div></div></div>';
+      autoContextHtml = '<details class="pw-sai-fold"><summary><span>自动读取：项目信息、任务书、开题报告、指导记录与写作进度</span></summary><div class="pw-sai-fold-body">' +
+        '<div class="pw-detail-line">· 项目信息、任务书、开题报告、指导记录</div>' +
+        '<div class="pw-detail-line">· 写作章节数、总字数、章节状态（服务端真实数据）</div>' +
+        '<div class="pw-detail-line">· 缺失的上游材料会在结果中明确标注</div></div></details>';
     } else if (state.stage === 'midterm') {
-      autoContextHtml = '<div class="pw-sai-box"><div style="font-weight:700;color:#12263f;font-size:12px">自动读取的项目资料</div><div class="pw-sai-req"><div>· 项目信息、任务书、开题报告、指导记录</div><div>· 写作章节数、总字数、状态与写作时间线</div><div>· 初期检查报告与阶段材料缺口</div></div></div>';
+      autoContextHtml = '<details class="pw-sai-fold"><summary><span>自动读取：项目信息、指导记录、写作时间线与初期检查</span></summary><div class="pw-sai-fold-body">' +
+        '<div class="pw-detail-line">· 项目信息、任务书、开题报告、指导记录</div>' +
+        '<div class="pw-detail-line">· 写作章节数、总字数、状态与写作时间线</div>' +
+        '<div class="pw-detail-line">· 初期检查报告与阶段材料缺口</div></div></details>';
     } else if (state.stage === 'translation') {
       var unparsed = (state.attachments || []).filter(function (a) { return !a.text_content; }).length;
-      autoContextHtml = '<div class="pw-sai-box"><div style="font-weight:700;color:#12263f;font-size:12px">自动读取的项目资料</div><div class="pw-sai-req"><div>· 项目信息与论文专业背景</div><div>· 写作记录中的项目术语表（术语锁定默认开启）</div><div>· 左侧当前正文、选中段落或外文译文阶段附件</div>' +
-        (unparsed ? '<div style="color:#b45309">· 有 ' + esc(unparsed) + ' 个附件无法提取文本（可能是扫描件），请粘贴原文或上传可解析文件</div>' : '') +
-        '</div></div>';
+      autoContextHtml = '<details class="pw-sai-fold"><summary><span>自动读取：项目信息、术语表、当前正文与译文附件</span>' +
+        (unparsed ? '<span class="pw-tag amber">' + esc(unparsed) + ' 个附件无法解析</span>' : '') +
+        '</summary><div class="pw-sai-fold-body">' +
+        '<div class="pw-detail-line">· 项目信息与论文专业背景</div>' +
+        '<div class="pw-detail-line">· 写作记录中的项目术语表（术语锁定默认开启）</div>' +
+        '<div class="pw-detail-line">· 左侧当前正文、选中段落或外文译文阶段附件</div>' +
+        (unparsed ? '<div class="pw-detail-warn">有 ' + esc(unparsed) + ' 个附件无法提取文本（可能是扫描件），请粘贴原文或上传可解析文件</div>' : '') +
+        '</div></details>';
     } else if (state.stage === 'team') {
       var teamParsed = (state.attachments || []).filter(function (a) { return a.text_content; }).length;
       var teamUnparsed = (state.attachments || []).filter(function (a) { return !a.text_content; }).length;
-      autoContextHtml = '<div class="pw-sai-box"><div style="font-weight:700;color:#12263f;font-size:12px">自动读取的项目资料</div><div class="pw-sai-req"><div>· 项目信息、任务书、真实章节大纲与写作进度</div><div>· 已有阶段材料、现有团队文档与项目术语表</div><div>· 会议纪要只整理输入/已解析附件，不编造结论；未给成员姓名时分工表使用成员A/成员B占位</div>' +
-        (teamParsed ? '<div>· 团队阶段已有 ' + esc(teamParsed) + ' 个可解析附件（会议纪要未填写正文时可自动读取）</div>' : '<div>· 团队阶段暂无已解析附件（会议纪要请在下方粘贴原文）</div>') +
-        (teamUnparsed ? '<div style="color:#b45309">· 有 ' + esc(teamUnparsed) + ' 个附件无法提取文本（可能是扫描件），请粘贴原文或上传可解析文件</div>' : '') +
-        '</div></div>';
+      autoContextHtml = '<details class="pw-sai-fold"><summary><span>自动读取：项目信息、章节大纲、团队资料与术语表</span>' +
+        (teamUnparsed ? '<span class="pw-tag amber">' + esc(teamUnparsed) + ' 个附件无法解析</span>' : '') +
+        '</summary><div class="pw-sai-fold-body">' +
+        '<div class="pw-detail-line">· 项目信息、任务书、真实章节大纲与写作进度</div>' +
+        '<div class="pw-detail-line">· 已有阶段材料、现有团队文档与项目术语表</div>' +
+        '<div class="pw-detail-line">· 会议纪要只整理输入/已解析附件，不编造结论；未给成员姓名时分工表使用成员A/成员B占位</div>' +
+        (teamParsed ? '<div class="pw-detail-line">· 团队阶段已有 ' + esc(teamParsed) + ' 个可解析附件（会议纪要未填写正文时可自动读取）</div>' : '<div class="pw-detail-line">· 团队阶段暂无已解析附件（会议纪要请在下方粘贴原文）</div>') +
+        (teamUnparsed ? '<div class="pw-detail-warn">有 ' + esc(teamUnparsed) + ' 个附件无法提取文本（可能是扫描件），请粘贴原文或上传可解析文件</div>' : '') +
+        '</div></details>';
     }
     var translationOptionsHtml = '';
     if (state.stage === 'translation') {

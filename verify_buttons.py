@@ -17,7 +17,7 @@ VIEWS = ["overview", "service", "conversations", "products", "governance",
          "roles", "permissions", "connectors"]
 PATHS = ["/admin/" + v for v in VIEWS]
 
-JS = """(() => {
+JS = r"""(() => {
   const vis = e => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
     return r.width > 2 && r.height > 2 && cs.display !== 'none' && cs.visibility !== 'hidden'; };
   const fp = e => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
@@ -30,8 +30,10 @@ JS = """(() => {
   const link = all.filter(e => /\bui-btn-link\b/.test(String(e.className || '')));
   const pagers = [...document.querySelectorAll('.ui-pager-item,.ui-pager-jump-go,.ui-pager-size,.ui-pager-jump-input')].filter(vis);
   return {
+    active: document.querySelector('.app')?.getAttribute('view') || '',
     btns: std.length,
-    bad: std.map(e => ({t: (e.textContent || '').trim().slice(0, 20), c: e.className, ...fp(e)}))
+    bad: std.filter(e => !/\bui-btn-link\b/.test(String(e.className || '')))
+      .map(e => ({t: (e.textContent || '').trim().slice(0, 20), c: e.className, ...fp(e)}))
       .filter(x => x.h !== 30 || x.fs !== '12px' || x.ws !== 'nowrap' || x.br !== '6px'),
     iconBad: icon.map(e => ({c: e.className, ...fp(e)})).filter(x => x.h !== 30 || x.w !== 30),
     linkBad: link.map(e => ({c: e.className, ...fp(e)})).filter(x => x.fs !== '12px' || x.ws !== 'nowrap'),
@@ -46,6 +48,17 @@ JS = """(() => {
 
 def wait_nav(c, selector, timeout=25):
     wait_for(lambda: c.eval("document.querySelector(%s) !== null" % json.dumps(selector)), timeout=timeout)
+
+
+def wait_view(c, view, timeout=30):
+    cond = ("document.querySelector('.app')?.getAttribute('view') === %s && "
+            "[...document.querySelectorAll('button,a.ui-btn')].some(e => "
+            "e.getBoundingClientRect().height > 2 && /\\bui-btn\\b/.test(String(e.className||'')))") % json.dumps(view)
+    try:
+        wait_for(lambda: c.eval(cond), timeout=timeout)
+    except AssertionError:
+        print('WAIT_VIEW TIMEOUT', view, c.eval("JSON.stringify({url:location.href,app:document.querySelector('.app')?.getAttribute('view'),btns:document.querySelectorAll('button').length,ui:[...document.querySelectorAll('.ui-btn')].filter(e=>e.getBoundingClientRect().height>2).length})"))
+        raise
 
 
 def main():
@@ -69,9 +82,16 @@ def main():
         for v in VIEWS:
             path = "/admin/" + v
             c.eval("location.href=" + json.dumps(BASE + path))
-            wait_nav(c, "#view-" + v)
-            time.sleep(0.35)
+            wait_view(c, v)
+            c.eval("window.__errs=[];window.addEventListener('error',e=>window.__errs.push(String(e.message)));"
+                   "window.addEventListener('unhandledrejection',e=>window.__errs.push('REJ:'+String(e.reason)));")
             r = c.eval(JS)
+            for _ in range(5):
+                if r['btns'] > 0 and r['active']:
+                    break
+                time.sleep(0.5)
+                r = c.eval(JS)
+            assert r["btns"] > 0, (path, 'no visible buttons rendered')
             total += r["btns"]
             print("%-32s btns=%-3d bad=%d legacy=%d primary=%d iconBad=%d linkBad=%d pagerBad=%d" % (
                 path, r["btns"], len(r["bad"]), len(r["legacy"]), len(r["primaries"]),
@@ -83,11 +103,12 @@ def main():
             assert len(r["primaries"]) <= 1, (path, r["primaries"])
             assert not r["pagerBad"], (path, r["pagerBad"])
             assert all(x["h"] == 30 for x in r["bar"]), (path, r["bar"])
+            assert not c.eval("window.__errs || []"), (path, c.eval("window.__errs || []"))
 
         # 弹窗底部按钮同样走标准尺寸
         c.eval("location.href=" + json.dumps(BASE + "/admin/users"))
-        wait_nav(c, "#view-users")
-        time.sleep(0.3)
+        wait_nav(c, "#view-users.active")
+        time.sleep(0.45)
         c.eval("""(() => { const b = [...document.querySelectorAll('button')]
           .find(x => x.textContent.includes('新建用户')); if (b) b.click(); })()""")
         wait_nav(c, ".ui-modal-foot .ui-btn")

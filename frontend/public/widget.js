@@ -13,6 +13,7 @@
   var POS_KEY_SA = 'sa_widget_pos';
   var POS_KEY_PG = 'pg_widget_pos';
   var LAUNCHER_KEY = 'ai_launcher_pos';
+  var PANEL_POS_KEY = 'cw_panel_pos';
   var DRAFT_KEY = 'cw_input_draft';
   var MIN_W = 300, MIN_H = 360;
   var history = [];
@@ -52,7 +53,8 @@
       '.cw-rz.se{bottom:0;right:0;width:16px;height:16px;cursor:nwse-resize}',
       '.cw-rz.se::after{content:"";position:absolute;right:3px;bottom:3px;width:8px;height:8px;border-right:2px solid var(--color-text-disabled,#bbbfc4);border-bottom:2px solid var(--color-text-disabled,#bbbfc4);border-radius:0 0 2px 0}',
       '.cw-panel.resizing{transition:none;user-select:none}',
-      '.cw-head{padding:13px 16px;background:#fff;color:var(--color-text,#1f2329);display:flex;align-items:center;gap:10px;flex:0 0 auto;border-bottom:1px solid var(--color-border-light,#eff0f1)}',
+      '.cw-head{padding:13px 16px;background:#fff;color:var(--color-text,#1f2329);display:flex;align-items:center;gap:10px;flex:0 0 auto;border-bottom:1px solid var(--color-border-light,#eff0f1);cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}',
+      '.cw-head.cw-dragging{cursor:grabbing}',
       '.cw-name{flex:1;min-width:0;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--color-text,#1f2329)}',
       '.cw-close{border:0;background:transparent;color:var(--color-text-secondary,#646a73);font-size:20px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:4px}',
       '.cw-close:hover{background:var(--color-bg-layout,#f5f6f7)}',
@@ -309,6 +311,71 @@
     try { window.localStorage.setItem(SIZE_KEY, JSON.stringify({ w: Math.round(w), h: Math.round(h) })); } catch (e) {}
   }
 
+  function loadPanelPos() {
+    try {
+      var raw = window.localStorage.getItem(PANEL_POS_KEY);
+      if (!raw) return null;
+      var p = JSON.parse(raw);
+      if (p && typeof p.left === 'number' && typeof p.top === 'number') return p;
+    } catch (e) {}
+    return null;
+  }
+
+  function savePanelPos(left, top) {
+    try { window.localStorage.setItem(PANEL_POS_KEY, JSON.stringify({ left: Math.round(left), top: Math.round(top) })); } catch (e) {}
+  }
+
+  function clampPanelInView(panel) {
+    if (!panel) return;
+    var rect = panel.getBoundingClientRect();
+    var maxL = Math.max(8, window.innerWidth - rect.width - 8);
+    var maxT = Math.max(8, window.innerHeight - rect.height - 8);
+    var left = Math.min(Math.max(rect.left, 8), maxL);
+    var top = Math.min(Math.max(rect.top, 8), maxT);
+    panel.style.left = left + 'px';
+    panel.style.top = top + 'px';
+    panel.style.right = 'auto';
+    panel.style.bottom = 'auto';
+  }
+
+  function startPanelDrag(e) {
+    if (e.button != null && e.button !== 0) return;
+    if (e.target && e.target.closest('button')) return;
+    var panel = document.getElementById('cw-panel');
+    if (!panel) return;
+    var head = e.currentTarget;
+    var rect = panel.getBoundingClientRect();
+    var sx = e.clientX, sy = e.clientY;
+    var sl = rect.left, st = rect.top;
+    var moved = false;
+    head.classList.add('cw-dragging');
+    try { head.setPointerCapture(e.pointerId); } catch (err) {}
+    function onMove(ev) {
+      var dx = ev.clientX - sx, dy = ev.clientY - sy;
+      if (!moved && Math.abs(dx) <= 2 && Math.abs(dy) <= 2) return;
+      moved = true;
+      ev.preventDefault();
+      var left = Math.min(Math.max(sl + dx, 8), Math.max(8, window.innerWidth - rect.width - 8));
+      var top = Math.min(Math.max(st + dy, 8), Math.max(8, window.innerHeight - rect.height - 8));
+      panel.style.left = left + 'px';
+      panel.style.top = top + 'px';
+      panel.style.right = 'auto';
+      panel.style.bottom = 'auto';
+      panel.dataset.gwManualPos = '1';
+    }
+    function onEnd(ev) {
+      head.classList.remove('cw-dragging');
+      try { head.releasePointerCapture(ev.pointerId); } catch (err) {}
+      head.removeEventListener('pointermove', onMove);
+      head.removeEventListener('pointerup', onEnd);
+      head.removeEventListener('pointercancel', onEnd);
+      if (moved) savePanelPos(parseFloat(panel.style.left), parseFloat(panel.style.top));
+    }
+    head.addEventListener('pointermove', onMove);
+    head.addEventListener('pointerup', onEnd);
+    head.addEventListener('pointercancel', onEnd);
+  }
+
   function loadPos(key) {
     try {
       var raw = window.localStorage.getItem(key);
@@ -409,7 +476,9 @@
       if (!entry) return;
       entry.style.transform = shift;
       var panel = document.getElementById(PANEL_IDS[k]);
-      if (panel) anchorPanel(entry, panel);
+      if (!panel) return;
+      if (k === 'chat' && !panel.classList.contains('hidden')) return;
+      anchorPanel(entry, panel);
     });
     if (launcherOpen) layoutFan();
   }
@@ -461,7 +530,8 @@
       var finalW = panel.getBoundingClientRect().width;
       var finalH = panel.getBoundingClientRect().height;
       saveSize(finalW, finalH);
-      anchorPanel(document.getElementById('cw-entry'), panel);
+      if (panel.classList.contains('hidden')) anchorPanel(document.getElementById('cw-entry'), panel);
+      else clampPanelInView(panel);
     }
     handle.addEventListener('pointermove', onMove);
     handle.addEventListener('pointerup', onEnd);
@@ -1438,6 +1508,7 @@
       if (voiceMode) exitVoiceMode(); else stopSpeaking();
     } else {
       anchorPanel(document.getElementById('cw-entry'), panel);
+      clampPanelInView(panel);
       if (window.GoWidget) window.GoWidget.close();
       if (window.VideoExtractWidget) window.VideoExtractWidget.close();
       if (window.StockWidget) window.StockWidget.close();
@@ -1605,6 +1676,16 @@
     var panel = document.getElementById('cw-panel');
     var saved = loadSize();
     if (saved) applySize(panel, saved.w, saved.h);
+    var savedPanelPos = loadPanelPos();
+    if (savedPanelPos) {
+      panel.style.left = savedPanelPos.left + 'px';
+      panel.style.top = savedPanelPos.top + 'px';
+      panel.style.right = 'auto';
+      panel.style.bottom = 'auto';
+      panel.dataset.gwManualPos = '1';
+    }
+    var panelHead = panel.querySelector('.cw-head');
+    if (panelHead) panelHead.addEventListener('pointerdown', startPanelDrag);
     panel.querySelectorAll('[data-rz]').forEach(function (h) {
       h.addEventListener('pointerdown', function (e) { startResize(e, h.getAttribute('data-rz')); });
     });

@@ -756,13 +756,30 @@ def delete_session(token):
     return True
 
 
+def _purge_idle_keys(token_hashes):
+    """吊销会话时同步清理 Redis 空闲窗口键，避免残留键占用内存或被误复用。"""
+    hashes = list(token_hashes or [])
+    if not hashes:
+        return
+    try:
+        import db
+        client = db._redis()
+        if client is not None:
+            client.delete(*[IDLE_KEY_PREFIX + h for h in hashes])
+    except Exception:
+        pass
+
+
 def invalidate_user_sessions(user_id):
     conn = _connect()
     try:
         with conn.cursor() as cur:
+            cur.execute("SELECT token_hash FROM sys_session WHERE user_id=%s", (int(user_id),))
+            hashes = [r[0] for r in cur.fetchall()]
             cur.execute("DELETE FROM sys_session WHERE user_id=%s", (int(user_id),))
     finally:
         conn.close()
+    _purge_idle_keys(hashes)
     return True
 
 
@@ -772,6 +789,8 @@ def _invalidate_users(cur, user_ids):
     if not ids:
         return []
     marks = ",".join(["%s"] * len(ids))
+    cur.execute("SELECT token_hash FROM sys_session WHERE user_id IN (%s)" % marks, ids)
+    _purge_idle_keys([r[0] for r in cur.fetchall()])
     cur.execute("DELETE FROM sys_session WHERE user_id IN (%s)" % marks, ids)
     cur.execute("SELECT username FROM sys_user WHERE id IN (%s) ORDER BY id ASC" % marks, ids)
     return [r[0] for r in cur.fetchall()]
@@ -1023,6 +1042,8 @@ def change_own_password(uid, old_password, new_password):
                 "UPDATE sys_user SET password_hash=%s,updated_at=%s WHERE id=%s",
                 (hash_password(pwd), _now(), uid),
             )
+            cur.execute("SELECT token_hash FROM sys_session WHERE user_id=%s", (uid,))
+            _purge_idle_keys([r[0] for r in cur.fetchall()])
             cur.execute("DELETE FROM sys_session WHERE user_id=%s", (uid,))
             return row[1]
     finally:

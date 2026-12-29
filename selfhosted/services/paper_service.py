@@ -1339,15 +1339,43 @@ _DEFAULT_OPENING_SECTIONS = [
     {"key": "references", "title": "参考文献", "keywords": ["参考文献"], "min_words": 0, "require_figure": False},
 ]
 
+_DEFAULT_GUIDANCE_SECTIONS = [
+    {"key": "minutes", "title": "指导纪要", "keywords": ["指导纪要"], "min_words": 0, "require_figure": False},
+    {"key": "issues", "title": "问题清单", "keywords": ["问题清单"], "min_words": 0, "require_figure": False},
+    {"key": "todos", "title": "修改待办", "keywords": ["修改待办"], "min_words": 0, "require_figure": False},
+    {"key": "next", "title": "下次指导建议", "keywords": ["下次指导建议"], "min_words": 0, "require_figure": False},
+]
+_DEFAULT_INITIAL_SECTIONS = [
+    {"key": "overview", "title": "检查概况", "keywords": ["检查概况"], "min_words": 0, "require_figure": False},
+    {"key": "done", "title": "已完成材料", "keywords": ["已完成材料"], "min_words": 0, "require_figure": False},
+    {"key": "risks", "title": "缺失/风险项", "keywords": ["缺失/风险项", "缺失风险项", "缺失项"], "min_words": 0, "require_figure": False},
+    {"key": "advice", "title": "改进建议", "keywords": ["改进建议"], "min_words": 0, "require_figure": False},
+    {"key": "next", "title": "下一步计划", "keywords": ["下一步计划"], "min_words": 0, "require_figure": False},
+]
+_DEFAULT_MIDTERM_SECTIONS = [
+    {"key": "progress", "title": "当前进度", "keywords": ["当前进度"], "min_words": 0, "require_figure": False},
+    {"key": "done", "title": "已完成成果", "keywords": ["已完成成果"], "min_words": 0, "require_figure": False},
+    {"key": "problems", "title": "存在问题", "keywords": ["存在问题", "问题与不足"], "min_words": 0, "require_figure": False},
+    {"key": "remaining", "title": "剩余工作与时间安排", "keywords": ["剩余工作与时间安排", "剩余工作"], "min_words": 0, "require_figure": False},
+    {"key": "advisor", "title": "导师建议回应", "keywords": ["导师建议回应", "导师意见回应"], "min_words": 0, "require_figure": False},
+]
+
 _STAGE_AI_ACTIONS = {
     "task_book": ("task_parse", "task_outline"),
     "opening": ("opening_generate", "opening_section", "opening_diagnose"),
+    "guidance": ("guidance_organize",),
+    "initial_check": ("initial_check_generate",),
+    "midterm": ("midterm_generate",),
 }
 _STAGE_AI_LABELS = {
     "task_parse": "AI 解析任务书", "task_outline": "生成任务要点",
     "opening_generate": "生成开题报告", "opening_section": "补全缺失章节",
     "opening_diagnose": "诊断开题",
+    "guidance_organize": "整理指导记录",
+    "initial_check_generate": "生成初期检查报告",
+    "midterm_generate": "生成中期检查报告",
 }
+_STAGE_AI_STAGES = tuple(_STAGE_AI_ACTIONS.keys())
 
 
 def _effective_stage_sections(prof, stage):
@@ -1360,6 +1388,15 @@ def _effective_stage_sections(prof, stage):
             default_used = True
         elif stage == "opening":
             sections = [dict(x) for x in _DEFAULT_OPENING_SECTIONS]
+            default_used = True
+        elif stage == "guidance":
+            sections = [dict(x) for x in _DEFAULT_GUIDANCE_SECTIONS]
+            default_used = True
+        elif stage == "initial_check":
+            sections = [dict(x) for x in _DEFAULT_INITIAL_SECTIONS]
+            default_used = True
+        elif stage == "midterm":
+            sections = [dict(x) for x in _DEFAULT_MIDTERM_SECTIONS]
             default_used = True
     return req, sections, default_used
 
@@ -1448,6 +1485,81 @@ def _stage_task_material(data, p, payload):
     if tb["content"]:
         return tb["content"], "任务书正文", tb["notes"], tb["errors"]
     return "", "", tb["notes"], tb["errors"]
+
+
+def _stage_presence(data, project_id, stage):
+    """阶段材料是否存在，返回 (是否有正文, 字数, 正文)。"""
+    content = str(_stage_obj(data, project_id, stage).get("content") or "").strip()
+    return bool(content), _word_count(content), content
+
+
+def _project_progress(data, project_id):
+    """返回服务端真实写作进度：章节数、总字数、状态统计、章节列表和写作时间线。"""
+    chapters = _chapters_for(data, project_id)
+    counts = {"completed": 0, "in_progress": 0, "not_started": 0}
+    total_words = 0
+    total_target = 0
+    items = []
+    for c in chapters:
+        st = c.get("status") or "not_started"
+        wc = int(c.get("word_count") or 0)
+        tw = int(c.get("target_words") or 0)
+        counts[st] = counts.get(st, 0) + 1
+        total_words += wc
+        total_target += tw
+        items.append({
+            "title": str(c.get("title") or "未命名章节"),
+            "word_count": wc, "target_words": tw, "status": st,
+            "updated_at": str(c.get("updated_at") or ""),
+        })
+    logs = [l for l in (data.get("logs") or {}).values()
+            if int(l.get("project_id", 0)) == int(project_id)]
+    logs.sort(key=lambda x: (str(x.get("created_at") or ""), int(x.get("id") or 0)), reverse=True)
+    recent_logs = []
+    for l in logs[:10]:
+        recent_logs.append({
+            "created_at": str(l.get("created_at") or ""),
+            "chapter_title": str(l.get("chapter_title") or ""),
+            "action": str(l.get("action") or ""),
+            "delta_words": int(l.get("delta_words") or 0),
+            "word_count": int(l.get("word_count") or 0),
+        })
+    summary = {
+        "chapter_count": len(chapters),
+        "total_words": total_words,
+        "total_target_words": total_target,
+        "completed": counts.get("completed", 0),
+        "in_progress": counts.get("in_progress", 0),
+        "not_started": counts.get("not_started", 0),
+        "writing_log_count": len(logs),
+    }
+    return {"summary": summary, "chapters": items, "recent_logs": recent_logs}
+
+
+def _progress_prompt_block(progress):
+    s = progress["summary"]
+    lines = []
+    if not s["chapter_count"]:
+        lines.append("写作章节：尚未创建章节（章节数 0，总字数 0；不得编造已完成进度）。")
+        return "\n".join(lines)
+    lines.append("写作章节：共 %d 章；总字数 %d 字；已完成 %d 章，进行中 %d 章，未开始 %d 章。" % (
+        s["chapter_count"], s["total_words"], s["completed"], s["in_progress"], s["not_started"]))
+    if s["total_target_words"]:
+        lines.append("章节目标字数合计：%d 字。" % s["total_target_words"])
+    lines.append("章节明细（按大纲顺序）：")
+    status_label = {"completed": "已完成", "in_progress": "进行中", "not_started": "未开始"}
+    for i, c in enumerate(progress["chapters"][:40], 1):
+        extra = ("，目标 %d 字" % c["target_words"]) if c["target_words"] else ""
+        lines.append("%d. %s：%d 字%s，%s" % (i, c["title"], c["word_count"], extra, status_label.get(c["status"], c["status"])))
+    return "\n".join(lines)
+
+
+def _progress_notes(progress):
+    s = progress["summary"]
+    if not s["chapter_count"]:
+        return "尚未创建写作章节（0 章 0 字）"
+    return "已读取写作进度：%d 章，共 %d 字（已完成 %d / 进行中 %d / 未开始 %d）" % (
+        s["chapter_count"], s["total_words"], s["completed"], s["in_progress"], s["not_started"])
 
 
 def _normalize_stage_text(text):
@@ -1592,7 +1704,7 @@ def _stage_ai_prompts(action, stage, brief, mat, task_text, task_source, current
         if instruction:
             user.append("【用户补充要求】" + instruction)
         user.append("请只补全章节「%s」。" % (section_title or "指定章节"))
-    else:  # opening_diagnose
+    elif action == "opening_diagnose":
         system_rules += [
             "【本次任务】对现有开题报告做诊断，对照任务书和当前规范，不直接重写全文。",
             "输出四部分并保留标题：一、完整性检查；二、与任务书一致性检查；三、逻辑与表述问题清单；四、修改建议（按优先级）。",
@@ -1607,17 +1719,58 @@ def _stage_ai_prompts(action, stage, brief, mat, task_text, task_source, current
         if instruction:
             user.append("【用户补充要求】" + instruction)
         user.append("请诊断以上开题报告。")
+    elif action == "guidance_organize":
+        system_rules += [
+            "【本次任务】把零散的指导记录整理成结构化指导纪要，不虚构指导意见、日期或导师姓名。",
+            "输出四部分并保留标题：一、指导纪要；二、问题清单；三、修改待办；四、下次指导建议。",
+            "指导纪要按主题归纳核心意见；问题清单列出当前材料或论文存在的具体问题；修改待办写明可执行的修改动作与对应位置或材料；下次指导建议给出可向导师确认的问题和准备材料。",
+            "只基于提供的指导记录原文和项目资料，原文未提及的内容写「原文未明确」或「需补充」，不得编造。",
+            "只输出整理后的正文，不输出解释、前言或 Markdown 代码块。",
+        ]
+        user = []
+        if instruction:
+            user.append("【用户补充要求】" + instruction)
+        user.append("请按要求整理以上指导记录。")
+    elif action == "initial_check_generate":
+        system_rules += [
+            "【本次任务】根据项目真实资料生成初期检查报告初稿，不虚构任何材料、进度或完成情况。",
+            "输出五部分并保留标题：一、检查概况；二、已完成材料；三、缺失/风险项；四、改进建议；五、下一步计划。",
+            "检查概况必须引用【服务端写作进度】中的真实章节数、总字数与状态；若尚未创建章节，明确写「尚未创建章节」。",
+            "已完成材料只能列出输入中确实存在正文或附件的阶段；缺失的写「尚未填写/尚未上传」，不要替用户编造材料。",
+            "缺失/风险项关注上游材料缺失、开题与任务书不一致、写作章节未创建或字数不足等，但必须基于已提供内容；未提供的内容写需核对。",
+            "改进建议和下一步计划要具体可执行，不编造日期、学校规定或文献。",
+            "只输出报告正文，不输出解释、前言或 Markdown 代码块。",
+        ]
+        user = []
+        if instruction:
+            user.append("【用户补充要求】" + instruction)
+        user.append("请基于提供的项目资料和真实写作进度，生成初期检查报告初稿。")
+    else:  # midterm_generate
+        system_rules += [
+            "【本次任务】汇总项目进度、阶段材料和写作时间线，生成中期检查报告初稿，不虚构已完成工作。",
+            "输出五部分并保留标题：一、当前进度；二、已完成成果；三、存在问题；四、剩余工作与时间安排；五、导师建议回应。",
+            "当前进度必须引用【服务端写作进度】中的真实章节数、总字数、状态和写作时间线；若尚未创建章节，明确写「尚未创建章节」；若写作时间线为空，说明暂无写作记录，不得编造。",
+            "已完成成果只能列出输入中确实存在的阶段材料、章节或工作记录；存在问题基于真实缺失和不足。",
+            "剩余工作与时间安排结合项目起止日期和现有阶段缺口，日期或节点不明确写「待与导师确认」，不得编造。",
+            "导师建议回应必须对照【指导记录】逐条回应；若尚未填写指导记录，明确说明暂无导师意见可回应，不得虚构导师意见。",
+            "只输出报告正文，不输出解释、前言或 Markdown 代码块。",
+        ]
+        user = []
+        if instruction:
+            user.append("【用户补充要求】" + instruction)
+        user.append("请汇总提供的项目材料与真实进度，生成中期检查报告初稿。")
     return "\n".join(system_rules), user
 
 
 def ai_stage(user, payload):
     stage = str(payload.get("stage") or "").strip()
     action = str(payload.get("action") or "").strip()
-    if stage not in ("task_book", "opening"):
-        return 400, {"error": "仅任务书和开题报告阶段支持阶段 AI"}
+    if stage not in _STAGE_AI_STAGES:
+        return 400, {"error": "当前阶段暂不支持阶段 AI"}
     if action not in _STAGE_AI_ACTIONS.get(stage, ()):
         return 400, {"error": "当前阶段不支持该 AI 操作"}
 
+    is_basic = stage in ("task_book", "opening")
     with _LOCK:
         data = _load()
         p = _project(data, payload.get("project_id"), user)
@@ -1626,10 +1779,11 @@ def ai_stage(user, payload):
         title = str(p.get("title") or "").strip()
         if not title:
             return 400, {"error": "请先在「项目设置」中填写论文题目，再使用 AI 生成"}
-        brief = _stage_template_brief(data, p, stage)
+        brief = _stage_template_brief(data, p, stage) if is_basic else None
         prof, _, _ = _profile_for_stage(data, p, stage)
         terms = [t for t in (data.get("terms") or {}).values() if int(t.get("project_id", 0)) == int(p["id"])]
-        task_text, task_source, task_notes, task_errors = _stage_task_material(data, p, payload)
+        tb_payload = payload if is_basic else {}
+        task_text, task_source, task_notes, task_errors = _stage_task_material(data, p, tb_payload)
         if task_errors:
             return 400, {"error": task_errors[0]}
         cur_stage = _stage_material(data, p, stage, payload)
@@ -1638,18 +1792,35 @@ def ai_stage(user, payload):
         current_text = cur_stage["content"]
         opening_text = str(_stage_obj(data, p["id"], "opening").get("content") or "").strip()
         guidance_text = str(_stage_obj(data, p["id"], "guidance").get("content") or "").strip()
+        initial_text = str(_stage_obj(data, p["id"], "initial_check").get("content") or "").strip()
         project = {
             "title": title, "major": str(p.get("major") or ""), "advisor": str(p.get("advisor") or ""),
             "start_date": str(p.get("start_date") or ""), "end_date": str(p.get("end_date") or ""),
             "description": str(p.get("description") or ""), "extra_requirements": str(p.get("extra_requirements") or ""),
         }
+        progress = _project_progress(data, p["id"]) if stage in ("guidance", "initial_check", "midterm") else None
+        temp_content = str(payload.get("content") or "").strip()
+        guidance_source = ""
+        guidance_source_label = ""
+        if action == "guidance_organize":
+            if temp_content:
+                guidance_source = temp_content
+                guidance_source_label = "本次粘贴的指导记录"
+            elif cur_stage["att_text"]:
+                guidance_source = cur_stage["att_text"]
+                guidance_source_label = "指导记录附件「%s」" % ((cur_stage.get("attachment") or {}).get("filename") or "附件")
+            elif current_text:
+                guidance_source = current_text
+                guidance_source_label = "指导记录当前正文"
 
     instruction = str(payload.get("instruction") or "").strip()[:800]
     section_title = str(payload.get("section_title") or "").strip()[:120]
-    notes = list(task_notes)
-    notes.insert(0, "当前生效规范：%s%s" % (
-        brief.get("name") or "通用规范",
-        ("（%s %s）" % (brief.get("school") or "", brief.get("template_year") or "")).strip() if (brief.get("school") or brief.get("template_year")) else ("（通用规范，未套用学校格式）" if brief.get("builtin") else "")))
+    notes = []
+    if is_basic:
+        notes = list(task_notes)
+        notes.insert(0, "当前生效规范：%s%s" % (
+            brief.get("name") or "通用规范",
+            ("（%s %s）" % (brief.get("school") or "", brief.get("template_year") or "")).strip() if (brief.get("school") or brief.get("template_year")) else ("（通用规范，未套用学校格式）" if brief.get("builtin") else "")))
     notes.append("已读取项目信息：%s" % title)
 
     if action == "task_parse":
@@ -1668,12 +1839,44 @@ def ai_stage(user, payload):
             return 400, {"error": "请填写要补全的章节标题"}
         if not task_text and not current_text and not instruction:
             return 400, {"error": "缺少可参考资料：请先填写任务书/开题正文，或输入补充要求"}
-    else:  # opening_diagnose
+    elif action == "opening_diagnose":
         if not current_text:
             return 400, {"error": "开题报告当前为空，请先填写或生成初稿后再诊断"}
+    elif action == "guidance_organize":
+        if not guidance_source:
+            return 400, {"error": "请先粘贴指导记录、上传附件或填写指导记录正文，再整理"}
+        notes.append("已读取%s（%d 字）" % (guidance_source_label, _word_count(guidance_source)))
+    elif action == "initial_check_generate":
+        if not (task_text or opening_text or guidance_text or project["description"] or
+                (progress and progress["summary"]["chapter_count"]) or instruction):
+            return 400, {"error": "项目暂无任务书、开题、指导记录或写作内容，请先补充至少一项材料，再生成初期检查报告"}
+    else:  # midterm_generate
+        if not (task_text or opening_text or guidance_text or initial_text or project["description"] or
+                (progress and progress["summary"]["chapter_count"]) or instruction):
+            return 400, {"error": "项目暂无可汇总的材料，请先补充任务书、开题、指导记录或写作内容，再生成中期检查报告"}
 
     if guidance_text and action in ("opening_generate", "opening_section"):
         notes.append("已读取指导记录作为参考")
+
+    if stage in ("initial_check", "midterm"):
+        if task_text:
+            notes.append("已读取任务书：%s" % (task_source or "任务书"))
+        else:
+            notes.append("尚未填写任务书，已跳过该部分上下文")
+        if opening_text:
+            notes.append("已读取开题报告（%d 字）" % _word_count(opening_text))
+        else:
+            notes.append("尚未填写开题报告，已跳过该部分上下文")
+        if guidance_text:
+            notes.append("已读取指导记录（%d 字）" % _word_count(guidance_text))
+        else:
+            notes.append("尚未填写指导记录，已跳过该部分上下文")
+        if stage == "midterm":
+            if initial_text:
+                notes.append("已读取初期检查（%d 字）" % _word_count(initial_text))
+            else:
+                notes.append("尚未填写初期检查，已跳过该部分上下文")
+        notes.append(_progress_notes(progress))
 
     ctx_lines = []
     ctx_lines.append("【论文项目】题目：%s；专业：%s；导师：%s；起止时间：%s 至 %s" % (
@@ -1683,17 +1886,48 @@ def ai_stage(user, payload):
         ctx_lines.append("【项目说明】" + project["description"][:1200])
     if project["extra_requirements"]:
         ctx_lines.append("【导师/项目补充要求】" + project["extra_requirements"][:800])
-    ctx_lines.append("【当前规范】\n" + "\n".join(_stage_template_prompt_lines(brief, stage)))
+    if is_basic:
+        ctx_lines.append("【当前规范】\n" + "\n".join(_stage_template_prompt_lines(brief, stage)))
+
+    if action == "guidance_organize":
+        ctx_lines.append("【本次指导记录原文（来源：%s，%d 字）】\n%s" % (
+            guidance_source_label, _word_count(guidance_source), guidance_source[:10000]))
+        if current_text and current_text != guidance_source:
+            ctx_lines.append("【现有指导记录文档（仅作参考，避免丢失已整理信息）】\n" + current_text[:3000])
+        ctx_lines.append("【项目材料与写作进度概况】\n" + _progress_prompt_block(progress))
+    elif stage in ("initial_check", "midterm"):
+        ctx_lines.append("【服务端当前日期】" + datetime.date.today().isoformat())
+        ctx_lines.append("【服务端写作进度（真实统计，报告中必须引用，不得编造）】\n" + _progress_prompt_block(progress))
+        log_labels = {"save": "保存", "create": "新建章节", "delete": "删除章节", "rewrite": "AI改写", "ai": "AI改写", "restore": "恢复版本"}
+        log_lines = []
+        for l in progress["recent_logs"]:
+            log_lines.append("%s · %s · %s · %+d 字 · 当前共 %d 字" % (
+                l["created_at"] or "时间未知", l["chapter_title"] or "未命名章节",
+                log_labels.get(l["action"], l["action"] or "保存"), l["delta_words"], l["word_count"]))
+        ctx_lines.append("【写作时间线（最近 %d 条）】\n%s" % (
+            len(log_lines), "\n".join(log_lines) if log_lines else "暂无写作记录（尚未保存过章节内容或新建章节）"))
+
     if task_text:
-        ctx_lines.append("【任务书来源：%s】\n%s" % (task_source or "任务书", task_text[:10000]))
+        ctx_lines.append("【任务书来源：%s】\n%s" % (task_source or "任务书", task_text[:(10000 if is_basic else 6000)]))
     if stage == "opening" and opening_text and action in ("opening_section", "opening_diagnose", "opening_generate"):
         ctx_lines.append("【现有开题报告】\n" + opening_text[:10000])
+    if stage in ("initial_check", "midterm") and opening_text:
+        ctx_lines.append("【开题报告】\n" + opening_text[:6000])
     if guidance_text and action in ("opening_generate", "opening_section"):
         ctx_lines.append("【指导记录】\n" + guidance_text[:3000])
+    if stage in ("initial_check", "midterm") and guidance_text:
+        ctx_lines.append("【指导记录（含导师意见与修改待办）】\n" + guidance_text[:2500])
+    if stage == "midterm" and initial_text:
+        ctx_lines.append("【初期检查报告】\n" + initial_text[:3000])
+    if action == "initial_check_generate" and current_text:
+        ctx_lines.append("【现有初期检查报告（仅作参考，可在此基础上完善）】\n" + current_text[:3000])
+    if action == "midterm_generate" and current_text:
+        ctx_lines.append("【现有中期检查报告（仅作参考，可在此基础上完善）】\n" + current_text[:3000])
     if terms:
         ctx_lines.append("【项目术语表】" + "；".join(
             "%s→%s" % (t.get("term", ""), t.get("replacement") or t.get("term", "")) for t in terms[:40]))
-        notes.append("已读取术语表 %d 条" % len(terms))
+        if is_basic:
+            notes.append("已读取术语表 %d 条" % len(terms))
 
     pre_checks = None
     if action == "opening_diagnose":
@@ -1712,13 +1946,19 @@ def ai_stage(user, payload):
             ctx_lines.append("【服务端规范核对（真实统计，诊断时请直接引用，不要自行估算）】\n" + "\n".join(stat_parts))
 
     mat = {"project_desc": project["description"]}
-    system_extra, user_lines = _stage_ai_prompts(action, stage, brief, mat, task_text, task_source, opening_text if stage == "opening" else current_text, payload)
+    prompt_current = opening_text if stage == "opening" else (guidance_source if action == "guidance_organize" else current_text)
+    system_extra, user_lines = _stage_ai_prompts(action, stage, brief or {}, mat, task_text, task_source, prompt_current, payload)
     cfg = (load_config().get("agents") or {}).get("paper_writer") or prompt.default_paper_writer_agent()
     base_system, _ = prompt.build_system_prompt(cfg)
     system = base_system + "\n" + system_extra
     user_msg = "\n\n".join(ctx_lines + [""] + user_lines)
     stage_cfg = dict(cfg)
-    stage_cfg["max_tokens"] = 6000 if action == "opening_generate" else 3600
+    if action in ("opening_generate", "initial_check_generate", "midterm_generate"):
+        stage_cfg["max_tokens"] = 6000
+    elif action == "guidance_organize":
+        stage_cfg["max_tokens"] = 4500
+    else:
+        stage_cfg["max_tokens"] = 3600
     started = time.time()
     content, reasoning, err = _call_model(system, [{"role": "user", "content": user_msg}], stage_cfg)
     if err or not content:
@@ -1744,12 +1984,23 @@ def ai_stage(user, payload):
         checks["warnings"] = warnings[:30]
     if action == "opening_diagnose":
         checks["warnings"] = (checks["warnings"] or []) + ["以上为 AI 诊断建议，请结合原文与导师意见人工核对"]
-    checks["template"] = brief
+    if stage in ("initial_check", "midterm"):
+        checks["progress"] = progress["summary"]
+        if not progress["summary"]["chapter_count"]:
+            checks["warnings"] = (checks.get("warnings") or []) + ["当前尚未创建写作章节，报告中应按 0 章 0 字说明，不得编造进度"]
+    if brief:
+        checks["template"] = brief
+    if action == "guidance_organize":
+        before_words = _word_count(guidance_source)
+    elif stage == "opening":
+        before_words = _word_count(opening_text)
+    else:
+        before_words = _word_count(current_text)
     out = {
         "ok": True, "action": action, "stage": stage, "result": result,
-        "word_before": _word_count(current_text if stage == "task_book" and action == "task_parse" else (opening_text if stage == "opening" else current_text)),
+        "word_before": before_words,
         "word_after": _word_count(result), "segments": 1,
-        "checks": checks, "context_notes": notes[:10],
+        "checks": checks, "context_notes": notes[:12],
         "thinking_ms": thinking_ms, "model_name": _MODEL_NAME,
     }
     thinking = _clean_thinking(reasoning)

@@ -30,7 +30,7 @@
     templates: [], templateDraft: null,
     check: { result: null, loading: false, ai: null, aiLoading: false },
     stageTemplate: null,
-    stageAi: { action: 'task_parse', instruction: '', section_title: '', use_attachment_id: '', loading: false, startedAt: 0, timer: null, result: null, error: '' },
+    stageAi: { action: 'task_parse', instruction: '', section_title: '', source_text: '', use_attachment_id: '', loading: false, startedAt: 0, timer: null, result: null, error: '' },
     dirty: false, saving: false, saveTimer: null,
     attachments: [], loadingStage: false,
     ai: { action: 'polish', strength: 'medium', tone: '学术严谨', target_words: '', discipline: '', custom: '', lock_terms: true, whole: false, range: null, result: null, loading: false, timer: null, startedAt: 0 }
@@ -44,6 +44,15 @@
       { key: 'opening_generate', label: '生成开题报告', desc: '读取任务书与项目信息，按当前规范生成开题初稿' },
       { key: 'opening_section', label: '补全缺失章节', desc: '只生成指定章节，可填写章节名称' },
       { key: 'opening_diagnose', label: '诊断开题', desc: '检查完整性、与任务书一致性、逻辑问题和修改建议' }
+    ],
+    guidance: [
+      { key: 'guidance_organize', label: '整理指导记录', desc: '把零散指导记录整理为指导纪要、问题清单、修改待办和下次指导建议' }
+    ],
+    initial_check: [
+      { key: 'initial_check_generate', label: '生成初期检查报告', desc: '读取任务书、开题报告、指导记录和写作真实进度，生成初期检查报告初稿' }
+    ],
+    midterm: [
+      { key: 'midterm_generate', label: '生成中期检查报告', desc: '汇总项目材料、写作章节/字数/时间线、指导记录和初期检查，生成中期检查报告初稿' }
     ]
   };
 
@@ -517,6 +526,7 @@
     state.stageAi.result = null;
     state.stageAi.error = '';
     state.stageAi.section_title = '';
+    state.stageAi.source_text = '';
     state.stageAi.use_attachment_id = '';
     if (!valid) state.stageAi.action = acts.length ? acts[0].key : '';
   }
@@ -1045,6 +1055,8 @@
     var statText = '';
     if (d.action === 'opening_section') statText = '本节 ' + esc(d.word_after == null ? '—' : d.word_after) + ' 字';
     else if (d.action === 'opening_diagnose') statText = '现有正文 ' + esc(d.word_before == null ? '—' : d.word_before) + ' 字';
+    else if (d.action === 'guidance_organize') statText = '原文 ' + esc(d.word_before == null ? '—' : d.word_before) + ' 字 → 纪要 ' + esc(d.word_after == null ? '—' : d.word_after) + ' 字';
+    else if (d.action === 'initial_check_generate' || d.action === 'midterm_generate') statText = '报告 ' + esc(d.word_after == null ? '—' : d.word_after) + ' 字';
     else statText = '字数 ' + esc(d.word_before == null ? '—' : d.word_before) + ' → ' + esc(d.word_after == null ? '—' : d.word_after);
     out.push('<div class="pw-result-stats"><span>' + statText + '</span><span>' + esc(d.model_name || '') + '</span></div>');
     if ((d.context_notes || []).length) {
@@ -1070,6 +1082,15 @@
       out.push('<div class="pw-sai-box" style="background:#fff"><div style="font-weight:700;color:#12263f">参考文献核对</div>' +
         '<div class="pw-sai-check">总数 <b>' + esc(refs.count || 0) + '</b> 篇' + (refs.min_count ? ' / 要求 ≥ ' + esc(refs.min_count) + ' 篇' : '') +
         '；外文约 <b>' + esc(refs.foreign || 0) + '</b> 篇' + (refs.foreign_min ? ' / 要求 ≥ ' + esc(refs.foreign_min) + ' 篇' : '') + '</div></div>');
+    }
+    var prog = checks.progress;
+    if (prog) {
+      var progLine = Number(prog.chapter_count || 0) === 0 ?
+        '尚未创建写作章节（0 章 · 0 字）' :
+        ('章节 <b>' + esc(prog.chapter_count) + '</b> 个 · 共 <b>' + esc(prog.total_words || 0) + '</b> 字 · 已完成 ' + esc(prog.completed || 0) + ' / 进行中 ' + esc(prog.in_progress || 0) + ' / 未开始 ' + esc(prog.not_started || 0));
+      out.push('<div class="pw-sai-box" style="background:#fff"><div style="font-weight:700;color:#12263f">写作进度核对（服务端真实数据）</div>' +
+        '<div class="pw-sai-check">' + progLine + '</div>' +
+        (Number(prog.writing_log_count || 0) > 0 ? '<div class="pw-note">写作时间线 ' + esc(prog.writing_log_count) + ' 条记录</div>' : '<div class="pw-note">暂无写作记录</div>') + '</div>');
     }
     var isDiagnose = d.action === 'opening_diagnose';
     out.push('<div class="pw-field">' + (isDiagnose ? '诊断建议' : '生成结果预览（可编辑）') + '</div>');
@@ -1097,12 +1118,24 @@
     var stage = currentStage();
     var tips = stage.tips.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
     var sourceHtml = '';
-    if (state.stage === 'task_book' && state.attachments && state.attachments.length) {
-      var opts = '<option value="">自动（优先解析附件，其次当前正文）</option>' + state.attachments.map(function (a) {
+    if ((state.stage === 'task_book' || state.stage === 'guidance') && state.attachments && state.attachments.length) {
+      var autoLabel = state.stage === 'guidance' ? '自动（优先本次输入，其次附件/正文）' : '自动（优先解析附件，其次当前正文）';
+      var fieldLabel = state.stage === 'guidance' ? '指导记录来源' : '任务书来源';
+      var opts = '<option value="">' + autoLabel + '</option>' + state.attachments.map(function (a) {
         if (!a.text_content) return '';
         return '<option value="' + esc(a.id) + '"' + (String(state.stageAi.use_attachment_id) === String(a.id) ? ' selected' : '') + '>' + esc(a.filename) + '（已解析）</option>';
       }).join('');
-      sourceHtml = '<label class="pw-field">任务书来源<select id="pw-sai-source">' + opts + '</select></label>';
+      sourceHtml = '<label class="pw-field">' + fieldLabel + '<select id="pw-sai-source">' + opts + '</select></label>';
+    }
+    var sourceTextHtml = '';
+    if (state.stage === 'guidance') {
+      sourceTextHtml = '<label class="pw-field">本次指导记录原文（选填）<textarea id="pw-sai-source-text" style="min-height:84px" placeholder="粘贴本次指导记录/批注/聊天记录原文；不填则读取左侧正文或附件">' + esc(state.stageAi.source_text || '') + '</textarea></label>';
+    }
+    var autoContextHtml = '';
+    if (state.stage === 'initial_check') {
+      autoContextHtml = '<div class="pw-sai-box"><div style="font-weight:700;color:#12263f;font-size:12px">自动读取的项目资料</div><div class="pw-sai-req"><div>· 项目信息、任务书、开题报告、指导记录</div><div>· 写作章节数、总字数、章节状态（服务端真实数据）</div><div>· 缺失的上游材料会在结果中明确标注</div></div></div>';
+    } else if (state.stage === 'midterm') {
+      autoContextHtml = '<div class="pw-sai-box"><div style="font-weight:700;color:#12263f;font-size:12px">自动读取的项目资料</div><div class="pw-sai-req"><div>· 项目信息、任务书、开题报告、指导记录</div><div>· 写作章节数、总字数、状态与写作时间线</div><div>· 初期检查报告与阶段材料缺口</div></div></div>';
     }
     var sectionHtml = '';
     if (active === 'opening_section') {
@@ -1112,10 +1145,11 @@
     }
     return '<div class="pw-ai-head">AI 助手 <span class="pw-ai-tag">' + esc(stage.name) + '</span></div>' +
       renderStageTemplateBriefHtml() +
+      autoContextHtml +
       '<div class="pw-actions" id="pw-sai-actions">' + btns + '</div>' +
       '<div class="pw-note" style="margin:4px 0 8px">' + esc(cur.desc || '') + '</div>' +
       '<label class="pw-field">补充要求（选填）<textarea id="pw-sai-instruction" style="min-height:52px" placeholder="例如：偏工程实现、突出系统设计、按学校模板补全…">' + esc(state.stageAi.instruction) + '</textarea></label>' +
-      sectionHtml + sourceHtml +
+      sectionHtml + sourceTextHtml + sourceHtml +
       '<button class="pw-run" id="pw-sai-run"' + (state.stageAi.loading ? ' disabled' : '') + '>' + (state.stageAi.loading ? '正在生成…' : esc(cur.label || '开始生成')) + '</button>' +
       '<div class="pw-result" id="pw-sai-result">' + renderStageAiResultHtml() + '</div>' +
       '<details style="margin-top:10px"><summary class="pw-note" style="cursor:pointer">本阶段说明</summary><ul style="margin:6px 0 0 18px;padding:0;line-height:1.8;font-size:11.5px;color:#64748b">' + tips + '</ul></details>';
@@ -1135,6 +1169,8 @@
     if (ins) ins.addEventListener('input', function () { state.stageAi.instruction = ins.value; });
     var sec = $('pw-sai-section');
     if (sec) sec.addEventListener('input', function () { state.stageAi.section_title = sec.value; });
+    var srcText = $('pw-sai-source-text');
+    if (srcText) srcText.addEventListener('input', function () { state.stageAi.source_text = srcText.value; });
     var src = $('pw-sai-source');
     if (src) src.addEventListener('change', function () { state.stageAi.use_attachment_id = src.value; });
     var run = $('pw-sai-run');
@@ -1160,9 +1196,11 @@
     var instruction = ($('pw-sai-instruction') && $('pw-sai-instruction').value || state.stageAi.instruction || '').trim();
     var sectionTitle = ($('pw-sai-section') && $('pw-sai-section').value || state.stageAi.section_title || '').trim();
     var sourceId = ($('pw-sai-source') && $('pw-sai-source').value || state.stageAi.use_attachment_id || '');
+    var sourceText = ($('pw-sai-source-text') && $('pw-sai-source-text').value || state.stageAi.source_text || '').trim();
     if (action === 'opening_section' && !sectionTitle) { toast('请填写要补全的章节标题', 'err'); return; }
     state.stageAi.instruction = instruction;
     state.stageAi.section_title = sectionTitle;
+    state.stageAi.source_text = sourceText;
     state.stageAi.use_attachment_id = sourceId;
     state.stageAi.loading = true;
     state.stageAi.error = '';
@@ -1176,7 +1214,8 @@
     renderStageMain();
     var payload = {
       project_id: state.project.id, stage: state.stage, action: action,
-      instruction: instruction, section_title: sectionTitle, use_attachment_id: sourceId
+      instruction: instruction, section_title: sectionTitle, use_attachment_id: sourceId,
+      content: action === 'guidance_organize' ? sourceText : ''
     };
     var stageAtRun = state.stage;
     flushSave({ force: true, source: 'user' }).then(function () {

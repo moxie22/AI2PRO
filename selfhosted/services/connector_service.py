@@ -55,6 +55,30 @@ BOT_HOSTS = {
     "dingtalk": ("oapi.dingtalk.com",),
     "feishu": ("open.feishu.cn",),
 }
+# 群机器人 Webhook 仅限各平台官方 HTTPS 路径，防止把凭证转发到同域任意路径或非 HTTPS 通道
+BOT_PATH_PREFIX = {
+    "wecom": ("/cgi-bin/webhook/send",),
+    "dingtalk": ("/robot/send",),
+    "feishu": ("/open-apis/bot/v2/hook/",),
+}
+
+
+def is_allowed_bot_webhook(platform, url):
+    """校验群机器人地址：HTTPS、官方域名、默认端口、无账号信息、官方路径前缀。"""
+    text = str(url or "").strip()
+    if not text:
+        return True
+    try:
+        p = urllib.parse.urlparse(text)
+    except Exception:
+        return False
+    if p.scheme != "https" or p.username or p.password:
+        return False
+    if (p.hostname or "").lower() not in BOT_HOSTS.get(platform, ()):
+        return False
+    if p.port not in (None, 443):
+        return False
+    return any(p.path.startswith(prefix) for prefix in BOT_PATH_PREFIX.get(platform, ()))
 
 CFG = {
     "wecom": {
@@ -360,9 +384,8 @@ def _send_text(platform, target, content, use_bot=False):
         cfg = dict(_STATE["platforms"][platform])
     bot = str(cfg.get("bot_webhook") or "").strip()
     if use_bot and bot:
-        host = (urllib.parse.urlparse(bot).hostname or "").lower()
-        if host not in BOT_HOSTS[platform]:
-            return False, "群机器人地址域名不在允许范围"
+        if not is_allowed_bot_webhook(platform, bot):
+            return False, "群机器人地址不在官方 HTTPS 允许范围"
         if platform == "feishu":
             payload = {"msg_type": "text", "content": {"text": content}}
         else:
@@ -766,6 +789,13 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(incoming, dict):
             self._send(400, {"error": "invalid platforms"})
             return
+        for key, upd in incoming.items():
+            if key not in _STATE["platforms"] or not isinstance(upd, dict):
+                continue
+            bot = str(upd.get("bot_webhook") or "").strip()
+            if bot and not is_allowed_bot_webhook(key, bot):
+                self._send(400, {"error": "群机器人地址必须是对应平台官方 HTTPS 地址"})
+                return
         with _LOCK:
             for key, cfg in _STATE["platforms"].items():
                 upd = incoming.get(key) or {}

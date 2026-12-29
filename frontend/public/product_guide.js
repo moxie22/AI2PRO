@@ -44,6 +44,12 @@
       '.pg-bubble{max-width:86%;padding:9px 12px;border-radius:10px;line-height:1.65;white-space:pre-wrap;word-break:break-word;font-size:13px;background:#fff;border:1px solid #eff0f1;border-top-left-radius:3px}',
       '.pg-row.user .pg-bubble{background:#1f5f8b;color:#fff;border:0;border-top-left-radius:10px;border-top-right-radius:3px}',
       '.pg-bubble.err{background:#fff2f0;border-color:#ffccc7;color:#cb2634}',
+      '.pg-think{max-width:92%;background:#f7f8fa;border:1px solid #eceef1;border-radius:9px;overflow:hidden}',
+      '.pg-think summary{cursor:pointer;list-style:none;padding:8px 10px;font-size:12px;color:#646a73;user-select:none;display:flex;align-items:center;gap:6px}',
+      '.pg-think summary::-webkit-details-marker{display:none}',
+      '.pg-think summary:before{content:"▸";font-size:11px;color:#8f959e;display:inline-block;transition:transform .15s}',
+      '.pg-think[open] summary:before{transform:rotate(90deg)}',
+      '.pg-think-body{padding:8px 10px 10px;font-size:12px;line-height:1.65;color:#646a73;white-space:pre-wrap;word-break:break-word;max-height:220px;overflow:auto;border-top:1px solid #eff0f1}',
       '.pg-src{max-width:86%;background:#fff;border:1px solid #eff0f1;border-radius:8px;padding:8px 10px;font-size:12px;color:#646a73}',
       '.pg-src summary{cursor:pointer;color:#1f5f8b;user-select:none}',
       '.pg-src-item{padding:7px 0;border-top:1px solid #f0f1f3;line-height:1.55}',
@@ -187,6 +193,24 @@
     body.appendChild(row);
     scrollBottom();
     return row;
+  }
+
+  function addThinking(text, ms) {
+    var body = document.getElementById('pg-body');
+    if (!body || !text) return null;
+    var details = document.createElement('details');
+    details.className = 'pg-think';
+    var summary = document.createElement('summary');
+    var sec = Math.max(1, Math.round((ms || 0) / 1000));
+    summary.textContent = '已深度思考（用时 ' + sec + ' 秒）';
+    var box = document.createElement('div');
+    box.className = 'pg-think-body';
+    box.textContent = text;
+    details.appendChild(summary);
+    details.appendChild(box);
+    body.appendChild(details);
+    scrollBottom();
+    return details;
   }
 
   function openDetail(p, products) {
@@ -494,8 +518,9 @@
     closeDetail();
     var samplesBox = document.getElementById('pg-samples');
     if (samplesBox) samplesBox.style.display = 'none';
-    var wait = addMsg('bot', '正在检索商品库并生成推荐…', 'pg-wait');
+    var wait = addMsg('bot', '正在深度思考并筛选商品…', 'pg-wait');
     var waitBubble = wait ? wait.querySelector('.pg-bubble') : null;
+    var startedAt = Date.now();
     var payload = {
       message: text,
       history: history.slice(-8),
@@ -508,6 +533,9 @@
       if (!d.ok) {
         addMsg('bot', d.error || ('请求失败（' + res.status + '）'), 'err');
         return;
+      }
+      if (d.thinking) {
+        addThinking(d.thinking, d.thinking_ms || (Date.now() - startedAt));
       }
       addMsg('bot', d.reply || '暂时没有可展示的回复');
       if (d.products && d.products.length && (d.type === 'recommend' || d.type === 'compare')) {

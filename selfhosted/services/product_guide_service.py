@@ -21,7 +21,7 @@ MIN_SCORE = 4.0
 MAX_HISTORY = 8
 MAX_HISTORY_CHARS = 1500
 MODEL_URL = "https://api.deepseek.com/chat/completions"
-MODEL_NAME = "deepseek-chat"
+MODEL_NAME = os.environ.get("DEEPSEEK_MODEL", "deepseek-reasoner").strip() or "deepseek-reasoner"
 
 _GENERIC_TERMS = {
     "推荐", "商品", "产品", "一款", "几款", "一下", "适合", "合适", "需要", "想要",
@@ -503,18 +503,46 @@ def _candidate_block(candidates):
     return "\n".join(lines)
 
 
+def _clean_thinking(text):
+    """清理模型思考过程中的内部编号与系统话术，只保留可向用户展示的思考过程。"""
+    s = str(text or "").strip()
+    if not s:
+        return ""
+    s = re.sub(r"\bSKU\d+(?:[-_]\d+)?\b", "", s, flags=re.I)
+    s = re.sub(r"(?:商品ID|商品\s*ID|id)\s*[：:]\s*[A-Za-z0-9_\-]+", "", s, flags=re.I)
+    for old, new in (
+        ("候选池", "符合条件的商品"),
+        ("本轮候选商品", "符合条件的商品"),
+        ("本轮候选", "符合条件的商品"),
+        ("候选商品", "符合条件的商品"),
+        ("系统提示词", "需求说明"),
+        ("系统提示", "需求说明"),
+        ("检索结果", "筛选结果"),
+        ("匹配度排名", "匹配情况"),
+        ("匹配度", "匹配情况"),
+    ):
+        s = s.replace(old, new)
+    s = _clean_user_wording(s)
+    s = re.sub(r"[ \t]+\n", "\n", s)
+    s = re.sub(r"\n{3,}", "\n\n", s).strip()
+    if len(s) > 2200:
+        s = s[:2200].rstrip() + "…"
+    return s
+
+
 def _llm_chat(system_prompt, messages, cfg):
-    """调用 DeepSeek，返回 (content, error)。"""
+    """调用 DeepSeek 深度思考模型，返回 (content, reasoning_content, error)。"""
     key = os.environ.get("DEEPSEEK_KEY", "").strip()
     if not key:
-        return None, "未配置 DEEPSEEK_KEY"
+        return None, "", "未配置 DEEPSEEK_KEY"
     payload = {
         "model": MODEL_NAME,
         "messages": [{"role": "system", "content": system_prompt}] + messages,
-        "temperature": float(cfg.get("temperature", 0.3)),
         "max_tokens": int(cfg.get("max_tokens", 1200)),
         "stream": False,
     }
+    if "reasoner" not in MODEL_NAME:
+        payload["temperature"] = float(cfg.get("temperature", 0.3))
     req = urllib.request.Request(
         MODEL_URL,
         data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
@@ -522,20 +550,22 @@ def _llm_chat(system_prompt, messages, cfg):
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=60, context=tls_context()) as resp:
+        with urllib.request.urlopen(req, timeout=180, context=tls_context()) as resp:
             data = json.loads(resp.read().decode("utf-8", "replace"))
-        content = (((data.get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip()
+        msg = ((data.get("choices") or [{}])[0].get("message") or {})
+        content = (msg.get("content") or "").strip()
+        reasoning = (msg.get("reasoning_content") or "").strip()
         if not content:
-            return None, "模型返回空内容"
-        return content, ""
+            return None, reasoning, "模型返回空内容"
+        return content, reasoning, ""
     except urllib.error.HTTPError as e:
         try:
             detail = e.read().decode("utf-8", "replace")[:200]
         except Exception:
             detail = ""
-        return None, "模型调用失败：HTTP %s %s" % (e.code, detail)
+        return None, "", "模型调用失败：HTTP %s %s" % (e.code, detail)
     except Exception as e:
-        return None, "模型调用失败：" + str(e)[:160]
+        return None, "", "模型调用失败：" + str(e)[:160]
 
 
 def _parse_llm_json(content):
@@ -749,7 +779,10 @@ def chat(data):
     system_prompt = base_system + "\n\n" + _candidate_block(candidates)
     messages = list(history) + [{"role": "user", "content": message}]
 
-    content, model_error = _llm_chat(system_prompt, messages, agent_cfg)
+    llm_started = time.time()
+    content, reasoning, model_error = _llm_chat(system_prompt, messages, agent_cfg)
+    thinking_ms = int((time.time() - llm_started) * 1000)
+    thinking = _clean_thinking(reasoning)
     parsed = _parse_llm_json(content) if content else None
     model_used = bool(content)
     model_note = ""
@@ -824,6 +857,10 @@ def chat(data):
         reply = _clean_user_wording(reply)
     keep_context = incoming_context if result_type in ("clarify", "info") else []
     result = _build_result(result_type, reply, items, meta_by_id, keep_context, model_used)
+    if thinking:
+        result["thinking"] = thinking
+        result["thinking_ms"] = thinking_ms
+        result["model_name"] = MODEL_NAME
     if model_note:
         result["model_note"] = model_note
     if model_error and not model_used:

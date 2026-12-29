@@ -1,7 +1,7 @@
 # 功能规格：048 论文模板、规范库与格式检查
 
 编号：048
-状态：待评审
+状态：开发中（规格已评审）
 所属目录：`specs/论文写作智能体/`
 上级总规格：041 论文全流程写作助手
 
@@ -19,7 +19,7 @@
 
 ## 目标
 
-- 建立项目级的论文规范档案：项目可绑定一个当前生效的规范档案，默认使用内置「国内本科论文通用规范」，也可切换到已确认的学校模板或自定义规范。
+- 建立规范档案库：内置「国内本科论文通用规范」，支持上传学校 Word 模板（论文正文、开题报告、任务书分别建档）或自定义规范。项目绑定「一个主规范 + 可选阶段模板」：主规范管论文正文与总规则，开题报告、任务书各可选一个阶段模板；未绑定阶段模板时回落到主规范和通用规范。
 - 支持上传学校 Word 模板（`.docx`），解析页面设置、标题/正文字体字号、段落格式、页眉页脚与页码、必需章节、图表题注、参考文献格式、阶段表格字段和模板中的红色填写说明；解析结果先预览、人工确认后再保存。
 - 支持粘贴/手动编辑规范要求，不能解析或无法确认的字段明确标记「未识别，待补充」，不得静默套用错误规则。
 - 规则按优先级合并：`内置通用规范` < `学校模板` < `学院/专业补充` < `导师/项目补充` < `本次检查手动覆盖`；高优先级覆盖低优先级，但冲突项要在检查结果中显示来源与生效规则。
@@ -38,6 +38,8 @@
 - `自定义`：用户手工粘贴或修改的规范。
 
 点击打开规范面板，可查看、切换、上传、编辑、删除当前用户的规范档案；切换后只影响后续生成和检查，不自动改写已有正文。
+
+项目绑定区包含三个下拉：`论文正文 / 总规范`、`开题报告模板`、`任务书模板`。分别绑定学校提供的三类文件；未绑定学校模板时明确按通用规范检查并提示，不冒充学校格式。检查时按阶段合并：通用规范 → 主规范 → 阶段模板（同名字段高优先级覆盖，空值回落），每条问题的规则来源标明具体生效模板。
 
 ### 2. 上传与解析学校模板
 
@@ -141,22 +143,22 @@
 - 规范档案归属当前用户：`paper_templates.json`（或 `paper_writer.json` 中 `templates` 段）保存档案 ID、名称、来源文件 ID、学校/年份、解析结果、确认状态、创建/更新时间。
 - 原始模板文件存入论文附件目录，不把二进制塞进 JSON。
 - 内置通用规范为只读常量；用户可复制为自定义规范后编辑。
-- 项目保存 `template_profile_id`；未设置时使用内置通用规范。
+- 项目保存 `template_profile_id`（论文正文/总规范）和 `stage_template_ids = { opening, task_book }`（可选阶段模板）；未设置时回落到内置通用规范。
 - 检查结果默认实时计算不落库；生成检查报告时生成版本并记录 action=`comprehensive_check`。
 - 解析/保存模板产生操作日志，但不对已有项目文档产生版本。
 
 ## 接口
 
 - `GET /api/paper/templates`：列出内置通用规范 + 当前用户规范档案。
-- `POST /api/paper/templates/parse`：上传 `.docx` 或粘贴模板要求，返回解析草稿、原始表格预览和解析状态；不直接保存。
-- `POST /api/paper/templates`：保存用户确认后的规范档案。
-- `PUT /api/paper/templates/{id}`、`DELETE /api/paper/templates/{id}`：编辑/删除当前用户自定义或学校模板。
-- `PUT /api/paper/projects/{project_id}/template`：绑定/切换项目当前规范。
+- `POST /api/paper/templates/parse`：上传 `.docx`（`filename` + `data` base64），返回解析草稿 `draft_id` 与 `profile`；不直接保存。
+- `POST /api/paper/templates`：保存用户确认后的规范档案（可带 `draft_id` 与 `filename`）。
+- `PUT /api/paper/templates`（body 带 `id`）、`DELETE /api/paper/templates?id=`：编辑/删除当前用户自定义或学校模板。
+- `PUT /api/paper/projects/{project_id}/template`：绑定/切换项目规范；支持主规范 `template_profile_id`、阶段 `stage_template_ids`，或单阶段 `stage=opening|task_book` + `template_id`。
 - `POST /api/paper/check/analyze`
-  - 参数：`project_id`、`scope`（project/stage/document）、`stage`（选填）、`template_id`（选填，默认项目当前规范）、`file_id`（选填，检查指定 `.docx` 成稿）、`override`（选填，本次覆盖项）。
-  - 返回：`summary`、`template`（生效规范与来源）、`issues`（`id/level/category/stage/chapter_id/message/current/expected/rule_source/status/suggestion`）、`deterministic`、`unsupported_checks`。
-- `POST /api/paper/ai/stage` 扩展 `action=comprehensive_check`（生成 AI 诊断报告）。
-- `POST /api/paper/export/check-report`：导出综合检查报告 `.docx`。
+  - 参数：`project_id`，可选 `filename` + `file_data` base64（或 `attachment_id`）检查上传的 Word 成稿。
+  - 返回：`summary`、`template`（生效规范、阶段模板与来源）、`issues`（`id/level/category/stage/chapter_id/message/current/expected/rule_source/status/suggestion`）、`deterministic`、`unsupported_checks`。
+- `POST /api/paper/check/ai`：读取确定性检查结果 + 当前规范 + 项目摘要生成 AI 诊断，返回 `diagnosis/thinking/model_name/thinking_ms`。
+- `POST /api/paper/export/check-report`：导出综合检查报告 `.docx`（可带 `ai_summary`）。
 
 ## 内置通用规范范围（初版）
 

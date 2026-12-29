@@ -281,8 +281,11 @@ class Handler(ServiceHandler):
                 result = {"ok": False, "error": "不支持的操作"}
             self._send(200 if result.get("ok") else 400, result)
             return
-        if path == "/api/paper/export":
-            res = paper_service.export_document(self.headers.get("X-Auth-User", ""), data)
+        if path in ("/api/paper/export", "/api/paper/export/check-report"):
+            if path == "/api/paper/export/check-report":
+                res = paper_service.export_check_report(self.headers.get("X-Auth-User", ""), data)
+            else:
+                res = paper_service.export_document(self.headers.get("X-Auth-User", ""), data)
             if len(res) == 4:
                 code, blob, filename, mime = res
                 from urllib.parse import quote

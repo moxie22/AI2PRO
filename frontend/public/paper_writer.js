@@ -27,6 +27,8 @@
   var state = {
     projects: [], project: null, stage: 'task_book', stageData: null,
     stageStates: {}, chapters: [], chapterId: 0, terms: [], logs: [], versions: [],
+    templates: [], templateDraft: null,
+    check: { result: null, loading: false, ai: null, aiLoading: false },
     dirty: false, saving: false, saveTimer: null,
     attachments: [], loadingStage: false,
     ai: { action: 'polish', strength: 'medium', tone: '学术严谨', target_words: '', discipline: '', custom: '', lock_terms: true, whole: false, range: null, result: null, loading: false, timer: null, startedAt: 0 }
@@ -221,6 +223,31 @@
       '.pw-ver-content{font-size:12px;line-height:1.65;color:#475467;background:#f8fafc;border:1px solid #eef1f5;border-radius:7px;padding:8px;white-space:pre-wrap;max-height:150px;overflow:auto}',
       '.pw-term-row{display:flex;gap:6px;align-items:center}',
       '.pw-term-row input{flex:1;min-width:0}',
+      '.pw-dialog.xwide{width:min(980px,calc(100vw - 32px))}',
+      '.pw-tpl-card{border:1px solid #e6edf7;border-radius:10px;padding:10px 12px;background:#fff;display:flex;flex-direction:column;gap:7px}',
+      '.pw-tpl-card.active{border-color:#93c5fd;background:#f7fbff}',
+      '.pw-kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}',
+      '.pw-kv-item{border:1px solid #eef1f5;border-radius:8px;padding:8px 9px;background:#fbfdff;font-size:11.5px;color:#334155;line-height:1.65;min-width:0}',
+      '.pw-kv-item b{display:block;color:#64748b;font-size:10.5px;font-weight:600;margin-bottom:2px}',
+      '.pw-tag{display:inline-block;font-size:10.5px;border:1px solid #dbeafe;background:#eff6ff;color:#1d4ed8;border-radius:10px;padding:1px 7px;margin-right:5px}',
+      '.pw-tag.gray{border-color:#e2e8f0;background:#f8fafc;color:#64748b}',
+      '.pw-tag.green{border-color:#bbf7d0;background:#f0fdf4;color:#15803d}',
+      '.pw-tag.amber{border-color:#fde68a;background:#fffbeb;color:#b45309}',
+      '.pw-file-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}',
+      '.pw-json{width:100%;box-sizing:border-box;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;font-size:11.5px;line-height:1.6;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#334155;min-height:180px;resize:vertical}',
+      '.pw-summary-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
+      '.pw-score{font-size:26px;font-weight:800;color:#1d4ed8;line-height:1}',
+      '.pw-issue{border:1px solid #eef1f5;border-left:4px solid #cbd5e1;border-radius:8px;padding:9px 11px;background:#fff;display:flex;flex-direction:column;gap:5px}',
+      '.pw-issue.error{border-left-color:#dc2626;background:#fffafa}',
+      '.pw-issue.warning{border-left-color:#f59e0b;background:#fffdf7}',
+      '.pw-issue.info{border-left-color:#3b82f6;background:#fafcff}',
+      '.pw-issue-title{font-size:12.5px;font-weight:700;color:#1f2937;line-height:1.5}',
+      '.pw-issue-meta{font-size:11.5px;color:#64748b;line-height:1.6;word-break:break-word}',
+      '.pw-issue-sug{font-size:12px;color:#334155;line-height:1.6}',
+      '.pw-stage-bind{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end}',
+      '.pw-stage-bind label{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:#64748b}',
+      '.pw-stage-bind select{border:1px solid #d9e1ec;border-radius:7px;padding:7px 8px;font-size:12px;background:#fff;color:#25324a;font-family:inherit;outline:none;min-width:0}',
+      '.pw-check-row{display:flex;gap:7px;flex-wrap:wrap;align-items:center}',
       '.pw-toast{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:rgba(15,23,42,.88);color:#fff;border-radius:7px;padding:7px 13px;font-size:12px;z-index:1400;opacity:0;pointer-events:none;transition:opacity .18s;white-space:nowrap;max-width:80%}',
       '.pw-toast.show{opacity:1}',
       '.pw-toast.err{background:#b42318}',
@@ -249,6 +276,8 @@
       '    </div>',
       '    <div class="pw-top-actions">',
       '      <span id="pw-save-state" class="pw-save-state">已保存</span>',
+      '      <button class="pw-btn sm" id="pw-template-btn">论文规范</button>',
+      '      <button class="pw-btn sm" id="pw-check-btn">综合检查</button>',
       '      <button class="pw-btn sm" id="pw-terms-btn">术语表</button>',
       '      <button class="pw-btn sm" id="pw-versions-btn">版本记录</button>',
       '      <button class="pw-btn sm" id="pw-export-btn">导出 Word</button>',
@@ -263,6 +292,8 @@
       '  <div class="pw-mask" id="pw-form-mask"><div class="pw-dialog"><div class="pw-dialog-head"><span id="pw-form-title"></span><button class="pw-x" id="pw-form-x">&times;</button></div><div class="pw-dialog-body"><div class="pw-form-grid" id="pw-form-fields"></div></div><div class="pw-dialog-foot"><button class="pw-btn" id="pw-form-cancel">取消</button><button class="pw-btn primary" id="pw-form-ok">确定</button></div></div></div>',
       '  <div class="pw-mask" id="pw-versions-mask"><div class="pw-dialog wide"><div class="pw-dialog-head"><span>版本记录</span><button class="pw-x" id="pw-versions-x">&times;</button></div><div class="pw-dialog-body" id="pw-versions-body"></div></div></div>',
       '  <div class="pw-mask" id="pw-terms-mask"><div class="pw-dialog wide"><div class="pw-dialog-head"><span>项目术语表</span><button class="pw-x" id="pw-terms-x">&times;</button></div><div class="pw-dialog-body"><div class="pw-note">术语会在 AI 改写和翻译时作为锁定项；指定译法/写法留空时按原术语保留。</div><div id="pw-terms-list"></div><div class="pw-term-row"><input class="pw-mini-input" id="pw-term-new" placeholder="术语原文"><input class="pw-mini-input" id="pw-term-repl" placeholder="指定译法/写法（选填）"><input class="pw-mini-input" id="pw-term-note" placeholder="备注（选填）"><button class="pw-btn primary sm" id="pw-term-add">添加</button></div></div></div></div>',
+      '  <div class="pw-mask" id="pw-template-mask"><div class="pw-dialog xwide"><div class="pw-dialog-head"><span>论文规范与学校模板</span><button class="pw-x" id="pw-template-x">&times;</button></div><div class="pw-dialog-body" id="pw-template-body"></div></div></div>',
+      '  <div class="pw-mask" id="pw-check-mask"><div class="pw-dialog xwide"><div class="pw-dialog-head"><span>论文综合检查</span><button class="pw-x" id="pw-check-x">&times;</button></div><div class="pw-dialog-body" id="pw-check-body"></div></div></div>',
       '</div>'
     ].join('');
     document.body.appendChild(root);
@@ -281,9 +312,13 @@
       var pid = parseInt(e.target.value, 10);
       if (pid) switchProject(pid);
     });
+    $('pw-template-btn').addEventListener('click', openTemplates);
+    $('pw-check-btn').addEventListener('click', openCheck);
     $('pw-terms-btn').addEventListener('click', openTerms);
     $('pw-versions-btn').addEventListener('click', openVersions);
     $('pw-export-btn').addEventListener('click', doExport);
+    $('pw-template-x').addEventListener('click', function () { $('pw-template-mask').classList.remove('show'); });
+    $('pw-check-x').addEventListener('click', function () { $('pw-check-mask').classList.remove('show'); });
     $('pw-form-x').addEventListener('click', closeForm);
     $('pw-form-cancel').addEventListener('click', closeForm);
     $('pw-form-ok').addEventListener('click', submitForm);
@@ -372,7 +407,8 @@
       { key: 'advisor', label: '指导教师', value: p.advisor || '', placeholder: '选填' },
       { key: 'start_date', label: '开始时间', value: p.start_date || '', type: 'date' },
       { key: 'end_date', label: '结束时间', value: p.end_date || '', type: 'date' },
-      { key: 'description', label: '项目说明', value: p.description || '', type: 'textarea', placeholder: '选填：研究方向、学校要求等' }
+      { key: 'description', label: '项目说明', value: p.description || '', type: 'textarea', placeholder: '选填：研究方向、学校要求等' },
+      { key: 'extra_requirements', label: '导师/项目补充要求', value: p.extra_requirements || '', type: 'textarea', placeholder: '选填：例如 参考文献不少于25篇、至少5篇外文、15000字起、页码30+、避免某些方法' }
     ], function (values) {
       if (!String(values.title || '').trim()) { toast('请填写论文题目', 'err'); return; }
       var method = project ? 'PUT' : 'POST';
@@ -403,6 +439,8 @@
         try { window.localStorage.setItem(LAST_PROJECT_KEY, String(pid)); } catch (e) {}
         renderProjectSelect();
         state.chapters = []; state.chapterId = 0; state.stageData = null; state.ai.result = null;
+        state.check = { result: null, loading: false, ai: null, aiLoading: false };
+        state.templateDraft = null;
         return loadStageStates().then(function () {
           var savedStage = '';
           try { savedStage = window.localStorage.getItem(LAST_STAGE_KEY) || ''; } catch (e) {}
@@ -1148,6 +1186,408 @@
         downloadBlob(res.blob, res.filename);
         toast('已导出 Word');
       });
+    });
+  }
+
+  // ---------- 论文规范与学校模板 ----------
+  function deepCopy(o) { return JSON.parse(JSON.stringify(o || {})); }
+  function readFileB64(file, cb) {
+    var reader = new FileReader();
+    reader.onload = function () { cb(String(reader.result || '').split(',')[1] || ''); };
+    reader.onerror = function () { toast('读取文件失败', 'err'); };
+    reader.readAsDataURL(file);
+  }
+  function loadTemplates() {
+    return api('/api/paper/templates').then(function (res) {
+      if (!res.ok) { toast(res.data.error || '加载规范档案失败', 'err'); return []; }
+      state.templates = res.data.templates || [];
+      return state.templates;
+    }).catch(function () { toast('加载规范档案失败', 'err'); return []; });
+  }
+  function findTemplate(id) {
+    for (var i = 0; i < state.templates.length; i++) {
+      if (Number(state.templates[i].id) === Number(id)) return state.templates[i];
+    }
+    return null;
+  }
+  function templateOptions(selected, includeFollow) {
+    var html = includeFollow ? '<option value="0">跟随主规范 / 通用规范（不单独绑定）</option>' : '';
+    html += state.templates.map(function (t) {
+      if (includeFollow && Number(t.id) === 0) return '';
+      return '<option value="' + t.id + '"' + (Number(t.id) === Number(selected) ? ' selected' : '') + '>' +
+        esc(t.name || '未命名规范') + (t.builtin ? '（内置）' : '') + '</option>';
+    }).join('');
+    return html;
+  }
+  function templateSummaryHtml(t) {
+    var rows = [];
+    var pg = t.page || {};
+    var m = pg.margins_cm || {};
+    rows.push('<div class="pw-kv-item"><b>页面与页码</b>' + esc((pg.size || '未识别') + ' · 边距 上' + (m.top == null ? '?' : m.top) + ' / 下' + (m.bottom == null ? '?' : m.bottom) + ' / 左' + (m.left == null ? '?' : m.left) + ' / 右' + (m.right == null ? '?' : m.right) + ' cm') +
+      '<br>页码：前置 ' + esc(((pg.page_number || {}).front || '未识别')) + '，正文 ' + esc(((pg.page_number || {}).body || '未识别')) + '</div>');
+    var bd = t.body || {};
+    rows.push('<div class="pw-kv-item"><b>正文样式</b>' + esc((bd.font_cn || '未识别') + ' · ' + (bd.size_pt ? bd.size_pt + ' pt' : '字号未识别') + (bd.line_spacing_pt ? ' · 行距 ' + bd.line_spacing_pt + ' 磅' : (bd.line_spacing_multiple ? ' · ' + bd.line_spacing_multiple + ' 倍行距' : '')) + (bd.first_line_indent_chars ? ' · 首行缩进 ' + bd.first_line_indent_chars + ' 字符' : '')) + '</div>');
+    var levels = (t.headings || {}).levels || [];
+    var hs = levels.map(function (h) { return 'L' + h.level + ' ' + (h.font_cn || '?') + (h.size_pt ? h.size_pt + 'pt' : ''); }).join('；');
+    rows.push('<div class="pw-kv-item"><b>标题层级</b>' + esc(hs || '未识别') + '</div>');
+    var parts = (t.required_parts || []).map(function (p) { return p.label || p.key; }).join('、');
+    rows.push('<div class="pw-kv-item"><b>论文必需部分</b>' + esc(parts || '未定义（按通用规范/阶段模板）') + '</div>');
+    var refs = t.references || {};
+    rows.push('<div class="pw-kv-item"><b>参考文献</b>' + esc('最少 ' + (refs.min_count || 0) + ' 篇' + (refs.foreign_min ? '，外文至少 ' + refs.foreign_min + ' 篇' : '') + (refs.citation_superscript ? '，正文引用上标' : '')) + '</div>');
+    var caps = t.captions || {};
+    var fig = caps.figure || {}, tab = caps.table || {};
+    rows.push('<div class="pw-kv-item"><b>图表题注</b>' + esc('图：' + (fig.pattern || '未识别') + '（' + (fig.position === 'above' ? '图上' : '图下') + '）；表：' + (tab.pattern || '未识别') + '（' + (tab.position === 'below' ? '表下' : '表上') + '）') + '</div>');
+    var sr = t.stage_requirements || {};
+    var op = sr.opening || {}, tb = sr.task_book || {};
+    var os = (op.sections || []).map(function (s) { return (s.title || s.key) + (s.min_words ? '≥' + s.min_words + '字' : '') + (s.require_figure ? '（需结构图）' : '') + (s.min_words || s.require_figure ? '' : ''); }).join('；');
+    var ts = (tb.sections || []).map(function (s) { return s.title || s.key; }).join('；');
+    rows.push('<div class="pw-kv-item" style="grid-column:1/-1"><b>阶段模板要求</b>' + esc('开题：' + (os || '未定义') + (op.refs_min ? '，参考文献≥' + op.refs_min + '篇' : '') + (op.refs_foreign_min ? '（外文≥' + op.refs_foreign_min + '篇）' : '') + '；任务书：' + (ts || '未定义')) + '</div>');
+    if ((t.extra_requirements || []).length) {
+      rows.push('<div class="pw-kv-item" style="grid-column:1/-1"><b>额外提醒</b>' + esc((t.extra_requirements || []).join('；')) + '</div>');
+    }
+    if ((t.unparsed_fields || []).length) {
+      rows.push('<div class="pw-kv-item" style="grid-column:1/-1;border-color:#fde68a;background:#fffdf5"><b>未识别 / 待确认</b>' + esc((t.unparsed_fields || []).join('、')) + '。可在下方高级编辑中补充，或保存后按通用规范回落。</div>');
+    }
+    return '<div class="pw-kv">' + rows.join('') + '</div>' +
+      ((t.notes || []).length ? '<details style="font-size:11.5px;color:#64748b"><summary style="cursor:pointer">模板说明文字（' + (t.notes || []).length + ' 条）</summary><div style="white-space:pre-wrap;line-height:1.65;margin-top:5px;max-height:110px;overflow:auto">' + esc((t.notes || []).slice(0, 12).join('\n')) + '</div></details>' : '');
+  }
+  function renderTemplateEditor() {
+    var box = $('pw-tpl-editor');
+    if (!box) return;
+    var d = state.templateDraft;
+    if (!d) { box.innerHTML = ''; return; }
+    var p = d.profile || {};
+    var modeText = d.mode === 'parse' ? '解析结果预览' : (d.mode === 'edit' ? '编辑规范档案' : '自定义规范');
+    box.innerHTML = '<div class="pw-tpl-card" style="border-color:#bfdbfe;background:#f8fbff">' +
+      '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:13px;color:#1d4ed8">' + modeText + '</b><span class="pw-tag gray">' + esc(d.filename || (p.source_file || '')) + '</span></div>' +
+      '<div class="pw-stage-bind">' +
+      '<label>档案名称<input class="pw-mini-input" id="pw-tpl-name" value="' + esc(p.name || '') + '" placeholder="例如：广西民族大学 2026 届论文模板"></label>' +
+      '<label>学校<input class="pw-mini-input" id="pw-tpl-school" value="' + esc(p.school || '') + '" placeholder="例如：广西民族大学"></label>' +
+      '<label>学院/专业<input class="pw-mini-input" id="pw-tpl-college" value="' + esc(p.college || '') + '" placeholder="选填"></label>' +
+      '<label>届别/年份<input class="pw-mini-input" id="pw-tpl-year" value="' + esc(p.template_year || '') + '" placeholder="例如：2026届"></label>' +
+      '<label>文档类型<select id="pw-tpl-doctype"><option value="论文正文"' + (p.doc_type === '论文正文' ? ' selected' : '') + '>论文正文</option><option value="开题报告"' + (p.doc_type === '开题报告' ? ' selected' : '') + '>开题报告</option><option value="任务书"' + (p.doc_type === '任务书' ? ' selected' : '') + '>任务书</option><option value="通用"' + (p.doc_type === '通用' ? ' selected' : '') + '>通用</option></select></label>' +
+      '<label style="flex-direction:row;align-items:center;gap:6px;padding-bottom:7px"><input type="checkbox" id="pw-tpl-autobind" checked style="width:auto"> 保存后绑定到当前项目</label>' +
+      '</div>' +
+      '<div id="pw-tpl-preview">' + templateSummaryHtml(p) + '</div>' +
+      '<details><summary style="cursor:pointer;font-size:11.5px;color:#64748b">高级编辑（可修改解析结果中的字体、页码、章节、字数等规则）</summary>' +
+      '<textarea class="pw-json" id="pw-tpl-json">' + esc(JSON.stringify(p, null, 2)) + '</textarea></details>' +
+      '<div class="pw-check-row"><button class="pw-btn primary sm" id="pw-tpl-save-draft">确认保存档案</button><button class="pw-btn sm" id="pw-tpl-cancel-draft">放弃</button></div>' +
+      '</div>';
+    $('pw-tpl-save-draft').addEventListener('click', saveTemplateDraft);
+    $('pw-tpl-cancel-draft').addEventListener('click', function () { state.templateDraft = null; renderTemplateEditor(); });
+  }
+  function renderTemplateModal() {
+    var box = $('pw-template-body');
+    if (!box || !state.project) return;
+    var p = state.project;
+    var mainId = Number(p.template_profile_id || 0);
+    var st = p.stage_template_ids || {};
+    var cards = state.templates.map(function (t) {
+      var isBound = Number(t.id) === mainId || Number(t.id) === Number(st.opening || 0) || Number(t.id) === Number(st.task_book || 0);
+      var meta = [t.school, t.template_year, t.doc_type].filter(Boolean).join(' · ');
+      return '<div class="pw-tpl-card' + (isBound ? ' active' : '') + '">' +
+        '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap">' +
+        '<div><b style="font-size:13px;color:#12263f">' + esc(t.name || '未命名规范') + '</b> ' +
+        '<span class="pw-tag ' + (t.builtin ? 'green' : '') + '">' + (t.builtin ? '内置通用' : (t.source_type === 'custom' ? '自定义' : '学校模板')) + '</span>' +
+        (isBound ? '<span class="pw-tag amber">当前项目已用</span>' : '') +
+        (meta ? '<div class="pw-note" style="margin-top:3px">' + esc(meta) + '</div>' : '') + '</div>' +
+        '<div class="pw-check-row">' +
+        (t.builtin ? '<button class="pw-btn sm" data-copy-tpl="' + t.id + '">复制为自定义</button>' :
+          '<button class="pw-btn sm" data-edit-tpl="' + t.id + '">编辑</button><button class="pw-btn sm danger" data-del-tpl="' + t.id + '">删除</button>') +
+        '</div></div>' +
+        templateSummaryHtml(t) + '</div>';
+    }).join('');
+    box.innerHTML = [
+      '<div class="pw-tpl-card">',
+      '  <div style="font-size:13px;font-weight:700;color:#12263f">1. 当前项目使用哪些规范</div>',
+      '  <div class="pw-note">优先级：通用规范 &lt; 学校模板 &lt; 学院/专业补充 &lt; 导师/项目补充。学校分别给论文正文、开题报告、任务书模板时，可在这里分别绑定。</div>',
+      '  <div class="pw-stage-bind">',
+      '    <label>论文正文 / 总规范<select id="pw-bind-main">' + templateOptions(mainId, false) + '</select></label>',
+      '    <label>开题报告模板<select id="pw-bind-opening">' + templateOptions(st.opening || 0, true) + '</select></label>',
+      '    <label>任务书模板<select id="pw-bind-taskbook">' + templateOptions(st.task_book || 0, true) + '</select></label>',
+      '  </div>',
+      '  <div class="pw-check-row"><button class="pw-btn primary sm" id="pw-bind-save">保存项目绑定</button><span class="pw-note">未绑定学校模板时按通用规范检查并明确提示。</span></div>',
+      '</div>',
+      '<div class="pw-tpl-card">',
+      '  <div style="font-size:13px;font-weight:700;color:#12263f">2. 上传学校模板（Word .docx）</div>',
+      '  <div class="pw-file-row"><input type="file" id="pw-tpl-file" accept=".docx" style="font-size:12px"><button class="pw-btn sm" id="pw-tpl-parse-btn">解析模板</button><span class="pw-note">旧版 .doc 请先另存为 .docx；解析后需确认保存，不会直接覆盖规范。</span></div>',
+      '  <div id="pw-tpl-editor"></div>',
+      '</div>',
+      '<div class="pw-tpl-card">',
+      '  <div style="font-size:13px;font-weight:700;color:#12263f">3. 规范档案库</div>',
+      cards || '<div class="pw-note">暂无规范档案</div>',
+      '</div>'
+    ].join('');
+    $('pw-bind-save').addEventListener('click', saveProjectBindings);
+    $('pw-tpl-parse-btn').addEventListener('click', function () { $('pw-tpl-file').click(); });
+    $('pw-tpl-file').addEventListener('change', function (e) {
+      var f = e.target.files && e.target.files[0];
+      if (f) parseTemplateFile(f);
+    });
+    box.querySelectorAll('[data-copy-tpl]').forEach(function (b) {
+      b.addEventListener('click', function () { copyTemplate(Number(b.getAttribute('data-copy-tpl'))); });
+    });
+    box.querySelectorAll('[data-edit-tpl]').forEach(function (b) {
+      b.addEventListener('click', function () { editTemplate(Number(b.getAttribute('data-edit-tpl'))); });
+    });
+    box.querySelectorAll('[data-del-tpl]').forEach(function (b) {
+      b.addEventListener('click', function () { deleteTemplate(Number(b.getAttribute('data-del-tpl'))); });
+    });
+    renderTemplateEditor();
+  }
+  function openTemplates() {
+    if (!state.project) { toast('请先创建或选择论文项目', 'err'); return; }
+    $('pw-template-mask').classList.add('show');
+    state.templateDraft = null;
+    $('pw-template-body').innerHTML = '<div class="pw-note">正在加载规范档案…</div>';
+    loadTemplates().then(renderTemplateModal);
+  }
+  function saveProjectBindings() {
+    var pid = state.project.id;
+    var main = parseInt($('pw-bind-main').value, 10) || 0;
+    var opening = parseInt($('pw-bind-opening').value, 10) || 0;
+    var taskbook = parseInt($('pw-bind-taskbook').value, 10) || 0;
+    api('/api/paper/projects/' + pid + '/template', 'PUT', {
+      project_id: pid, template_profile_id: main,
+      stage_template_ids: { opening: opening, task_book: taskbook }
+    }).then(function (res) {
+      if (!res.ok) { toast(res.data.error || '绑定失败', 'err'); return; }
+      state.project = res.data.project || state.project;
+      state.projects = state.projects.map(function (x) { return Number(x.id) === Number(pid) ? state.project : x; });
+      toast('项目规范绑定已保存');
+      renderTemplateModal();
+    });
+  }
+  function parseTemplateFile(file) {
+    if (!/\.docx$/i.test(file.name)) {
+      if (/\.doc$/i.test(file.name)) toast('旧版 .doc 请先在 Word 中另存为 .docx 再上传', 'err');
+      else toast('学校模板仅支持 Word(.docx) 文件', 'err');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) { toast('模板文件不能超过 10MB', 'err'); return; }
+    readFileB64(file, function (b64) {
+      toast('正在解析学校模板…');
+      api('/api/paper/templates/parse', 'POST', { filename: file.name, data: b64 }).then(function (res) {
+        if (!res.ok) { toast(res.data.error || '模板解析失败', 'err'); return; }
+        var prof = res.data.profile || {};
+        state.templateDraft = { mode: 'parse', draft_id: res.data.draft_id, filename: res.data.filename || file.name, profile: prof };
+        renderTemplateModal();
+        toast('解析完成，请核对后确认保存');
+      });
+    });
+  }
+  function saveTemplateDraft() {
+    var d = state.templateDraft;
+    if (!d) return;
+    var p = d.profile || {};
+    var raw = $('pw-tpl-json').value;
+    var edited;
+    try { edited = JSON.parse(raw); } catch (e) { toast('高级编辑 JSON 格式有误：' + e.message, 'err'); return; }
+    if (!edited || typeof edited !== 'object' || Array.isArray(edited)) { toast('规范内容格式不正确', 'err'); return; }
+    edited.name = ($('pw-tpl-name').value || '').trim() || edited.name || '我的论文规范';
+    edited.school = ($('pw-tpl-school').value || '').trim();
+    edited.college = ($('pw-tpl-college').value || '').trim();
+    edited.template_year = ($('pw-tpl-year').value || '').trim();
+    edited.doc_type = $('pw-tpl-doctype').value || edited.doc_type || '论文正文';
+    var bindAfter = !!$('pw-tpl-autobind').checked;
+    var payload = { name: edited.name, school: edited.school, college: edited.college, template_year: edited.template_year, doc_type: edited.doc_type, profile: edited };
+    if (d.mode === 'parse') { payload.draft_id = d.draft_id; payload.filename = d.filename; }
+    if (d.mode === 'edit') { payload.id = d.id; }
+    var method = d.mode === 'edit' ? 'PUT' : 'POST';
+    api('/api/paper/templates', method, payload).then(function (res) {
+      if (!res.ok) { toast(res.data.error || '保存失败', 'err'); return; }
+      var saved = res.data.template;
+      state.templateDraft = null;
+      toast('规范档案已保存');
+      loadTemplates().then(function () {
+        if (!bindAfter || !saved) { renderTemplateModal(); return; }
+        var pid = state.project.id;
+        var body = { project_id: pid };
+        if (saved.doc_type === '开题报告') body.stage = 'opening';
+        else if (saved.doc_type === '任务书') body.stage = 'task_book';
+        else body.template_profile_id = saved.id;
+        body.template_id = saved.id;
+        api('/api/paper/projects/' + pid + '/template', 'PUT', body).then(function (r2) {
+          if (r2.ok && r2.data.project) {
+            state.project = r2.data.project;
+            state.projects = state.projects.map(function (x) { return Number(x.id) === Number(pid) ? state.project : x; });
+            toast('已保存并绑定到当前项目');
+          }
+          renderTemplateModal();
+        });
+      });
+    });
+  }
+  function copyTemplate(id) {
+    var t = findTemplate(id);
+    if (!t) return;
+    var p = deepCopy(t);
+    p.id = undefined; p.builtin = false; p.source_type = 'custom'; p.name = (t.name || '通用规范') + '（自定义）';
+    state.templateDraft = { mode: 'copy', profile: p };
+    renderTemplateModal();
+    var box = $('pw-tpl-editor'); if (box) box.scrollIntoView({ block: 'nearest' });
+  }
+  function editTemplate(id) {
+    var t = findTemplate(id);
+    if (!t) return;
+    var p = deepCopy(t);
+    state.templateDraft = { mode: 'edit', id: t.id, filename: t.source_file || '', profile: p };
+    renderTemplateModal();
+    var box = $('pw-tpl-editor'); if (box) box.scrollIntoView({ block: 'nearest' });
+  }
+  function deleteTemplate(id) {
+    if (!window.confirm('确定删除这个规范档案吗？已绑定到项目的会恢复为通用规范/未绑定。')) return;
+    api('/api/paper/templates?project_id=' + state.project.id + '&id=' + encodeURIComponent(id), 'DELETE').then(function (res) {
+      if (!res.ok) { toast(res.data.error || '删除失败', 'err'); return; }
+      toast('规范档案已删除');
+      loadTemplates().then(function () {
+        return api('/api/paper/projects').then(function (r) {
+          state.projects = (r.data && r.data.projects) || state.projects;
+          state.project = state.projects.filter(function (x) { return Number(x.id) === Number(state.project.id); })[0] || state.project;
+          renderTemplateModal();
+        });
+      });
+    });
+  }
+
+// ---------- 综合检查 ----------
+  function openCheck() {
+    if (!state.project) { toast('请先创建或选择论文项目', 'err'); return; }
+    $('pw-check-mask').classList.add('show');
+    state.check.result = null; state.check.ai = null;
+    $('pw-check-body').innerHTML = '<div class="pw-note">正在检查项目…</div>';
+    flushSave().then(function () { runCheck({}); });
+  }
+  function runCheck(extra) {
+    state.check.loading = true;
+    var body = $('pw-check-body');
+    if (body) body.innerHTML = '<div class="pw-note">正在检查项目，请稍候…</div>';
+    var payload = Object.assign({ project_id: state.project.id }, extra || {});
+    api('/api/paper/check/analyze', 'POST', payload).then(function (res) {
+      state.check.loading = false;
+      if (!res.ok) {
+        $('pw-check-body').innerHTML = '<div class="pw-warn">' + esc(res.data.error || '检查失败') + '</div><div class="pw-check-row"><button class="pw-btn primary sm" id="pw-check-retry">重试</button></div>';
+        var b = $('pw-check-retry'); if (b) b.addEventListener('click', function () { runCheck({}); });
+        return;
+      }
+      state.check.result = res.data;
+      if (!extra || !extra.file_data) state.check.ai = null;
+      renderCheckModal();
+    }).catch(function () {
+      state.check.loading = false;
+      $('pw-check-body').innerHTML = '<div class="pw-warn">检查请求失败，请稍后重试</div><div class="pw-check-row"><button class="pw-btn primary sm" id="pw-check-retry">重试</button></div>';
+      var b = $('pw-check-retry'); if (b) b.addEventListener('click', function () { runCheck({}); });
+    });
+  }
+  function diagnosisHtml(text) {
+    var lines = String(text || '').split('\n');
+    var out = [], buf = [];
+    function flush() {
+      if (buf.length) { out.push('<div style="margin:2px 0 6px">' + buf.map(esc).join('<br>') + '</div>'); buf = []; }
+    }
+    lines.forEach(function (line) {
+      if (/^#{1,4}\s+/.test(line)) {
+        flush();
+        out.push('<div style="font-weight:700;color:#1e3a8a;margin-top:9px">' + esc(line.replace(/^#{1,4}\s+/, '')) + '</div>');
+      } else if (/^\s*[-*]\s+/.test(line)) {
+        flush();
+        out.push('<div style="padding-left:10px">• ' + esc(line.replace(/^\s*[-*]\s+/, '')) + '</div>');
+      } else if (!line.trim()) {
+        flush();
+      } else {
+        buf.push(line);
+      }
+    });
+    flush();
+    return out.join('');
+  }
+  function renderCheckModal() {
+    var box = $('pw-check-body');
+    if (!box) return;
+    var r = state.check.result;
+    if (!r) return;
+    var s = r.summary || {};
+    var t = r.template || {};
+    var st = t.stage_templates || {};
+    var issues = r.issues || [];
+    var levels = { error: '阻塞', warning: '建议', info: '提示' };
+    var cards = issues.map(function (x) {
+      var stageName = '';
+      STAGES.forEach(function (stg) { if (stg.key === x.stage) stageName = stg.name; });
+      return '<div class="pw-issue ' + esc(x.level || 'info') + '">' +
+        '<div class="pw-issue-title"><span class="pw-tag ' + (x.level === 'error' ? '' : 'gray') + '">' + esc(levels[x.level] || x.level) + '</span>' + esc(x.message || '') + '</div>' +
+        '<div class="pw-issue-meta">' + (stageName ? '环节：' + esc(stageName) + ' · ' : '') +
+        '当前：<b>' + esc(x.current || '—') + '</b> → 要求：<b>' + esc(x.expected || '—') + '</b> · 规则来源：' + esc(x.rule_source || '—') +
+        (x.status === 'unknown' ? ' · 待人工确认' : '') + '</div>' +
+        (x.suggestion ? '<div class="pw-issue-sug">' + esc(x.suggestion) + '</div>' : '') + '</div>';
+    }).join('');
+    var ai = state.check.ai;
+    box.innerHTML = [
+      '<div class="pw-summary-row">',
+      '  <div class="pw-score">' + esc(String(s.score == null ? '—' : s.score)) + '<span style="font-size:11px;font-weight:400;color:#64748b"> / 100</span></div>',
+      '  <span class="pw-tag ' + (s.error_count ? 'amber' : 'green') + '">阻塞 ' + esc(s.error_count || 0) + '</span>',
+      '  <span class="pw-tag amber">建议 ' + esc(s.warning_count || 0) + '</span>',
+      '  <span class="pw-tag gray">提示 ' + esc(s.info_count || 0) + '</span>',
+      '  <span class="pw-tag gray">阶段 ' + esc(s.stages_completed || 0) + '/' + esc(s.stages_total || 8) + '</span>',
+      '  <span class="pw-tag gray">章节 ' + esc(s.chapters || 0) + ' · 总字数 ' + esc(s.total_words || 0) + '</span>',
+      '</div>',
+      '<div class="pw-note">生效规范：<b>' + esc(t.name || '通用规范') + '</b>' + (t.school ? '（' + esc(t.school) + (t.template_year ? ' ' + esc(t.template_year) : '') + '）' : '') +
+      '；开题模板：' + esc((st.opening || {}).name || '跟随主规范 / 通用规范') + '；任务书模板：' + esc((st.task_book || {}).name || '跟随主规范 / 通用规范') +
+      (s.checked_word_file ? '；已检查 Word 成稿：' + esc(s.checked_word_file) : '；未检查 Word 成稿（可上传 .docx 检查实际字体/页边距/页码）') + '</div>',
+      ((t.unparsed_fields || []).length ? '<div class="pw-warn">模板中未识别项：' + esc((t.unparsed_fields || []).join('、')) + '。检查时已按通用规范回落，建议到「论文规范」补充确认。</div>' : ''),
+      '<div class="pw-check-row">',
+      '  <button class="pw-btn primary sm" id="pw-check-run">重新检查</button>',
+      '  <button class="pw-btn sm" id="pw-check-file-btn">上传 Word 成稿检查</button>',
+      '  <input type="file" id="pw-check-file" accept=".docx" style="display:none">',
+      '  <button class="pw-btn sm" id="pw-check-ai-btn"' + (state.check.aiLoading ? ' disabled' : '') + '>' + (state.check.aiLoading ? 'AI 诊断中…' : 'AI 诊断') + '</button>',
+      '  <button class="pw-btn sm" id="pw-check-export-btn">导出检查报告</button>',
+      '</div>',
+      (ai ? '<div class="pw-tpl-card" style="border-color:#bfdbfe;background:#f8fbff"><div style="font-size:12.5px;font-weight:700;color:#1d4ed8">AI 综合诊断' + (ai.model_name ? '（' + esc(ai.model_name) + '）' : '') + '</div>' +
+        (ai.thinking ? '<details class="pw-think"><summary>查看思考过程</summary><pre>' + esc(ai.thinking) + '</pre></details>' : '') +
+        '<div style="font-size:12.5px;line-height:1.75;color:#334155">' + diagnosisHtml(ai.diagnosis || '') + '</div></div>' : ''),
+      '<div style="font-size:12.5px;font-weight:700;color:#12263f;margin-top:2px">问题清单（' + issues.length + '）</div>',
+      cards || '<div class="pw-tpl-card"><span class="pw-note">未发现需要提示的问题。</span></div>',
+      ((r.unsupported_checks || []).length ? '<details class="pw-note"><summary style="cursor:pointer">检查边界说明</summary>' + (r.unsupported_checks || []).map(function (x) { return '<div>· ' + esc(x) + '</div>'; }).join('') + '</details>' : '')
+    ].join('');
+    $('pw-check-run').addEventListener('click', function () { state.check.ai = null; runCheck({}); });
+    $('pw-check-file-btn').addEventListener('click', function () { $('pw-check-file').click(); });
+    $('pw-check-file').addEventListener('change', function (e) {
+      var f = e.target.files && e.target.files[0];
+      if (!f) return;
+      if (!/\.docx$/i.test(f.name)) { toast('成稿格式检查仅支持 Word(.docx)', 'err'); return; }
+      if (f.size > 10 * 1024 * 1024) { toast('文件不能超过 10MB', 'err'); return; }
+      readFileB64(f, function (b64) {
+        runCheck({ filename: f.name, file_data: b64 });
+      });
+    });
+    $('pw-check-ai-btn').addEventListener('click', runCheckAi);
+    $('pw-check-export-btn').addEventListener('click', exportCheckReport);
+  }
+  function runCheckAi() {
+    if (!state.check.result) return;
+    state.check.aiLoading = true;
+    renderCheckModal();
+    api('/api/paper/check/ai', 'POST', { project_id: state.project.id }).then(function (res) {
+      state.check.aiLoading = false;
+      if (!res.ok) { toast(res.data.error || 'AI 诊断失败', 'err'); renderCheckModal(); return; }
+      state.check.ai = { diagnosis: res.data.diagnosis || '', thinking: res.data.thinking || '', model_name: res.data.model_name || '', thinking_ms: res.data.thinking_ms || 0 };
+      toast('AI 诊断完成');
+      renderCheckModal();
+    }).catch(function () {
+      state.check.aiLoading = false;
+      toast('AI 诊断请求失败', 'err');
+      renderCheckModal();
+    });
+  }
+  function exportCheckReport() {
+    if (!state.project) return;
+    var payload = { project_id: state.project.id };
+    if (state.check.ai && state.check.ai.diagnosis) payload.ai_summary = state.check.ai.diagnosis;
+    toast('正在生成检查报告…');
+    apiBlob('/api/paper/export/check-report', payload).then(function (res) {
+      if (!res.ok) { toast((res.data && res.data.error) || '导出失败', 'err'); return; }
+      downloadBlob(res.blob, res.filename);
+      toast('检查报告已导出');
     });
   }
 

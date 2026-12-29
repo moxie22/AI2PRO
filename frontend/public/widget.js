@@ -722,7 +722,7 @@
       var openPw = function () { if (window.PaperWriterWidget) window.PaperWriterWidget.open(); };
       if (window.PaperWriterWidget) { openPw(); return; }
       var pws = document.createElement('script');
-      pws.src = '/paper_writer.js?v=20261229c';
+      pws.src = '/paper_writer.js?v=20261229e';
       pws.onload = openPw;
       document.head.appendChild(pws);
     }

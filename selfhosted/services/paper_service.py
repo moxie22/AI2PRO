@@ -18,14 +18,17 @@ from pathlib import Path
 
 from common import BASE, DATA, DEEPSEEK_KEY, load_config, tls_context
 import docparse
+import paper_template
 import paper_writer_prompt as prompt
 
 STORE_FILE = DATA / "paper_writer.json"
 FILES_DIR = DATA / "paper_files"
+TEMPLATE_DRAFTS_DIR = DATA / "paper_template_drafts"
 _LOCK = threading.RLock()
 _MAX_CONTENT = 500 * 1024
 _MAX_ATTACH = 10 * 1024 * 1024
 _ALLOWED_ATTACH = {".docx", ".pdf", ".txt"}
+_ALLOWED_TEMPLATE = {".docx"}
 _STAGES = (
     ("task_book", "任务书"),
     ("opening", "开题报告"),
@@ -63,9 +66,9 @@ def _word_count(text):
 
 def _empty_db():
     return {
-        "seq": {"project": 0, "chapter": 0, "attachment": 0, "version": 0, "term": 0, "log": 0},
+        "seq": {"project": 0, "chapter": 0, "attachment": 0, "version": 0, "term": 0, "log": 0, "template": 0},
         "projects": {}, "stages": {}, "chapters": {}, "attachments": {},
-        "versions": {}, "terms": {}, "logs": {},
+        "versions": {}, "terms": {}, "logs": {}, "templates": {},
     }
 
 
@@ -121,6 +124,12 @@ def _project_dict(p):
         "id": p["id"], "title": p.get("title", ""), "major": p.get("major", ""),
         "advisor": p.get("advisor", ""), "start_date": p.get("start_date", ""),
         "end_date": p.get("end_date", ""), "description": p.get("description", ""),
+        "extra_requirements": p.get("extra_requirements", ""),
+        "template_profile_id": int(p.get("template_profile_id") or 0),
+        "stage_template_ids": {
+            "opening": int((p.get("stage_template_ids") or {}).get("opening") or 0),
+            "task_book": int((p.get("stage_template_ids") or {}).get("task_book") or 0),
+        },
         "created_at": p.get("created_at", ""), "updated_at": p.get("updated_at", ""),
     }
 
@@ -257,6 +266,9 @@ def create_project(user, payload):
             "start_date": str(payload.get("start_date") or "").strip()[:32],
             "end_date": str(payload.get("end_date") or "").strip()[:32],
             "description": str(payload.get("description") or "").strip()[:1000],
+            "extra_requirements": str(payload.get("extra_requirements") or "").strip()[:1000],
+            "template_profile_id": 0,
+            "stage_template_ids": {"opening": 0, "task_book": 0},
             "deleted": False, "created_at": now, "updated_at": now,
         }
         data["projects"][str(pid)] = p
@@ -281,6 +293,8 @@ def update_project(user, payload):
                 p[key] = str(payload.get(key) or "").strip()[:100]
         if "description" in payload:
             p["description"] = str(payload.get("description") or "").strip()[:1000]
+        if "extra_requirements" in payload:
+            p["extra_requirements"] = str(payload.get("extra_requirements") or "").strip()[:1000]
         p["updated_at"] = _now()
         _save(data)
         return 200, {"ok": True, "project": _project_dict(p)}
@@ -986,6 +1000,850 @@ def ai_rewrite(user, payload):
     return 200, out
 
 
+# ---------- 论文规范档案与模板 ----------
+
+def _deep_merge(base, over):
+    """base 为通用规范，over 为学校/自定义规范；空值回落通用规范。"""
+    import copy
+    out = copy.deepcopy(base)
+    if not isinstance(over, dict):
+        return out
+    for k, v in over.items():
+        if isinstance(v, dict):
+            out[k] = _deep_merge(out.get(k) if isinstance(out.get(k), dict) else {}, v)
+        elif isinstance(v, list):
+            if v:
+                out[k] = copy.deepcopy(v)
+        elif v not in (None, ""):
+            out[k] = copy.deepcopy(v)
+    return out
+
+
+def _public_template(t):
+    out = dict(t.get("profile") or {})
+    for k in (
+        "id", "builtin", "name", "source_type", "school", "college", "template_year",
+        "doc_type", "description", "page", "body", "headings", "required_parts",
+        "keywords", "references", "captions", "stage_requirements", "extra_requirements",
+        "notes", "meta_fields", "source_file", "parse_status", "unparsed_fields",
+        "created_at", "updated_at"):
+        v = t.get(k)
+        if v not in (None, ""):
+            out[k] = v
+    out["id"] = int(t.get("id") or 0)
+    out["builtin"] = bool(t.get("builtin"))
+    return out
+
+
+def _template_record(data, template_id, user):
+    try:
+        tid = int(template_id or 0)
+    except (TypeError, ValueError):
+        return None
+    if tid <= 0:
+        return None
+    t = (data.get("templates") or {}).get(str(tid))
+    if not t or t.get("deleted") or t.get("user_name") != _user(user):
+        return None
+    return t
+
+
+def list_templates(user):
+    with _LOCK:
+        data = _load()
+        items = [paper_template.builtin_template()]
+        rows = [t for t in (data.get("templates") or {}).values()
+                if not t.get("deleted") and t.get("user_name") == _user(user)]
+        rows.sort(key=lambda x: x.get("updated_at", ""), reverse=True)
+        items.extend(rows)
+        return 200, {"templates": [_public_template(x) for x in items]}
+
+
+def parse_template_upload(user, payload):
+    name = str(payload.get("filename") or payload.get("name") or "").strip()
+    ext = Path(name).suffix.lower()
+    if ext != ".docx":
+        if ext == ".doc":
+            return 400, {"error": "旧版 .doc 模板请先在 Word 中另存为 .docx 再上传"}
+        return 400, {"error": "学校模板仅支持 Word(.docx) 文件"}
+    raw_b64 = payload.get("data") or payload.get("content_base64") or ""
+    try:
+        raw = base64.b64decode(raw_b64, validate=True)
+    except Exception:
+        return 400, {"error": "文件内容格式不正确"}
+    if not raw:
+        return 400, {"error": "模板文件为空"}
+    if len(raw) > _MAX_ATTACH:
+        return 413, {"error": "模板文件不能超过 10MB"}
+    try:
+        profile = paper_template.parse_docx_template(raw, name)
+    except Exception as e:
+        return 400, {"error": "模板解析失败：" + str(e)[:160]}
+    draft_id = uuid.uuid4().hex
+    TEMPLATE_DRAFTS_DIR.mkdir(parents=True, exist_ok=True)
+    (TEMPLATE_DRAFTS_DIR / (draft_id + ".docx")).write_bytes(raw)
+    return 200, {
+        "ok": True, "draft_id": draft_id, "filename": name,
+        "profile": profile,
+    }
+
+
+def save_template(user, payload):
+    profile_in = payload.get("profile") if isinstance(payload.get("profile"), dict) else {}
+    with _LOCK:
+        data = _load()
+        tid = payload.get("id")
+        existing = None
+        if tid:
+            existing = _template_record(data, tid, user)
+            if not existing:
+                return 404, {"error": "规范档案不存在"}
+        if existing:
+            profile = dict(existing.get("profile") or {})
+            for k, v in profile_in.items():
+                profile[k] = v
+            name = str(payload.get("name") or profile.get("name") or existing.get("name") or "我的论文规范").strip()[:80]
+            profile["name"] = name
+            for k in ("school", "college", "template_year", "description", "doc_type"):
+                if k in payload:
+                    profile[k] = str(payload.get(k) or "").strip()[:120]
+            existing["name"] = name
+            existing["profile"] = profile
+            existing["school"] = profile.get("school", "")
+            existing["template_year"] = profile.get("template_year", "")
+            existing["updated_at"] = _now()
+            _save(data)
+            return 200, {"ok": True, "template": _public_template(existing)}
+        draft_id = str(payload.get("draft_id") or "").strip()
+        raw = None
+        if draft_id:
+            draft_path = TEMPLATE_DRAFTS_DIR / (draft_id + ".docx")
+            if not draft_path.exists():
+                return 404, {"error": "模板解析草稿已失效，请重新上传"}
+            raw = draft_path.read_bytes()
+        if profile_in:
+            base = paper_template.builtin_template()
+            base.pop("builtin", None)
+            base["id"] = None
+            profile = _deep_merge(base, profile_in)
+            profile["source_type"] = profile_in.get("source_type") or "custom"
+        else:
+            if raw is None:
+                return 400, {"error": "请先上传并解析模板"}
+            profile = paper_template.parse_docx_template(raw, payload.get("filename") or "模板.docx")
+            profile["source_type"] = "school"
+        name = str(payload.get("name") or profile.get("name") or "我的论文规范").strip()[:80]
+        profile["name"] = name
+        for k in ("school", "college", "template_year", "description", "doc_type"):
+            if k in payload and str(payload.get(k) or "").strip():
+                profile[k] = str(payload.get(k) or "").strip()[:120]
+        # 清理不可编辑字段
+        for k in ("id", "builtin", "created_at", "updated_at"):
+            profile.pop(k, None)
+        nid = _next_id(data, "template")
+        now = _now()
+        rel_path = ""
+        if raw is not None:
+            sub = FILES_DIR / "templates"
+            sub.mkdir(parents=True, exist_ok=True)
+            rel_path = "templates/%d_%s.docx" % (nid, uuid.uuid4().hex[:10])
+            (FILES_DIR / rel_path).write_bytes(raw)
+            try:
+                (TEMPLATE_DRAFTS_DIR / (draft_id + ".docx")).unlink()
+            except Exception:
+                pass
+        t = {
+            "id": nid, "user_name": _user(user), "name": name,
+            "source_type": profile.get("source_type") or "custom",
+            "builtin": False, "school": profile.get("school", ""),
+            "template_year": profile.get("template_year", ""),
+            "doc_type": profile.get("doc_type", "论文正文"),
+            "rel_path": rel_path, "source_file": profile.get("source_file") or payload.get("filename") or "",
+            "profile": profile, "deleted": False, "created_at": now, "updated_at": now,
+        }
+        data.setdefault("templates", {})[str(nid)] = t
+        _save(data)
+        return 200, {"ok": True, "template": _public_template(t)}
+
+
+def delete_template(user, template_id):
+    with _LOCK:
+        data = _load()
+        t = _template_record(data, template_id, user)
+        if not t:
+            return 404, {"error": "规范档案不存在"}
+        t["deleted"] = True
+        t["updated_at"] = _now()
+        for p in (data.get("projects") or {}).values():
+            if p.get("user_name") == _user(user):
+                changed = False
+                if int(p.get("template_profile_id") or 0) == int(t["id"]):
+                    p["template_profile_id"] = 0
+                    changed = True
+                st = p.get("stage_template_ids") or {}
+                for sk in ("opening", "task_book"):
+                    if int(st.get(sk) or 0) == int(t["id"]):
+                        st[sk] = 0
+                        changed = True
+                if changed:
+                    p["stage_template_ids"] = st
+                    p["updated_at"] = _now()
+        try:
+            if t.get("rel_path"):
+                fp = FILES_DIR / str(t["rel_path"])
+                if fp.exists():
+                    fp.unlink()
+        except Exception:
+            pass
+        _save(data)
+        return 200, {"ok": True}
+
+
+def bind_project_template(user, payload):
+    """绑定主规范（论文正文/总规范）及可选阶段模板（task_book/opening）。"""
+    with _LOCK:
+        data = _load()
+        p = _project(data, payload.get("project_id") or payload.get("id"), user)
+        if not p:
+            return 404, {"error": "论文项目不存在"}
+        stage = str(payload.get("stage") or "").strip()
+        if stage in ("opening", "task_book"):
+            try:
+                tid = int(payload.get("template_id") or 0)
+            except (TypeError, ValueError):
+                return 400, {"error": "规范档案不正确"}
+            if tid > 0 and not _template_record(data, tid, user):
+                return 404, {"error": "规范档案不存在"}
+            st = p.get("stage_template_ids") or {}
+            st[stage] = tid
+            p["stage_template_ids"] = st
+        else:
+            if "template_profile_id" in payload or "template_id" in payload:
+                try:
+                    tid = int(payload.get("template_profile_id", payload.get("template_id")) or 0)
+                except (TypeError, ValueError):
+                    return 400, {"error": "规范档案不正确"}
+                if tid > 0 and not _template_record(data, tid, user):
+                    return 404, {"error": "规范档案不存在"}
+                p["template_profile_id"] = tid
+            if isinstance(payload.get("stage_template_ids"), dict):
+                st = p.get("stage_template_ids") or {}
+                for sk in ("opening", "task_book"):
+                    if sk in payload["stage_template_ids"]:
+                        try:
+                            tid = int(payload["stage_template_ids"].get(sk) or 0)
+                        except (TypeError, ValueError):
+                            continue
+                        if tid > 0 and not _template_record(data, tid, user):
+                            return 404, {"error": "阶段规范档案不存在"}
+                        st[sk] = tid
+                p["stage_template_ids"] = st
+        p["updated_at"] = _now()
+        _save(data)
+        return 200, {"ok": True, "project": _project_dict(p)}
+
+
+def _template_for_slot(data, p, slot="thesis"):
+    if slot in ("opening", "task_book"):
+        tid = int((p.get("stage_template_ids") or {}).get(slot) or 0)
+    else:
+        tid = int(p.get("template_profile_id") or 0)
+    if tid <= 0:
+        return None
+    t = (data.get("templates") or {}).get(str(tid))
+    if not t or t.get("deleted") or t.get("user_name") != p.get("user_name"):
+        return None
+    return t
+
+
+def _profile_for_stage(data, p, stage="thesis"):
+    """合并通用规范 + 主规范 + 阶段模板，返回 (生效规范, 主模板记录, 阶段模板记录)。"""
+    builtin = paper_template.builtin_template()
+    main_t = _template_for_slot(data, p, "thesis")
+    main_raw = (main_t.get("profile") or {}) if main_t else {}
+    stage_t = _template_for_slot(data, p, stage) if stage in ("opening", "task_book") else None
+    stage_raw = (stage_t.get("profile") or {}) if stage_t else {}
+    combined_raw = _deep_merge(main_raw, stage_raw)
+    merged = _deep_merge(builtin, combined_raw)
+    merged["id"] = int((stage_t or main_t or {}).get("id") or 0)
+    merged["builtin"] = not (main_t or stage_t)
+    merged["name"] = (stage_t or main_t or {}).get("name") or builtin.get("name") or "通用规范"
+    merged["source_type"] = (stage_t or main_t or {}).get("source_type") or "general"
+    merged["rule_source"] = merged["name"]
+    merged["rule_source_fallback"] = (main_t or {}).get("name") or "通用规范"
+    merged["_profile"] = combined_raw
+    merged["_profile_main"] = main_raw
+    merged["_profile_stage"] = stage_raw
+    merged["_stage_source"] = (stage_t or {}).get("name") or ""
+    merged["_main_source"] = (main_t or {}).get("name") or ""
+    # 导师/项目补充要求：解析明确的数量要求，覆盖到生效规范
+    extra = str(p.get("extra_requirements") or "").strip()
+    if extra:
+        m = re.search(r"参考文献[^。；\n]{0,20}?(\d+)\s*篇", extra) or re.search(r"(\d+)\s*篇以上", extra)
+        if m:
+            merged.setdefault("references", {})["min_count"] = int(m.group(1))
+            merged["references"]["_source"] = "导师/项目补充"
+        m = re.search(r"至少\s*(\d+)\s*篇外文", extra) or re.search(r"外文[^。；\n]{0,10}?(\d+)\s*篇", extra)
+        if m:
+            merged.setdefault("references", {})["foreign_min"] = int(m.group(1))
+            merged["references"]["_source"] = "导师/项目补充"
+        m = re.search(r"(\d+)\s*字起", extra) or re.search(r"不少于\s*(\d+)\s*字", extra)
+        if m:
+            merged.setdefault("stage_requirements", {}).setdefault("thesis", {})["min_words"] = int(m.group(1))
+        m = re.search(r"页码\s*(\d+)\s*\+", extra) or re.search(r"(\d+)\s*页以上", extra)
+        if m:
+            merged.setdefault("stage_requirements", {}).setdefault("thesis", {})["min_pages"] = int(m.group(1))
+        merged["_extra_requirements"] = extra
+    return merged, main_t, stage_t
+
+
+def _ref_source(profile, path_values):
+    """判断规范字段来自阶段模板、主模板还是通用规范回落。"""
+    def has(obj, path):
+        cur = obj
+        for part in path:
+            if not isinstance(cur, dict):
+                return False
+            cur = cur.get(part)
+        if isinstance(cur, list):
+            return bool(cur)
+        return cur not in (None, "")
+    if any(has(profile.get("_profile_stage") or {}, p) for p in path_values):
+        return profile.get("_stage_source") or profile.get("name") or "模板"
+    if any(has(profile.get("_profile_main") or {}, p) for p in path_values):
+        return profile.get("_main_source") or profile.get("name") or "模板"
+    return profile.get("rule_source_fallback") or "通用规范"
+
+
+# ---------- 综合检查与成稿格式检查 ----------
+
+def _has_cjk(s):
+    return bool(re.search(r"[\u4e00-\u9fff]", s or ""))
+
+
+def _refs_lines(text):
+    out = []
+    for line in str(text or "").splitlines():
+        t = line.strip()
+        if re.match(r"^\[\d+\]", t):
+            out.append(t)
+    return out
+
+
+def _foreign_refs(refs):
+    n = 0
+    for r in refs:
+        body = re.sub(r"^\[\d+\]\s*", "", r)
+        cjk = len(re.findall(r"[\u4e00-\u9fff]", body))
+        ascii_letters = len(re.findall(r"[A-Za-z]", body))
+        if ascii_letters >= 8 and cjk <= max(2, len(body) // 10):
+            n += 1
+    return n
+
+
+def _keywords_count(text):
+    m = re.search(r"(?:关键词|关键字)\s*[：:]\s*([^\n]{1,160})", text or "")
+    if not m:
+        return 0
+    return len([x for x in re.split(r"[;；,，、\s]+", m.group(1)) if x.strip()])
+
+
+def _find_part(text, part):
+    hay = str(text or "")
+    for kw in (part.get("keywords") or [part.get("label") or ""]):
+        if kw.lower() in hay.lower() or kw.replace(" ", "") in hay.replace(" ", ""):
+            return True
+    return False
+
+
+def _extract_sections_text(text, sections, next_title=None):
+    """按栏目标题切分阶段文档文本，返回 {key: content}。"""
+    s = str(text or "")
+    hits = []
+    for sec in sections:
+        pos = -1
+        for kw in sec.get("keywords") or [sec.get("title")]:
+            idx = s.find(kw)
+            if idx >= 0:
+                pos = idx
+                break
+        if pos >= 0:
+            hits.append((pos, sec))
+    hits.sort(key=lambda x: x[0])
+    out = {}
+    for i, (pos, sec) in enumerate(hits):
+        end = hits[i + 1][0] if i + 1 < len(hits) else len(s)
+        out[sec["key"]] = s[pos:end]
+    return out
+
+
+def _issue(issues, level, category, stage, chapter_id, message, current, expected, rule_source, status, suggestion):
+    issues.append({
+        "id": "i%d" % (len(issues) + 1), "level": level, "category": category,
+        "stage": stage or "", "chapter_id": int(chapter_id or 0),
+        "message": message, "current": str(current if current is not None else ""),
+        "expected": str(expected if expected is not None else ""),
+        "rule_source": str(rule_source or ""), "status": status or "warning",
+        "suggestion": str(suggestion or ""),
+    })
+
+
+def _analyze_project(data, p, user, payload=None):
+    payload = payload or {}
+    prof, main_t, _ = _profile_for_stage(data, p, "thesis")
+    issues = []
+    src_default = prof.get("rule_source") or "通用规范"
+    src_fallback = prof.get("rule_source_fallback") or "通用规范"
+
+    def src_for(*paths):
+        return _ref_source(prof, paths)
+
+    # 汇总各阶段内容
+    stage_text = {}
+    for key, label in _STAGES:
+        st = _stage_obj(data, p["id"], key)
+        stage_text[key] = str(st.get("content") or "")
+    chapters = _chapters_for(data, p["id"])
+    chapter_text = "\n\n".join(
+        ("%s\n%s" % (c.get("title", ""), c.get("content", ""))) for c in chapters if str(c.get("content") or "").strip())
+    combined = "\n\n".join([v for v in stage_text.values() if v.strip()] + ([chapter_text] if chapter_text else []))
+    writing_text = chapter_text or stage_text.get("writing", "")
+    total_words = sum(int(c.get("word_count") or 0) for c in chapters)
+    if not chapters:
+        total_words = _word_count(writing_text)
+
+    # 1. 阶段材料完整性
+    completed_stages, started_stages = 0, 0
+    for key, label in _STAGES:
+        st = _stage_obj(data, p["id"], key)
+        atts = _attachments_for(data, p["id"], key)
+        content = stage_text.get(key, "")
+        if key == "writing":
+            content = writing_text
+        has = bool(str(content).strip()) or bool(atts) or bool(st.get("completed"))
+        if has:
+            started_stages += 1
+        if st.get("completed"):
+            completed_stages += 1
+        if not str(content).strip() and not atts and not st.get("completed"):
+            core = key in ("task_book", "opening", "writing")
+            _issue(issues, "warning" if core else "info", "material", key, 0,
+                   "%s尚未填写或上传材料" % label, "无内容", "有正文或附件",
+                   src_for(), "warning",
+                   "在「%s」阶段补充文档或上传模板材料。" % label)
+        elif st.get("completed") and not str(content).strip() and not atts:
+            _issue(issues, "warning", "material", key, 0,
+                   "%s已标记完成，但没有内容或附件" % label, "标记完成/无内容", "有实际材料",
+                   src_for(), "warning", "补充材料或取消完成标记。")
+
+    # 2. 论文必需部分（按当前生效规范）
+    required_parts = prof.get("required_parts") or []
+    for part in required_parts:
+        if not _find_part(combined, part):
+            _issue(issues, "warning", "required_part", "writing" if not stage_text.get("opening") else "", 0,
+                   "缺少「%s」相关部分" % part.get("label"),
+                   "未检测到", "包含" + part.get("label"),
+                   src_for(["required_parts"]) if prof.get("_profile", {}).get("required_parts") else src_fallback,
+                   "fail", "在论文或对应阶段补充「%s」；若已写在附件中，请在正文或检查 Word 成稿中核对。" % part.get("label"))
+
+    # 3. 章节完整性
+    if chapters:
+        for c in chapters:
+            text = str(c.get("content") or "").strip()
+            if not text:
+                _issue(issues, "error", "chapter", "writing", c["id"],
+                       "章节「%s」正文为空" % c.get("title", "未命名章节"),
+                       "0 字", "有正文", src_default, "fail", "补充该章节正文，或删除不需要的章节。")
+            elif int(c.get("target_words") or 0) > 0 and int(c.get("word_count") or 0) < int(c["target_words"]) * 0.6:
+                _issue(issues, "warning", "chapter", "writing", c["id"],
+                       "章节「%s」字数明显低于目标" % c.get("title", "未命名章节"),
+                       "%d 字" % int(c.get("word_count") or 0), "目标约 %d 字" % int(c["target_words"]),
+                       "导师/项目目标" if c.get("target_words") else src_default, "warning",
+                       "继续补充论证或调整目标字数。")
+    elif not writing_text.strip():
+        _issue(issues, "warning", "chapter", "writing", 0,
+               "写作记录还没有章节", "0 章", "至少 1 章正文", src_default, "warning",
+               "在「写作记录」中创建章节并填写正文。")
+
+    # 4. 关键词与参考文献
+    kw_min = int((prof.get("keywords") or {}).get("min") or 0)
+    kw_max = int((prof.get("keywords") or {}).get("max") or 0)
+    kw_count = _keywords_count(combined)
+    if kw_count and (kw_min or kw_max):
+        if (kw_min and kw_count < kw_min) or (kw_max and kw_count > kw_max):
+            _issue(issues, "warning", "keywords", "writing", 0,
+                   "中文关键词数量不符合规范",
+                   "%d 个" % kw_count, "%d～%d 个" % (kw_min or 0, kw_max or 999),
+                   src_for(["keywords"]), "fail",
+                   "按规范调整关键词数量；常见为 3～5 个。")
+    refs_text = writing_text if writing_text.strip() else ""
+    refs_all = _refs_lines(refs_text)
+    ref_cfg = prof.get("references") or {}
+    refs_min = int(ref_cfg.get("min_count") or 0)
+    foreign_min = int(ref_cfg.get("foreign_min") or 0)
+    ref_src = ref_cfg.get("_source") or src_for(["references"])
+    if refs_all and refs_min and len(refs_all) < refs_min:
+        _issue(issues, "warning", "references", "writing", 0,
+               "参考文献数量不足", "%d 篇" % len(refs_all), "不少于 %d 篇" % refs_min,
+               ref_src, "fail", "补充真实参考文献，不能编造或凑数。")
+    if refs_all and foreign_min:
+        fc = _foreign_refs(refs_all)
+        if fc < foreign_min:
+            _issue(issues, "warning", "references", "writing", 0,
+                   "外文参考文献数量可能不足", "%d 篇（自动识别，建议人工核对）" % fc,
+                   "不少于 %d 篇" % foreign_min, ref_src, "warning",
+                   "补充外文文献并核对语种与格式。")
+
+    # 5. 引用标记与参考文献对应
+    body_only = "\n".join(line for line in str(refs_text).splitlines() if not re.match(r"^\s*\[\d+\]", line))
+    cited = set()
+    for m in re.finditer(r"\[(\d+)(?:\s*[-,–]\s*(\d+))?\]", body_only):
+        a = int(m.group(1))
+        b = int(m.group(2)) if m.group(2) else a
+        for n in range(a, min(b, a + 60) + 1):
+            cited.add(n)
+    defined = set()
+    for r in refs_all:
+        m = re.match(r"^\[(\d+)\]", r)
+        if m:
+            defined.add(int(m.group(1)))
+    if cited and defined:
+        missing = sorted(cited - defined)
+        if missing:
+            _issue(issues, "warning", "citation", "writing", 0,
+                   "正文引用编号在参考文献列表中缺失",
+                   "引用 " + "、".join("[%d]" % n for n in missing[:10]),
+                   "引用与文末参考文献一一对应", src_default, "fail",
+                   "核对正文引用与参考文献编号，补充或修正对应条目。")
+
+    # 6. 开题报告/任务书栏目与字数（优先使用阶段绑定模板）
+    for stage_key, stage_label in (("opening", "开题报告"), ("task_book", "任务书")):
+        sp, _, _ = _profile_for_stage(data, p, stage_key)
+        req = (sp.get("stage_requirements") or {}).get(stage_key) or {}
+        sections = req.get("sections") or []
+        text = stage_text.get(stage_key, "")
+        if not sections or not text.strip():
+            continue
+
+        def s_src(*paths, _sp=sp):
+            return _ref_source(_sp, paths)
+        found = _extract_sections_text(text, sections)
+        for sec in sections:
+            label = sec.get("title") or sec.get("key")
+            if sec.get("key") not in found:
+                _issue(issues, "error", "stage_section", stage_key, 0,
+                       "%s缺少「%s」栏目" % (stage_label, label), "未检测到", "包含该栏目",
+                       s_src(["stage_requirements", stage_key, "sections"]), "fail",
+                       "按模板补充「%s」栏目内容。" % label)
+                continue
+            sec_text = found[sec["key"]]
+            wc = _word_count(sec_text)
+            min_w = int(sec.get("min_words") or 0)
+            if min_w and wc < min_w:
+                _issue(issues, "warning", "stage_word_count", stage_key, 0,
+                       "%s「%s」字数不足" % (stage_label, label),
+                       "%d 字" % wc, "不少于 %d 字" % min_w,
+                       s_src(["stage_requirements", stage_key, "sections"]), "fail",
+                       "继续补充该栏目论证内容，不要用无关内容灌水。")
+            if sec.get("require_figure") and not re.search(r"图\s*\d+", sec_text):
+                _issue(issues, "warning", "stage_figure", stage_key, 0,
+                       "%s「%s」要求附系统总体结构图" % (stage_label, label),
+                       "正文未检测到图号", "包含系统总体结构图与图题",
+                       s_src(["stage_requirements", stage_key, "sections"]), "unknown",
+                       "确认已插入系统结构图并按要求编号；上传/导出 Word 后可进一步核对。")
+        if stage_key == "opening":
+            o_refs = _refs_lines(text)
+            o_min = int(req.get("refs_min") or 0)
+            o_foreign = int(req.get("refs_foreign_min") or 0)
+            if o_min and len(o_refs) < o_min:
+                _issue(issues, "warning", "references", "opening", 0,
+                       "开题报告参考文献数量不足", "%d 篇" % len(o_refs), "不少于 %d 篇" % o_min,
+                       s_src(["stage_requirements", "opening", "refs_min"]), "fail",
+                       "补充真实参考文献并保持与论文引用格式一致。")
+            if o_foreign and _foreign_refs(o_refs) < o_foreign:
+                _issue(issues, "warning", "references", "opening", 0,
+                       "开题报告外文文献数量可能不足",
+                       "%d 篇（自动识别）" % _foreign_refs(o_refs), "不少于 %d 篇" % o_foreign,
+                       s_src(["stage_requirements", "opening", "refs_foreign_min"]), "warning",
+                       "补充外文文献并人工核对。")
+
+    # 7. 论文总字数/页码与导师补充要求
+    thesis_req = (prof.get("stage_requirements") or {}).get("thesis") or {}
+    min_words = int(thesis_req.get("min_words") or 0)
+    extra = str(prof.get("_extra_requirements") or "").strip()
+    extra_src = "导师/项目补充" if extra else src_for("stage_requirements", "thesis", "min_words")
+    if min_words and total_words < min_words:
+        _issue(issues, "warning", "thesis_length", "writing", 0,
+               "论文总字数低于要求", "%d 字" % total_words, "不少于 %d 字" % min_words,
+               extra_src, "fail", "继续补充各章节内容，优先补论证与实验分析。")
+    if int(thesis_req.get("min_pages") or 0):
+        _issue(issues, "info", "thesis_pages", "writing", 0,
+               "页码要求无法只凭文本判断",
+               "未测量", "不少于 %d 页" % int(thesis_req["min_pages"]),
+               extra_src, "unknown", "导出 Word 后检查页数，或上传成稿做格式检查。")
+    if extra:
+        _issue(issues, "info", "extra_requirement", "", 0,
+               "项目补充要求已生效", extra, "按补充要求执行", "导师/项目补充", "warning",
+               "生成和检查时会按补充要求提示，请人工最终核对。")
+
+    # 8. Word 成稿格式检查（可选：上传 .docx）
+    doc_format = None
+    raw = None
+    fname = str(payload.get("filename") or "成稿.docx")
+    if payload.get("file_data"):
+        try:
+            raw = base64.b64decode(payload.get("file_data"), validate=True)
+        except Exception:
+            _issue(issues, "error", "word_format", "", 0, "上传的 Word 成稿内容格式不正确",
+                   "无法解码", "有效 .docx 文件", src_default, "fail", "重新选择 .docx 文件上传。")
+            raw = None
+    elif payload.get("attachment_id"):
+        att = (data.get("attachments") or {}).get(str(payload.get("attachment_id")))
+        if att and int(att.get("project_id", 0)) == int(p["id"]):
+            fp = FILES_DIR / str(att.get("rel_path") or "")
+            if fp.exists() and str(att.get("filename", "")).lower().endswith(".docx"):
+                raw = fp.read_bytes()
+                fname = att.get("filename", fname)
+    if raw:
+        if len(raw) > _MAX_ATTACH:
+            _issue(issues, "error", "word_format", "", 0, "Word 成稿超过 10MB，未做格式检查",
+                   "过大的文件", "10MB 以内", src_default, "unknown", "压缩图片后重新上传检查。")
+        elif not fname.lower().endswith(".docx"):
+            _issue(issues, "error", "word_format", "", 0, "成稿格式检查仅支持 Word(.docx)",
+                   Path(fname).suffix or "未知", ".docx", src_default, "unknown", "将成稿另存为 .docx 后重试。")
+        else:
+            try:
+                doc_format = paper_template.inspect_docx_format(raw, fname)
+                _compare_docx_format(issues, prof, doc_format, src_for)
+            except Exception as e:
+                _issue(issues, "error", "word_format", "", 0, "Word 成稿解析失败",
+                       str(e)[:120], "可正常解析的 .docx", src_default, "unknown",
+                       "检查文件是否损坏或重新导出后再试。")
+
+    errors = [x for x in issues if x["level"] == "error"]
+    warnings = [x for x in issues if x["level"] == "warning"]
+    infos = [x for x in issues if x["level"] == "info"]
+    score = max(0, 100 - len(errors) * 12 - len(warnings) * 4 - len(infos) * 1)
+    if not chapters and not writing_text.strip():
+        score = min(score, 60)
+    out = {
+        "ok": True,
+        "project": {"id": p["id"], "title": p.get("title", "")},
+        "template": {
+            "id": prof.get("id", 0), "name": prof.get("name", "通用规范"),
+            "source_type": prof.get("source_type", "general"),
+            "school": prof.get("school", ""), "template_year": prof.get("template_year", ""),
+            "doc_type": prof.get("doc_type", ""), "builtin": bool(prof.get("builtin")),
+            "source_file": prof.get("source_file", ""),
+            "unparsed_fields": prof.get("unparsed_fields") or [],
+            "stage_templates": {
+                sk: {
+                    "id": int((_template_for_slot(data, p, sk) or {}).get("id") or 0),
+                    "name": (_template_for_slot(data, p, sk) or {}).get("name") or "跟随主规范 / 通用规范",
+                }
+                for sk in ("opening", "task_book")
+            },
+        },
+        "summary": {
+            "score": score, "stages_completed": completed_stages, "stages_started": started_stages,
+            "stages_total": len(_STAGES), "chapters": len(chapters), "total_words": total_words,
+            "error_count": len(errors), "warning_count": len(warnings), "info_count": len(infos),
+            "checked_word_file": fname if doc_format else "",
+        },
+        "issues": issues,
+        "deterministic": {
+            "refs_count": len(refs_all), "foreign_refs": _foreign_refs(refs_all),
+            "keywords_count": kw_count, "total_words": total_words,
+            "doc_format": ({k: v for k, v in doc_format.items() if k != "text"} if doc_format else None),
+            "extra_requirements": extra,
+        },
+        "unsupported_checks": [
+            "文本编辑器内容无法精确判断分页、图片位置和实际排版，请导出/上传 .docx 做格式检查。",
+            "外文文献数量为语种启发式识别，建议人工核对。",
+        ],
+    }
+    return 200, out
+
+
+def _compare_docx_format(issues, prof, fmt, src_for):
+    src = src_for(["page", "body", "headings", "captions", "references"])
+    page_req = prof.get("page") or {}
+    page_act = fmt.get("page") or {}
+    req_m = page_req.get("margins_cm") or {}
+    act_m = page_act.get("margins_cm") or {}
+    label_map = {"top": "上边距", "bottom": "下边距", "left": "左边距", "right": "右边距"}
+    for k, cn in label_map.items():
+        if req_m.get(k) is not None and act_m.get(k) is not None:
+            if abs(float(req_m[k]) - float(act_m[k])) > 0.28:
+                _issue(issues, "warning", "word_format", "", 0,
+                       "Word 成稿%s与规范不一致" % cn,
+                       "%.2f cm" % float(act_m[k]), "%.2f cm" % float(req_m[k]),
+                       src, "fail", "在 Word 页面设置中调整为 %.2f cm（按模板要求核对）。" % float(req_m[k]))
+    body_req = prof.get("body") or {}
+    body_act = fmt.get("body") or {}
+    if body_req.get("size_pt") and body_act.get("size_pt"):
+        if abs(float(body_req["size_pt"]) - float(body_act["size_pt"])) > 0.6:
+            _issue(issues, "warning", "word_format", "", 0,
+                   "Word 成稿正文字号与规范不一致",
+                   "%.1f pt" % float(body_act["size_pt"]), "%.1f pt" % float(body_req["size_pt"]),
+                   src_for(["body", "size_pt"]), "fail", "将正文样式字号调整为 %.1f pt。" % float(body_req["size_pt"]))
+    req_font = str(body_req.get("font_cn") or "").strip()
+    act_font = str(body_act.get("font_cn") or "").strip()
+    if req_font and act_font and req_font not in act_font and act_font not in req_font:
+        _issue(issues, "warning", "word_format", "", 0,
+               "Word 成稿正文字体与规范可能不一致",
+               act_font, req_font, src_for(["body", "font_cn"]), "warning",
+               "将正文字体调整为「%s」；若模板使用样式继承，请在 Word 样式面板核对。" % req_font)
+    # 标题样式
+    used = fmt.get("headings_used") or {}
+    for h in (prof.get("headings") or {}).get("levels") or []:
+        lv = str(h.get("level"))
+        if lv not in used:
+            continue
+        act = used[lv]
+        if h.get("size_pt") and act.get("size_pt"):
+            if abs(float(h["size_pt"]) - float(act["size_pt"])) > 0.6:
+                _issue(issues, "warning", "word_format", "", 0,
+                       "%s级标题字号与规范不一致" % lv,
+                       "%.1f pt" % float(act["size_pt"]), "%.1f pt" % float(h["size_pt"]),
+                       src_for(["headings", "levels"]), "fail",
+                       "将 %s 级标题字号调整为 %.1f pt。" % (lv, float(h["size_pt"])))
+        if h.get("font_cn") and act.get("font_cn") and h["font_cn"] not in act["font_cn"]:
+            _issue(issues, "warning", "word_format", "", 0,
+                   "%s级标题字体与规范可能不一致" % lv,
+                   act["font_cn"], h["font_cn"], src_for(["headings", "levels"]), "warning",
+                   "将 %s 级标题字体调整为「%s」。" % (lv, h["font_cn"]))
+    # 引用上标
+    req_sup = (prof.get("references") or {}).get("citation_superscript")
+    if req_sup and int(fmt.get("citation_total") or 0) > 0:
+        if int(fmt.get("citation_superscript") or 0) == 0:
+            _issue(issues, "warning", "word_format", "", 0,
+                   "Word 成稿正文引用未使用上标",
+                   "0/%d 个引用为上标" % int(fmt["citation_total"]), "正文引用编号使用上标",
+                   src_for(["references", "citation_superscript"]), "fail",
+                   "将正文中的 [n] 引用标记设为上标。")
+    # 图表题注格式
+    cap_req = prof.get("captions") or {}
+    cap_act = fmt.get("captions") or {}
+    for typ, cn in (("figure", "图题"), ("table", "表题")):
+        r = cap_req.get(typ) or {}
+        a = cap_act.get(typ) or {}
+        if r.get("pattern") and a.get("pattern") and r["pattern"] != a["pattern"]:
+            _issue(issues, "warning", "word_format", "", 0,
+                   "Word 成稿%s编号格式与规范可能不一致" % cn,
+                   a["pattern"], r["pattern"], src_for(["captions", typ]), "warning",
+                   "按规范调整%s编号格式（如 %s）。" % (cn, r["pattern"]))
+    # 页码格式
+    pn_req = page_req.get("page_number") or {}
+    pn_act = page_act.get("page_number") or {}
+    if pn_req.get("front") and pn_act.get("front") and pn_req["front"].lower() != pn_act["front"].lower():
+        _issue(issues, "warning", "word_format", "", 0,
+               "Word 成稿前置部分页码格式与规范不一致",
+               pn_act["front"], pn_req["front"], src_for(["page", "page_number"]), "warning",
+               "前置部分页码使用 %s。" % pn_req["front"])
+
+
+def check_analyze(user, payload):
+    with _LOCK:
+        data = _load()
+        p = _project(data, payload.get("project_id"), user)
+        if not p:
+            return 404, {"error": "论文项目不存在"}
+        return _analyze_project(data, p, user, payload)
+
+
+def check_ai(user, payload):
+    with _LOCK:
+        data = _load()
+        p = _project(data, payload.get("project_id"), user)
+        if not p:
+            return 404, {"error": "论文项目不存在"}
+        code, result = _analyze_project(data, p, user, payload)
+        if code != 200:
+            return code, result
+        context, notes, terms = _context_for_project(data, p)
+        prof, _, _ = _profile_for_stage(data, p, "thesis")
+    issue_lines = []
+    for x in (result.get("issues") or [])[:35]:
+        issue_lines.append("- [%s][%s] %s（当前：%s；要求：%s；来源：%s；建议：%s）" % (
+            {"error": "阻塞", "warning": "建议", "info": "提示"}.get(x["level"], x["level"]),
+            x["category"], x["message"], x["current"], x["expected"], x["rule_source"], x["suggestion"]))
+    cfg = (load_config().get("agents") or {}).get("paper_writer") or prompt.default_paper_writer_agent()
+    base_system, _ = prompt.build_system_prompt(cfg)
+    rules = [
+        "【本次任务】论文综合诊断：根据服务端已经算出的检查结果、当前规范和项目资料，给出结构清晰、可执行的诊断建议。",
+        "只能引用给出的真实检查数据（字数、章节数、问题清单、规范名称），不得编造学校规定、文献、查重结果或检测结果。",
+        "输出中文，分为：总体判断（2～4 句）、优先修正项（按优先级列 3～6 条）、下一步行动（3～5 条）。不要输出 Markdown 代码块。",
+    ]
+    system = base_system + "\n" + "\n".join(rules)
+    user_msg = [
+        "【当前规范】%s（来源：%s，学校：%s，届别：%s）" % (
+            prof.get("name", "通用规范"), prof.get("source_type", ""), prof.get("school", "") or "未填写", prof.get("template_year", "") or "未填写"),
+        "【检查概览】" + json.dumps(result.get("summary") or {}, ensure_ascii=False),
+        "【检查问题清单】\n" + ("\n".join(issue_lines) or "无问题"),
+        "【项目资料摘要】\n" + (context[:2600] if context else "暂无阶段材料"),
+        "请基于以上真实检查结果输出综合诊断，不修改正文。",
+    ]
+    started = time.time()
+    content, reasoning, err = _call_model(system, [{"role": "user", "content": "\n\n".join(user_msg)}], cfg)
+    if err or not content:
+        return 502, {"error": err or "模型返回为空，可重试"}
+    out = {"ok": True, "diagnosis": _squash(content), "template": result.get("template"),
+           "summary": result.get("summary"), "model_name": _MODEL_NAME,
+           "thinking_ms": int((time.time() - started) * 1000)}
+    th = _clean_thinking(reasoning)
+    if th:
+        out["thinking"] = th
+    return 200, out
+
+
+def export_check_report(user, payload):
+    code, result = check_analyze(user, payload)
+    if code != 200:
+        return code, result
+    with _LOCK:
+        data = _load()
+        p = _project(data, payload.get("project_id"), user)
+        title = p.get("title", "论文") if p else "论文"
+    try:
+        from docx import Document
+        doc = Document()
+        doc.add_heading("论文综合检查报告", level=0)
+        doc.add_paragraph("论文题目：%s" % title)
+        t = result.get("template") or {}
+        doc.add_paragraph("生效规范：%s（%s %s）" % (t.get("name", "通用规范"), t.get("school", ""), t.get("template_year", "")))
+        s = result.get("summary") or {}
+        doc.add_paragraph("检查概览：评分 %s；阶段已完成 %s/%s；章节 %s 个；总字数 %s；阻塞 %s；建议 %s；提示 %s" % (
+            s.get("score", 0), s.get("stages_completed", 0), s.get("stages_total", 8),
+            s.get("chapters", 0), s.get("total_words", 0),
+            s.get("error_count", 0), s.get("warning_count", 0), s.get("info_count", 0)))
+        if payload.get("ai_summary"):
+            doc.add_heading("AI 综合诊断", level=1)
+            for line in str(payload.get("ai_summary")).splitlines():
+                if line.strip():
+                    doc.add_paragraph(line.strip())
+        doc.add_heading("问题清单", level=1)
+        for x in result.get("issues") or []:
+            lv = {"error": "阻塞", "warning": "建议", "info": "提示"}.get(x.get("level"), x.get("level"))
+            doc.add_heading("%s｜%s" % (lv, x.get("message", "")), level=2)
+            doc.add_paragraph("环节/章节：%s%s" % (dict(_STAGES).get(x.get("stage"), x.get("stage") or "全项目"),
+                                                ("（章节 ID %s）" % x["chapter_id"]) if x.get("chapter_id") else ""))
+            doc.add_paragraph("当前值：%s；要求值：%s；规则来源：%s；状态：%s" % (
+                x.get("current", ""), x.get("expected", ""), x.get("rule_source", ""), x.get("status", "")))
+            doc.add_paragraph("修改建议：" + x.get("suggestion", ""))
+        if result.get("unsupported_checks"):
+            doc.add_heading("检查边界", level=1)
+            for line in result["unsupported_checks"]:
+                doc.add_paragraph("· " + line)
+        import io
+        buf = io.BytesIO()
+        doc.save(buf)
+        filename = "%s-综合检查报告.docx" % title[:40]
+        return 200, buf.getvalue(), filename, "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    except Exception as e:
+        return 500, {"error": "检查报告导出失败：" + str(e)[:120]}
+
+
 # ---------- 路由分发 ----------
 
 def _qs(query, key, default=""):
@@ -1053,4 +1911,22 @@ def handle(method, path, query, data, user):
                                             "id": data.get("id") or _qs(query, "id")})
     if path == "/api/paper/ai/rewrite" and method == "POST":
         return ai_rewrite(user, data)
+    if path == "/api/paper/templates":
+        if method == "GET":
+            return list_templates(user)
+        if method in ("POST", "PUT"):
+            return save_template(user, data)
+        if method == "DELETE":
+            return delete_template(user, data.get("id") or _qs(query, "id"))
+    if path == "/api/paper/templates/parse" and method == "POST":
+        return parse_template_upload(user, data)
+    m = re.match(r"^/api/paper/projects/(\d+)/template$", path)
+    if m and method in ("PUT", "POST"):
+        body = dict(data)
+        body["project_id"] = int(m.group(1))
+        return bind_project_template(user, body)
+    if path == "/api/paper/check/analyze" and method == "POST":
+        return check_analyze(user, data)
+    if path == "/api/paper/check/ai" and method == "POST":
+        return check_ai(user, data)
     return 404, {"error": "not found", "service": "paper"}

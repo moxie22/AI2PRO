@@ -520,6 +520,9 @@ def _clean_thinking(text):
         ("检索结果", "筛选结果"),
         ("匹配度排名", "匹配情况"),
         ("匹配度", "匹配情况"),
+        ("Candidates", "符合条件的商品"),
+        ("candidates", "符合条件的商品"),
+        ("candidate", "商品"),
     ):
         s = s.replace(old, new)
     s = _clean_user_wording(s)

@@ -457,21 +457,20 @@
     var margin = 46;
     var availX = dx < 0 ? cx - margin : window.innerWidth - cx - margin;
     var availY = dy < 0 ? cy - margin : window.innerHeight - cy - margin;
-    // 以不超出视口为前提放大展开半径，按钮之间留足间距；双弧交错排布避免 6 个智能体挤成一团
-    var radius = Math.max(132, Math.min(236, Math.min(availX, availY) / 0.99));
+    // 单层规则扇形展开：统一半径 + 等角度间隔，避免按钮互叠，也保持扇形整齐顺序
+    var radius = Math.max(150, Math.min(252, Math.min(availX, availY) / 0.99));
     var visible = [];
     launcher.querySelectorAll('.ai-agent').forEach(function (el) {
       if (!el.classList.contains('off')) visible.push(el);
     });
     var n = visible.length;
-    var span = n <= 1 ? 0 : Math.min(84, 17 * (n - 1));
-    var innerR = Math.max(112, radius * 0.55);
+    var span = n <= 1 ? 0 : Math.min(82, 19 * (n - 1));
+    var startDeg = 45 - span / 2;
     visible.forEach(function (el, i) {
-      var deg = n <= 1 ? 45 : (4 + i * span / (n - 1));
+      var deg = n <= 1 ? 45 : (startDeg + i * span / (n - 1));
       var rad = deg * Math.PI / 180;
-      var rr = (n >= 4 && i % 2 === 1) ? innerR : radius;
-      var tx = dx * rr * Math.cos(rad);
-      var ty = dy * rr * Math.sin(rad);
+      var tx = dx * radius * Math.cos(rad);
+      var ty = dy * radius * Math.sin(rad);
       var bx = Math.min(Math.max(cx + tx, margin - 6), window.innerWidth - (margin - 6));
       var by = Math.min(Math.max(cy + ty, margin - 6), window.innerHeight - (margin - 6));
       el.style.setProperty('--tx', (bx - cx).toFixed(1) + 'px');

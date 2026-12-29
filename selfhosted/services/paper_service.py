@@ -813,6 +813,26 @@ def _clean_thinking(text):
     return s[:2200].rstrip() + ("…" if len(s) > 2200 else "")
 
 
+def _split_long_part(part, limit):
+    """长段优先在句子/词边界切分，避免把英文单词或中文句子从中间截断。"""
+    out, s = [], str(part or "")
+    while len(s) > limit:
+        window = s[:limit]
+        cut = 0
+        for sep in ("\n", "。", "！", "？", ". ", "! ", "? ", "; ", "；", "，", ", ", " "):
+            idx = window.rfind(sep)
+            if idx >= int(limit * 0.5):
+                cut = idx + (len(sep) if sep.endswith(" ") else 0)
+                break
+        if cut <= 0:
+            cut = limit
+        out.append(s[:cut])
+        s = s[cut:]
+    if s.strip():
+        out.append(s)
+    return out
+
+
 def _split_segments(text, limit=2400):
     text = str(text or "")
     if len(text) <= limit:
@@ -826,9 +846,8 @@ def _split_segments(text, limit=2400):
             if cur.strip():
                 chunks.append(cur)
             if len(part) > limit:
-                step = limit - 100
-                for i in range(0, len(part), step):
-                    chunks.append(part[i:i + step])
+                for piece in _split_long_part(part, limit):
+                    chunks.append(piece)
                 cur = ""
             else:
                 cur = part
@@ -1364,6 +1383,7 @@ _STAGE_AI_ACTIONS = {
     "task_book": ("task_parse", "task_outline"),
     "opening": ("opening_generate", "opening_section", "opening_diagnose"),
     "guidance": ("guidance_organize",),
+    "translation": ("translate_en_zh", "translate_zh_en", "translation_polish", "translation_term_check", "translation_from_attachment"),
     "initial_check": ("initial_check_generate",),
     "midterm": ("midterm_generate",),
 }
@@ -1372,6 +1392,9 @@ _STAGE_AI_LABELS = {
     "opening_generate": "生成开题报告", "opening_section": "补全缺失章节",
     "opening_diagnose": "诊断开题",
     "guidance_organize": "整理指导记录",
+    "translate_en_zh": "英译中", "translate_zh_en": "中译英",
+    "translation_polish": "润色译文", "translation_term_check": "术语统一检查",
+    "translation_from_attachment": "从附件生成译文",
     "initial_check_generate": "生成初期检查报告",
     "midterm_generate": "生成中期检查报告",
 }
@@ -1562,12 +1585,450 @@ def _progress_notes(progress):
         s["chapter_count"], s["total_words"], s["completed"], s["in_progress"], s["not_started"])
 
 
+# ---------- 046 外文译文辅助 ----------
+
+_TRANSLATION_ACTIONS = (
+    "translate_en_zh", "translate_zh_en", "translation_polish",
+    "translation_term_check", "translation_from_attachment",
+)
+_TRANSLATION_STYLES = {"academic": "学术论文", "literal": "通顺直译", "concise": "精简"}
+
+
+def _normalize_translation_text(text):
+    s = _squash(text)
+    s = s.replace("\r\n", "\n").replace("\r", "\n")
+    lines = [line.rstrip() for line in s.splitlines()]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+
+
+def _translation_lang(text):
+    s = str(text or "")
+    cjk = len(re.findall(r"[\u4e00-\u9fff]", s))
+    letters = len(re.findall(r"[A-Za-z]", s))
+    if cjk == 0:
+        return "en"
+    if letters == 0:
+        return "zh"
+    return "zh" if cjk >= letters * 0.3 else "en"
+
+
+def _term_pairs(terms):
+    out = []
+    for t in terms[:80]:
+        term = str(t.get("term") or "").strip()
+        repl = str(t.get("replacement") or "").strip()
+        if term:
+            out.append((term, repl or term))
+    return out
+
+
+def _target_term(term, repl, target):
+    """按目标语言从术语表 term→replacement 中选出应使用的译法。"""
+    if target == "zh":
+        if repl and repl != term and _has_cjk(repl):
+            return repl
+        if _has_cjk(term):
+            return term
+        return repl or term
+    if repl and repl != term and not _has_cjk(repl) and _has_cjk(term):
+        return repl
+    if not _has_cjk(term):
+        return term
+    return repl or term
+
+
+def _term_in_text(text, term):
+    s = str(text or "")
+    t = str(term or "")
+    if not t:
+        return False
+    if _has_cjk(t):
+        return t in s
+    return t.lower() in s.lower()
+
+
+def _term_pairs_used(terms):
+    return _term_pairs(terms)
+
+
+def _translation_term_report(source, terms, target):
+    """对现有译文做确定性的术语一致性核对（只核对译文中实际出现的术语）。"""
+    pairs = _term_pairs(terms)
+    used, missing, issues = [], [], []
+    for term, repl in pairs:
+        expected = _target_term(term, repl, target)
+        if not expected:
+            continue
+        hit = _term_in_text(source, expected)
+        if hit:
+            used.append({"term": term, "expected": expected})
+            continue
+        alt = term if target == "zh" else repl
+        alt_hit = False
+        if alt and alt != expected:
+            alt_hit = _term_in_text(source, alt)
+        if not alt_hit:
+            continue  # 与当前译文无关的术语不提示，避免误报
+        msg = "译文使用了「%s」，术语表指定译法为「%s」，建议统一" % (alt, expected)
+        missing.append({"term": term, "expected": expected, "found": alt})
+        issues.append(msg)
+    return {
+        "target_lang": target, "terms_total": len(pairs),
+        "used_count": len(used), "missing_count": len(missing),
+        "used": used[:30], "missing": missing[:30], "issues": issues[:30],
+    }
+
+
+def _extract_formula_tokens(text):
+    s = str(text or "")
+    pats = []
+    for pat in (r"\$\$?[^$\n]+\$\$?", r"\\[A-Za-z]+(?:\{[^{}]*\})?", r"\b[A-Za-z]\s*=\s*[A-Za-z0-9+\-*/^(). ]{2,}", r"\bO\([A-Za-z0-9\s+]+\)"):
+        pats.extend(re.findall(pat, s))
+    return list(dict.fromkeys([p.strip() for p in pats if str(p).strip()]))[:20]
+
+
+def _translation_result_checks(source, result, terms, target, lock_terms,
+                               preserve_format, preserve_citations, preserve_numbers):
+    """译文结构、数字/引用/公式、术语一致性检查。"""
+    warnings = []
+    pairs = _term_pairs(terms)
+    expected_count, matched, missing_terms = 0, 0, []
+    for term, repl in (pairs if lock_terms else []):
+        expected = _target_term(term, repl, target)
+        source_hit = _term_in_text(source, term) or (repl and repl != term and _term_in_text(source, repl))
+        if not source_hit or not expected:
+            continue
+        expected_count += 1
+        ok = _term_in_text(result, expected)
+        if ok:
+            matched += 1
+        else:
+            missing_terms.append({"term": term, "expected": expected})
+            warnings.append("术语「%s」指定译法「%s」未在译文中检测到，请核对或新增术语表" % (term, expected))
+    if lock_terms and not pairs:
+        warnings.append("项目术语表为空，未应用术语锁定；如有专业术语，请先在写作记录术语表新增")
+    if lock_terms and pairs and target == "zh":
+        allowed = set()
+        for term, repl in pairs:
+            allowed.add(term.lower())
+            allowed.add(repl.lower())
+        toks = []
+        for t in re.findall(r"\b[A-Za-z][A-Za-z\-]{3,}\b", result):
+            if t.lower() not in allowed and t not in toks:
+                toks.append(t)
+        if toks:
+            warnings.append("译文仍保留英文词：%s；如属专业术语，请核对或补充到术语表" % "、".join(toks[:6]))
+    nums_b, cites_b = _extract_patterns(source)
+    nums_a, cites_a = _extract_patterns(result)
+    missing_numbers, missing_cites = [], []
+    if preserve_numbers:
+        missing_numbers = list(dict.fromkeys([n for n in nums_b if nums_b.count(n) > nums_a.count(n)]))
+        if missing_numbers:
+            warnings.append("数字/百分比可能变化或缺失：" + "、".join(missing_numbers)[:120])
+    if preserve_citations:
+        missing_cites = list(dict.fromkeys([c for c in cites_b if c not in cites_a]))
+        if missing_cites:
+            warnings.append("引用标记可能缺失：" + "、".join(missing_cites)[:120])
+    if preserve_numbers:
+        fb = _extract_formula_tokens(source)
+        fa = _extract_formula_tokens(result)
+        missing_formulas = [f for f in fb if f not in fa]
+        if missing_formulas:
+            warnings.append("公式/符号可能缺失或改写：" + "、".join(missing_formulas)[:120])
+    else:
+        missing_formulas = []
+    src_paras = [l for l in str(source).splitlines() if l.strip()]
+    res_paras = [l for l in str(result).splitlines() if l.strip()]
+    if preserve_format and len(src_paras) > 1 and len(res_paras) < len(src_paras):
+        warnings.append("原文共 %d 个自然段/行，译文为 %d 个，段落结构可能被合并，请核对换行" % (len(src_paras), len(res_paras)))
+    return {
+        "warnings": warnings[:30],
+        "sections": [],
+        "translation": {
+            "target_lang": target,
+            "segments": 1,
+            "paragraphs_before": len(src_paras), "paragraphs_after": len(res_paras),
+            "terms_total": len(pairs), "terms_expected": expected_count, "terms_matched": matched,
+            "terms_missing": missing_terms[:20],
+            "numbers_missing": missing_numbers[:20], "citations_missing": missing_cites[:20],
+            "formulas_missing": missing_formulas[:20],
+            "lock_terms": bool(lock_terms), "preserve_format": bool(preserve_format),
+            "preserve_citations": bool(preserve_citations), "preserve_numbers": bool(preserve_numbers),
+        },
+    }
+
+
+def _ai_translation(user, payload, action):
+    """046 外文译文阶段：翻译、润色、术语检查与附件译文生成。"""
+    if action not in _TRANSLATION_ACTIONS:
+        return 400, {"error": "当前阶段不支持该 AI 操作"}
+    width = str(payload.get("translation_style") or "academic").strip()
+    if width not in _TRANSLATION_STYLES:
+        width = "academic"
+    style_label = _TRANSLATION_STYLES[width]
+    preserve_format = payload.get("preserve_format", True) is not False
+    preserve_citations = payload.get("preserve_citations", True) is not False
+    preserve_numbers = payload.get("preserve_numbers", True) is not False
+    lock_terms = payload.get("lock_terms", True) is not False
+    instruction = str(payload.get("instruction") or "").strip()[:800]
+    text_in = str(payload.get("text") or "").strip()
+    use_id = str(payload.get("use_attachment_id") or "").strip()
+
+    with _LOCK:
+        data = _load()
+        p = _project(data, payload.get("project_id"), user)
+        if not p:
+            return 404, {"error": "论文项目不存在"}
+        title = str(p.get("title") or "").strip()
+        if not title:
+            return 400, {"error": "请先在「项目设置」中填写论文题目，再使用 AI 处理"}
+        atts = _attachments_for(data, p["id"], "translation")
+        terms = [t for t in (data.get("terms") or {}).values() if int(t.get("project_id", 0)) == int(p["id"])]
+        current_text = str(_stage_obj(data, p["id"], "translation").get("content") or "").strip()
+        project = {
+            "title": title, "major": str(p.get("major") or ""), "advisor": str(p.get("advisor") or ""),
+            "description": str(p.get("description") or ""), "extra_requirements": str(p.get("extra_requirements") or ""),
+        }
+        chosen = next((a for a in atts if str(a.get("id")) == use_id), None) if use_id else None
+        if use_id and not chosen:
+            return 400, {"error": "指定的附件不存在或不属于外文译文阶段"}
+        chosen_text = str((chosen or {}).get("text_content") or "").strip()
+        first_parsed = next((a for a in atts if str(a.get("text_content") or "").strip()), None)
+        first_any = atts[0] if atts else None
+
+    def _attach_error():
+        if chosen is not None:
+            return "该附件无法提取文本（可能是扫描件），请粘贴原文或上传可解析的 Word/PDF/TXT 文件"
+        if first_any is not None:
+            return "当前阶段附件均无法提取文本（可能是扫描件），请粘贴原文或上传可解析的 Word/PDF/TXT 文件"
+        return "请先在外文译文阶段上传外文文档（Word/PDF/TXT），再生成译文"
+
+    source, source_label = "", ""
+    if action == "translation_from_attachment":
+        if use_id:
+            if not chosen:
+                return 400, {"error": "指定的附件不存在或不属于外文译文阶段"}
+            if not chosen_text:
+                return 400, {"error": _attach_error()}
+            source, source_label = chosen_text, "附件「%s」" % (chosen.get("filename") or "附件")
+        elif first_parsed is not None:
+            source = str(first_parsed.get("text_content") or "").strip()
+            source_label = "附件「%s」" % (first_parsed.get("filename") or "附件")
+        else:
+            return 400, {"error": _attach_error()}
+    elif action in ("translate_en_zh", "translate_zh_en"):
+        if text_in:
+            source, source_label = text_in, "本次输入/选中原文"
+        elif use_id:
+            if not chosen_text:
+                return 400, {"error": _attach_error()}
+            source, source_label = chosen_text, "附件「%s」" % (chosen.get("filename") or "附件")
+        elif current_text:
+            source, source_label = current_text, "外文译文当前正文"
+        elif first_parsed is not None:
+            source = str(first_parsed.get("text_content") or "").strip()
+            source_label = "附件「%s」" % (first_parsed.get("filename") or "附件")
+        else:
+            if first_any is not None:
+                return 400, {"error": _attach_error()}
+            return 400, {"error": "请先粘贴原文、选中左侧段落，或上传外文附件再翻译"}
+    else:  # translation_polish / translation_term_check
+        if text_in:
+            source, source_label = text_in, "本次输入/选中文本"
+        elif use_id:
+            if not chosen_text:
+                return 400, {"error": _attach_error()}
+            source, source_label = chosen_text, "附件「%s」" % (chosen.get("filename") or "附件")
+        elif current_text:
+            source, source_label = current_text, "外文译文当前正文"
+        elif first_parsed is not None:
+            source = str(first_parsed.get("text_content") or "").strip()
+            source_label = "附件「%s」" % (first_parsed.get("filename") or "附件")
+        else:
+            if first_any is not None:
+                return 400, {"error": _attach_error()}
+            return 400, {"error": "请先填写/生成译文，或粘贴需要处理的译文文本"}
+
+    if not source:
+        return 400, {"error": "原文内容为空，请粘贴或选择需要处理的文本"}
+    if len(source) > 30000:
+        return 413, {"error": "单次处理文本过长（约 %d 字符，上限 30000），请分段选择后再处理" % len(source)}
+
+    if action == "translate_en_zh":
+        direction, target = "en_zh", "zh"
+    elif action == "translate_zh_en":
+        direction, target = "zh_en", "en"
+    elif action == "translation_from_attachment":
+        d = str(payload.get("direction") or "auto").strip()
+        if d in ("en_zh", "zh_en"):
+            direction = d
+        else:
+            direction = "zh_en" if _translation_lang(source) == "zh" else "en_zh"
+        target = "zh" if direction == "en_zh" else "en"
+    elif action == "translation_polish":
+        target = _translation_lang(source)
+        direction = "polish_zh" if target == "zh" else "polish_en"
+    else:
+        target = _translation_lang(source)
+        direction = "term_check"
+
+    pairs = _term_pairs(terms)
+    notes = ["已读取项目信息：%s" % title, "已读取%s（%d 字）" % (source_label, _word_count(source))]
+    if atts:
+        notes.append("外文译文阶段附件 %d 个（已解析 %d 个）" % (
+            len(atts), len([a for a in atts if str(a.get("text_content") or "").strip()])))
+    if pairs:
+        notes.append("已读取项目术语表 %d 条" % len(pairs))
+    else:
+        notes.append("项目术语表为空，未应用术语锁定" if lock_terms else "项目术语表为空")
+
+    cfg = (load_config().get("agents") or {}).get("paper_writer") or prompt.default_paper_writer_agent()
+    base_system, _ = prompt.build_system_prompt(cfg)
+    project_block = "【论文项目】题目：%s；专业：%s；导师：%s" % (
+        project["title"], project["major"] or "未填写", project["advisor"] or "未填写")
+    if project["description"]:
+        project_block += "\n【项目说明】" + project["description"][:1200]
+    if project["extra_requirements"]:
+        project_block += "\n【导师/项目补充要求】" + project["extra_requirements"][:800]
+
+    thinkings = []
+    started = time.time()
+    if action == "translation_term_check":
+        tc = _translation_term_report(source, terms, target)
+        warnings = list(tc["issues"])
+        if not pairs:
+            warnings.append("项目术语表为空，无法核对指定译法；请先在写作记录术语表中新增常用术语")
+        system = base_system + "\n" + "\n".join([
+            "【本次任务】检查现有译文与项目术语表的一致性，输出术语检查报告，不改写全文。",
+            "输出四部分并保留标题：一、检查结论；二、术语使用明细；三、问题与建议；四、需补充的术语。",
+            "术语使用明细逐条说明术语表中与本译文相关的术语是否按指定译法使用；问题与建议要引用译文中的对应写法；需补充的术语仅根据译文实际出现的专业词提出，不得编造。",
+            "只基于提供的译文和术语表，不编造术语、文献或原文没有的信息；只输出报告正文，不输出解释、前言、Markdown 代码块或 Markdown 竖线表格，术语明细请用编号条目列出。",
+        ])
+        user_lines = [project_block]
+        if pairs:
+            user_lines.append("【项目术语表】" + "；".join("%s→%s" % (a, b) for a, b in pairs))
+        else:
+            user_lines.append("【项目术语表】空（尚未维护项目术语）")
+        stat_lines = ["术语表共 %d 条；已按指定译法使用 %d 条；未匹配 %d 条。" % (
+            tc["terms_total"], tc["used_count"], tc["missing_count"])]
+        for m in tc["missing"][:20]:
+            stat_lines.append("· 术语「%s」建议译法「%s」%s" % (
+                m.get("term"), m.get("expected"), ("，译文使用了「%s」" % m.get("found")) if m.get("found") else "，译文中未检测到"))
+        user_lines.append("【服务端术语核对（真实统计，报告中请直接引用）】\n" + "\n".join(stat_lines))
+        if instruction:
+            user_lines.append("【用户补充要求】" + instruction)
+        user_lines.append("【待检查译文（%s）】\n%s" % (source_label, source))
+        stage_cfg = dict(cfg)
+        stage_cfg["max_tokens"] = 4500
+        content, reasoning, err = _call_model(system, [{"role": "user", "content": "\n\n".join(user_lines)}], stage_cfg)
+        if err or not content:
+            return 502, {"error": (err or "模型返回为空") + "；原文未修改，可重试"}
+        result = _normalize_stage_text(content)
+        if not result:
+            return 502, {"error": "模型返回空内容，原文未修改，可重试"}
+        if reasoning:
+            thinkings.append(reasoning)
+        checks = {"warnings": warnings[:30], "sections": [], "term_check": tc}
+        segments_n = 1
+    else:
+        segments = _split_segments(source)
+        segments_n = len(segments)
+        is_polish = action == "translation_polish"
+        task_rule = (
+            "润色现有译文：在原语种内优化表达清晰度、学术语气与术语一致性；不改变原意、不增删事实或数据、不扩写原文没有的观点。"
+            if is_polish else
+            ("将用户提供的外文学术原文翻译为中文，忠实翻译，不扩写、不删减、不添加原文没有的观点或参考文献。"
+             if target == "zh" else
+             "将用户提供的中文学术原文翻译为英文，忠实翻译，不扩写、不删减、不添加原文没有的观点或参考文献。")
+        )
+        rules = [
+            "【本次任务】" + task_rule,
+            "翻译风格：" + style_label + "。",
+            "只基于用户提供的原文处理，不添加解释、前言、参考文献或 Markdown 代码块，不编造原文没有的信息。",
+        ]
+        if preserve_format:
+            rules.append("保留原文段落换行：原文有几个自然段，译文保持对应段落，不得合并段落。")
+        if preserve_citations:
+            rules.append("原样保留所有引用标记，如 [1]、[2-4]、(Author, 2024)，不得改动编号、遗漏或新增引用。")
+        if preserve_numbers:
+            rules.append("原样保留所有数字、百分比、年份、单位、公式和符号，不得四舍五入或改写数值。")
+        else:
+            rules.append("尽量保留原文数字、单位和公式符号。")
+        if lock_terms and pairs:
+            rules.append("必须优先使用项目术语表指定译法：" + "；".join("%s→%s" % (a, b) for a, b in pairs))
+        elif lock_terms and not pairs:
+            rules.append("项目术语表为空：遇专业术语使用规范常见译法，并在完成后提示用户将关键术语加入术语表。")
+        rules.append("只输出处理后的译文正文，不输出解释、标题说明或 Markdown 代码块。")
+        system = base_system + "\n" + "\n".join(rules)
+        results = []
+        for idx, seg in enumerate(segments):
+            ul = [project_block]
+            if pairs and lock_terms:
+                ul.append("【项目术语表】" + "；".join("%s→%s" % (a, b) for a, b in pairs))
+            if instruction:
+                ul.append("【用户补充要求】" + instruction)
+            if len(segments) > 1:
+                ul.append("【分段】第 %d/%d 段，请只处理本段正文，保持前后术语与语气一致。" % (idx + 1, len(segments)))
+                prev = results[-1] if results else ""
+                if prev:
+                    ul.append("【上一段译文末尾（仅用于衔接参考，不要重复翻译）】\n" + prev[-260:])
+            if is_polish:
+                ul.append("【译文开始】\n" + seg + "\n【译文结束】\n请润色以上译文，只输出润色后的译文正文。")
+            else:
+                ul.append("【原文开始】\n" + seg + "\n【原文结束】\n请翻译以上原文，只输出译文正文。")
+            stage_cfg = dict(cfg)
+            stage_cfg["max_tokens"] = 6000
+            content, reasoning, err = _call_model(system, [{"role": "user", "content": "\n\n".join(ul)}], stage_cfg)
+            if err or not content:
+                prefix = ("第 %d/%d 段处理失败：" % (idx + 1, len(segments))) if len(segments) > 1 else ""
+                return 502, {"error": prefix + (err or "模型返回为空") + "；原文未修改，可重试"}
+            part = _normalize_translation_text(content)
+            if not part:
+                prefix = ("第 %d/%d 段处理失败：" % (idx + 1, len(segments))) if len(segments) > 1 else ""
+                return 502, {"error": prefix + "模型返回空内容，原文未修改，可重试"}
+            results.append(part)
+            if reasoning:
+                thinkings.append(reasoning)
+        result = "\n\n".join(results)
+        checks = _translation_result_checks(
+            source, result, terms, target, lock_terms,
+            preserve_format, preserve_citations, preserve_numbers)
+        checks["translation"].update({
+            "direction": direction, "style": style_label, "segments": segments_n,
+            "source_chars": len(source), "result_chars": len(result),
+        })
+        checks["translation"]["target_lang"] = target
+
+    thinking_ms = int((time.time() - started) * 1000)
+    if action in ("translate_en_zh", "translate_zh_en", "translation_from_attachment"):
+        version_action = "translation_ai"
+    elif action == "translation_polish":
+        version_action = "translation_polish"
+    else:
+        version_action = "translation_term_check"
+    out = {
+        "ok": True, "action": action, "stage": "translation", "result": result,
+        "word_before": _word_count(source), "word_after": _word_count(result),
+        "segments": segments_n, "checks": checks, "context_notes": notes[:12],
+        "thinking_ms": thinking_ms, "model_name": _MODEL_NAME,
+        "version_action": version_action,
+    }
+    if action in ("translate_en_zh", "translate_zh_en", "translation_from_attachment", "translation_polish"):
+        out["translation_style"] = style_label
+    thinking = _clean_thinking("\n\n".join([t for t in thinkings if t])) if thinkings else ""
+    if thinking:
+        out["thinking"] = thinking
+    return 200, out
+
+
 def _normalize_stage_text(text):
     s = _squash(text)
     lines = []
     for line in s.splitlines():
         line = re.sub(r"^#{1,6}\s*", "", line)
         line = line.replace("**", "")
+        if re.match(r"^\s*\|?[\s:|\-]{3,}\|?\s*$", line):
+            continue  # 去掉模型偶发生成的 Markdown 表格分隔行
         lines.append(line.rstrip())
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
@@ -1769,6 +2230,8 @@ def ai_stage(user, payload):
         return 400, {"error": "当前阶段暂不支持阶段 AI"}
     if action not in _STAGE_AI_ACTIONS.get(stage, ()):
         return 400, {"error": "当前阶段不支持该 AI 操作"}
+    if stage == "translation":
+        return _ai_translation(user, payload, action)
 
     is_basic = stage in ("task_book", "opening")
     with _LOCK:

@@ -67,7 +67,7 @@
                     <div class="ag-inj-meta">顺序 {{ it.order }} · {{ condLabel(it.condition) }} · {{ scopeLabel(it.scope) }}</div>
                   </div>
                   <div class="ag-inj-ops">
-                    <button class="ui-btn ui-btn-default ui-btn-sm" @click="openInj(it)">编辑</button>
+                    <button class="ui-btn ui-btn-other" @click="openInj(it)">编辑</button>
                   </div>
                 </div>
               </div>
@@ -77,7 +77,7 @@
               <div class="ag-panel-head"><h4 class="ui-card-title">组装预览</h4></div>
               <div class="ag-preview-input">
                 <textarea class="ui-textarea" rows="2" v-model="sampleInput" placeholder="填写访客样例输入"></textarea>
-                <button v-perm="'btn:agents:preview'" class="ui-btn ui-btn-primary ui-btn-sm" @click="runPreview">生成预览</button>
+                <button v-perm="'btn:agents:preview'" class="ui-btn ui-btn-primary" @click="runPreview">生成预览</button>
               </div>
               <div v-if="preview" class="ag-preview">
                 <div class="ag-preview-left">
@@ -104,7 +104,7 @@
               <div>提示词槽位：{{ currentStage.slots }}</div>
               <div>配置归属：客服配置</div>
             </div>
-            <button class="ui-btn ui-btn-default ui-btn-sm" @click="goto('service')">前往客服配置</button>
+            <button class="ui-btn ui-btn-other" @click="goto('service')">前往客服配置</button>
           </div>
           </template>
 
@@ -134,7 +134,7 @@
               <div class="ag-panel-head"><h4 class="ui-card-title">组装预览</h4></div>
               <div class="ag-preview-input">
                 <textarea class="ui-textarea" rows="2" v-model="goSample" placeholder="填写样例棋局文本，留空使用示例棋盘"></textarea>
-                <button v-perm="'btn:agents:preview'" class="ui-btn ui-btn-primary ui-btn-sm" @click="runPreview">生成预览</button>
+                <button v-perm="'btn:agents:preview'" class="ui-btn ui-btn-primary" @click="runPreview">生成预览</button>
               </div>
               <div v-if="goPreview" class="ag-preview">
                 <div class="ag-preview-left">
@@ -173,7 +173,7 @@
               <div class="ag-panel-head"><h4 class="ui-card-title">组装预览</h4></div>
               <div class="ag-preview-input">
                 <textarea class="ui-textarea" rows="2" v-model="videoSample" placeholder="填写样例视频链接，查看提示词与工具约束"></textarea>
-                <button v-perm="'btn:agents:preview'" class="ui-btn ui-btn-primary ui-btn-sm" @click="runPreview">生成预览</button>
+                <button v-perm="'btn:agents:preview'" class="ui-btn ui-btn-primary" @click="runPreview">生成预览</button>
               </div>
               <div v-if="videoPreview" class="ag-preview">
                 <div class="ag-preview-left">
@@ -213,7 +213,7 @@
               <div class="ag-panel-head"><h4 class="ui-card-title">组装预览</h4></div>
               <div class="ag-preview-input">
                 <textarea class="ui-textarea" rows="2" v-model="guideSample" placeholder="填写样例商品咨询问题"></textarea>
-                <button v-perm="'btn:agents:preview'" class="ui-btn ui-btn-primary ui-btn-sm" @click="runPreview">生成预览</button>
+                <button v-perm="'btn:agents:preview'" class="ui-btn ui-btn-primary" @click="runPreview">生成预览</button>
               </div>
               <div v-if="guidePreview" class="ag-preview">
                 <div class="ag-preview-left">
@@ -253,7 +253,7 @@
               <div class="ag-panel-head"><h4 class="ui-card-title">组装预览</h4></div>
               <div class="ag-preview-input">
                 <textarea class="ui-textarea" rows="2" v-model="stockSample" placeholder="填写样例 A 股代码，查看提示词与工具约束"></textarea>
-                <button v-perm="'btn:agents:preview'" class="ui-btn ui-btn-primary ui-btn-sm" @click="runPreview">生成预览</button>
+                <button v-perm="'btn:agents:preview'" class="ui-btn ui-btn-primary" @click="runPreview">生成预览</button>
               </div>
               <div v-if="stockPreview" class="ag-preview">
                 <div class="ag-preview-left">

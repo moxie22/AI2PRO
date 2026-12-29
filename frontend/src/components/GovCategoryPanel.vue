@@ -6,9 +6,9 @@
           <h3 class="ui-section-title">类目专项治理</h3>
         </div>
         <div class="ui-row-actions">
-          <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="loading" @click="load">刷新</button>
-          <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="acting || !stats.unreviewed" @click="autoAcceptAll">自动采纳高置信度</button>
-          <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="acting || !pendingCommitCount" @click="commitAll">
+          <button class="ui-btn ui-btn-other" :disabled="loading" @click="load">刷新</button>
+          <button class="ui-btn ui-btn-other" :disabled="acting || !stats.unreviewed" @click="autoAcceptAll">自动采纳高置信度</button>
+          <button class="ui-btn ui-btn-primary" :disabled="acting || !pendingCommitCount" @click="commitAll">
             {{ acting ? '处理中…' : '批量提交（' + pendingCommitCount + '）' }}
           </button>
         </div>
@@ -51,7 +51,7 @@
           <option value="committed">已提交</option>
           <option value="rejected">已驳回</option>
         </select>
-        <button class="ui-btn ui-btn-default ui-btn-sm" @click="doSearch">搜索</button>
+        <button class="ui-btn ui-btn-other" @click="doSearch">搜索</button>
       </div>
 
       <div class="ui-table-wrap">
@@ -85,10 +85,10 @@
               <td><span class="ui-tag ui-tag-pill" :class="statusClass(r.status)"><i></i>{{ r.status }}</span></td>
               <td>
                 <div class="ui-row-actions">
-                  <button v-if="r.decision !== 'accepted' && r.decision !== 'override' && !r.committed" class="ui-link-btn" :disabled="acting" @click="reviewRow(r, 'accepted')">采纳建议</button>
-                  <button v-if="r.decision !== 'rejected' && !r.committed" class="ui-link-btn" :disabled="acting" @click="reviewRow(r, 'rejected')">驳回</button>
-                  <button v-if="!r.committed" class="ui-link-btn" :disabled="acting" @click="openOverride(r)">改判</button>
-                  <button v-if="r.decision && !r.committed" class="ui-link-btn" :disabled="acting" @click="reviewRow(r, 'reset')">撤销</button>
+                  <button v-if="r.decision !== 'accepted' && r.decision !== 'override' && !r.committed" class="ui-btn ui-btn-link" :disabled="acting" @click="reviewRow(r, 'accepted')">采纳建议</button>
+                  <button v-if="r.decision !== 'rejected' && !r.committed" class="ui-btn ui-btn-link" :disabled="acting" @click="reviewRow(r, 'rejected')">驳回</button>
+                  <button v-if="!r.committed" class="ui-btn ui-btn-link" :disabled="acting" @click="openOverride(r)">改判</button>
+                  <button v-if="r.decision && !r.committed" class="ui-btn ui-btn-link" :disabled="acting" @click="reviewRow(r, 'reset')">撤销</button>
                   <span v-if="r.committed" class="ui-sub">已落库</span>
                 </div>
               </td>
@@ -102,9 +102,9 @@
 
       <div v-if="pageMeta.pages > 1" class="ui-pager">
         <span>共 {{ pageMeta.total }} 条</span>
-        <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="page <= 1" @click="goPage(page - 1)">上一页</button>
+        <button class="ui-btn ui-btn-other" :disabled="page <= 1" @click="goPage(page - 1)">上一页</button>
         <span>{{ page }} / {{ pageMeta.pages }}</span>
-        <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="page >= pageMeta.pages" @click="goPage(page + 1)">下一页</button>
+        <button class="ui-btn ui-btn-other" :disabled="page >= pageMeta.pages" @click="goPage(page + 1)">下一页</button>
       </div>
     </div>
 
@@ -115,7 +115,7 @@
             </div>
             <div class="ui-filter-row" style="margin-top:0">
               <input class="ui-input wide" v-model="catKw" placeholder="输入品类名称 / 编码搜索本体类目" @keydown.enter="searchCats">
-              <button class="ui-btn ui-btn-default ui-btn-sm" @click="searchCats">搜索</button>
+              <button class="ui-btn ui-btn-other" @click="searchCats">搜索</button>
             </div>
             <div class="ui-table-wrap" style="max-height:320px">
               <DataTable v-if="catOptions.length">
@@ -125,7 +125,7 @@
                     <td class="ui-table-main">{{ c.name }}</td>
                     <td class="ui-code">{{ c.categoryPath }}</td>
                     <td class="ui-code">{{ c.categoryCode }}</td>
-                    <td><button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="acting" @click="confirmOverride(c)">改判为此类目</button></td>
+                    <td><button class="ui-btn ui-btn-primary" :disabled="acting" @click="confirmOverride(c)">改判为此类目</button></td>
                   </tr>
                 </tbody>
               </DataTable>

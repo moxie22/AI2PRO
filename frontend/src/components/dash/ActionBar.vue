@@ -1,6 +1,6 @@
 <template>
   <div class="action-bar">
-    <button v-if="back || useEmitBack" class="ui-btn ab-back" @click="onBack">
+    <button v-if="back || useEmitBack" class="ui-btn ui-btn-other" @click="onBack">
       <span class="ab-arrow">‹</span>{{ backLabel }}
     </button>
     <div v-if="showClock" class="ab-clock">
@@ -46,7 +46,7 @@ onBeforeUnmount(() => { if (timer) clearInterval(timer) })
 
 function kindClass(kind) {
   return ({
-    primary: 'ui-btn-primary', secondary: 'ui-btn-secondary', other: 'ui-btn-default',
+    primary: 'ui-btn-primary', secondary: 'ui-btn-secondary', other: 'ui-btn-other',
     danger: 'ui-btn-danger-plain', text: 'ui-btn-text'
   })[kind] || 'ui-btn-other'
 }
@@ -60,8 +60,8 @@ function onBack() {
 .action-bar{flex:0 0 auto;display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 12px;min-height:44px;
   background:var(--color-bg);border:1px solid var(--color-border);border-radius:var(--radius-lg);
   box-shadow:var(--shadow-card);margin-bottom:12px}
-.ab-back{color:var(--color-text-secondary);border-color:var(--color-border);background:var(--color-bg)}
-.ab-back:hover{color:var(--color-primary);border-color:var(--color-primary)}
+
+
 .ab-arrow{font-size:var(--font-size-page);line-height:0;margin-right:2px}
 .ab-clock{display:flex;align-items:baseline;gap:14px;min-width:0}
 .ab-datetime{font-family:var(--font-mono);font-size:var(--font-size-body);color:var(--color-text);font-weight:600;white-space:nowrap}

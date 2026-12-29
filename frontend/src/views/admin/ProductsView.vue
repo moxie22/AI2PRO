@@ -19,7 +19,7 @@
               <span class="pd-meta-item">
                 <span class="pd-meta-label">系统SKU</span>
                 <span class="pd-meta-val mono">{{ detail.id || '—' }}</span>
-                <button v-if="detail.id" type="button" class="pd-copy" title="复制系统SKU" @click="copyText(detail.id)">
+                <button v-if="detail.id" type="button" class="ui-btn ui-btn-link" title="复制系统SKU" @click="copyText(detail.id)">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                 </button>
               </span>
@@ -68,13 +68,13 @@
                   <tbody>
                     <tr>
                       <th>系统SKU</th>
-                      <td><div class="pd-code"><span class="mono">{{ detail.id || '—' }}</span><button v-if="detail.id" type="button" class="pd-copy" title="复制" @click="copyText(detail.id)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div></td>
+                      <td><div class="pd-code"><span class="mono">{{ detail.id || '—' }}</span><button v-if="detail.id" type="button" class="ui-btn ui-btn-link" title="复制" @click="copyText(detail.id)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div></td>
                       <th>系统SPU</th>
-                      <td><div class="pd-code"><span class="mono">{{ detail.systemSpu || '—' }}</span><button v-if="detail.systemSpu" type="button" class="pd-copy" title="复制" @click="copyText(detail.systemSpu)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div></td>
+                      <td><div class="pd-code"><span class="mono">{{ detail.systemSpu || '—' }}</span><button v-if="detail.systemSpu" type="button" class="ui-btn ui-btn-link" title="复制" @click="copyText(detail.systemSpu)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div></td>
                     </tr>
                     <tr>
                       <th>商品ID</th>
-                      <td colspan="3"><div class="pd-code"><span class="mono">{{ detail.sourceProductId || '—' }}</span><button v-if="detail.sourceProductId" type="button" class="pd-copy" title="复制" @click="copyText(detail.sourceProductId)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div></td>
+                      <td colspan="3"><div class="pd-code"><span class="mono">{{ detail.sourceProductId || '—' }}</span><button v-if="detail.sourceProductId" type="button" class="ui-btn ui-btn-link" title="复制" @click="copyText(detail.sourceProductId)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div></td>
                     </tr>
                     <tr>
                       <th>商品来源</th><td>{{ detail.source || '—' }}</td>
@@ -82,13 +82,13 @@
                     </tr>
                     <tr>
                       <th>供应商SKU</th>
-                      <td colspan="3"><div class="pd-code"><span class="mono">{{ detail.supplierSku || '—' }}</span><button v-if="detail.supplierSku" type="button" class="pd-copy" title="复制" @click="copyText(detail.supplierSku)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div></td>
+                      <td colspan="3"><div class="pd-code"><span class="mono">{{ detail.supplierSku || '—' }}</span><button v-if="detail.supplierSku" type="button" class="ui-btn ui-btn-link" title="复制" @click="copyText(detail.supplierSku)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div></td>
                     </tr>
                     <tr>
                       <th>上游SPU</th>
-                      <td><div class="pd-code"><span class="mono">{{ detail.upstreamSpu || '—' }}</span><button v-if="detail.upstreamSpu" type="button" class="pd-copy" title="复制" @click="copyText(detail.upstreamSpu)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div></td>
+                      <td><div class="pd-code"><span class="mono">{{ detail.upstreamSpu || '—' }}</span><button v-if="detail.upstreamSpu" type="button" class="ui-btn ui-btn-link" title="复制" @click="copyText(detail.upstreamSpu)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div></td>
                       <th>上游SKU</th>
-                      <td><div class="pd-code"><span class="mono">{{ detail.upstreamSku || '—' }}</span><button v-if="detail.upstreamSku" type="button" class="pd-copy" title="复制" @click="copyText(detail.upstreamSku)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div></td>
+                      <td><div class="pd-code"><span class="mono">{{ detail.upstreamSku || '—' }}</span><button v-if="detail.upstreamSku" type="button" class="ui-btn ui-btn-link" title="复制" @click="copyText(detail.upstreamSku)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div></td>
                     </tr>
                   </tbody>
                 </DataTable>
@@ -184,10 +184,10 @@
     <!-- 商品库列表 -->
     <div v-else class="view-scroll view-col">
       <ActionBar back back-label="返回工作台" back-view="overview" title="商品中心">
-        <a v-perm="'btn:products:import'" class="ui-btn ui-btn-secondary ui-btn-sm" href="/api/products/template" download>下载Excel模板</a>
-        <button v-perm="'btn:products:import'" class="ui-btn ui-btn-primary ui-btn-sm" @click="showImport = true">导入Excel</button>
-        <button v-perm="'btn:products:import'" class="ui-btn ui-btn-default ui-btn-sm" :disabled="rebuilding" @click="rebuildEmbeddings">{{ rebuilding ? '重建中…' : '重建商品向量' }}</button>
-        <button class="ui-btn ui-btn-other ui-btn-sm" @click="goGovernance">商品治理</button>
+        <a v-perm="'btn:products:import'" class="ui-btn ui-btn-secondary" href="/api/products/template" download>下载Excel模板</a>
+        <button v-perm="'btn:products:import'" class="ui-btn ui-btn-primary" @click="showImport = true">导入Excel</button>
+        <button v-perm="'btn:products:import'" class="ui-btn ui-btn-other" :disabled="rebuilding" @click="rebuildEmbeddings">{{ rebuilding ? '重建中…' : '重建商品向量' }}</button>
+        <button class="ui-btn ui-btn-other" @click="goGovernance">商品治理</button>
       </ActionBar>
       <div class="flex-card">
 
@@ -198,8 +198,8 @@
             <option value="bound">已挂本体类目</option>
             <option value="unbound">未挂本体类目</option>
           </select>
-          <button class="ui-btn ui-btn-secondary ui-btn-sm" @click="doSearch">查询</button>
-          <button class="ui-btn ui-btn-other ui-btn-sm" @click="reset">重置</button>
+          <button class="ui-btn ui-btn-secondary" @click="doSearch">查询</button>
+          <button class="ui-btn ui-btn-other" @click="reset">重置</button>
           <span class="ui-filter-count">{{ loading ? '加载中…' : '' }}</span>
         </FilterCard>
 
@@ -431,14 +431,9 @@ watch(routeId, (id) => {
 .pd-meta-val { color: var(--color-text); }
 .pd-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px; }
 .pd-meta-sep { width: 1px; height: 12px; background: var(--color-border); }
-.pd-copy {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 20px; height: 20px; flex: 0 0 20px; padding: 0; border: 0;
-  border-radius: var(--radius-sm); background: transparent;
-  color: var(--color-text-tertiary); cursor: pointer;
-}
-.pd-copy:hover { background: var(--color-primary-bg); color: var(--color-primary); }
-.pd-copy svg { width: 13px; height: 13px; }
+
+
+
 .pd-head-side { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
 .pd-status {
   display: inline-flex; align-items: center; gap: 5px;

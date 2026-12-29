@@ -7,8 +7,8 @@
           <h3 class="ui-section-title">商品治理任务</h3>
         </div>
         <div class="ui-row-actions">
-          <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="loading" @click="load">刷新</button>
-          <button class="ui-btn ui-btn-primary ui-btn-sm" @click="openNew">新建商品治理</button>
+          <button class="ui-btn ui-btn-other" :disabled="loading" @click="load">刷新</button>
+          <button class="ui-btn ui-btn-primary" @click="openNew">新建商品治理</button>
         </div>
       </div>
 
@@ -41,7 +41,7 @@
 
       <div class="ui-filter-row">
         <input class="ui-input wide" v-model="q" placeholder="搜索批次号 / 批次名称 / 商品范围 / 规则版本" @keydown.enter="doSearch">
-        <button class="ui-btn ui-btn-default ui-btn-sm" @click="doSearch">搜索</button>
+        <button class="ui-btn ui-btn-other" @click="doSearch">搜索</button>
       </div>
 
       <div class="ui-table-wrap">
@@ -79,11 +79,11 @@
               <td><span class="ui-tag ui-tag-pill" :class="statusClass(t.status)"><i></i>{{ t.status }}</span></td>
               <td>
                 <div class="ui-row-actions">
-                  <button v-if="t.status === '待执行'" class="ui-link-btn" :disabled="busyId === t.id" @click="runTask(t)">{{ busyId === t.id ? '执行中…' : '开始执行' }}</button>
-                  <button v-if="t.status === '待验收'" class="ui-link-btn" @click="openSample(t.id)">抽样验收</button>
-                  <button class="ui-link-btn" @click="openDetail(t.id)">结果</button>
-                  <button v-if="t.status === '待执行'" class="ui-link-btn danger" :disabled="busyId === t.id" @click="terminateTask(t)">终止</button>
-                  <button v-if="t.status === '待验收'" class="ui-link-btn danger" @click="openSample(t.id)">整批回退</button>
+                  <button v-if="t.status === '待执行'" class="ui-btn ui-btn-link" :disabled="busyId === t.id" @click="runTask(t)">{{ busyId === t.id ? '执行中…' : '开始执行' }}</button>
+                  <button v-if="t.status === '待验收'" class="ui-btn ui-btn-link" @click="openSample(t.id)">抽样验收</button>
+                  <button class="ui-btn ui-btn-link" @click="openDetail(t.id)">结果</button>
+                  <button v-if="t.status === '待执行'" class="ui-btn ui-btn-link danger" :disabled="busyId === t.id" @click="terminateTask(t)">终止</button>
+                  <button v-if="t.status === '待验收'" class="ui-btn ui-btn-link danger" @click="openSample(t.id)">整批回退</button>
                 </div>
               </td>
             </tr>
@@ -96,9 +96,9 @@
 
       <div v-if="pageMeta.pages > 1" class="ui-pager">
         <span>共 {{ pageMeta.total }} 个批次</span>
-        <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="page <= 1" @click="goPage(page - 1)">上一页</button>
+        <button class="ui-btn ui-btn-other" :disabled="page <= 1" @click="goPage(page - 1)">上一页</button>
         <span>{{ page }} / {{ pageMeta.pages }}</span>
-        <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="page >= pageMeta.pages" @click="goPage(page + 1)">下一页</button>
+        <button class="ui-btn ui-btn-other" :disabled="page >= pageMeta.pages" @click="goPage(page + 1)">下一页</button>
       </div>
     </div>
 
@@ -160,7 +160,7 @@
             <div v-if="newErr" class="ui-alert-error">{{ newErr }}</div>
     
       <template #footer>
-              <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="creating" @click="submitNew">{{ creating ? '创建中…' : '创建批次' }}</button>
+              <button class="ui-btn ui-btn-primary" :disabled="creating" @click="submitNew">{{ creating ? '创建中…' : '创建批次' }}</button>
     
       </template>
     </ModalDialog>
@@ -196,8 +196,8 @@
                     <td><span class="ui-tag ui-tag-pill ok ui-tag-green"><i></i>{{ s.system || '通过' }}</span></td>
                     <td>
                       <div class="ui-row-actions">
-                        <button class="ui-btn ui-btn-sm" :class="s.conclusion === '合格' ? 'ui-btn-primary' : 'ui-btn-default'" :disabled="judgingKey === s.id" @click="judge(s, '合格')">合格</button>
-                        <button class="ui-btn ui-btn-sm" :class="s.conclusion === '不合格' ? 'ui-btn-primary' : 'ui-btn-default'" :disabled="judgingKey === s.id" @click="judge(s, '不合格')">不合格</button>
+                        <button class="ui-btn" :class="s.conclusion === '合格' ? 'ui-btn-primary' : 'ui-btn-other'" :disabled="judgingKey === s.id" @click="judge(s, '合格')">合格</button>
+                        <button class="ui-btn" :class="s.conclusion === '不合格' ? 'ui-btn-primary' : 'ui-btn-other'" :disabled="judgingKey === s.id" @click="judge(s, '不合格')">不合格</button>
                       </div>
                     </td>
                     <td><input class="ui-input" style="width:130px" v-model="s.note" placeholder="判定说明" @change="saveNote(s)"></td>
@@ -213,9 +213,9 @@
             <div v-if="sampleErr" class="ui-alert-error">{{ sampleErr }}</div>
     
       <template #footer>
-              <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="acting" @click="terminateFromSample">终止批次</button>
-              <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="acting" @click="rollbackFromSample">整批回退</button>
-              <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="acting || !sampleRateInfo.passable" @click="acceptFromSample">{{ acting ? '处理中…' : '验收通过并落库' }}</button>
+              <button class="ui-btn ui-btn-other" :disabled="acting" @click="terminateFromSample">终止批次</button>
+              <button class="ui-btn ui-btn-other" :disabled="acting" @click="rollbackFromSample">整批回退</button>
+              <button class="ui-btn ui-btn-primary" :disabled="acting || !sampleRateInfo.passable" @click="acceptFromSample">{{ acting ? '处理中…' : '验收通过并落库' }}</button>
     
       </template>
     </ModalDialog>
@@ -305,7 +305,7 @@
               <label>回退原因</label>
               <div class="ui-form-field">
                 <input class="ui-input wide" v-model="detailRollbackReason" placeholder="人工回退原因（可选）">
-                <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="busyId === detail.id" @click="rollbackFromDetail">整批回退</button>
+                <button class="ui-btn ui-btn-other" :disabled="busyId === detail.id" @click="rollbackFromDetail">整批回退</button>
               </div>
             </div>
             <div v-if="detailErr" class="ui-alert-error">{{ detailErr }}</div>

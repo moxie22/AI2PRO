@@ -21,13 +21,13 @@
           </div>
           <div class="cn-pl-url">
             <code>{{ callbackUrls[p.key] || '' }}</code>
-            <button class="ui-btn ui-btn-default ui-btn-sm" @click.stop="copyUrl(p.key)">复制地址</button>
+            <button class="ui-btn ui-btn-other" @click.stop="copyUrl(p.key)">复制地址</button>
           </div>
           <div class="cn-pl-foot">
             <label class="ui-switch" @click.stop>
               <input type="checkbox" :checked="!!p.enabled" @change="e => toggleEnable(p.key, e)">启用
             </label>
-            <button v-perm="'btn:connectors:save'" class="ui-btn ui-btn-default ui-btn-sm"
+            <button v-perm="'btn:connectors:save'" class="ui-btn ui-btn-other"
               @click.stop="testPlatform(p.key)">测试连通性</button>
           </div>
           <div v-if="p.last_test" class="cn-pl-test" :class="{ bad: !p.last_test.ok }">
@@ -107,7 +107,7 @@
             </label>
           </div>
           <div class="ui-row-actions">
-            <button v-perm="'btn:connectors:push'" class="ui-btn ui-btn-primary ui-btn-sm"
+            <button v-perm="'btn:connectors:push'" class="ui-btn ui-btn-other"
               @click="sendPush">发送推送</button>
             <span v-if="pushResult" class="ui-muted" :class="{ errText: !pushResult.ok }">{{ pushResult.detail }}</span>
           </div>
@@ -117,7 +117,7 @@
             <select class="ui-select" v-model="eventTest.event">
               <option v-for="ev in events" :key="ev.key" :value="ev.key">{{ ev.label }}</option>
             </select>
-            <button v-perm="'btn:connectors:push'" class="ui-btn ui-btn-default ui-btn-sm"
+            <button v-perm="'btn:connectors:push'" class="ui-btn ui-btn-other"
               @click="triggerEvent">触发推送</button>
             <span v-if="eventResult" class="ui-muted">{{ eventResult }}</span>
           </div>
@@ -136,7 +136,7 @@
                 <option value="in">入站</option>
                 <option value="out">出站</option>
               </select>
-              <button class="ui-btn ui-btn-default ui-btn-sm" @click="loadMessages">刷新记录</button>
+              <button class="ui-btn ui-btn-other" @click="loadMessages">刷新记录</button>
             </div>
           </div>
           <div class="cn-log-scroll">

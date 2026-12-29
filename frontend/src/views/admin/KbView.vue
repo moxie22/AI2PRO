@@ -8,14 +8,14 @@
           <div class="wiki-search">
             <input id="kbWikiQuery" type="text" class="ui-input" v-model="query"
               placeholder="搜索知识库任意文档" @keydown.enter="doSearch">
-            <button id="kbWikiSearchBtn" class="ui-btn ui-btn-primary ui-btn-sm" @click="doSearch">搜索</button>
+            <button id="kbWikiSearchBtn" class="ui-btn ui-btn-primary" @click="doSearch">搜索</button>
           </div>
           <button id="kbWikiHome" class="wiki-home" :class="{ active: mode === 'home' }" @click="showHome">
             <span class="wiki-home-ico">⌂</span>主页
           </button>
           <div class="wiki-tree-head">
             <span>知识库</span>
-            <button v-if="can('btn:kb:save')" id="kbWikiAddLib" class="ui-btn ui-btn-default ui-btn-sm"
+            <button v-if="can('btn:kb:save')" id="kbWikiAddLib" class="ui-btn ui-btn-other"
               @click="openLibModal()">新增库</button>
           </div>
           <div class="wiki-tree">
@@ -25,9 +25,9 @@
                   @click="toggleExpand(lib.id)">{{ expanded[lib.id] ? '▾' : '▸' }}</button>
                 <button class="wiki-lib-name" @click="openLibrary(lib.id)">{{ lib.name }}</button>
                 <span class="wiki-num">{{ lib.doc_count }}</span>
-                <button v-if="can('btn:kb:save')" class="wiki-mini" title="编辑库"
+                <button v-if="can('btn:kb:save')" class="ui-btn ui-btn-link" title="编辑库"
                   @click="openLibModal(lib)">✎</button>
-                <button v-if="can('btn:kb:delete')" class="wiki-mini" title="删除库"
+                <button v-if="can('btn:kb:delete')" class="ui-btn ui-btn-link danger" title="删除库"
                   @click="removeLibrary(lib)">×</button>
               </div>
               <div v-show="expanded[lib.id]" class="wiki-docs">
@@ -91,7 +91,7 @@
             <p v-if="currentLibrary.description" class="wiki-intro">{{ currentLibrary.description }}</p>
             <p class="wiki-sub">创建者 {{ currentLibrary.created_by }} · 创建时间 {{ currentLibrary.created_at }} · 文档 {{ currentLibrary.doc_count }} 份</p>
             <div class="wiki-actions">
-              <button v-if="can('btn:kb:save')" id="kbWikiUpload" class="ui-btn ui-btn-primary ui-btn-sm"
+              <button v-if="can('btn:kb:save')" id="kbWikiUpload" class="ui-btn ui-btn-primary"
                 @click="openUpload()">上传文档</button>
             </div>
             <div class="ui-table-wrap">
@@ -108,8 +108,8 @@
                     <td class="ui-table-num">{{ d.call_count }}</td>
                     <td>
                       <div class="ui-row-actions">
-                        <button class="ui-btn ui-btn-default ui-btn-sm" @click="openDoc(d.id)">预览</button>
-                        <button v-if="can('btn:kb:delete')" class="ui-btn ui-btn-danger-plain ui-btn-sm"
+                        <button class="ui-btn ui-btn-other" @click="openDoc(d.id)">预览</button>
+                        <button v-if="can('btn:kb:delete')" class="ui-btn ui-btn-danger-plain"
                           @click="removeDoc(d)">删除</button>
                       </div>
                     </td>
@@ -131,10 +131,10 @@
               <span>大小 <b>{{ fmtSize(currentDoc.size) }}</b></span>
             </div>
             <div class="wiki-actions">
-              <a class="ui-btn ui-btn-default ui-btn-sm" :href="downloadUrl" target="_blank" rel="noopener">下载原文件</a>
-              <button v-if="can('btn:kb:save')" id="kbWikiUpdateDoc" class="ui-btn ui-btn-primary ui-btn-sm"
+              <a class="ui-btn ui-btn-other" :href="downloadUrl" target="_blank" rel="noopener">下载原文件</a>
+              <button v-if="can('btn:kb:save')" id="kbWikiUpdateDoc" class="ui-btn ui-btn-primary"
                 @click="openUpload(currentDoc)">上传更新版本</button>
-              <button v-if="can('btn:kb:delete')" class="ui-btn ui-btn-danger-plain ui-btn-sm"
+              <button v-if="can('btn:kb:delete')" class="ui-btn ui-btn-danger-plain"
                 @click="removeDoc(currentDoc)">删除文档</button>
             </div>
             <div id="kbWikiPreview" class="wiki-preview">
@@ -144,7 +144,7 @@
               <div v-else-if="preview.kind === 'html'" class="wiki-doc-html" v-html="preview.html"></div>
               <div v-else class="ui-empty-card">
                 <p>{{ preview.message || '该格式暂不支持在线预览，请下载查看' }}</p>
-                <a class="ui-btn ui-btn-primary ui-btn-sm" :href="preview.downloadUrl || downloadUrl" target="_blank" rel="noopener">下载查看</a>
+                <a class="ui-btn ui-btn-primary" :href="preview.downloadUrl || downloadUrl" target="_blank" rel="noopener">下载查看</a>
               </div>
             </div>
           </div>
@@ -163,7 +163,7 @@
                 <div class="wiki-comment-meta">
                   <b>{{ c.author }}</b>
                   <span>{{ c.created_at }}</span>
-                  <button v-if="c.author === myName" class="wiki-mini" title="删除留言" @click="removeComment(c)">×</button>
+                  <button v-if="c.author === myName" class="ui-btn ui-btn-link danger" title="删除留言" @click="removeComment(c)">×</button>
                 </div>
                 <div class="wiki-comment-text">{{ c.content }}</div>
               </div>
@@ -173,7 +173,7 @@
           <div class="wiki-comment-form">
             <textarea id="kbWikiComment" class="ui-textarea" rows="3" v-model="commentText"
               placeholder="发表你的看法，Ctrl + Enter 发布" @keydown.ctrl.enter="addComment"></textarea>
-            <button id="kbWikiCommentSend" class="ui-btn ui-btn-primary ui-btn-sm" @click="addComment">发布</button>
+            <button id="kbWikiCommentSend" class="ui-btn ui-btn-primary" @click="addComment">发布</button>
           </div>
         </aside>
       </div>
@@ -189,8 +189,8 @@
         </div>
       </div>
       <template #footer>
-        <button class="ui-btn ui-btn-default ui-btn-sm" @click="libModal = false">取消</button>
-        <button id="kbWikiLibSave" class="ui-btn ui-btn-primary ui-btn-sm" @click="saveLibrary">保存</button>
+        <button class="ui-btn ui-btn-other" @click="libModal = false">取消</button>
+        <button id="kbWikiLibSave" class="ui-btn ui-btn-primary" @click="saveLibrary">保存</button>
       </template>
     </ModalDialog>
 
@@ -211,8 +211,8 @@
         </div>
       </div>
       <template #footer>
-        <button class="ui-btn ui-btn-default ui-btn-sm" @click="uploadModal = false">取消</button>
-        <button id="kbWikiDocUpload" class="ui-btn ui-btn-primary ui-btn-sm" :disabled="uploading"
+        <button class="ui-btn ui-btn-other" @click="uploadModal = false">取消</button>
+        <button id="kbWikiDocUpload" class="ui-btn ui-btn-primary" :disabled="uploading"
           @click="submitUpload">{{ uploading ? '上传中…' : '上传入库' }}</button>
       </template>
     </ModalDialog>
@@ -472,8 +472,8 @@ onMounted(reloadAll)
 .wiki-doc-mark{font-family:Georgia,serif;color:var(--muted);flex:0 0 auto}
 .wiki-doc-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wiki-num{font-size:11px;color:var(--muted);flex:0 0 auto}
-.wiki-mini{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:12px;padding:1px 4px;border-radius:4px;line-height:1}
-.wiki-mini:hover{background:var(--color-bg-hover);color:var(--color-danger)}
+
+
 .wiki-empty-sm{font-size:12px;color:var(--muted);padding:8px 10px}
 .wiki-side-empty{padding:12px 10px}
 .wiki-main{min-width:0;overflow-y:auto;padding:26px 34px 40px;background:var(--card)}
@@ -501,7 +501,7 @@ onMounted(reloadAll)
 .wiki-comment-body{flex:1;min-width:0}
 .wiki-comment-meta{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--muted);margin-bottom:3px}
 .wiki-comment-meta b{color:var(--txt);font-size:12px}
-.wiki-comment-meta .wiki-mini{margin-left:auto}
+.wiki-comment-meta .ui-btn-link{margin-left:auto}
 .wiki-comment-text{font-size:12.5px;line-height:1.6;color:var(--color-text-secondary);white-space:pre-wrap;word-break:break-word}
 .wiki-comment-form{padding:10px 12px 14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
 .wiki-comment-form .ui-textarea{font-size:12px;padding:7px 9px}

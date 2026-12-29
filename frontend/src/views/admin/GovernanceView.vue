@@ -11,8 +11,8 @@
             <p class="gv-desc">先看治理前商品，配置并一键生成治理结果，确认落库后查看标准商品和治理报告。</p>
           </div>
           <div class="gv-top-actions">
-            <button class="ui-btn ui-btn-default" @click="goTab('config')">治理配置</button>
-            <button class="ui-btn ui-btn-default" :disabled="quickBusy" @click="openQuickConfirm('ai')">AI 治理</button>
+            <button class="ui-btn ui-btn-other" @click="goTab('config')">治理配置</button>
+            <button class="ui-btn ui-btn-other" :disabled="quickBusy" @click="openQuickConfirm('ai')">AI 治理</button>
             <button class="ui-btn ui-btn-primary" :disabled="quickBusy" @click="openQuickConfirm('rule')">
               {{ quickBusy ? '正在生成治理结果…' : '一键治理' }}
             </button>
@@ -58,12 +58,12 @@
               <option value="unbound">待挂类目</option>
               <option value="partial">待补属性</option>
             </select>
-            <button class="ui-btn ui-btn-default ui-btn-sm" @click="searchBefore">查询</button>
+            <button class="ui-btn ui-btn-other" @click="searchBefore">查询</button>
           </div>
           <div v-if="selectedIds.length" class="gv-toolbar-right">
             <span class="gv-selected-text">已选 {{ selectedIds.length }} 件</span>
-            <button class="ui-btn ui-btn-default ui-btn-sm" @click="clearSelection">清空</button>
-            <button class="ui-btn ui-btn-primary ui-btn-sm" @click="useSelected">治理所选</button>
+            <button class="ui-btn ui-btn-other" @click="clearSelection">清空</button>
+            <button class="ui-btn ui-btn-primary" @click="useSelected">治理所选</button>
           </div>
         </div>
 
@@ -112,7 +112,7 @@
                     缺：{{ p.missingRequired.slice(0, 2).join('、') }}{{ p.missingRequired.length > 2 ? ' 等' : '' }}
                   </div>
                 </td>
-                <td><button class="ui-link-btn" type="button" @click="openDetail(p.id)">查看详情</button></td>
+                <td><button class="ui-btn ui-btn-link" type="button" @click="openDetail(p.id)">查看详情</button></td>
               </tr>
               <tr v-if="before.loading">
                 <td colspan="8" class="ui-empty">加载中…</td>
@@ -221,7 +221,7 @@
         </div>
 
         <div class="gv-config-foot">
-          <button v-perm="'btn:governance:config'" class="ui-btn ui-btn-default" @click="saveConfig()">保存配置</button>
+          <button v-perm="'btn:governance:config'" class="ui-btn ui-btn-other" @click="saveConfig()">保存配置</button>
           <button class="ui-btn ui-btn-primary" :disabled="quickBusy || !cfg.dimensions.length || !scopeCount"
             @click="openConfigConfirm">{{ quickBusy ? '正在生成治理结果…' : '保存并执行治理' }}</button>
         </div>
@@ -243,7 +243,7 @@
               <option value="attribute">属性变化</option>
               <option value="title">标题变化</option>
             </select>
-            <button class="ui-btn ui-btn-default ui-btn-sm" @click="searchAfter">查询</button>
+            <button class="ui-btn ui-btn-other" @click="searchAfter">查询</button>
           </div>
         </div>
 
@@ -309,10 +309,10 @@
                   </td>
                   <td class="gv-time">{{ (p.governance && p.governance.acceptedAt) || p.updatedAt || '—' }}</td>
                   <td>
-                    <button class="ui-link-btn" type="button" @click="toggleAfterExpand(p.id)">
+                    <button class="ui-btn ui-btn-link" type="button" @click="toggleAfterExpand(p.id)">
                       {{ expandedAfterId === p.id ? '收起对比' : '查看对比' }}
                     </button>
-                    <button class="ui-link-btn" type="button" @click="openDetail(p.id)">详情</button>
+                    <button class="ui-btn ui-btn-link" type="button" @click="openDetail(p.id)">详情</button>
                   </td>
                 </tr>
                 <tr v-if="expandedAfterId === p.id" class="gv-expand-row">
@@ -390,9 +390,9 @@
                   </p>
                 </div>
                 <div class="gv-report-actions">
-                  <button v-if="reportTask.status === '待验收'" class="ui-btn ui-btn-primary ui-btn-sm" @click="openConfirm(reportTask)">继续确认落库</button>
-                  <button v-if="reportTask.status === '待验收'" class="ui-btn ui-btn-default ui-btn-sm" @click="askRollback(reportTask)">放弃批次</button>
-                  <button v-if="reportTask.status === '已落库'" class="ui-btn ui-btn-danger-plain ui-btn-sm" @click="askRollback(reportTask)">整批回退</button>
+                  <button v-if="reportTask.status === '待验收'" class="ui-btn ui-btn-primary" @click="openConfirm(reportTask)">继续确认落库</button>
+                  <button v-if="reportTask.status === '待验收'" class="ui-btn ui-btn-other" @click="askRollback(reportTask)">放弃批次</button>
+                  <button v-if="reportTask.status === '已落库'" class="ui-btn ui-btn-danger-plain" @click="askRollback(reportTask)">整批回退</button>
                 </div>
               </div>
 
@@ -429,8 +429,8 @@
 
               <div v-if="reportFiltered.length > reportPageSize" class="ui-pager">
                 <span>共 {{ reportFiltered.length }} 件，第 {{ reportCurrentPage }} / {{ reportTotalPages }} 页</span>
-                <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="reportCurrentPage <= 1" @click="reportPage = reportCurrentPage - 1">上一页</button>
-                <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="reportCurrentPage >= reportTotalPages" @click="reportPage = reportCurrentPage + 1">下一页</button>
+                <button class="ui-btn ui-btn-other" :disabled="reportCurrentPage <= 1" @click="reportPage = reportCurrentPage - 1">上一页</button>
+                <button class="ui-btn ui-btn-other" :disabled="reportCurrentPage >= reportTotalPages" @click="reportPage = reportCurrentPage + 1">下一页</button>
               </div>
 
               <div v-if="reportTask.logs && reportTask.logs.length" class="gv-report-logs">
@@ -496,9 +496,9 @@
                     <span>{{ s.id }} · {{ (s.dimensions || []).join(' / ') || '—' }}</span>
                   </div>
                   <div class="gv-sample-actions">
-                    <button class="ui-btn ui-btn-sm" :class="s.conclusion === '合格' ? 'ui-btn-primary' : 'ui-btn-default'"
+                    <button class="ui-btn" :class="s.conclusion === '合格' ? 'ui-btn-primary' : 'ui-btn-other'"
                       @click="judgeSample(s, '合格')">合格</button>
-                    <button class="ui-btn ui-btn-sm" :class="s.conclusion === '不合格' ? 'ui-btn-primary' : 'ui-btn-default'"
+                    <button class="ui-btn" :class="s.conclusion === '不合格' ? 'ui-btn-primary' : 'ui-btn-other'"
                       @click="judgeSample(s, '不合格')">不合格</button>
                   </div>
                 </div>
@@ -512,12 +512,12 @@
             <GovCompareTable :rows="confirmPagedRows" empty-text="本批次没有产生需要变更的治理建议，可直接确认完成，或稍后放弃。" />
             <div v-if="confirmRows.length > confirmPageSize" class="ui-pager">
               <span>共 {{ confirmRows.length }} 件，第 {{ confirmCurrentPage }} / {{ confirmTotalPages }} 页</span>
-              <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="confirmCurrentPage <= 1" @click="confirmPage = confirmCurrentPage - 1">上一页</button>
-              <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="confirmCurrentPage >= confirmTotalPages" @click="confirmPage = confirmCurrentPage + 1">下一页</button>
+              <button class="ui-btn ui-btn-other" :disabled="confirmCurrentPage <= 1" @click="confirmPage = confirmCurrentPage - 1">上一页</button>
+              <button class="ui-btn ui-btn-other" :disabled="confirmCurrentPage >= confirmTotalPages" @click="confirmPage = confirmCurrentPage + 1">下一页</button>
             </div>
     
       <template #footer>
-              <button class="ui-btn ui-btn-default" :disabled="confirmBusy || !sampleDirtyCount" @click="saveSampleJudgments()">
+              <button class="ui-btn ui-btn-other" :disabled="confirmBusy || !sampleDirtyCount" @click="saveSampleJudgments()">
                 保存判定{{ sampleDirtyCount ? '（' + sampleDirtyCount + '）' : '' }}
               </button>
               <button class="ui-btn ui-btn-primary" :disabled="confirmBusy || !confirmSampleInfo.passable" @click="confirmAccept">

@@ -1,7 +1,7 @@
 <template>
   <ModalDialog :model-value="visible" :title="`${recordsMode ? '本体导入记录' : '导入本体 Excel'}`" subtitle="本体源表 A/B/C/D/E" @update:model-value="close" width="wide">
     <template #head-actions>
-      <button class="ui-link-btn" @click="toggleRecords">{{ recordsMode ? '返回导入' : '导入记录' }}</button>
+      <button class="ui-btn ui-btn-link" @click="toggleRecords">{{ recordsMode ? '返回导入' : '导入记录' }}</button>
     </template>
     <template #after-head>
       <div v-if="!recordsMode" class="pim-steps">
@@ -45,9 +45,9 @@
                     </td>
                     <td><span class="ui-tag ui-tag-pill" :class="statusClass(row.status)"><i></i>{{ row.status || '—' }}</span></td>
                     <td>
-                      <button class="ui-link-btn" @click="openRecordDetail(row.batchNo)">详情</button>
-                      <button v-if="row.fileId" class="ui-link-btn" @click="downloadFile(row.fileId)">原文件</button>
-                      <button v-if="row.status === '已更新'" class="ui-link-btn danger" @click="rollbackBatch(row.batchNo)">回滚</button>
+                      <button class="ui-btn ui-btn-link" @click="openRecordDetail(row.batchNo)">详情</button>
+                      <button v-if="row.fileId" class="ui-btn ui-btn-link" @click="downloadFile(row.fileId)">原文件</button>
+                      <button v-if="row.status === '已更新'" class="ui-btn ui-btn-link danger" @click="rollbackBatch(row.batchNo)">回滚</button>
                     </td>
                   </tr>
                 </tbody>
@@ -85,7 +85,7 @@
                   <div class="pim-file-name">{{ selectedFile.name }}</div>
                   <div class="ui-table-sub">{{ formatSize(selectedFile.size) }} · 已选择</div>
                 </div>
-                <button class="ui-link-btn danger" @click.stop="clearFile">移除</button>
+                <button class="ui-btn ui-btn-link danger" @click.stop="clearFile">移除</button>
               </div>
             </template>
           </div>

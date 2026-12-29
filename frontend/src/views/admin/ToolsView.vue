@@ -8,7 +8,7 @@
     <div class="ui-chips" id="catChips">
       <button v-for="c in cats" :key="c" class="ui-chip" :class="{ active: store.filterCat === c }" @click="setCat(c)">{{ c }}</button>
         </div>
-        <button class="ui-btn ui-btn-other ui-btn-sm" @click="reset">重置</button>
+        <button class="ui-btn ui-btn-other" @click="reset">重置</button>
       </FilterCard>
       <div class="list-scroll"><div class="toolgrid" id="toolGrid">
         <div class="tool" v-for="t in pageTools" :key="t.name" :class="{ off: !t.enabled }">
@@ -25,14 +25,14 @@
               <label>{{ k }}{{ isRequired(t, k) ? ' *' : '' }}</label>
               <input class="ui-input" type="text" v-model="argValues[t.name + '.' + k]" :placeholder="t.parameters.properties[k].description || ''">
             </div>
-            <button v-perm="'btn:tools:test'" class="ui-btn ui-btn-primary ui-btn-sm" @click="runTest(t)">运行测试</button>
+            <button v-perm="'btn:tools:test'" class="ui-btn ui-btn-primary" @click="runTest(t)">运行测试</button>
             <div class="test-result" v-text="testResults[t.name] || ''"></div>
           </div>
           <div class="tool-actions" :id="'toolUsage_' + t.name">
             <span class="tool-calls">累计调用 <b>{{ t.call_count || 0 }}</b> 次</span>
             <div class="ui-row-actions">
-              <button class="ui-btn ui-btn-default ui-btn-sm" @click="openUsage(t.name)">调用记录</button>
-              <button class="ui-btn ui-btn-default ui-btn-sm" @click="togglePanel(t.name)">测试接口</button>
+              <button class="ui-btn ui-btn-other" @click="openUsage(t.name)">调用记录</button>
+              <button class="ui-btn ui-btn-other" @click="togglePanel(t.name)">测试接口</button>
             </div>
           </div>
         </div>

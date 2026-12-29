@@ -8,11 +8,11 @@
           <option value="">选择系统用户</option>
           <option v-for="u in users" :key="u.username" :value="u.username">{{ u.username }}（{{ u.display_name }}）</option>
         </select>
-        <button class="ui-btn ui-btn-other ui-btn-sm" :disabled="!selectedUser" @click="selectAll">全选全部</button>
-        <button class="ui-btn ui-btn-other ui-btn-sm" :disabled="!selectedUser" @click="clearAll">清空权限</button>
+        <button class="ui-btn ui-btn-other" :disabled="!selectedUser" @click="selectAll">全选全部</button>
+        <button class="ui-btn ui-btn-other" :disabled="!selectedUser" @click="clearAll">清空权限</button>
         <span class="p-spacer"></span>
         <span class="p-summary">已勾选 <b>{{ checked.size }}</b> / {{ catalog.all_permissions.length }} 项</span>
-        <button v-if="can('btn:permissions:save')" class="ui-btn ui-btn-primary ui-btn-sm"
+        <button v-if="can('btn:permissions:save')" class="ui-btn ui-btn-primary"
           :disabled="!selectedUser || saving" @click="save">{{ saving ? '保存中…' : '保存权限配置' }}</button>
       </FilterCard>
 
@@ -22,7 +22,7 @@
         <div v-for="mod in catalog.modules" :key="mod.key" class="ui-card p-mod">
           <div class="p-mod-head">
             <h4>{{ mod.label }}</h4>
-            <button class="ui-btn ui-btn-other ui-btn-sm" @click="toggleModule(mod)">
+            <button class="ui-btn ui-btn-other" @click="toggleModule(mod)">
               {{ moduleAll(mod) ? '取消本模块' : '全选本模块' }}
             </button>
           </div>

@@ -6,8 +6,8 @@
           <h3 class="ui-section-title">属性合理性检测</h3>
         </div>
         <div class="ui-row-actions">
-          <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="loading" @click="load">刷新</button>
-          <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="!exportList.length" @click="downloadExport">
+          <button class="ui-btn ui-btn-other" :disabled="loading" @click="load">刷新</button>
+          <button class="ui-btn ui-btn-other" :disabled="!exportList.length" @click="downloadExport">
             导出清单（{{ exportList.length }}）
           </button>
         </div>
@@ -40,7 +40,7 @@
           <option value="已修正">已修正</option>
           <option value="已标误报">已标误报</option>
         </select>
-        <button class="ui-btn ui-btn-default ui-btn-sm" @click="doSearch">搜索</button>
+        <button class="ui-btn ui-btn-other" @click="doSearch">搜索</button>
       </div>
 
       <div class="ui-table-wrap">
@@ -82,14 +82,14 @@
               </td>
               <td>
                 <div v-if="r.status === '待处理'" class="ui-row-actions">
-                  <button class="ui-link-btn" :disabled="acting" @click="adopt(r)">采纳建议</button>
-                  <button class="ui-link-btn" :disabled="acting" @click="openFix(r)">填写修正值</button>
-                  <button class="ui-link-btn danger" :disabled="acting" @click="falsePositive(r)">标记误报</button>
-                  <button class="ui-link-btn" @click="toggleExport(r)">{{ isExported(r) ? '移出导出' : '加入导出' }}</button>
+                  <button class="ui-btn ui-btn-link" :disabled="acting" @click="adopt(r)">采纳建议</button>
+                  <button class="ui-btn ui-btn-link" :disabled="acting" @click="openFix(r)">填写修正值</button>
+                  <button class="ui-btn ui-btn-link danger" :disabled="acting" @click="falsePositive(r)">标记误报</button>
+                  <button class="ui-btn ui-btn-link" @click="toggleExport(r)">{{ isExported(r) ? '移出导出' : '加入导出' }}</button>
                 </div>
                 <div v-else class="ui-row-actions">
                   <span class="ui-sub">{{ r.note || '已处理' }}</span>
-                  <button class="ui-link-btn" @click="toggleExport(r)">{{ isExported(r) ? '移出导出' : '加入导出' }}</button>
+                  <button class="ui-btn ui-btn-link" @click="toggleExport(r)">{{ isExported(r) ? '移出导出' : '加入导出' }}</button>
                 </div>
               </td>
             </tr>
@@ -102,9 +102,9 @@
 
       <div v-if="pageMeta.pages > 1" class="ui-pager">
         <span>共 {{ pageMeta.total }} 条</span>
-        <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="page <= 1" @click="goPage(page - 1)">上一页</button>
+        <button class="ui-btn ui-btn-other" :disabled="page <= 1" @click="goPage(page - 1)">上一页</button>
         <span>{{ page }} / {{ pageMeta.pages }}</span>
-        <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="page >= pageMeta.pages" @click="goPage(page + 1)">下一页</button>
+        <button class="ui-btn ui-btn-other" :disabled="page >= pageMeta.pages" @click="goPage(page + 1)">下一页</button>
       </div>
     </div>
 
@@ -120,7 +120,7 @@
             <div v-if="fixErr" class="ui-alert-error" style="margin-top:8px">{{ fixErr }}</div>
     
       <template #footer>
-              <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="acting" @click="saveFix">{{ acting ? '保存中…' : '确认修正并回填' }}</button>
+              <button class="ui-btn ui-btn-primary" :disabled="acting" @click="saveFix">{{ acting ? '保存中…' : '确认修正并回填' }}</button>
     
       </template>
     </ModalDialog>

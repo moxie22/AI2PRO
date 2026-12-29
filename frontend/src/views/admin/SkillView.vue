@@ -9,7 +9,7 @@
         <aside class="sk-side">
           <div class="sk-search">
             <input id="skillSearch" class="ui-input" v-model="keyword" placeholder="搜索技能名 / 标识">
-            <button v-if="can('btn:skills:save')" id="skillCreate" class="ui-btn ui-btn-default ui-btn-sm" @click="createSkill">新增</button>
+            <button v-if="can('btn:skills:save')" id="skillCreate" class="ui-btn ui-btn-other" @click="createSkill">新增</button>
           </div>
           <div class="sk-list" id="skillList">
             <button v-for="s in filtered" :key="s.id" class="sk-item"
@@ -24,7 +24,7 @@
           <div class="sk-side-foot">
             <span>共 {{ skills.length }} 个技能 · 启用 {{ enabledCount }} 个</span>
             <button v-if="can('btn:skills:delete') && draft.id" id="deleteSkill"
-              class="ui-btn ui-btn-text ui-btn-sm" @click="deleteCurrent">删除当前技能</button>
+              class="ui-btn ui-btn-text" @click="deleteCurrent">删除当前技能</button>
           </div>
         </aside>
 
@@ -56,11 +56,11 @@
             <div class="sk-canvas-head">
               <h4 class="ui-card-title">可视化编排</h4>
               <div class="ui-row-actions">
-                <button id="addToolNode" class="ui-btn ui-btn-default ui-btn-sm" @click="addNode('tool')">+ 工具节点</button>
-                <button id="addReasonNode" class="ui-btn ui-btn-default ui-btn-sm" @click="addNode('reason')">+ 推理节点</button>
-                <button id="addEndNode" class="ui-btn ui-btn-default ui-btn-sm" @click="addNode('end')">+ 输出节点</button>
-                <button class="ui-btn ui-btn-default ui-btn-sm" @click="autoLayout">整理布局</button>
-                <button id="exportSkillImage" class="ui-btn ui-btn-default ui-btn-sm" @click="exportImage">导出图片</button>
+                <button id="addToolNode" class="ui-btn ui-btn-other" @click="addNode('tool')">+ 工具节点</button>
+                <button id="addReasonNode" class="ui-btn ui-btn-other" @click="addNode('reason')">+ 推理节点</button>
+                <button id="addEndNode" class="ui-btn ui-btn-other" @click="addNode('end')">+ 输出节点</button>
+                <button class="ui-btn ui-btn-other" @click="autoLayout">整理布局</button>
+                <button id="exportSkillImage" class="ui-btn ui-btn-other" @click="exportImage">导出图片</button>
               </div>
             </div>
             <div class="sk-canvas-wrap">
@@ -126,7 +126,7 @@
             </label>
             <div class="ui-row-actions sk-node-ops">
               <button v-if="selectedNode.type !== 'start'" id="deleteNode"
-                v-perm="'btn:skills:save'" class="ui-btn ui-btn-default ui-btn-sm" @click="deleteNode">删除节点</button>
+                v-perm="'btn:skills:save'" class="ui-btn ui-btn-other" @click="deleteNode">删除节点</button>
               <span class="ui-muted">节点类型：{{ typeLabel(selectedNode.type) }}</span>
             </div>
           </div>
@@ -136,7 +136,7 @@
             <textarea id="previewInput" class="ui-textarea" rows="2" v-model="sampleInput"
               placeholder="填写访客样例问题"></textarea>
             <div class="ui-row-actions sk-preview-actions">
-              <button id="runSkillPreview" v-perm="'btn:skills:run'" class="ui-btn ui-btn-primary ui-btn-sm"
+              <button id="runSkillPreview" v-perm="'btn:skills:run'" class="ui-btn ui-btn-other"
                 @click="runPreview">生成编排预览</button>
               <span v-if="preview && !preview.enabled" class="ui-tag ui-tag-gray">技能当前停用</span>
             </div>

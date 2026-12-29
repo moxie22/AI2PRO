@@ -6,8 +6,8 @@
           <h3 class="ui-section-title">商品标题治理</h3>
         </div>
         <div class="ui-row-actions">
-          <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="loading" @click="load">刷新</button>
-          <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="generating" @click="batchGenerate">{{ generating ? '生成中…' : '批量生成候选' }}</button>
+          <button class="ui-btn ui-btn-other" :disabled="loading" @click="load">刷新</button>
+          <button class="ui-btn ui-btn-other" :disabled="generating" @click="batchGenerate">{{ generating ? '生成中…' : '批量生成候选' }}</button>
         </div>
       </div>
 
@@ -48,7 +48,7 @@
           <option value="简洁">只看简洁候选</option>
           <option value="详细">只看详细候选</option>
         </select>
-        <button class="ui-btn ui-btn-default ui-btn-sm" @click="doSearch">搜索</button>
+        <button class="ui-btn ui-btn-other" @click="doSearch">搜索</button>
       </div>
 
       <div class="ui-table-wrap">
@@ -91,11 +91,11 @@
               </td>
               <td>
                 <div class="ui-row-actions">
-                  <button v-if="r.candidate && r.titleStatus !== '生效中'" class="ui-link-btn" :disabled="actingId === r.id" @click="adopt(r)">采纳生效</button>
-                  <button v-if="r.candidate" class="ui-link-btn" :disabled="actingId === r.id" @click="openEdit(r)">编辑候选</button>
-                  <button class="ui-link-btn" :disabled="actingId === r.id" @click="regen(r)">重新生成</button>
-                  <button v-if="r.titleStatus === '生效中'" class="ui-link-btn danger" :disabled="actingId === r.id" @click="rollback(r)">回退上一版</button>
-                  <button class="ui-link-btn" @click="openHistory(r)">版本历史</button>
+                  <button v-if="r.candidate && r.titleStatus !== '生效中'" class="ui-btn ui-btn-link" :disabled="actingId === r.id" @click="adopt(r)">采纳生效</button>
+                  <button v-if="r.candidate" class="ui-btn ui-btn-link" :disabled="actingId === r.id" @click="openEdit(r)">编辑候选</button>
+                  <button class="ui-btn ui-btn-link" :disabled="actingId === r.id" @click="regen(r)">重新生成</button>
+                  <button v-if="r.titleStatus === '生效中'" class="ui-btn ui-btn-link danger" :disabled="actingId === r.id" @click="rollback(r)">回退上一版</button>
+                  <button class="ui-btn ui-btn-link" @click="openHistory(r)">版本历史</button>
                 </div>
               </td>
             </tr>
@@ -108,9 +108,9 @@
 
       <div v-if="pageMeta.pages > 1" class="ui-pager">
         <span>共 {{ pageMeta.total }} 条</span>
-        <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="page <= 1" @click="goPage(page - 1)">上一页</button>
+        <button class="ui-btn ui-btn-other" :disabled="page <= 1" @click="goPage(page - 1)">上一页</button>
         <span>{{ page }} / {{ pageMeta.pages }}</span>
-        <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="page >= pageMeta.pages" @click="goPage(page + 1)">下一页</button>
+        <button class="ui-btn ui-btn-other" :disabled="page >= pageMeta.pages" @click="goPage(page + 1)">下一页</button>
       </div>
     </div>
 
@@ -138,14 +138,14 @@
               <div class="ui-sub" style="margin-bottom:4px">编辑候选（也可点下方按钮直接套用简洁/详细候选）</div>
               <textarea class="ui-input" v-model="editTitle" rows="2" style="width:100%;height:auto;padding:8px 10px"></textarea>
               <div class="ui-row-actions" style="margin-top:6px">
-                <button class="ui-btn ui-btn-default ui-btn-sm" @click="editTitle = editRow.candidate">套用简洁候选</button>
-                <button class="ui-btn ui-btn-default ui-btn-sm" @click="editTitle = editRow.detailCandidate">套用详细候选</button>
+                <button class="ui-btn ui-btn-other" @click="editTitle = editRow.candidate">套用简洁候选</button>
+                <button class="ui-btn ui-btn-other" @click="editTitle = editRow.detailCandidate">套用详细候选</button>
               </div>
             </div>
             <div v-if="editErr" class="ui-alert-error" style="margin-top:8px">{{ editErr }}</div>
     
       <template #footer>
-              <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="actingId === editRow.id" @click="saveEdit">保存并生效</button>
+              <button class="ui-btn ui-btn-primary" :disabled="actingId === editRow.id" @click="saveEdit">保存并生效</button>
     
       </template>
     </ModalDialog>

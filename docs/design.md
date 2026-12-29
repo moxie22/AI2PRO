@@ -85,14 +85,19 @@
 
 ### 按钮
 
+全站按钮统一使用 `.ui-btn` 单一体系：高度 30px、字号 12px、圆角 6px、文字不折行，禁止私有按钮类与内联尺寸覆盖。
+
 | 类名 | 用途 |
 |---|---|
-| `.ui-btn` | 基础按钮，14px，圆角 6px，水平垂直居中 |
-| `.ui-btn-primary` | 主操作，蓝底白字；悬停 `--color-primary-hover`，按下 `--color-primary-active` |
-| `.ui-btn-default` | 次操作，白底加 `--color-border` 边框；悬停边框转主色 |
+| `.ui-btn` | 基础按钮，30px 高、12px 字、圆角 6px、水平垂直居中 |
+| `.ui-btn-primary` | 主操作，蓝底白字；每个视图至多一个；悬停 `--color-primary-hover`，按下 `--color-primary-active` |
+| `.ui-btn-secondary` | 次操作，主色描边 |
+| `.ui-btn-other` | 普通操作，白底加 `--color-border` 边框；悬停边框转主色 |
 | `.ui-btn-text` | 文字按钮，无边框底 |
 | `.ui-btn-danger` | 删除等危险操作，危险色 |
-| `.ui-btn-sm` | 小尺寸，12px |
+| `.ui-btn-danger-plain` | 危险操作的描边样式 |
+| `.ui-btn-icon` | 图标按钮，30×30，与基线等高 |
+| `.ui-btn-link` | 表格与详情内的内联文字/图标操作，12px、不折行；`.danger` 表示危险操作 |
 
 ### 输入框
 

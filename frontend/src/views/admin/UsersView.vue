@@ -11,7 +11,7 @@
           <option value="1">启用</option>
           <option value="0">停用</option>
         </select>
-        <button class="ui-btn ui-btn-other ui-btn-sm" @click="resetFilter">重置</button>
+        <button class="ui-btn ui-btn-other" @click="resetFilter">重置</button>
       </FilterCard>
 
       <div class="ui-card user-card ui-card-table">
@@ -35,13 +35,13 @@
                 <td class="ui-table-sub">{{ row.last_login_at || '从未登录' }}</td>
                 <td>
                   <div class="u-ops">
-                    <button v-perm="'btn:users:edit'" class="ui-btn ui-btn-other ui-btn-sm" @click="openEdit(row)">编辑</button>
-                    <button v-perm="'btn:users:reset_password'" class="ui-btn ui-btn-other ui-btn-sm" @click="openPwd(row)">重置密码</button>
-                    <button v-perm="'btn:users:edit'" class="ui-btn ui-btn-other ui-btn-sm"
+                    <button v-perm="'btn:users:edit'" class="ui-btn ui-btn-other" @click="openEdit(row)">编辑</button>
+                    <button v-perm="'btn:users:reset_password'" class="ui-btn ui-btn-other" @click="openPwd(row)">重置密码</button>
+                    <button v-perm="'btn:users:edit'" class="ui-btn ui-btn-other"
                       :disabled="row.is_init" @click="toggleStatus(row)">{{ row.status ? '停用' : '启用' }}</button>
-                    <button v-perm="'btn:users:edit'" class="ui-btn ui-btn-danger-plain ui-btn-sm"
+                    <button v-perm="'btn:users:edit'" class="ui-btn ui-btn-danger-plain"
                       :disabled="row.is_init" @click="removeUser(row)">删除</button>
-                    <button v-perm="'btn:permissions:view'" class="ui-btn ui-btn-secondary ui-btn-sm"
+                    <button v-perm="'btn:permissions:view'" class="ui-btn ui-btn-secondary"
                       @click="gotoPermissions(row.username)">分配权限</button>
                   </div>
                 </td>
@@ -79,8 +79,8 @@
         <div v-if="modal === 'create'" class="ui-alert ui-alert-info">新建账号默认无任何菜单与按钮权限，创建后请在「权限管理」中勾选配置。</div>
       </div>
       <template #footer>
-        <button class="ui-btn ui-btn-other ui-btn-sm" @click="modal = ''">取消</button>
-        <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="saving" @click="submitForm">{{ saving ? '保存中…' : '确认保存' }}</button>
+        <button class="ui-btn ui-btn-other" @click="modal = ''">取消</button>
+        <button class="ui-btn ui-btn-primary" :disabled="saving" @click="submitForm">{{ saving ? '保存中…' : '确认保存' }}</button>
       </template>
     </ModalDialog>
   </section>

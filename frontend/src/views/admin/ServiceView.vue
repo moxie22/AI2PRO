@@ -54,12 +54,12 @@
           </div>
           <div class="dict-field">
             <div class="df-head"><span>纠错词典 <em>{{ (pre.corrections||[]).length }} 条</em></span>
-              <button class="ui-icon-btn" title="编辑纠错词典" @click="openDrawer('corrections')">＋</button></div>
+              <button class="ui-btn ui-btn-icon" title="编辑纠错词典" @click="openDrawer('corrections')">＋</button></div>
             <div class="df-summary" :title="dictSummary(pre.corrections,'from','to')" @click="openDrawer('corrections')">{{ dictSummary(pre.corrections,'from','to') }}</div>
           </div>
           <div class="dict-field">
             <div class="df-head"><span>别名映射 <em>{{ (pre.aliases||[]).length }} 条</em></span>
-              <button class="ui-icon-btn" title="编辑别名映射" @click="openDrawer('aliases')">＋</button></div>
+              <button class="ui-btn ui-btn-icon" title="编辑别名映射" @click="openDrawer('aliases')">＋</button></div>
             <div class="df-summary" :title="dictSummary(pre.aliases,'from','to')" @click="openDrawer('aliases')">{{ dictSummary(pre.aliases,'from','to') }}</div>
           </div>
         </ConfigControl>
@@ -72,12 +72,12 @@
           <label class="ui-field full">实体类型（逗号分隔）<input class="ui-input" v-model="entTypes" @input="syncEntTypes" placeholder="brand,category,product_id,city,date,phone,price,email,id_card"></label>
           <div class="dict-field">
             <div class="df-head"><span>词典条目 <em>{{ (ent.dict||[]).length }} 条</em></span>
-              <button class="ui-icon-btn" title="编辑词典条目" @click="openDrawer('dict')">＋</button></div>
+              <button class="ui-btn ui-btn-icon" title="编辑词典条目" @click="openDrawer('dict')">＋</button></div>
             <div class="df-summary" :title="dictSummary(ent.dict,'value','type')" @click="openDrawer('dict')">{{ dictSummary(ent.dict,'value','type') }}</div>
           </div>
           <div class="dict-field">
             <div class="df-head"><span>正则规则 <em>{{ (ent.regex||[]).length }} 条</em></span>
-              <button class="ui-icon-btn" title="编辑正则规则" @click="openDrawer('regex')">＋</button></div>
+              <button class="ui-btn ui-btn-icon" title="编辑正则规则" @click="openDrawer('regex')">＋</button></div>
             <div class="df-summary" :title="dictSummary(ent.regex,'pattern','type')" @click="openDrawer('regex')">{{ dictSummary(ent.regex,'pattern','type') }}</div>
           </div>
         </ConfigControl>
@@ -90,7 +90,7 @@
           <label class="ui-field full">置信度阈值 {{ clf.threshold }}<input type="range" min="0" max="1" step="0.05" v-model.number="clf.threshold" @input="touch"></label>
           <div class="dict-field">
             <div class="df-head"><span>意图列表 <em>{{ (clf.intents||[]).length }} 个</em></span>
-              <button class="ui-icon-btn" title="编辑意图列表" @click="openDrawer('intents')">＋</button></div>
+              <button class="ui-btn ui-btn-icon" title="编辑意图列表" @click="openDrawer('intents')">＋</button></div>
             <div class="df-summary" :title="intentSummary" @click="openDrawer('intents')">{{ intentSummary }}</div>
           </div>
         </ConfigControl>
@@ -104,7 +104,7 @@
           <label class="ui-field full">识别提示词<textarea class="ui-textarea" rows="2" v-model="ner.prompt" @input="touch"></textarea></label>
           <div class="dict-field">
             <div class="df-head"><span>类型关键词映射 <em>{{ (ner.type_map||[]).length }} 条</em></span>
-              <button class="ui-icon-btn" title="编辑类型关键词映射" @click="openDrawer('type_map')">＋</button></div>
+              <button class="ui-btn ui-btn-icon" title="编辑类型关键词映射" @click="openDrawer('type_map')">＋</button></div>
             <div class="df-summary" :title="dictSummary(ner.type_map,'type','keywordsText')" @click="openDrawer('type_map')">{{ dictSummary(ner.type_map,'type','keywordsText') }}</div>
           </div>
         </ConfigControl>
@@ -114,7 +114,7 @@
     <DrawerPanel v-model="drawer.open" :title="drawer.title">
       <template v-if="drawer.key === 'intents'">
         <div v-for="(r,i) in clf.intents" :key="i" class="dr-row">
-          <div class="dr-row-head"><b>意图 {{ i+1 }}</b><button class="ui-btn ui-btn-danger ui-btn-sm" @click="delRow(clf.intents,i)">删除</button></div>
+          <div class="dr-row-head"><b>意图 {{ i+1 }}</b><button class="ui-btn ui-btn-danger" @click="delRow(clf.intents,i)">删除</button></div>
           <div class="dr-grid">
             <label class="ui-field">意图名<input class="ui-input" v-model="r.name" @input="touch" placeholder="如 product_query"></label>
             <label class="ui-field">路由场景<select class="ui-select" v-model="r.scene" @change="touch"><option value="chitchat">闲聊</option><option value="query">业务查询</option><option value="clarify">澄清</option></select></label>
@@ -124,11 +124,11 @@
           <label class="ui-field dr-full">描述<input class="ui-input" v-model="r.description" @input="touch" placeholder="这个意图解决什么"></label>
           <label class="ui-field dr-full">示例词（逗号分隔）<input class="ui-input" :value="examplesText[i]" @input="syncExamples(r,i,$event)" placeholder="你好,在吗,谢谢"></label>
         </div>
-        <button v-perm="'btn:service:intent'" class="ui-btn ui-btn-secondary ui-btn-sm" @click="addIntent">＋ 新增意图</button>
+        <button v-perm="'btn:service:intent'" class="ui-btn ui-btn-secondary" @click="addIntent">＋ 新增意图</button>
       </template>
       <template v-else-if="drawer.rows">
         <div v-for="(r,i) in drawer.rows" :key="i" class="dr-row">
-          <div class="dr-row-head"><b>{{ drawer.title }} {{ i+1 }}</b><button class="ui-btn ui-btn-danger ui-btn-sm" @click="delRow(drawer.rows,i)">删除</button></div>
+          <div class="dr-row-head"><b>{{ drawer.title }} {{ i+1 }}</b><button class="ui-btn ui-btn-danger" @click="delRow(drawer.rows,i)">删除</button></div>
           <div class="dr-grid">
             <label class="ui-field" v-for="f in drawer.fields" :key="f.k">{{ f.label }}
               <input class="ui-input" v-if="!f.options" v-model="r[f.k]" @input="drawerInput(r,f)" :placeholder="f.ph || ''">
@@ -136,7 +136,7 @@
             </label>
           </div>
         </div>
-        <button class="ui-btn ui-btn-secondary ui-btn-sm" @click="addDrawerRow">＋ 新增一行</button>
+        <button class="ui-btn ui-btn-secondary" @click="addDrawerRow">＋ 新增一行</button>
       </template>
     </DrawerPanel>
   </section>

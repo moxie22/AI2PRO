@@ -6,9 +6,9 @@
           <h3 class="ui-section-title">属性专项治理</h3>
         </div>
         <div class="ui-row-actions">
-          <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="loading" @click="load">刷新</button>
-          <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="!items.length" @click="exportCsv">导出当前页 CSV</button>
-          <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="acting || !adoptableRows.length" @click="adoptPage">
+          <button class="ui-btn ui-btn-other" :disabled="loading" @click="load">刷新</button>
+          <button class="ui-btn ui-btn-other" :disabled="!items.length" @click="exportCsv">导出当前页 CSV</button>
+          <button class="ui-btn ui-btn-primary" :disabled="acting || !adoptableRows.length" @click="adoptPage">
             {{ acting ? '处理中…' : '批量采纳当前页（' + adoptableRows.length + '）' }}
           </button>
         </div>
@@ -45,7 +45,7 @@
           <option value="人工">人工</option>
           <option value="未补缺">未补缺</option>
         </select>
-        <button class="ui-btn ui-btn-default ui-btn-sm" @click="doSearch">搜索</button>
+        <button class="ui-btn ui-btn-other" @click="doSearch">搜索</button>
       </div>
 
       <div class="ui-table-wrap">
@@ -86,9 +86,9 @@
               </td>
               <td>
                 <div class="ui-row-actions">
-                  <button v-if="r.standardValue && r.source !== '人工'" class="ui-link-btn" :disabled="acting" @click="adoptRow(r)">采纳</button>
-                  <button class="ui-link-btn" :disabled="acting" @click="openFill(r)">{{ r.route === '未补缺' ? '人工补录' : '修正值' }}</button>
-                  <button v-if="r.route === '未补缺'" class="ui-link-btn" :disabled="acting || rerunning === r.id + r.attrName" @click="rerunAi(r)">重跑AI</button>
+                  <button v-if="r.standardValue && r.source !== '人工'" class="ui-btn ui-btn-link" :disabled="acting" @click="adoptRow(r)">采纳</button>
+                  <button class="ui-btn ui-btn-link" :disabled="acting" @click="openFill(r)">{{ r.route === '未补缺' ? '人工补录' : '修正值' }}</button>
+                  <button v-if="r.route === '未补缺'" class="ui-btn ui-btn-link" :disabled="acting || rerunning === r.id + r.attrName" @click="rerunAi(r)">重跑AI</button>
                 </div>
               </td>
             </tr>
@@ -101,9 +101,9 @@
 
       <div v-if="pageMeta.pages > 1" class="ui-pager">
         <span>共 {{ pageMeta.total }} 条</span>
-        <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="page <= 1" @click="goPage(page - 1)">上一页</button>
+        <button class="ui-btn ui-btn-other" :disabled="page <= 1" @click="goPage(page - 1)">上一页</button>
         <span>{{ page }} / {{ pageMeta.pages }}</span>
-        <button class="ui-btn ui-btn-default ui-btn-sm" :disabled="page >= pageMeta.pages" @click="goPage(page + 1)">下一页</button>
+        <button class="ui-btn ui-btn-other" :disabled="page >= pageMeta.pages" @click="goPage(page + 1)">下一页</button>
       </div>
     </div>
 
@@ -117,7 +117,7 @@
             <div v-if="fillErr" class="ui-alert-error" style="margin-top:8px">{{ fillErr }}</div>
     
       <template #footer>
-              <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="acting" @click="saveFill">{{ acting ? '保存中…' : '保存并回填' }}</button>
+              <button class="ui-btn ui-btn-primary" :disabled="acting" @click="saveFill">{{ acting ? '保存中…' : '保存并回填' }}</button>
     
       </template>
     </ModalDialog>

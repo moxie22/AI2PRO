@@ -22,14 +22,14 @@
         <div class="version-pill"><code id="versionCode">{{ versionCode }}</code></div>
         <div class="spacer"></div>
         <div class="user-chip"><span class="avatar">{{ userInitial }}</span><b>{{ userName }}</b></div>
-        <button class="ui-btn ui-btn-default ui-btn-sm" @click="doLogout">退出登录</button>
+        <button class="ui-btn ui-btn-other" @click="doLogout">退出登录</button>
       </header>
 
       <component :is="activeComponent" v-if="visibleModules > 0" />
       <div v-else class="ui-empty-card ui-empty-page">
         <h3 class="ui-empty-title">当前账号未分配任何菜单权限</h3>
         <p class="ui-muted">请联系管理员在「系统管理 → 权限管理」中勾选授权后重新登录。</p>
-        <button class="ui-btn ui-btn-primary ui-btn-sm" @click="doLogout">切换账号</button>
+        <button class="ui-btn ui-btn-primary" @click="doLogout">切换账号</button>
       </div>
     </main>
   </div>

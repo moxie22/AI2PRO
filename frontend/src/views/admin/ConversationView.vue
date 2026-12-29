@@ -11,8 +11,8 @@
         <select class="ui-select" v-model="f.scene"><option value="">全部场景</option><option value="chitchat">闲聊</option><option value="query">业务查询</option><option value="clarify">澄清</option></select>
         <select class="ui-select" v-model="f.intent"><option value="">全部意图</option><option value="chitchat">闲聊</option><option value="product_query">商品查询</option><option value="knowledge_query">知识查询</option><option value="clarify">澄清</option></select>
         <input v-model="f.q" placeholder="关键词">
-        <button class="ui-btn ui-btn-secondary ui-btn-sm" :disabled="loading" @click="load(1)">查询</button>
-        <button class="ui-btn ui-btn-other ui-btn-sm" :disabled="loading" @click="reset">重置</button>
+        <button class="ui-btn ui-btn-secondary" :disabled="loading" @click="load(1)">查询</button>
+        <button class="ui-btn ui-btn-other" :disabled="loading" @click="reset">重置</button>
       </FilterCard>
 
       <div v-if="data.available === false" class="cv-unavailable">MySQL 不可用，无法读取对话记录。请检查数据库服务。</div>
@@ -36,7 +36,7 @@
               <td class="ui-table-ellipsis">{{ row.tool_names && row.tool_names.length ? row.tool_names.join(', ') : '—' }}</td>
               <td class="ui-table-sub">{{ row.intent_confidence != null ? Number(row.intent_confidence).toFixed(2) : '—' }}</td>
               <td class="ui-table-sub">{{ row.total_ms }}ms</td>
-              <td><button class="ui-btn ui-btn-other ui-btn-sm">{{ openId === row.id ? '收起' : '详情' }}</button></td>
+              <td><button class="ui-btn ui-btn-other">{{ openId === row.id ? '收起' : '详情' }}</button></td>
             </tr>
             <tr v-if="openId === row.id" class="cv-detail-row"><td colspan="12">
               <div v-if="detail.loading" class="cv-loading">加载中…</div>

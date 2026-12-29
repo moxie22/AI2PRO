@@ -1,7 +1,7 @@
 <template>
   <ModalDialog :model-value="visible" :title="`${recordsMode ? '导入记录' : '导入商品 Excel'}`" subtitle="模板版本 PRODUCT_IMPORT_V1" @update:model-value="close" width="wide">
     <template #head-actions>
-      <button class="ui-link-btn" @click="toggleRecords">{{ recordsMode ? '返回导入' : '导入记录' }}</button>
+      <button class="ui-btn ui-btn-link" @click="toggleRecords">{{ recordsMode ? '返回导入' : '导入记录' }}</button>
     </template>
     <template #after-head>
       <div v-if="!recordsMode" class="pim-steps">
@@ -47,8 +47,8 @@
                     </td>
                     <td><span class="ui-tag ui-tag-pill" :class="statusClass(row.status)"><i></i>{{ statusLabel(row.status) }}</span></td>
                     <td>
-                      <button class="ui-link-btn" @click="openRecordDetail(row.importId)">查看详情</button>
-                      <button v-if="row.fileId" class="ui-link-btn" @click="downloadFile(row.fileId)">下载原文件</button>
+                      <button class="ui-btn ui-btn-link" @click="openRecordDetail(row.importId)">查看详情</button>
+                      <button v-if="row.fileId" class="ui-btn ui-btn-link" @click="downloadFile(row.fileId)">下载原文件</button>
                       <span v-else class="ui-sub">原文件已删除</span>
                     </td>
                   </tr>
@@ -71,7 +71,7 @@
               <li>商品编码必填且不能重复；新增商品必须填写商品名称。</li>
             </ul>
             <div class="pim-tip-actions">
-              <a class="ui-btn ui-btn-default ui-btn-sm" href="/api/products/template" download>下载标准 Excel 模板</a>
+              <a class="ui-btn ui-btn-other" href="/api/products/template" download>下载标准 Excel 模板</a>
             </div>
           </div>
 
@@ -90,7 +90,7 @@
                   <div class="pim-file-name">{{ selectedFile.name }}</div>
                   <div class="ui-table-sub">{{ formatSize(selectedFile.size) }} · 已选择</div>
                 </div>
-                <button class="ui-link-btn danger" @click.stop="clearFile">移除</button>
+                <button class="ui-btn ui-btn-link danger" @click.stop="clearFile">移除</button>
               </div>
             </template>
           </div>
@@ -215,7 +215,7 @@
             <div class="ui-card-head">
               <b>失败明细</b>
               <span class="ui-tag ui-tag-pill" :class="result.errorTotal ? 'danger' : 'ok'"><i></i>{{ result.errorTotal || 0 }} 条</span>
-              <button v-if="(result.errors || []).length" class="ui-btn ui-btn-default ui-btn-sm" style="margin-left:auto"
+              <button v-if="(result.errors || []).length" class="ui-btn ui-btn-other" style="margin-left:auto"
                 @click="exportFailedCsv">导出失败明细 CSV</button>
             </div>
             <div v-if="(result.errors || []).length" class="ui-table-wrap ui-table-wrap-scroll">

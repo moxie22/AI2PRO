@@ -5,8 +5,8 @@
         <!-- 顶部：面包屑 + 页面级操作 -->
         <div class="gov-manual-crumb">
           <div class="ui-actions">
-            <button class="ui-btn ui-btn-default ui-btn-sm" @click="goProducts">商品库</button>
-            <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="!selected.length || previewLoading" @click="openPreview(selected)">
+            <button class="ui-btn ui-btn-other" @click="goProducts">商品库</button>
+            <button class="ui-btn ui-btn-primary" :disabled="!selected.length || previewLoading" @click="openPreview(selected)">
               {{ previewLoading ? '正在生成建议…' : '批量治理（' + selected.length + '）' }}
             </button>
           </div>
@@ -39,7 +39,7 @@
         <!-- 筛选区：只放筛选控件 -->
         <div class="ui-filter gov-toolbar">
           <input class="ui-input" type="text" v-model="kw" placeholder="搜索商品编码 / 品名 / 品牌 / 类目" @keydown.enter="doSearch">
-          <button class="ui-btn ui-btn-default ui-btn-sm" @click="doSearch">搜索</button>
+          <button class="ui-btn ui-btn-other" @click="doSearch">搜索</button>
           <label class="ui-switch">
             <input type="checkbox" v-model="useLlm">
             <span>模型兜底提取</span>
@@ -102,7 +102,7 @@
                   </span>
                 </td>
                 <td>
-                  <button class="ui-btn ui-btn-text ui-btn-sm gov-link" :disabled="previewLoading" @click="openPreview([it.id])">
+                  <button class="ui-btn ui-btn-text gov-link" :disabled="previewLoading" @click="openPreview([it.id])">
                     {{ it.govStatus === 'done' ? '重新治理' : '去治理' }}
                   </button>
                 </td>
@@ -125,7 +125,7 @@
           </div>
           <div class="ui-actions">
             <button class="ui-close-btn" title="关闭" @click="closeWorkbench">×</button>
-            <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="applying || !cards.length" @click="applyAll">
+            <button class="ui-btn ui-btn-primary" :disabled="applying || !cards.length" @click="applyAll">
               {{ applying ? '正在回填…' : '全部确认回填' }}
             </button>
           </div>
@@ -148,7 +148,7 @@
                   原类目：{{ card.category || '—' }}<span class="meta-sep">·</span>标题：{{ card.title || '—' }}
                 </div>
               </div>
-              <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="card.applying || card.extracting || !card.selectedCode" @click="applyCard(card)">
+              <button class="ui-btn ui-btn-primary" :disabled="card.applying || card.extracting || !card.selectedCode" @click="applyCard(card)">
                 {{ card.applying ? '回填中…' : '确认回填' }}
               </button>
             </div>
@@ -182,7 +182,7 @@
 
                 <div class="cat-search">
                   <input class="ui-input" type="text" v-model="card.catKw" placeholder="输入品类名称 / 编码搜索" @keydown.enter="searchCats(card)">
-                  <button class="ui-btn ui-btn-default ui-btn-sm" @click="searchCats(card)">搜索</button>
+                  <button class="ui-btn ui-btn-other" @click="searchCats(card)">搜索</button>
                 </div>
                 <div v-if="card.catOptions && card.catOptions.length" class="cat-list">
                   <button v-for="c in card.catOptions" :key="c.categoryCode"

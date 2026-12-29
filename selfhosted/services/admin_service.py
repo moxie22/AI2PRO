@@ -99,6 +99,7 @@ def validate_config(data):
         "video_extract": _entry_pos(pos.get("video_extract") if isinstance(pos.get("video_extract"), dict) else None),
         "stock": _entry_pos(pos.get("stock") if isinstance(pos.get("stock"), dict) else None),
         "product_guide": _entry_pos(pos.get("product_guide") if isinstance(pos.get("product_guide"), dict) else None),
+        "paper_writer": _entry_pos(pos.get("paper_writer") if isinstance(pos.get("paper_writer"), dict) else None),
     }
     cfg["entries"] = entries
     from agent_prompt import validate_agent
@@ -106,6 +107,7 @@ def validate_config(data):
     from video_agent_prompt import validate_video_agent
     from stock_agent_prompt import validate_stock_agent
     from product_guide_prompt import validate_product_guide_agent
+    from paper_writer_prompt import validate_paper_writer_agent
     agent = (cfg.get("agents") or {}).get("customer_service")
     ok, path = validate_agent(agent)
     if not ok:
@@ -126,9 +128,14 @@ def validate_config(data):
     ok, path = validate_product_guide_agent(guide_agent)
     if not ok:
         raise ValueError(path)
+    paper_agent = (cfg.get("agents") or {}).get("paper_writer")
+    ok, path = validate_paper_writer_agent(paper_agent)
+    if not ok:
+        raise ValueError(path)
     # 悬浮入口由智能体启用状态单一控制，避免两处开关冲突
     for key, value in (("chat", agent), ("go", go_agent), ("video_extract", video_agent),
-                       ("stock", stock_agent), ("product_guide", guide_agent)):
+                       ("stock", stock_agent), ("product_guide", guide_agent),
+                       ("paper_writer", paper_agent)):
         entries[key] = bool((value or {}).get("enabled", True))
     cfg["entries"] = entries
     return cfg

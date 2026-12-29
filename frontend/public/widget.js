@@ -142,6 +142,7 @@
       '.ai-agent-ico svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}',
       '.ai-agent-txt{font-size:9px;line-height:1.1;color:#334155;font-weight:600;letter-spacing:.2px;white-space:nowrap;font-family:var(--ant-font,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Arial,sans-serif)}',
       '.ai-agent[data-agent="product_guide"]{background:linear-gradient(145deg,#eff8ff,#dbeafe);border-color:#93c5fd}.ai-agent[data-agent="product_guide"] .ai-agent-ico{color:#1d4ed8}',
+      '.ai-agent[data-agent="paper_writer"]{background:linear-gradient(145deg,#f0fdf4,#dcfce7);border-color:#86efac}.ai-agent[data-agent="paper_writer"] .ai-agent-ico{color:#15803d}',
       '.ai-agent[data-agent="stock"]{background:linear-gradient(145deg,#fff7ed,#fee2e2);border-color:#fca5a5}.ai-agent[data-agent="stock"] .ai-agent-ico{color:#b91c1c}',
       '.ai-agent[data-agent="video_extract"]{background:linear-gradient(145deg,#f5f3ff,#ede9fe);border-color:#c4b5fd}.ai-agent[data-agent="video_extract"] .ai-agent-ico{color:#6d28d9}',
       '.ai-agent[data-agent="go"]{background:linear-gradient(145deg,#ecfdf5,#d1fae5);border-color:#6ee7b7}.ai-agent[data-agent="go"] .ai-agent-ico{color:#047857}',
@@ -671,7 +672,7 @@
 
   function openAgent(key) {
     closeLauncher();
-    var names = { chat: '客服', go: '围棋对战', video_extract: '视频提取', stock: '股票行情', product_guide: '商品导购' };
+    var names = { chat: '客服', go: '围棋对战', video_extract: '视频提取', stock: '股票行情', product_guide: '商品导购', paper_writer: '论文助手' };
     if (key === 'chat') {
       toggle();
       var p = document.getElementById('cw-panel');
@@ -684,6 +685,7 @@
     if (window.VideoExtractWidget) window.VideoExtractWidget.close();
     if (window.StockWidget) window.StockWidget.close();
     if (window.ProductGuideWidget) window.ProductGuideWidget.close();
+    if (window.PaperWriterWidget) window.PaperWriterWidget.close();
     setStatus('已唤醒 · ' + (names[key] || '智能体'), 6000);
     if (key === 'go') {
       if (window.GoWidget) window.GoWidget.toggle();
@@ -714,6 +716,15 @@
       ps.src = '/product_guide.js?v=20261229a';
       ps.onload = openPg;
       document.head.appendChild(ps);
+      return;
+    }
+    if (key === 'paper_writer') {
+      var openPw = function () { if (window.PaperWriterWidget) window.PaperWriterWidget.toggle(); };
+      if (window.PaperWriterWidget) { openPw(); return; }
+      var pws = document.createElement('script');
+      pws.src = '/paper_writer.js?v=20261229b';
+      pws.onload = openPw;
+      document.head.appendChild(pws);
     }
   }
 
@@ -1513,6 +1524,7 @@
       if (window.VideoExtractWidget) window.VideoExtractWidget.close();
       if (window.StockWidget) window.StockWidget.close();
       if (window.ProductGuideWidget) window.ProductGuideWidget.close();
+      if (window.PaperWriterWidget) window.PaperWriterWidget.close();
       var badge = document.getElementById('cw-badge');
       if (badge) badge.classList.remove('show');
       document.getElementById('cw-input').focus();
@@ -1536,13 +1548,14 @@
     if (entries.video_extract === false && window.VideoExtractWidget) window.VideoExtractWidget.close();
     if (entries.stock === false && window.StockWidget) window.StockWidget.close();
     if (entries.product_guide === false && window.ProductGuideWidget) window.ProductGuideWidget.close();
+    if (entries.paper_writer === false && window.PaperWriterWidget) window.PaperWriterWidget.close();
     var launcher = document.getElementById('ai-launcher');
     if (launcher) {
       launcher.querySelectorAll('.ai-agent').forEach(function (b) {
         var k = b.getAttribute('data-agent');
         b.classList.toggle('off', entries[k] === false);
       });
-      var anyOn = ['chat', 'go', 'video_extract', 'stock', 'product_guide'].some(function (k) { return entries[k] !== false; });
+      var anyOn = ['chat', 'go', 'video_extract', 'stock', 'product_guide', 'paper_writer'].some(function (k) { return entries[k] !== false; });
       launcher.classList.toggle('off', !anyOn);
     }
     var saved = entries.pos || {};
@@ -1660,6 +1673,10 @@
         '<button class="ai-agent" type="button" data-agent="product_guide" aria-label="打开商品导购">' +
           '<span class="ai-agent-ico"><svg viewBox="0 0 24 24"><path d="M4 7h16l-1.2 12H5.2L4 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/><path d="M9 12h6"/></svg></span>' +
           '<span class="ai-agent-txt">商品导购</span>' +
+        '</button>' +
+        '<button class="ai-agent" type="button" data-agent="paper_writer" aria-label="打开论文助手">' +
+          '<span class="ai-agent-ico"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 12h7M9 16h7"/></svg></span>' +
+          '<span class="ai-agent-txt">论文助手</span>' +
         '</button>' +
         '<button class="ai-core" id="ai-core" type="button" title="AI 智能中枢 · 点击唤醒 · 拖动移动 · 双击归位" aria-label="AI 智能中枢，点击展开智能体菜单">' +
           '<svg viewBox="0 0 24 24"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/></svg>' +

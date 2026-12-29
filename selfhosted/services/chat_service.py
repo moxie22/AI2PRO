@@ -23,6 +23,9 @@ from stock_agent_prompt import (AGENT_ID as STOCK_AGENT_ID,
                                 default_stock_agent, preview_stock_agent)
 from product_guide_prompt import (AGENT_ID as PRODUCT_GUIDE_AGENT_ID,
                                   default_product_guide_agent, preview_product_guide_agent)
+from paper_writer_prompt import (AGENT_ID as PAPER_WRITER_AGENT_ID,
+                                 default_paper_writer_agent, preview_paper_writer_agent)
+import paper_service
 from chat_core import handle_chat
 
 
@@ -57,6 +60,8 @@ class Handler(ServiceHandler):
                 self._send(200, default_stock_agent())
             elif qs.get("agent") == PRODUCT_GUIDE_AGENT_ID:
                 self._send(200, default_product_guide_agent())
+            elif qs.get("agent") == PAPER_WRITER_AGENT_ID:
+                self._send(200, default_paper_writer_agent())
             else:
                 self._send(200, default_agent())
         elif path == "/api/tools":
@@ -133,12 +138,30 @@ class Handler(ServiceHandler):
             result = stock_service.get_codes(
                 self.headers.get("X-Auth-User", ""), qs.get("visitor_id", ""))
             self._send(200 if result.get("ok") else 400, result)
+        elif path == "/api/paper/attachments/download":
+            qs = {k: v[0] for k, v in parse_qs(parsed.query).items()}
+            res = paper_service.get_attachment_file(
+                self.headers.get("X-Auth-User", ""), qs)
+            if len(res) == 4:
+                code, blob, filename, mime = res
+                from urllib.parse import quote
+                self._send(code, blob, mime, extra_headers=(
+                    ("Content-Disposition", "attachment; filename*=UTF-8''" + quote(filename)),))
+            else:
+                code, body = res
+                self._send(code, body)
+        elif path.startswith("/api/paper"):
+            qs = {k: v[0] for k, v in parse_qs(parsed.query).items()}
+            code, body = paper_service.handle(
+                "GET", path, qs, {}, self.headers.get("X-Auth-User", ""))
+            self._send(code, body)
         else:
             self._send(404, {"error": "not found", "service": "chat"})
 
     def do_PUT(self):
-        path = urlparse(self.path).path
-        if path != "/api/skills":
+        parsed = urlparse(self.path)
+        path = parsed.path
+        if not path.startswith("/api/paper") and path != "/api/skills":
             self._send(404, {"error": "not found", "service": "chat"})
             return
         length = int(self.headers.get("Content-Length", "0"))
@@ -150,11 +173,23 @@ class Handler(ServiceHandler):
         if not isinstance(data, dict):
             self._send(400, {"error": "invalid payload"})
             return
+        if path.startswith("/api/paper"):
+            qs = {k: v[0] for k, v in parse_qs(parsed.query).items()}
+            code, body = paper_service.handle(
+                "PUT", path, qs, data, self.headers.get("X-Auth-User", ""))
+            self._send(code, body)
+            return
         code, body = skill_center.save_skill(data, skill_id=data.get("id"))
         self._send(code, body)
 
     def do_DELETE(self):
         parsed = urlparse(self.path)
+        if parsed.path.startswith("/api/paper"):
+            qs = {k: v[0] for k, v in parse_qs(parsed.query).items()}
+            code, body = paper_service.handle(
+                "DELETE", parsed.path, qs, {}, self.headers.get("X-Auth-User", ""))
+            self._send(code, body)
+            return
         if parsed.path != "/api/skills":
             self._send(404, {"error": "not found", "service": "chat"})
             return
@@ -179,7 +214,7 @@ class Handler(ServiceHandler):
         if path == "/api/agent/preview":
             agent_id = str(data.get("agent") or "customer_service")
             if agent_id not in ("customer_service", GO_AGENT_ID, VIDEO_AGENT_ID, STOCK_AGENT_ID,
-                               PRODUCT_GUIDE_AGENT_ID):
+                               PRODUCT_GUIDE_AGENT_ID, PAPER_WRITER_AGENT_ID):
                 self._send(400, {"error": "unknown agent"})
                 return
             cfg = load_config()
@@ -191,6 +226,8 @@ class Handler(ServiceHandler):
                 result = preview_stock_agent(cfg, data)
             elif agent_id == PRODUCT_GUIDE_AGENT_ID:
                 result = preview_product_guide_agent(cfg, data)
+            elif agent_id == PAPER_WRITER_AGENT_ID:
+                result = preview_paper_writer_agent(cfg, data)
             else:
                 result = preview_agent(cfg, data)
             if result.get("error"):
@@ -243,6 +280,23 @@ class Handler(ServiceHandler):
             else:
                 result = {"ok": False, "error": "不支持的操作"}
             self._send(200 if result.get("ok") else 400, result)
+            return
+        if path == "/api/paper/export":
+            res = paper_service.export_document(self.headers.get("X-Auth-User", ""), data)
+            if len(res) == 4:
+                code, blob, filename, mime = res
+                from urllib.parse import quote
+                self._send(code, blob, mime, extra_headers=(
+                    ("Content-Disposition", "attachment; filename*=UTF-8''" + quote(filename)),))
+            else:
+                code, body = res
+                self._send(code, body)
+            return
+        if path.startswith("/api/paper"):
+            qs = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+            code, body = paper_service.handle(
+                "POST", path, qs, data, self.headers.get("X-Auth-User", ""))
+            self._send(code, body)
             return
         if path == "/api/chat":
             handle_chat(data, self._send)

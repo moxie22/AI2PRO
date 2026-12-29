@@ -35,6 +35,7 @@ from go_agent_prompt import default_go_agent
 from video_agent_prompt import default_video_agent
 from stock_agent_prompt import default_stock_agent
 from product_guide_prompt import default_product_guide_agent
+from paper_writer_prompt import default_paper_writer_agent
 
 # 容器（nanoserver 精简系统）缺少部分公共根证书，urllib 默认校验外网 HTTPS 会报
 # "self-signed certificate in certificate chain"。统一改用 certifi 公共根证书包建
@@ -182,16 +183,18 @@ DEFAULT_CONFIG = {
     "conversation_retention": {"max_rows": 10000, "max_days": 90},
     "agents": {"customer_service": default_agent(), "go": default_go_agent(),
                "video_extract": default_video_agent(), "stock": default_stock_agent(),
-               "product_guide": default_product_guide_agent()},
+               "product_guide": default_product_guide_agent(),
+               "paper_writer": default_paper_writer_agent()},
     "entries": {
         "chat": True,
         "go": True,
         "video_extract": True,
         "stock": True,
         "product_guide": True,
+        "paper_writer": True,
         "pos": {"chat": {"x": 0, "y": 0}, "go": {"x": 0, "y": 0},
                 "video_extract": {"x": 0, "y": 0}, "stock": {"x": 0, "y": 0},
-                "product_guide": {"x": 0, "y": 0}},
+                "product_guide": {"x": 0, "y": 0}, "paper_writer": {"x": 0, "y": 0}},
     },
 }
 
@@ -222,6 +225,7 @@ API_ROUTES = (
     ("/api/permissions", "admin"),
     ("/api/agent/defaults", "chat"),
     ("/api/agent/preview", "chat"),
+    ("/api/paper", "chat"),
     ("/api/chat/file", "file"),
     ("/api/chat", "chat"),
     ("/api/video", "chat"),
@@ -316,12 +320,13 @@ def merge_defaults(saved):
     agents["video_extract"] = default_video_agent(saved_agents.get("video_extract"))
     agents["stock"] = default_stock_agent(saved_agents.get("stock"))
     agents["product_guide"] = default_product_guide_agent(saved_agents.get("product_guide"))
+    agents["paper_writer"] = default_paper_writer_agent(saved_agents.get("paper_writer"))
     out["agents"] = agents
     # 首页悬浮入口与智能体启用状态归一，入口由启用单一控制
     entries = out.get("entries") if isinstance(out.get("entries"), dict) else {}
     for key, agent_id in (("chat", "customer_service"), ("go", "go"),
                           ("video_extract", "video_extract"), ("stock", "stock"),
-                          ("product_guide", "product_guide")):
+                          ("product_guide", "product_guide"), ("paper_writer", "paper_writer")):
         entries[key] = bool((agents.get(agent_id) or {}).get("enabled", True))
     out["entries"] = entries
     return out

@@ -323,7 +323,10 @@ def get_stage(user, query):
         p = _project(data, query.get("project_id"), user)
         if not p:
             return 404, {"error": "论文项目不存在"}
-        return 200, {"ok": True, "stage": _stage_info(data, p["id"], stage)}
+        out = {"ok": True, "stage": _stage_info(data, p["id"], stage)}
+        if stage in ("task_book", "opening"):
+            out["template"] = _stage_template_brief(data, p, stage)
+        return 200, out
 
 
 def save_stage(user, payload):
@@ -1315,6 +1318,446 @@ def _ref_source(profile, path_values):
     return profile.get("rule_source_fallback") or "通用规范"
 
 
+_DEFAULT_TASK_SECTIONS = [
+    {"key": "title", "title": "论文/设计题目", "keywords": ["论文/设计题目", "题目", "课题名称"], "min_words": 0, "require_figure": False},
+    {"key": "goal", "title": "任务目标", "keywords": ["任务目标", "研究目标", "目标"], "min_words": 0, "require_figure": False},
+    {"key": "deliverables", "title": "主要任务与交付物", "keywords": ["主要任务与交付物", "主要任务", "交付物"], "min_words": 0, "require_figure": False},
+    {"key": "schedule", "title": "时间节点/阶段安排", "keywords": ["时间节点/阶段安排", "时间节点", "阶段安排", "进度安排"], "min_words": 0, "require_figure": False},
+    {"key": "outcomes", "title": "成果与考核要求", "keywords": ["成果与考核要求", "成果要求", "考核要求"], "min_words": 0, "require_figure": False},
+    {"key": "constraints", "title": "约束与注意事项", "keywords": ["约束与注意事项", "约束", "注意事项"], "min_words": 0, "require_figure": False},
+    {"key": "steps", "title": "建议推进步骤", "keywords": ["建议推进步骤", "推进步骤", "推进清单"], "min_words": 0, "require_figure": False},
+]
+
+_DEFAULT_OPENING_SECTIONS = [
+    {"key": "background", "title": "选题背景与研究意义", "keywords": ["选题背景", "研究意义"], "min_words": 0, "require_figure": False},
+    {"key": "status", "title": "国内外研究现状", "keywords": ["国内外研究现状", "研究现状", "研究动态"], "min_words": 0, "require_figure": False},
+    {"key": "content", "title": "研究内容与目标", "keywords": ["研究内容与目标", "研究内容", "研究目标"], "min_words": 0, "require_figure": False},
+    {"key": "methods", "title": "研究方法与技术路线", "keywords": ["研究方法与技术路线", "研究方法", "技术路线"], "min_words": 0, "require_figure": False},
+    {"key": "innovation", "title": "创新点与难点", "keywords": ["创新点与难点", "创新点", "难点"], "min_words": 0, "require_figure": False},
+    {"key": "schedule", "title": "进度安排", "keywords": ["进度安排", "进度计划"], "min_words": 0, "require_figure": False},
+    {"key": "outcomes", "title": "预期成果", "keywords": ["预期成果", "预期结果"], "min_words": 0, "require_figure": False},
+    {"key": "references", "title": "参考文献", "keywords": ["参考文献"], "min_words": 0, "require_figure": False},
+]
+
+_STAGE_AI_ACTIONS = {
+    "task_book": ("task_parse", "task_outline"),
+    "opening": ("opening_generate", "opening_section", "opening_diagnose"),
+}
+_STAGE_AI_LABELS = {
+    "task_parse": "AI 解析任务书", "task_outline": "生成任务要点",
+    "opening_generate": "生成开题报告", "opening_section": "补全缺失章节",
+    "opening_diagnose": "诊断开题",
+}
+
+
+def _effective_stage_sections(prof, stage):
+    req = (prof.get("stage_requirements") or {}).get(stage) or {}
+    sections = [s for s in (req.get("sections") or []) if isinstance(s, dict)]
+    default_used = False
+    if not sections:
+        if stage == "task_book":
+            sections = [dict(x) for x in _DEFAULT_TASK_SECTIONS]
+            default_used = True
+        elif stage == "opening":
+            sections = [dict(x) for x in _DEFAULT_OPENING_SECTIONS]
+            default_used = True
+    return req, sections, default_used
+
+
+def _stage_template_brief(data, p, stage):
+    prof, main_t, stage_t = _profile_for_stage(data, p, stage)
+    req, sections, default_used = _effective_stage_sections(prof, stage)
+    bound = bool(main_t or stage_t)
+    brief = {
+        "id": int((stage_t or main_t or {}).get("id") or 0),
+        "name": prof.get("name") or "通用规范",
+        "source_type": prof.get("source_type") or "general",
+        "builtin": not bound,
+        "school": str(prof.get("school") or ""),
+        "template_year": str(prof.get("template_year") or ""),
+        "rule_source": prof.get("rule_source") or "通用规范",
+        "stage_requirements": {
+            "sections": [{
+                "key": s.get("key") or "", "title": s.get("title") or s.get("key") or "",
+                "min_words": int(s.get("min_words") or 0),
+                "require_figure": bool(s.get("require_figure")),
+            } for s in sections],
+            "refs_min": int(req.get("refs_min") or 0),
+            "refs_foreign_min": int(req.get("refs_foreign_min") or 0),
+            "default_sections_used": default_used,
+        },
+        "warnings": [],
+    }
+    if not bound:
+        brief["warnings"].append("当前为通用规范，未套用学校格式")
+    return brief
+
+
+def _stage_template_prompt_lines(brief, stage):
+    lines = []
+    name = brief.get("name") or "通用规范"
+    src = "，".join([x for x in [brief.get("school"), brief.get("template_year")] if x])
+    lines.append("当前生效规范：%s%s" % (name, ("（%s）" % src) if src else "（通用规范）"))
+    if brief.get("builtin"):
+        lines.append("说明：当前为通用规范，未绑定学校模板；按通用本科要求生成，不得冒充具体学校规定。")
+    req = brief.get("stage_requirements") or {}
+    sections = req.get("sections") or []
+    if sections:
+        lines.append("必须按以下栏目及顺序组织内容（可直接保留栏目名称作为小标题）：")
+        for i, s in enumerate(sections, 1):
+            extra = []
+            if int(s.get("min_words") or 0):
+                extra.append("不少于 %d 字" % int(s.get("min_words") or 0))
+            if s.get("require_figure"):
+                extra.append("需附系统总体结构图说明")
+            lines.append("%d. %s%s" % (i, s.get("title") or s.get("key"), ("（" + "，".join(extra) + "）") if extra else ""))
+    if stage == "opening":
+        rmin = int(req.get("refs_min") or 0)
+        fmin = int(req.get("refs_foreign_min") or 0)
+        if rmin or fmin:
+            lines.append("参考文献要求：不少于 %d 篇%s。" % (rmin or 0, ("，其中外文不少于 %d 篇" % fmin) if fmin else ""))
+    return lines
+
+
+def _stage_material(data, p, stage, payload):
+    """收集阶段 AI 使用的来源材料，返回 dict。"""
+    notes = []
+    errors = []
+    atts = _attachments_for(data, p["id"], stage)
+    chosen_att = None
+    use_id = str(payload.get("use_attachment_id") or "").strip()
+    if use_id:
+        chosen_att = next((a for a in atts if str(a.get("id")) == use_id), None)
+        if not chosen_att:
+            errors.append("指定的附件不存在或不属于当前阶段")
+    if not chosen_att:
+        chosen_att = next((a for a in atts if str(a.get("text_content") or "").strip()), None)
+    att_text = str((chosen_att or {}).get("text_content") or "").strip()
+    if chosen_att:
+        notes.append("已读取当前阶段附件「%s」" % chosen_att.get("filename", "附件"))
+    content = str(_stage_obj(data, p["id"], stage).get("content") or "").strip()
+    if content:
+        notes.append("已读取%s当前正文（%d 字）" % (dict(_STAGES).get(stage, stage), _word_count(content)))
+    return {"attachments": atts, "attachment": chosen_att, "att_text": att_text, "content": content, "notes": notes, "errors": errors}
+
+
+def _stage_task_material(data, p, payload):
+    tb = _stage_material(data, p, "task_book", payload)
+    if tb["att_text"]:
+        return tb["att_text"], "任务书附件「%s」" % (tb["attachment"].get("filename") or "附件"), tb["notes"], tb["errors"]
+    if tb["content"]:
+        return tb["content"], "任务书正文", tb["notes"], tb["errors"]
+    return "", "", tb["notes"], tb["errors"]
+
+
+def _normalize_stage_text(text):
+    s = _squash(text)
+    lines = []
+    for line in s.splitlines():
+        line = re.sub(r"^#{1,6}\s*", "", line)
+        line = line.replace("**", "")
+        lines.append(line.rstrip())
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+
+
+def _stage_result_checks(prof, stage, text, only_section=None):
+    """按当前阶段生效规范检查生成结果/当前正文，返回 warnings 与结构化统计。"""
+    req, sections, default_used = _effective_stage_sections(prof, stage)
+    warnings = []
+    section_stats = []
+    single = only_section is not None
+    if single:
+        key_or_title = str(only_section or "").strip()
+        matched = [s for s in sections if key_or_title and (
+            key_or_title in (s.get("title") or "") or (s.get("title") or "") in key_or_title
+            or any(k and k in key_or_title for k in (s.get("keywords") or [])))]
+        sections = matched[:1]
+    found = _extract_sections_text(text, sections) if sections else {}
+    for sec in sections:
+        key = sec.get("key") or ""
+        label = sec.get("title") or key
+        sec_text = found.get(key, "")
+        present = bool(sec_text.strip())
+        wc = _word_count(sec_text) if present else 0
+        min_w = int(sec.get("min_words") or 0)
+        passed = present and (not min_w or wc >= min_w)
+        if not present:
+            warnings.append("缺少栏目「%s」" % label)
+        elif min_w and wc < min_w:
+            warnings.append("「%s」约 %d 字，低于规范要求的 %d 字" % (label, wc, min_w))
+        if present and sec.get("require_figure") and not re.search(r"图\s*\d+", sec_text):
+            warnings.append("「%s」要求附系统总体结构图，结果未检测到图号，请确认插入并编号" % label)
+        section_stats.append({
+            "key": key, "title": label, "present": present, "words": wc,
+            "min_words": min_w, "require_figure": bool(sec.get("require_figure")),
+            "passed": passed,
+        })
+    ref_stats = None
+    is_refs_section = bool(single and sections and ("参考文献" in (sections[0].get("title") or "") or sections[0].get("key") == "references"))
+    if stage == "opening" and (not single or is_refs_section):
+        refs = _refs_lines(text)
+        rmin = int(req.get("refs_min") or 0)
+        fmin = int(req.get("refs_foreign_min") or 0)
+        foreign = _foreign_refs(refs)
+        ref_stats = {"count": len(refs), "foreign": foreign, "min_count": rmin, "foreign_min": fmin}
+        if rmin and len(refs) < rmin:
+            warnings.append("参考文献约 %d 篇，低于规范要求的 %d 篇；请补充真实文献，不要编造" % (len(refs), rmin))
+        if fmin and foreign < fmin:
+            warnings.append("外文参考文献约 %d 篇（自动识别），低于要求的 %d 篇；请补充并人工核对" % (foreign, fmin))
+    if default_used and stage == "opening" and not req.get("sections"):
+        pass  # 通用默认结构只作生成引导，不强制判缺失
+    return {"warnings": warnings[:30], "sections": section_stats, "references": ref_stats}
+
+
+def _stage_ai_prompts(action, stage, brief, mat, task_text, task_source, current_text, payload):
+    sections = (brief.get("stage_requirements") or {}).get("sections") or []
+    section_titles = [s.get("title") or s.get("key") for s in sections if s.get("title") or s.get("key")]
+    instruction = str(payload.get("instruction") or "").strip()[:800]
+    section_title = str(payload.get("section_title") or "").strip()[:120]
+    system_rules = []
+    if action == "task_parse":
+        system_rules += [
+            "【本次任务】解析任务书，提炼结构化任务要点，不编造任务书未出现的信息。",
+            "输出栏目（按顺序、保留栏目名称作为小标题）：" + "；".join(section_titles),
+            "每个栏目用简洁条目列出；任务书未提供的信息写「需补充：…」，不得臆造时间节点、成果数量或评分标准。",
+            "只输出整理后的任务书结构要点正文，不输出解释、前言或 Markdown 代码块。",
+        ]
+        user = []
+        if task_source:
+            user.append("【任务书来源：%s】\n%s" % (task_source, task_text[:12000]))
+        if instruction:
+            user.append("【用户补充要求】" + instruction)
+        user.append("请按要求整理任务书要点。")
+    elif action == "task_outline":
+        system_rules += [
+            "【本次任务】根据任务书/项目信息生成可执行的论文推进要点与阶段清单。",
+            "输出栏目（按顺序、保留栏目名称作为小标题）：" + "；".join(section_titles),
+            "每条尽量具体可执行；没有明确日期时写「待与导师确认」，不得编造起止日期或学校规定。",
+            "只输出任务要点正文，不输出解释、前言或 Markdown 代码块。",
+        ]
+        user = []
+        if task_source:
+            user.append("【任务书来源：%s】\n%s" % (task_source, task_text[:10000]))
+        elif str(mat.get("project_desc") or "").strip():
+            user.append("【项目说明】" + str(mat.get("project_desc"))[:2000])
+        if instruction:
+            user.append("【用户补充要求】" + instruction)
+        user.append("请生成任务要点与推进步骤。")
+    elif action == "opening_generate":
+        rules = [
+            "【本次任务】根据项目信息、任务书和用户补充要求生成开题报告初稿，按当前规范组织栏目。",
+            "必须按以下栏目及顺序组织，并保留栏目标题：",
+        ]
+        for i, s in enumerate(sections, 1):
+            extra = []
+            if int(s.get("min_words") or 0):
+                extra.append("不少于 %d 字" % int(s.get("min_words") or 0))
+            if s.get("require_figure"):
+                extra.append("需给出系统总体结构图文字说明并标注图号，如「图1 系统总体结构图（请用实际图形替换）」")
+            rules.append("%d. %s%s" % (i, s.get("title") or s.get("key"), ("（" + "；".join(extra) + "）") if extra else ""))
+        rules += [
+            "只使用项目信息、任务书、已填指导记录、术语表和用户补充要求中的事实；缺失信息明确写「需补充」，不得编造实验数据、进度日期或学校规定。",
+            "参考文献栏目只能整理输入资料中已出现的文献条目；如果输入没有提供文献，写「[待补充] 当前未提供可引用文献，请补充真实文献」并提示规范要求，严禁虚构文献、作者、期刊、DOI。",
+            "只输出开题报告正文，不输出解释、前言或 Markdown 代码块。",
+        ]
+        system_rules += rules
+        user = []
+        user.append("【任务书来源：%s】\n%s" % (task_source or "未提供", (task_text or "未提供")[:10000]))
+        if current_text:
+            user.append("【现有开题正文（仅作参考，可在此基础上完善）】\n" + current_text[:6000])
+        if instruction:
+            user.append("【用户补充要求】" + instruction)
+        user.append("请生成符合当前规范的开题报告初稿。")
+    elif action == "opening_section":
+        matched = next((s for s in sections if section_title and (section_title in (s.get("title") or "") or any(k in section_title for k in (s.get("keywords") or [])))), None)
+        rules = [
+            "【本次任务】只生成/补全开题报告的指定章节「%s」，不要生成其他章节。" % (section_title or "指定章节"),
+            "输出该节标题和正文，标题保留「%s」。" % (section_title or "章节标题"),
+        ]
+        if matched:
+            if int(matched.get("min_words") or 0):
+                rules.append("本节不少于 %d 字。" % int(matched.get("min_words") or 0))
+            if matched.get("require_figure"):
+                rules.append("本节需要系统总体结构图文字说明，并标注图号，如「图1 系统总体结构图（请用实际图形替换）」。")
+        rules += [
+            "只使用已有项目信息、任务书、开题正文和用户补充要求，不编造数据、文献或日期；缺失处写「需补充」。",
+            "只输出这一节的正文，不输出解释或 Markdown 代码块。",
+        ]
+        system_rules += rules
+        user = []
+        if task_text:
+            user.append("【任务书来源：%s】\n%s" % (task_source or "任务书", task_text[:8000]))
+        if current_text:
+            user.append("【现有开题正文】\n" + current_text[:8000])
+        if instruction:
+            user.append("【用户补充要求】" + instruction)
+        user.append("请只补全章节「%s」。" % (section_title or "指定章节"))
+    else:  # opening_diagnose
+        system_rules += [
+            "【本次任务】对现有开题报告做诊断，对照任务书和当前规范，不直接重写全文。",
+            "输出四部分并保留标题：一、完整性检查；二、与任务书一致性检查；三、逻辑与表述问题清单；四、修改建议（按优先级）。",
+            "完整性检查逐项说明模板栏目是否具备、字数是否不足；一致性问题对照题目、目标、交付物、时间安排；问题清单尽量引用原文片段。",
+            "只基于提供的真实内容，不编造文献、数据或学校要求；建议要具体可执行。",
+            "各栏目字数、参考文献数量和外文数量必须以【服务端规范核对】给出的实际值为准，不要自行估算字数。",
+            "只输出诊断正文，不输出解释或 Markdown 代码块。",
+        ]
+        user = []
+        user.append("【任务书来源：%s】\n%s" % (task_source or "未提供", (task_text or "未提供")[:8000]))
+        user.append("【现有开题报告全文】\n" + (current_text or "")[:12000])
+        if instruction:
+            user.append("【用户补充要求】" + instruction)
+        user.append("请诊断以上开题报告。")
+    return "\n".join(system_rules), user
+
+
+def ai_stage(user, payload):
+    stage = str(payload.get("stage") or "").strip()
+    action = str(payload.get("action") or "").strip()
+    if stage not in ("task_book", "opening"):
+        return 400, {"error": "仅任务书和开题报告阶段支持阶段 AI"}
+    if action not in _STAGE_AI_ACTIONS.get(stage, ()):
+        return 400, {"error": "当前阶段不支持该 AI 操作"}
+
+    with _LOCK:
+        data = _load()
+        p = _project(data, payload.get("project_id"), user)
+        if not p:
+            return 404, {"error": "论文项目不存在"}
+        title = str(p.get("title") or "").strip()
+        if not title:
+            return 400, {"error": "请先在「项目设置」中填写论文题目，再使用 AI 生成"}
+        brief = _stage_template_brief(data, p, stage)
+        prof, _, _ = _profile_for_stage(data, p, stage)
+        terms = [t for t in (data.get("terms") or {}).values() if int(t.get("project_id", 0)) == int(p["id"])]
+        task_text, task_source, task_notes, task_errors = _stage_task_material(data, p, payload)
+        if task_errors:
+            return 400, {"error": task_errors[0]}
+        cur_stage = _stage_material(data, p, stage, payload)
+        if cur_stage["errors"]:
+            return 400, {"error": cur_stage["errors"][0]}
+        current_text = cur_stage["content"]
+        opening_text = str(_stage_obj(data, p["id"], "opening").get("content") or "").strip()
+        guidance_text = str(_stage_obj(data, p["id"], "guidance").get("content") or "").strip()
+        project = {
+            "title": title, "major": str(p.get("major") or ""), "advisor": str(p.get("advisor") or ""),
+            "start_date": str(p.get("start_date") or ""), "end_date": str(p.get("end_date") or ""),
+            "description": str(p.get("description") or ""), "extra_requirements": str(p.get("extra_requirements") or ""),
+        }
+
+    instruction = str(payload.get("instruction") or "").strip()[:800]
+    section_title = str(payload.get("section_title") or "").strip()[:120]
+    notes = list(task_notes)
+    notes.insert(0, "当前生效规范：%s%s" % (
+        brief.get("name") or "通用规范",
+        ("（%s %s）" % (brief.get("school") or "", brief.get("template_year") or "")).strip() if (brief.get("school") or brief.get("template_year")) else ("（通用规范，未套用学校格式）" if brief.get("builtin") else "")))
+    notes.append("已读取项目信息：%s" % title)
+
+    if action == "task_parse":
+        if not task_text:
+            return 400, {"error": "请先上传任务书附件或粘贴任务书正文，再执行 AI 解析"}
+    elif action == "task_outline":
+        if not task_text and not project["description"] and not instruction:
+            return 400, {"error": "请先填写任务书正文、项目说明或补充要求，再生成任务要点"}
+    elif action == "opening_generate":
+        if not task_text:
+            return 400, {"error": "请先在「任务书」阶段填写或上传任务书，再生成开题报告初稿"}
+        if current_text:
+            notes.append("已将现有开题正文作为参考")
+    elif action == "opening_section":
+        if not section_title:
+            return 400, {"error": "请填写要补全的章节标题"}
+        if not task_text and not current_text and not instruction:
+            return 400, {"error": "缺少可参考资料：请先填写任务书/开题正文，或输入补充要求"}
+    else:  # opening_diagnose
+        if not current_text:
+            return 400, {"error": "开题报告当前为空，请先填写或生成初稿后再诊断"}
+
+    if guidance_text and action in ("opening_generate", "opening_section"):
+        notes.append("已读取指导记录作为参考")
+
+    ctx_lines = []
+    ctx_lines.append("【论文项目】题目：%s；专业：%s；导师：%s；起止时间：%s 至 %s" % (
+        project["title"], project["major"] or "未填写", project["advisor"] or "未填写",
+        project["start_date"] or "未填写", project["end_date"] or "未填写"))
+    if project["description"]:
+        ctx_lines.append("【项目说明】" + project["description"][:1200])
+    if project["extra_requirements"]:
+        ctx_lines.append("【导师/项目补充要求】" + project["extra_requirements"][:800])
+    ctx_lines.append("【当前规范】\n" + "\n".join(_stage_template_prompt_lines(brief, stage)))
+    if task_text:
+        ctx_lines.append("【任务书来源：%s】\n%s" % (task_source or "任务书", task_text[:10000]))
+    if stage == "opening" and opening_text and action in ("opening_section", "opening_diagnose", "opening_generate"):
+        ctx_lines.append("【现有开题报告】\n" + opening_text[:10000])
+    if guidance_text and action in ("opening_generate", "opening_section"):
+        ctx_lines.append("【指导记录】\n" + guidance_text[:3000])
+    if terms:
+        ctx_lines.append("【项目术语表】" + "；".join(
+            "%s→%s" % (t.get("term", ""), t.get("replacement") or t.get("term", "")) for t in terms[:40]))
+        notes.append("已读取术语表 %d 条" % len(terms))
+
+    pre_checks = None
+    if action == "opening_diagnose":
+        pre_checks = _stage_result_checks(prof, "opening", opening_text)
+        stat_parts = []
+        for s in (pre_checks.get("sections") or []):
+            stat_parts.append("%s：%s，实际 %d 字%s" % (
+                s.get("title"), "已检测到" if s.get("present") else "未检测到", int(s.get("words") or 0),
+                ("，要求不少于 %d 字" % int(s.get("min_words") or 0)) if int(s.get("min_words") or 0) else ""))
+        rs = pre_checks.get("references") or {}
+        if rs:
+            stat_parts.append("参考文献实际 %d 篇（要求不少于 %d 篇），外文约 %d 篇（要求不少于 %d 篇）" % (
+                int(rs.get("count") or 0), int(rs.get("min_count") or 0),
+                int(rs.get("foreign") or 0), int(rs.get("foreign_min") or 0)))
+        if stat_parts:
+            ctx_lines.append("【服务端规范核对（真实统计，诊断时请直接引用，不要自行估算）】\n" + "\n".join(stat_parts))
+
+    mat = {"project_desc": project["description"]}
+    system_extra, user_lines = _stage_ai_prompts(action, stage, brief, mat, task_text, task_source, opening_text if stage == "opening" else current_text, payload)
+    cfg = (load_config().get("agents") or {}).get("paper_writer") or prompt.default_paper_writer_agent()
+    base_system, _ = prompt.build_system_prompt(cfg)
+    system = base_system + "\n" + system_extra
+    user_msg = "\n\n".join(ctx_lines + [""] + user_lines)
+    stage_cfg = dict(cfg)
+    stage_cfg["max_tokens"] = 6000 if action == "opening_generate" else 3600
+    started = time.time()
+    content, reasoning, err = _call_model(system, [{"role": "user", "content": user_msg}], stage_cfg)
+    if err or not content:
+        return 502, {"error": err or "模型返回为空，请稍后重试"}
+    result = _normalize_stage_text(content)
+    if not result:
+        return 502, {"error": "模型返回空内容，请重试"}
+    thinking_ms = int((time.time() - started) * 1000)
+
+    # 结果检查（诊断动作检查现有开题正文，不检查诊断文本本身）
+    check_prof = prof
+    if action == "opening_diagnose":
+        checks = pre_checks or _stage_result_checks(check_prof, "opening", opening_text)
+    elif action == "opening_section":
+        checks = _stage_result_checks(check_prof, stage, result, only_section=section_title)
+    else:
+        checks = _stage_result_checks(check_prof, stage, result)
+    # task_book 阶段检查模板栏目（默认栏目仅用于生成引导，缺失给出提示）
+    if stage == "task_book":
+        warnings = checks["warnings"]
+        if brief.get("builtin") and not task_text:
+            warnings.append("未提供任务书正文/附件，任务要点仅依据项目信息生成，时间节点需自行补充")
+        checks["warnings"] = warnings[:30]
+    if action == "opening_diagnose":
+        checks["warnings"] = (checks["warnings"] or []) + ["以上为 AI 诊断建议，请结合原文与导师意见人工核对"]
+    checks["template"] = brief
+    out = {
+        "ok": True, "action": action, "stage": stage, "result": result,
+        "word_before": _word_count(current_text if stage == "task_book" and action == "task_parse" else (opening_text if stage == "opening" else current_text)),
+        "word_after": _word_count(result), "segments": 1,
+        "checks": checks, "context_notes": notes[:10],
+        "thinking_ms": thinking_ms, "model_name": _MODEL_NAME,
+    }
+    thinking = _clean_thinking(reasoning)
+    if thinking:
+        out["thinking"] = thinking
+    return 200, out
+
+
 # ---------- 综合检查与成稿格式检查 ----------
 
 def _has_cjk(s):
@@ -1911,6 +2354,8 @@ def handle(method, path, query, data, user):
                                             "id": data.get("id") or _qs(query, "id")})
     if path == "/api/paper/ai/rewrite" and method == "POST":
         return ai_rewrite(user, data)
+    if path == "/api/paper/ai/stage" and method == "POST":
+        return ai_stage(user, data)
     if path == "/api/paper/templates":
         if method == "GET":
             return list_templates(user)

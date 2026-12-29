@@ -29,9 +29,22 @@
     stageStates: {}, chapters: [], chapterId: 0, terms: [], logs: [], versions: [],
     templates: [], templateDraft: null,
     check: { result: null, loading: false, ai: null, aiLoading: false },
+    stageTemplate: null,
+    stageAi: { action: 'task_parse', instruction: '', section_title: '', use_attachment_id: '', loading: false, startedAt: 0, timer: null, result: null, error: '' },
     dirty: false, saving: false, saveTimer: null,
     attachments: [], loadingStage: false,
     ai: { action: 'polish', strength: 'medium', tone: '学术严谨', target_words: '', discipline: '', custom: '', lock_terms: true, whole: false, range: null, result: null, loading: false, timer: null, startedAt: 0 }
+  };
+  var STAGE_AI_ACTIONS = {
+    task_book: [
+      { key: 'task_parse', label: 'AI 解析任务书', desc: '从附件或正文提炼任务要求、交付物、时间节点和注意事项' },
+      { key: 'task_outline', label: '生成任务要点', desc: '根据任务书/项目信息整理可执行的推进步骤' }
+    ],
+    opening: [
+      { key: 'opening_generate', label: '生成开题报告', desc: '读取任务书与项目信息，按当前规范生成开题初稿' },
+      { key: 'opening_section', label: '补全缺失章节', desc: '只生成指定章节，可填写章节名称' },
+      { key: 'opening_diagnose', label: '诊断开题', desc: '检查完整性、与任务书一致性、逻辑问题和修改建议' }
+    ]
   };
 
   function esc(s) {
@@ -223,6 +236,11 @@
       '.pw-ver-content{font-size:12px;line-height:1.65;color:#475467;background:#f8fafc;border:1px solid #eef1f5;border-radius:7px;padding:8px;white-space:pre-wrap;max-height:150px;overflow:auto}',
       '.pw-term-row{display:flex;gap:6px;align-items:center}',
       '.pw-term-row input{flex:1;min-width:0}',
+      '.pw-sai-box{border:1px solid #e6edf7;border-radius:9px;padding:8px 9px;background:#fbfdff;font-size:11.5px;color:#475467;line-height:1.65;display:flex;flex-direction:column;gap:5px;margin-bottom:8px}',
+      '.pw-sai-req{display:flex;flex-direction:column;gap:3px;font-size:11px;color:#64748b}',
+      '.pw-sai-check{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;line-height:1.6;color:#475467;padding:3px 0;border-bottom:1px dashed #eef1f5}',
+      '.pw-sai-check:last-child{border-bottom:0}',
+      '.pw-sai-check b{color:#25324a;font-weight:600}',
       '.pw-dialog.xwide{width:min(980px,calc(100vw - 32px))}',
       '.pw-tpl-card{border:1px solid #e6edf7;border-radius:10px;padding:10px 12px;background:#fff;display:flex;flex-direction:column;gap:7px}',
       '.pw-tpl-card.active{border-color:#93c5fd;background:#f7fbff}',
@@ -317,7 +335,7 @@
     $('pw-terms-btn').addEventListener('click', openTerms);
     $('pw-versions-btn').addEventListener('click', openVersions);
     $('pw-export-btn').addEventListener('click', doExport);
-    $('pw-template-x').addEventListener('click', function () { $('pw-template-mask').classList.remove('show'); });
+    $('pw-template-x').addEventListener('click', function () { $('pw-template-mask').classList.remove('show'); refreshStageTemplate(); });
     $('pw-check-x').addEventListener('click', function () { $('pw-check-mask').classList.remove('show'); });
     $('pw-form-x').addEventListener('click', closeForm);
     $('pw-form-cancel').addEventListener('click', closeForm);
@@ -327,7 +345,11 @@
     $('pw-term-add').addEventListener('click', addTerm);
     $('pw-panel').addEventListener('click', function (e) {
       if (e.target === $('pw-panel')) close();
-      if (e.target.classList && e.target.classList.contains('pw-mask')) e.target.classList.remove('show');
+      if (e.target.classList && e.target.classList.contains('pw-mask')) {
+        var wasTemplate = e.target.id === 'pw-template-mask';
+        e.target.classList.remove('show');
+        if (wasTemplate) refreshStageTemplate();
+      }
     });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && $('pw-panel') && $('pw-panel').classList.contains('show')) {
@@ -480,10 +502,23 @@
     return flushSave().then(function () {
       state.stage = stage;
       state.ai.result = null; state.ai.range = null;
+      resetStageAi(stage);
       try { window.localStorage.setItem(LAST_STAGE_KEY, stage); } catch (e) {}
       renderStages();
       return loadStage(stage);
     });
+  }
+
+  function resetStageAi(stage) {
+    if (state.stageAi && state.stageAi.timer) { clearInterval(state.stageAi.timer); state.stageAi.timer = null; }
+    var acts = STAGE_AI_ACTIONS[stage] || [];
+    var valid = acts.some(function (a) { return a.key === state.stageAi.action; });
+    state.stageAi.loading = false;
+    state.stageAi.result = null;
+    state.stageAi.error = '';
+    state.stageAi.section_title = '';
+    state.stageAi.use_attachment_id = '';
+    if (!valid) state.stageAi.action = acts.length ? acts[0].key : '';
   }
 
   function loadStage(stage) {
@@ -494,6 +529,7 @@
       state.loadingStage = false;
       if (!res.ok) { toast(res.data.error || '加载阶段失败', 'err'); return; }
       state.stageData = res.data.stage;
+      state.stageTemplate = res.data.template || null;
       state.attachments = state.stageData.attachments || [];
       state.stageStates[stage] = state.stageData.status || 'not_started';
       renderStages();
@@ -539,19 +575,23 @@
     var stage = currentStage();
     var content = (state.stageData && state.stageData.content) || '';
     var tips = stage.tips.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
+    var hasStageAi = !!STAGE_AI_ACTIONS[state.stage];
+    var aside = hasStageAi ?
+      '<aside class="pw-ai-col" id="pw-sai-panel">' + renderStageAiPanelHtml() + '</aside>' :
+      '<aside class="pw-ai-col tips">' +
+        '<div class="pw-ai-head">本阶段说明 <span class="pw-ai-tag">' + esc(stage.name) + '</span></div>' +
+        '<ul style="margin:8px 0 0 18px;padding:0;line-height:1.9">' + tips + '</ul>' +
+        '<div class="pw-note" style="margin-top:10px">内容会归属当前论文项目，保存后自动生成版本；关闭页面或切换阶段前会自动保存。</div>' +
+      '</aside>';
     $('pw-main').innerHTML =
       renderStageHeader() +
       '<div class="pw-workspace">' +
         '<div class="pw-editor-col">' +
           '<div class="pw-doc-toolbar"><span>文档内容</span><span id="pw-word-count">' + wordCount(content) + ' 字</span></div>' +
           '<textarea class="pw-textarea" id="pw-stage-text" placeholder="在这里编写或粘贴' + esc(stage.name) + '内容，也可以上传附件后导入正文…">' + esc(content) + '</textarea>' +
-          '<div class="pw-attach-box"><div class="pw-toolbar"><button class="pw-btn sm" id="pw-upload-btn">上传 Word/PDF/TXT</button><input type="file" id="pw-file-input" accept=".docx,.pdf,.txt" style="display:none"><span class="pw-count">上传后自动解析文本，可导入正文</span></div><div class="pw-attach-list" id="pw-attach-list"></div></div>' +
+          '<div class="pw-attach-box"><div class="pw-toolbar"><button class="pw-btn sm" id="pw-upload-btn">上传 Word/PDF/TXT</button><input type="file" id="pw-file-input" accept=".docx,.pdf,.txt" style="display:none"><span class="pw-count">上传后自动解析文本，可导入正文或作为 AI 来源</span></div><div class="pw-attach-list" id="pw-attach-list"></div></div>' +
         '</div>' +
-        '<aside class="pw-ai-col tips">' +
-          '<div class="pw-ai-head">本阶段说明 <span class="pw-ai-tag">' + esc(stage.name) + '</span></div>' +
-          '<ul style="margin:8px 0 0 18px;padding:0;line-height:1.9">' + tips + '</ul>' +
-          '<div class="pw-note" style="margin-top:10px">内容会归属当前论文项目，保存后自动生成版本；关闭页面或切换阶段前会自动保存。</div>' +
-        '</aside>' +
+        aside +
       '</div>';
     bindStageEditor();
   }
@@ -662,6 +702,7 @@
     }
     bindUpload();
     renderAttachments();
+    if (STAGE_AI_ACTIONS[state.stage]) bindStageAiEvents();
   }
 
   function bindWritingEvents() {
@@ -871,6 +912,7 @@
         var att = res.data.attachment || {};
         state.attachments.unshift({ id: att.id, filename: att.filename, size: att.size, text_content: att.text_content || '', has_text: !!att.has_text });
         renderAttachments();
+        if (STAGE_AI_ACTIONS[state.stage]) renderStageMain();
         if (att.parse_error) toast('文件已上传，但解析失败：' + att.parse_error, 'err');
         else toast(att.text_content ? '上传成功，已解析 ' + wordCount(att.text_content) + ' 字，可导入正文' : '文件已上传');
       });
@@ -940,7 +982,263 @@
       if (!res.ok) { toast(res.data.error || '删除失败', 'err'); return; }
       state.attachments = state.attachments.filter(function (a) { return String(a.id) !== String(aid); });
       renderAttachments();
+      if (STAGE_AI_ACTIONS[state.stage]) renderStageMain();
       toast('附件已删除');
+    });
+  }
+
+  // ---------- 任务书 / 开题报告阶段 AI ----------
+  function refreshStageTemplate() {
+    if (!state.project || !STAGE_AI_ACTIONS[state.stage]) return;
+    flushSave().then(function () { loadStage(state.stage); });
+  }
+  function stageAiActs() { return STAGE_AI_ACTIONS[state.stage] || []; }
+  function stageAiLabel(key) {
+    var found = null;
+    Object.keys(STAGE_AI_ACTIONS).forEach(function (k) {
+      STAGE_AI_ACTIONS[k].forEach(function (a) { if (a.key === key) found = a.label; });
+    });
+    return found || key;
+  }
+  function renderStageTemplateBriefHtml() {
+    var t = state.stageTemplate;
+    if (!t) return '';
+    var req = t.stage_requirements || {};
+    var secs = req.sections || [];
+    var meta = [t.school, t.template_year].filter(Boolean).join(' · ');
+    var out = ['<div class="pw-sai-box">'];
+    out.push('<div style="font-weight:700;color:#12263f;font-size:12px">当前生效规范</div>');
+    out.push('<div><b style="color:#1d4ed8">' + esc(t.name || '通用规范') + '</b>' + (meta ? ' <span class="pw-tag gray">' + esc(meta) + '</span>' : '') + (t.builtin ? ' <span class="pw-tag amber">通用规范</span>' : ' <span class="pw-tag green">已绑定模板</span>') + '</div>');
+    if ((t.warnings || []).length) {
+      out.push('<div style="color:#b45309">' + esc((t.warnings || []).join('；')) + '</div>');
+    }
+    if (secs.length) {
+      out.push('<div class="pw-sai-req">');
+      secs.forEach(function (s) {
+        var extra = [];
+        if (Number(s.min_words || 0) > 0) extra.push('≥' + s.min_words + '字');
+        if (s.require_figure) extra.push('需结构图');
+        out.push('<div>· ' + esc(s.title || s.key || '') + (extra.length ? ' <span class="pw-tag ' + (s.require_figure ? 'amber' : 'gray') + '">' + esc(extra.join(' / ')) + '</span>' : '') + '</div>');
+      });
+      out.push('</div>');
+    }
+    if (state.stage === 'opening' && (req.refs_min || req.refs_foreign_min)) {
+      out.push('<div class="pw-sai-req">参考文献：不少于 ' + esc(req.refs_min || 0) + ' 篇' + (req.refs_foreign_min ? '（外文≥' + esc(req.refs_foreign_min) + ' 篇）' : '') + '</div>');
+    }
+    out.push('</div>');
+    return out.join('');
+  }
+  function renderStageAiResultHtml() {
+    var box = state.stageAi;
+    if (box.loading) {
+      return '<div class="pw-note" id="pw-sai-loading">正在深度思考并生成，请稍候… <span id="pw-sai-timer">0s</span></div>';
+    }
+    if (box.error) {
+      return '<div class="pw-warn">' + esc(box.error) + '</div>';
+    }
+    var d = box.result;
+    if (!d) return '<div class="pw-note">生成结果会先显示在这里，确认后才会写入正文。</div>';
+    var out = [];
+    if (d.thinking) {
+      out.push('<details class="pw-think"><summary>已深度思考（用时 ' + Math.max(1, Math.round((d.thinking_ms || 0) / 1000)) + ' 秒）</summary><pre>' + esc(d.thinking) + '</pre></details>');
+    }
+    var statText = '';
+    if (d.action === 'opening_section') statText = '本节 ' + esc(d.word_after == null ? '—' : d.word_after) + ' 字';
+    else if (d.action === 'opening_diagnose') statText = '现有正文 ' + esc(d.word_before == null ? '—' : d.word_before) + ' 字';
+    else statText = '字数 ' + esc(d.word_before == null ? '—' : d.word_before) + ' → ' + esc(d.word_after == null ? '—' : d.word_after);
+    out.push('<div class="pw-result-stats"><span>' + statText + '</span><span>' + esc(d.model_name || '') + '</span></div>');
+    if ((d.context_notes || []).length) {
+      out.push('<div class="pw-note">来源与上下文：' + esc((d.context_notes || []).join('；')) + '</div>');
+    }
+    var checks = d.checks || {};
+    var warnings = checks.warnings || [];
+    if (warnings.length) {
+      out.push('<div class="pw-warn">规范校验提示：' + warnings.map(esc).join('；') + '</div>');
+    }
+    var secs = checks.sections || [];
+    if (secs.length) {
+      out.push('<div class="pw-sai-box" style="background:#fff"><div style="font-weight:700;color:#12263f">按规范核对结果</div>');
+      secs.forEach(function (s) {
+        var badge = s.present ? (s.min_words && s.words < s.min_words ? '<span class="pw-tag amber">字数不足</span>' : '<span class="pw-tag green">已具备</span>') : '<span class="pw-tag amber">缺栏目</span>';
+        if (s.present && s.require_figure) badge += '<span class="pw-tag gray">需核对结构图</span>';
+        out.push('<div class="pw-sai-check">' + badge + '<b>' + esc(s.title || s.key || '') + '</b><span>实际 ' + esc(s.words || 0) + ' 字' + (s.min_words ? ' / 要求 ≥ ' + esc(s.min_words) + ' 字' : '') + '</span></div>');
+      });
+      out.push('</div>');
+    }
+    var refs = checks.references;
+    if (refs) {
+      out.push('<div class="pw-sai-box" style="background:#fff"><div style="font-weight:700;color:#12263f">参考文献核对</div>' +
+        '<div class="pw-sai-check">总数 <b>' + esc(refs.count || 0) + '</b> 篇' + (refs.min_count ? ' / 要求 ≥ ' + esc(refs.min_count) + ' 篇' : '') +
+        '；外文约 <b>' + esc(refs.foreign || 0) + '</b> 篇' + (refs.foreign_min ? ' / 要求 ≥ ' + esc(refs.foreign_min) + ' 篇' : '') + '</div></div>');
+    }
+    var isDiagnose = d.action === 'opening_diagnose';
+    out.push('<div class="pw-field">' + (isDiagnose ? '诊断建议' : '生成结果预览（可编辑）') + '</div>');
+    if (isDiagnose) {
+      out.push('<textarea class="pw-preview" id="pw-sai-result-text" readonly>' + esc(d.result || '') + '</textarea>');
+      out.push('<div class="pw-apply-row"><button class="pw-btn primary sm" id="pw-sai-copy">复制建议</button><button class="pw-btn sm" id="pw-sai-discard">放弃</button></div>');
+    } else {
+      out.push('<textarea class="pw-preview" id="pw-sai-result-text" style="min-height:160px">' + esc(d.result || '') + '</textarea>');
+      out.push('<div class="pw-apply-row">' +
+        '<button class="pw-btn primary sm" id="pw-sai-replace">替换当前正文</button>' +
+        '<button class="pw-btn sm" id="pw-sai-append">追加到正文</button>' +
+        '<button class="pw-btn sm" id="pw-sai-snapshot">另存为新版本</button>' +
+        '<button class="pw-btn sm" id="pw-sai-copy">复制结果</button>' +
+        '<button class="pw-btn sm" id="pw-sai-discard">放弃</button></div>');
+    }
+    return out.join('');
+  }
+  function renderStageAiPanelHtml() {
+    var acts = stageAiActs();
+    var active = state.stageAi.action;
+    var cur = acts.filter(function (a) { return a.key === active; })[0] || acts[0] || {};
+    var btns = acts.map(function (a) {
+      return '<button type="button" class="pw-action' + (a.key === active ? ' active' : '') + '" data-sai-action="' + a.key + '">' + esc(a.label) + '</button>';
+    }).join('');
+    var stage = currentStage();
+    var tips = stage.tips.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
+    var sourceHtml = '';
+    if (state.stage === 'task_book' && state.attachments && state.attachments.length) {
+      var opts = '<option value="">自动（优先解析附件，其次当前正文）</option>' + state.attachments.map(function (a) {
+        if (!a.text_content) return '';
+        return '<option value="' + esc(a.id) + '"' + (String(state.stageAi.use_attachment_id) === String(a.id) ? ' selected' : '') + '>' + esc(a.filename) + '（已解析）</option>';
+      }).join('');
+      sourceHtml = '<label class="pw-field">任务书来源<select id="pw-sai-source">' + opts + '</select></label>';
+    }
+    var sectionHtml = '';
+    if (active === 'opening_section') {
+      var secOpts = ((state.stageTemplate || {}).stage_requirements || {}).sections || [];
+      sectionHtml = '<label class="pw-field">章节标题 *<input id="pw-sai-section" list="pw-sai-section-list" value="' + esc(state.stageAi.section_title) + '" placeholder="例如：研究方法、步骤及措施">' +
+        '<datalist id="pw-sai-section-list">' + secOpts.map(function (s) { return '<option value="' + esc(s.title || '') + '">'; }).join('') + '</datalist></label>';
+    }
+    return '<div class="pw-ai-head">AI 助手 <span class="pw-ai-tag">' + esc(stage.name) + '</span></div>' +
+      renderStageTemplateBriefHtml() +
+      '<div class="pw-actions" id="pw-sai-actions">' + btns + '</div>' +
+      '<div class="pw-note" style="margin:4px 0 8px">' + esc(cur.desc || '') + '</div>' +
+      '<label class="pw-field">补充要求（选填）<textarea id="pw-sai-instruction" style="min-height:52px" placeholder="例如：偏工程实现、突出系统设计、按学校模板补全…">' + esc(state.stageAi.instruction) + '</textarea></label>' +
+      sectionHtml + sourceHtml +
+      '<button class="pw-run" id="pw-sai-run"' + (state.stageAi.loading ? ' disabled' : '') + '>' + (state.stageAi.loading ? '正在生成…' : esc(cur.label || '开始生成')) + '</button>' +
+      '<div class="pw-result" id="pw-sai-result">' + renderStageAiResultHtml() + '</div>' +
+      '<details style="margin-top:10px"><summary class="pw-note" style="cursor:pointer">本阶段说明</summary><ul style="margin:6px 0 0 18px;padding:0;line-height:1.8;font-size:11.5px;color:#64748b">' + tips + '</ul></details>';
+  }
+  function bindStageAiEvents() {
+    var actions = $('pw-sai-actions');
+    if (actions) {
+      actions.querySelectorAll('[data-sai-action]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          state.stageAi.action = b.getAttribute('data-sai-action');
+          state.stageAi.result = null; state.stageAi.error = '';
+          renderStageMain();
+        });
+      });
+    }
+    var ins = $('pw-sai-instruction');
+    if (ins) ins.addEventListener('input', function () { state.stageAi.instruction = ins.value; });
+    var sec = $('pw-sai-section');
+    if (sec) sec.addEventListener('input', function () { state.stageAi.section_title = sec.value; });
+    var src = $('pw-sai-source');
+    if (src) src.addEventListener('change', function () { state.stageAi.use_attachment_id = src.value; });
+    var run = $('pw-sai-run');
+    if (run) run.addEventListener('click', runStageAi);
+    bindStageAiResultEvents();
+  }
+  function bindStageAiResultEvents() {
+    var copy = $('pw-sai-copy');
+    if (copy) copy.addEventListener('click', function () { applyStageAi('copy'); });
+    var discard = $('pw-sai-discard');
+    if (discard) discard.addEventListener('click', function () { applyStageAi('discard'); });
+    var rep = $('pw-sai-replace');
+    if (rep) rep.addEventListener('click', function () { applyStageAi('replace'); });
+    var app = $('pw-sai-append');
+    if (app) app.addEventListener('click', function () { applyStageAi('append'); });
+    var snap = $('pw-sai-snapshot');
+    if (snap) snap.addEventListener('click', function () { applyStageAi('snapshot'); });
+  }
+  function runStageAi() {
+    if (!state.project) { toast('请先选择论文项目', 'err'); return; }
+    if (state.stageAi.loading) return;
+    var action = state.stageAi.action;
+    var instruction = ($('pw-sai-instruction') && $('pw-sai-instruction').value || state.stageAi.instruction || '').trim();
+    var sectionTitle = ($('pw-sai-section') && $('pw-sai-section').value || state.stageAi.section_title || '').trim();
+    var sourceId = ($('pw-sai-source') && $('pw-sai-source').value || state.stageAi.use_attachment_id || '');
+    if (action === 'opening_section' && !sectionTitle) { toast('请填写要补全的章节标题', 'err'); return; }
+    state.stageAi.instruction = instruction;
+    state.stageAi.section_title = sectionTitle;
+    state.stageAi.use_attachment_id = sourceId;
+    state.stageAi.loading = true;
+    state.stageAi.error = '';
+    state.stageAi.result = null;
+    state.stageAi.startedAt = Date.now();
+    if (state.stageAi.timer) clearInterval(state.stageAi.timer);
+    state.stageAi.timer = setInterval(function () {
+      var el = $('pw-sai-timer');
+      if (el) el.textContent = Math.max(0, Math.round((Date.now() - state.stageAi.startedAt) / 1000)) + 's';
+    }, 1000);
+    renderStageMain();
+    var payload = {
+      project_id: state.project.id, stage: state.stage, action: action,
+      instruction: instruction, section_title: sectionTitle, use_attachment_id: sourceId
+    };
+    var stageAtRun = state.stage;
+    flushSave({ force: true, source: 'user' }).then(function () {
+      return api('/api/paper/ai/stage', 'POST', payload);
+    }).then(function (res) {
+      if (state.stageAi.timer) { clearInterval(state.stageAi.timer); state.stageAi.timer = null; }
+      state.stageAi.loading = false;
+      if (!res.ok) {
+        state.stageAi.error = res.data.error || '生成失败，请稍后重试';
+        toast(state.stageAi.error, 'err');
+        if (state.stage === stageAtRun) renderStageMain();
+        return;
+      }
+      if (state.stage !== stageAtRun) return;
+      state.stageAi.result = res.data;
+      state.stageAi.error = '';
+      toast(res.data.action === 'opening_diagnose' ? '开题诊断完成' : '生成完成，请先预览确认');
+      renderStageMain();
+    }).catch(function () {
+      if (state.stageAi.timer) { clearInterval(state.stageAi.timer); state.stageAi.timer = null; }
+      state.stageAi.loading = false;
+      state.stageAi.error = '请求失败，请检查网络后重试';
+      toast(state.stageAi.error, 'err');
+      if (state.stage === stageAtRun) renderStageMain();
+    });
+  }
+  function applyStageAi(mode) {
+    var d = state.stageAi.result;
+    if (!d) return;
+    var ta = $('pw-sai-result-text');
+    var result = ta ? ta.value : String(d.result || '');
+    if (mode === 'discard') { state.stageAi.result = null; state.stageAi.error = ''; renderStageMain(); return; }
+    if (!result.trim()) { toast('结果内容为空', 'err'); return; }
+    if (mode === 'copy') {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(result).then(function () { toast('已复制结果'); }, function () { toast('复制失败', 'err'); });
+      } else { toast('当前浏览器不支持自动复制', 'err'); }
+      return;
+    }
+    var label = stageAiLabel(d.action) || 'AI 生成';
+    if (mode === 'snapshot') {
+      api('/api/paper/versions/snapshot', 'POST', {
+        project_id: state.project.id, stage: state.stage, content: result,
+        source: 'ai', action: d.action || 'snapshot', note: label + ' 另存版本'
+      }).then(function (res) {
+        if (!res.ok) { toast(res.data.error || '另存失败', 'err'); return; }
+        toast('已另存为新版本');
+      });
+      return;
+    }
+    var cur = String((state.stageData && state.stageData.content) || '');
+    if (mode === 'replace' && cur.trim() && !window.confirm('将用 AI 生成结果替换当前' + currentStage().name + '正文，是否继续？')) return;
+    var next = mode === 'replace' ? result : (cur.trim() ? cur.replace(/\s+$/, '') + '\n\n' + result : result);
+    state.stageData.content = next;
+    state.dirty = true;
+    var ed = $('pw-stage-text'); if (ed) ed.value = next;
+    var wc = $('pw-word-count'); if (wc) wc.textContent = wordCount(next) + ' 字';
+    flushSave({ force: true, source: 'ai', action: d.action || 'save', note: label + (mode === 'append' ? ' 追加' : ' 替换') }).then(function () {
+      state.stageAi.result = null; state.stageAi.error = '';
+      renderStageMain();
+      loadStageStates();
+      toast(mode === 'replace' ? '已替换为 AI 结果' : '已追加到正文');
     });
   }
 

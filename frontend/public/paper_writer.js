@@ -60,6 +60,12 @@
     ],
     midterm: [
       { key: 'midterm_generate', label: '生成中期检查报告', desc: '汇总项目材料、写作章节/字数/时间线、指导记录和初期检查，生成中期检查报告初稿' }
+    ],
+    team: [
+      { key: 'team_division', label: '生成分工表', runLabel: '开始生成', desc: '根据真实成员名单与项目章节大纲，生成团队分工表和协作机制；未提供姓名时使用占位符' },
+      { key: 'team_minutes', label: '整理会议纪要', runLabel: '开始整理', desc: '只整理输入的会议记录原文，输出会议基本信息、议题结论和待办事项，不虚构结论' },
+      { key: 'team_docs', label: '生成共享文档说明', runLabel: '开始生成', desc: '按项目真实阶段/章节与共享资料清单，生成目录、命名版本规范和提交更新要求' },
+      { key: 'team_style', label: '统一文档规范', runLabel: '开始生成', desc: '结合项目术语表与当前论文规范，生成团队标题、术语、引用和图表公式统一规范' }
     ]
   };
 
@@ -1066,6 +1072,7 @@
     else if (d.action === 'initial_check_generate' || d.action === 'midterm_generate') statText = '报告 ' + esc(d.word_after == null ? '—' : d.word_after) + ' 字';
     else if (d.stage === 'translation' && d.action === 'translation_term_check') statText = '现有译文 ' + esc(d.word_before == null ? '—' : d.word_before) + ' 字';
     else if (d.stage === 'translation') statText = '原文 ' + esc(d.word_before == null ? '—' : d.word_before) + ' → 译文 ' + esc(d.word_after == null ? '—' : d.word_after) + (Number(d.segments || 1) > 1 ? ' · 分 ' + esc(d.segments) + ' 段翻译' : '');
+    else if (d.stage === 'team') statText = (d.action === 'team_minutes' ? '会议记录 ' : '原正文 ') + esc(d.word_before == null ? '—' : d.word_before) + ' 字 → 生成 ' + esc(d.word_after == null ? '—' : d.word_after) + ' 字';
     else statText = '字数 ' + esc(d.word_before == null ? '—' : d.word_before) + ' → ' + esc(d.word_after == null ? '—' : d.word_after);
     out.push('<div class="pw-result-stats"><span>' + statText + '</span><span>' + esc(d.model_name || '') + '</span></div>');
     if ((d.context_notes || []).length) {
@@ -1074,7 +1081,7 @@
     var checks = d.checks || {};
     var warnings = checks.warnings || [];
     if (warnings.length) {
-      out.push('<div class="pw-warn">' + (d.stage === 'translation' ? '译文校验提示：' : '规范校验提示：') + warnings.map(esc).join('；') + '</div>');
+      out.push('<div class="pw-warn">' + (d.stage === 'translation' ? '译文校验提示：' : (d.stage === 'team' ? '团队文档核对提示：' : '规范校验提示：')) + warnings.map(esc).join('；') + '</div>');
     }
     var trCheck = checks.translation;
     if (trCheck) {
@@ -1099,6 +1106,13 @@
         tcLines += '<div class="pw-sai-check"><span class="pw-tag amber">待统一</span><b>' + esc(m.term || '') + '</b><span>建议「' + esc(m.expected || '') + '」' + (m.found ? '，当前写作「' + esc(m.found) + '」' : '') + '</span></div>';
       });
       out.push('<div class="pw-sai-box" style="background:#fff"><div style="font-weight:700;color:#12263f">术语核对（服务端术语表）</div>' + tcLines + '</div>');
+    }
+    var tmCheck = checks.team;
+    if (tmCheck) {
+      var srcMap = { minutes: '会议记录原文', input: '本次输入', instruction: '补充要求中的团队信息', project: '项目真实阶段与章节', template: '占位模板' };
+      var mp = tmCheck.placeholder_used ? '<span class="pw-tag amber">使用成员A/成员B占位，请补充真实姓名</span>' : '<span class="pw-tag green">已按输入/项目资料生成</span>';
+      out.push('<div class="pw-sai-box" style="background:#fff"><div style="font-weight:700;color:#12263f">团队文档核对（服务端）</div>' +
+        '<div class="pw-sai-check">' + mp + '<span>来源：' + esc(srcMap[tmCheck.source_type] || tmCheck.source_type || '') + ' · 输入 ' + esc(tmCheck.input_words || 0) + ' 字 · 项目章节 ' + esc(tmCheck.chapters_count || 0) + ' 个</span></div></div>');
     }
     var secs = checks.sections || [];
     if (secs.length) {
@@ -1175,6 +1189,15 @@
       sourceTextHtml = '<label class="pw-field">' + stTextLabel +
         '<textarea id="pw-sai-source-text" style="min-height:84px" placeholder="' + esc(stTextPh) + '">' + esc(state.stageAi.source_text || '') + '</textarea>' +
         '<button type="button" class="pw-btn sm" id="pw-sai-capture" style="margin-top:4px">取左侧选中段落</button></label>';
+    } else if (state.stage === 'team') {
+      var teamMeta = {
+        team_division: ['成员名单 / 分工方向（选填）', '可填写成员姓名、人数、角色倾向或分工方向；不填则生成成员A/成员B角色模板并提示补充'],
+        team_minutes: ['本次会议记录原文（必填）', '粘贴会议记录/讨论要点/聊天记录原文；只按原文整理，不虚构结论、负责人和日期'],
+        team_docs: ['共享资料清单 / 目录（选填）', '可粘贴团队已有文件名称、目录或提交要求；不填则按项目真实阶段与章节生成模板'],
+        team_style: ['术语 / 格式补充说明（选填）', '可粘贴团队术语约定、格式要求或学校规范要求；不填则按项目术语表与通用规范生成建议']
+      }[active] || ['团队文档输入（选填）', '粘贴本次需要参考的团队材料'];
+      sourceTextHtml = '<label class="pw-field">' + teamMeta[0] +
+        '<textarea id="pw-sai-source-text" style="min-height:96px" placeholder="' + esc(teamMeta[1]) + '">' + esc(state.stageAi.source_text || '') + '</textarea></label>';
     }
     var autoContextHtml = '';
     if (state.stage === 'initial_check') {
@@ -1185,6 +1208,13 @@
       var unparsed = (state.attachments || []).filter(function (a) { return !a.text_content; }).length;
       autoContextHtml = '<div class="pw-sai-box"><div style="font-weight:700;color:#12263f;font-size:12px">自动读取的项目资料</div><div class="pw-sai-req"><div>· 项目信息与论文专业背景</div><div>· 写作记录中的项目术语表（术语锁定默认开启）</div><div>· 左侧当前正文、选中段落或外文译文阶段附件</div>' +
         (unparsed ? '<div style="color:#b45309">· 有 ' + esc(unparsed) + ' 个附件无法提取文本（可能是扫描件），请粘贴原文或上传可解析文件</div>' : '') +
+        '</div></div>';
+    } else if (state.stage === 'team') {
+      var teamParsed = (state.attachments || []).filter(function (a) { return a.text_content; }).length;
+      var teamUnparsed = (state.attachments || []).filter(function (a) { return !a.text_content; }).length;
+      autoContextHtml = '<div class="pw-sai-box"><div style="font-weight:700;color:#12263f;font-size:12px">自动读取的项目资料</div><div class="pw-sai-req"><div>· 项目信息、任务书、真实章节大纲与写作进度</div><div>· 已有阶段材料、现有团队文档与项目术语表</div><div>· 会议纪要只整理输入/已解析附件，不编造结论；未给成员姓名时分工表使用成员A/成员B占位</div>' +
+        (teamParsed ? '<div>· 团队阶段已有 ' + esc(teamParsed) + ' 个可解析附件（会议纪要未填写正文时可自动读取）</div>' : '<div>· 团队阶段暂无已解析附件（会议纪要请在下方粘贴原文）</div>') +
+        (teamUnparsed ? '<div style="color:#b45309">· 有 ' + esc(teamUnparsed) + ' 个附件无法提取文本（可能是扫描件），请粘贴原文或上传可解析文件</div>' : '') +
         '</div></div>';
     }
     var translationOptionsHtml = '';
@@ -1215,8 +1245,8 @@
       sectionHtml = '<label class="pw-field">章节标题 *<input id="pw-sai-section" list="pw-sai-section-list" value="' + esc(state.stageAi.section_title) + '" placeholder="例如：研究方法、步骤及措施">' +
         '<datalist id="pw-sai-section-list">' + secOpts.map(function (s) { return '<option value="' + esc(s.title || '') + '">'; }).join('') + '</datalist></label>';
     }
-    var runText = state.stageAi.loading ? (state.stage === 'translation' ? '正在处理…' : '正在生成…') : esc(cur.runLabel || cur.label || '开始生成');
-    var insPlaceholder = state.stage === 'translation' ? '例如：侧重学术表达、保留英文缩写、术语按术语表统一…' : '例如：偏工程实现、突出系统设计、按学校模板补全…';
+    var runText = state.stageAi.loading ? ((state.stage === 'translation' || state.stage === 'team') ? '正在处理…' : '正在生成…') : esc(cur.runLabel || cur.label || '开始生成');
+    var insPlaceholder = state.stage === 'translation' ? '例如：侧重学术表达、保留英文缩写、术语按术语表统一…' : (state.stage === 'team' ? (active === 'team_minutes' ? '例如：会议主题、整理侧重待办事项、需要标注负责人…' : (active === 'team_division' ? '例如：团队共 3 人、按章节分工、每周同步进度…' : (active === 'team_docs' ? '例如：按阶段建共享文件夹、每周五更新进度文档…' : '例如：术语按项目术语表统一、标题最多三级、图表按章编号…'))) : '例如：偏工程实现、突出系统设计、按学校模板补全…');
     return '<div class="pw-ai-head">AI 助手 <span class="pw-ai-tag">' + esc(stage.name) + '</span></div>' +
       renderStageTemplateBriefHtml() +
       autoContextHtml +
@@ -1296,6 +1326,9 @@
     var sourceId = ($('pw-sai-source') && $('pw-sai-source').value || state.stageAi.use_attachment_id || '');
     var sourceText = ($('pw-sai-source-text') && $('pw-sai-source-text').value || state.stageAi.source_text || '').trim();
     if (action === 'opening_section' && !sectionTitle) { toast('请填写要补全的章节标题', 'err'); return; }
+    if (state.stage === 'team' && action === 'team_minutes' && !sourceText && !(state.attachments || []).some(function (a) { return a.text_content; })) {
+      toast('请先粘贴会议记录原文（或上传可解析的会议记录附件）', 'err'); return;
+    }
     if (state.stage === 'translation') {
       var taSel = $('pw-stage-text');
       if (!sourceText && !sourceId && action !== 'translation_from_attachment' && taSel) {
@@ -1328,7 +1361,9 @@
       instruction: instruction, section_title: sectionTitle, use_attachment_id: sourceId,
       content: action === 'guidance_organize' ? sourceText : ''
     };
-    if (state.stage === 'translation') {
+    if (state.stage === 'team') {
+      payload.text = sourceText;
+    } else if (state.stage === 'translation') {
       payload.text = sourceText;
       payload.translation_style = state.stageAi.transl_style;
       payload.preserve_format = !!state.stageAi.preserve_format;
@@ -1352,7 +1387,7 @@
       if (state.stage !== stageAtRun) return;
       state.stageAi.result = res.data;
       state.stageAi.error = '';
-      toast(res.data.action === 'opening_diagnose' ? '开题诊断完成' : (res.data.action === 'translation_term_check' ? '术语检查完成' : (res.data.stage === 'translation' ? '译文已生成，请先预览确认' : '生成完成，请先预览确认')));
+      toast(res.data.action === 'opening_diagnose' ? '开题诊断完成' : (res.data.action === 'translation_term_check' ? '术语检查完成' : (res.data.stage === 'translation' ? '译文已生成，请先预览确认' : (res.data.stage === 'team' ? (res.data.action === 'team_minutes' ? '会议纪要已整理，请先预览确认' : '团队文档已生成，请先预览确认') : '生成完成，请先预览确认'))));
       renderStageMain();
     }).catch(function () {
       if (state.stageAi.timer) { clearInterval(state.stageAi.timer); state.stageAi.timer = null; }

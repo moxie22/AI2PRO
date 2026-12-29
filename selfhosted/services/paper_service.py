@@ -1386,6 +1386,7 @@ _STAGE_AI_ACTIONS = {
     "translation": ("translate_en_zh", "translate_zh_en", "translation_polish", "translation_term_check", "translation_from_attachment"),
     "initial_check": ("initial_check_generate",),
     "midterm": ("midterm_generate",),
+    "team": ("team_division", "team_minutes", "team_docs", "team_style"),
 }
 _STAGE_AI_LABELS = {
     "task_parse": "AI 解析任务书", "task_outline": "生成任务要点",
@@ -1397,6 +1398,8 @@ _STAGE_AI_LABELS = {
     "translation_from_attachment": "从附件生成译文",
     "initial_check_generate": "生成初期检查报告",
     "midterm_generate": "生成中期检查报告",
+    "team_division": "生成分工表", "team_minutes": "整理会议纪要",
+    "team_docs": "生成共享文档说明", "team_style": "统一文档规范",
 }
 _STAGE_AI_STAGES = tuple(_STAGE_AI_ACTIONS.keys())
 
@@ -2021,6 +2024,293 @@ def _ai_translation(user, payload, action):
     return 200, out
 
 
+# ---------- 047 团队课题文档辅助 ----------
+
+_TEAM_ACTIONS = ("team_division", "team_minutes", "team_docs", "team_style")
+_TEAM_SECTIONS = {
+    "team_division": [
+        {"key": "overview", "title": "团队概况", "keywords": ["团队概况"]},
+        {"key": "division", "title": "成员分工表", "keywords": ["成员分工表"]},
+        {"key": "collab", "title": "协作与进度机制", "keywords": ["协作与进度机制", "协作机制"]},
+        {"key": "pending", "title": "待补充信息", "keywords": ["待补充信息", "待补充与确认"]},
+    ],
+    "team_minutes": [
+        {"key": "basic", "title": "会议基本信息", "keywords": ["会议基本信息"]},
+        {"key": "topics", "title": "议题与结论", "keywords": ["议题与结论"]},
+        {"key": "todos", "title": "待办事项", "keywords": ["待办事项"]},
+        {"key": "pending", "title": "待补充信息", "keywords": ["待补充信息", "待补充与确认"]},
+    ],
+    "team_docs": [
+        {"key": "catalog", "title": "共享资料目录", "keywords": ["共享资料目录"]},
+        {"key": "naming", "title": "命名与版本规范", "keywords": ["命名与版本规范"]},
+        {"key": "submit", "title": "提交与更新要求", "keywords": ["提交与更新要求"]},
+        {"key": "pending", "title": "待补充信息", "keywords": ["待补充信息", "待补充与确认"]},
+    ],
+    "team_style": [
+        {"key": "heading", "title": "标题层级规范", "keywords": ["标题层级规范"]},
+        {"key": "terms", "title": "术语与表达规范", "keywords": ["术语与表达规范"]},
+        {"key": "refs", "title": "引用与参考文献格式", "keywords": ["引用与参考文献格式"]},
+        {"key": "figure", "title": "图表与公式编号规范", "keywords": ["图表与公式编号规范"]},
+        {"key": "checklist", "title": "团队执行检查清单", "keywords": ["团队执行检查清单"]},
+    ],
+}
+
+
+def _team_result_checks(action, result, input_text, placeholder_used, prof, terms, minutes_source=""):
+    sections = [dict(s) for s in (_TEAM_SECTIONS.get(action) or [])]
+    warnings = []
+    found = _extract_sections_text(result, sections)
+    stats = []
+    for sec in sections:
+        title = sec.get("title") or sec.get("key") or ""
+        sec_text = found.get(sec.get("key") or "", "")
+        present = bool(str(sec_text).strip())
+        wc = _word_count(sec_text) if present else 0
+        if not present:
+            warnings.append("缺少栏目「%s」" % title)
+        stats.append({
+            "key": sec.get("key") or "", "title": title, "present": present, "words": wc,
+            "min_words": 0, "require_figure": False, "passed": present,
+        })
+    if action == "team_division" and placeholder_used:
+        warnings.append("未提供真实成员名单，已使用成员A/成员B占位，请补充真实姓名（学号、联系方式仅按需补充）")
+        if "成员A" not in result:
+            warnings.append("结果中未检测到成员A/成员B占位，请核对是否编造了真实成员姓名")
+    if action == "team_minutes":
+        warnings.append("会议纪要由 AI 整理，请对照原始会议记录核对结论、负责人和截止时间，确认后再作为正式纪要")
+    if action == "team_docs":
+        if not input_text:
+            warnings.append("未提供共享资料清单，已按项目真实章节和阶段生成目录模板，具体文件与链接请补充")
+        if re.search(r"https?://", result) and not re.search(r"https?://", input_text or ""):
+            warnings.append("结果中出现网址链接，原文未提供，请核对或删除，避免编造共享链接")
+    if action == "team_style":
+        if prof.get("builtin"):
+            warnings.append("当前为通用规范，文档规范为通用建议，具体以学校/学院最新模板为准")
+        if not terms:
+            warnings.append("项目术语表为空，术语规范仅给出通用建议，请先补充项目术语")
+    return {"warnings": warnings[:30], "sections": stats}
+
+
+def _ai_team(user, payload, action):
+    """047 团队课题文档阶段：分工表、会议纪要、共享文档说明、统一文档规范。"""
+    if action not in _TEAM_ACTIONS:
+        return 400, {"error": "当前阶段不支持该 AI 操作"}
+    instruction = str(payload.get("instruction") or "").strip()[:800]
+    text_in = str(payload.get("text") or "").strip()
+    use_id = str(payload.get("use_attachment_id") or "").strip()
+
+    with _LOCK:
+        data = _load()
+        p = _project(data, payload.get("project_id"), user)
+        if not p:
+            return 404, {"error": "论文项目不存在"}
+        title = str(p.get("title") or "").strip()
+        if not title:
+            return 400, {"error": "请先在「项目设置」中填写论文题目，再使用 AI 整理团队文档"}
+        atts = _attachments_for(data, p["id"], "team")
+        terms = [t for t in (data.get("terms") or {}).values() if int(t.get("project_id", 0)) == int(p["id"])]
+        current_text = str(_stage_obj(data, p["id"], "team").get("content") or "").strip()
+        progress = _project_progress(data, p["id"])
+        project = {
+            "title": title, "major": str(p.get("major") or ""), "advisor": str(p.get("advisor") or ""),
+            "start_date": str(p.get("start_date") or ""), "end_date": str(p.get("end_date") or ""),
+            "description": str(p.get("description") or ""), "extra_requirements": str(p.get("extra_requirements") or ""),
+        }
+        task_text = str(_stage_obj(data, p["id"], "task_book").get("content") or "").strip()
+        if not task_text:
+            tb_atts = _attachments_for(data, p["id"], "task_book")
+            for a in tb_atts:
+                t = str(a.get("text_content") or "").strip()
+                if t:
+                    task_text = t
+                    break
+        prof, _, _ = _profile_for_stage(data, p, "team")
+        stage_labels = (("task_book", "任务书"), ("opening", "开题报告"), ("guidance", "指导记录"),
+                        ("translation", "外文译文"), ("initial_check", "初期检查"), ("midterm", "中期检查"))
+        present, missing = [], []
+        for key, label in stage_labels:
+            has, _, _ = _stage_presence(data, p["id"], key)
+            (present if has else missing).append(label)
+        if progress["summary"]["chapter_count"]:
+            present.insert(0, "写作章节 %d 章" % progress["summary"]["chapter_count"])
+        else:
+            missing.insert(0, "写作章节")
+        chosen = next((a for a in atts if str(a.get("id")) == use_id), None) if use_id else None
+        if use_id and not chosen:
+            return 400, {"error": "指定的附件不存在或不属于团队课题文档阶段"}
+        chosen_text = str((chosen or {}).get("text_content") or "").strip()
+
+    def _attach_parse_error():
+        return "该附件无法提取文本（可能是扫描件），请粘贴原文或上传可解析的 Word/PDF/TXT 文件"
+
+    notes = ["已读取项目信息：%s" % title]
+    minutes_source, minutes_label = "", ""
+    input_text, input_label = text_in, ("本次输入" if text_in else "")
+    if action == "team_minutes":
+        if text_in:
+            minutes_source, minutes_label = text_in, "本次粘贴的会议记录"
+        elif use_id:
+            if not chosen_text:
+                return 400, {"error": _attach_parse_error()}
+            minutes_source, minutes_label = chosen_text, "附件「%s」" % (chosen.get("filename") or "附件")
+        else:
+            first_parsed = next((a for a in atts if str(a.get("text_content") or "").strip()), None)
+            if first_parsed is not None:
+                minutes_source = str(first_parsed.get("text_content") or "").strip()
+                minutes_label = "附件「%s」" % (first_parsed.get("filename") or "附件")
+            else:
+                return 400, {"error": "请先粘贴会议记录原文（或上传会议记录附件），再整理会议纪要"}
+        if len(minutes_source) > 20000:
+            return 413, {"error": "会议记录过长（约 %d 字符，上限 20000），请精简或分段后再整理" % len(minutes_source)}
+        notes.append("已读取%s（%d 字）" % (minutes_label, _word_count(minutes_source)))
+    else:
+        if not input_text and use_id:
+            if not chosen_text:
+                return 400, {"error": _attach_parse_error()}
+            input_text, input_label = chosen_text, "附件「%s」" % (chosen.get("filename") or "附件")
+        if len(input_text) > 20000:
+            return 413, {"error": "输入文本过长（约 %d 字符，上限 20000），请精简或分段后重试" % len(input_text)}
+        if action == "team_division":
+            if input_text:
+                notes.append("已读取成员名单/分工输入（%d 字）" % _word_count(input_text))
+            elif instruction:
+                notes.append("已读取补充要求中的团队信息（%d 字）" % _word_count(instruction))
+            else:
+                notes.append("未提供真实成员名单，将使用成员A/成员B占位并提示补充")
+        elif action == "team_docs":
+            if input_text:
+                notes.append("已读取共享资料清单（%d 字）" % _word_count(input_text))
+            else:
+                notes.append("未提供共享资料清单，将依据项目真实阶段与章节整理模板")
+        else:
+            if input_text:
+                notes.append("已读取团队规范补充输入（%d 字）" % _word_count(input_text))
+            notes.append("当前论文规范：%s%s" % (
+                prof.get("name") or "通用规范",
+                "（通用规范，未绑定学校模板）" if prof.get("builtin") else "（已绑定学校模板）"))
+    if terms:
+        notes.append("已读取项目术语表 %d 条" % len(terms))
+    else:
+        notes.append("项目术语表为空")
+    if current_text:
+        notes.append("已读取现有团队文档作为格式/信息参考")
+
+    placeholder_used = action == "team_division" and not (input_text or instruction)
+    source_type = "minutes" if action == "team_minutes" else (
+        "input" if input_text else ("instruction" if instruction else ("project" if action in ("team_docs", "team_style") else "template")))
+
+    cfg = (load_config().get("agents") or {}).get("paper_writer") or prompt.default_paper_writer_agent()
+    base_system, _ = prompt.build_system_prompt(cfg)
+    common = [
+        "只基于项目资料和用户输入生成，不编造真实人名、学号、联系方式、会议时间、会议结论、文件链接、学校硬性规定或参考文献。",
+        "只输出团队课题文档正文，不输出解释、前言、Markdown 代码块或 Markdown 竖线表格。",
+    ]
+    if action == "team_division":
+        rules = [
+            "【本次任务】根据用户提供的真实成员名单/分工方向以及项目章节大纲，生成团队分工表与协作说明。",
+            "输出四部分并保留标题：一、团队概况；二、成员分工表；三、协作与进度机制；四、待补充信息。",
+            "成员分工表使用编号条目列出，每人写明：成员、角色、负责章节或任务、交付物、协作接口。",
+            "若用户提供真实姓名，必须原样使用；若未提供真实姓名，只能使用「成员A」「成员B」等占位，并在团队概况和待补充信息中明确提示补充真实姓名；不得编造成员姓名、学号、联系方式或真实分工承诺。",
+            "分工参考【服务端写作进度与章节大纲】中的真实章节标题和进度，不要虚构不存在的章节；未创建章节时按项目任务书和常见团队角色给出模板并标注待与导师确认。",
+            "协作与进度机制可建议例会、版本记录、交叉检查、文件命名和沟通方式，但不得编造已确定的会议时间或团队约定。",
+            "不明确的信息写「待补充」。",
+        ]
+    elif action == "team_minutes":
+        rules = [
+            "【本次任务】只整理用户提供的会议记录原文，生成会议纪要。",
+            "输出四部分并保留标题：一、会议基本信息；二、议题与结论；三、待办事项；四、待补充信息。",
+            "会议基本信息中的主题、时间、地点、参会人员等只能来自原文；原文未提及写「原文未明确」或「待补充」，不得编造。",
+            "议题与结论逐条列出原文实际讨论的议题和明确结论，结论必须能在原文中找到依据；不要添加原文未说过的结论、意见或决定。",
+            "待办事项逐条写明事项、负责人、截止时间；原文未明确负责人的写「待补充」，原文未明确截止时间的写「待补充」，不要臆测。",
+            "现有团队课题文档仅作格式参考，不得把其中的旧内容当作本次会议结论或待办。",
+            "不编造人员姓名、日期、数据或文献。",
+        ]
+    elif action == "team_docs":
+        rules = [
+            "【本次任务】根据项目真实阶段/章节和用户提供的共享资料清单，整理团队共享文档说明。",
+            "输出四部分并保留标题：一、共享资料目录；二、命名与版本规范；三、提交与更新要求；四、待补充信息。",
+            "共享资料目录只列项目真实存在的阶段名称、章节标题以及用户提供的资料名称；不得编造文件名、文件夹路径、网址链接、云盘地址或访问权限。",
+            "命名与版本规范、提交与更新要求给出可执行建议（例如日期、版本号、责任人、提交周期），但不要声称是学校硬性规定；涉及成员姓名时，用户未提供则使用角色或「待补充」。",
+            "不明确的信息写「待补充」。",
+        ]
+    else:  # team_style
+        rules = [
+            "【本次任务】结合项目真实章节、项目术语表和当前论文规范，生成团队统一文档规范。",
+            "输出五部分并保留标题：一、标题层级规范；二、术语与表达规范；三、引用与参考文献格式；四、图表与公式编号规范；五、团队执行检查清单。",
+            "标题层级、图表编号等为团队统一建议；若【当前论文规范】为通用规范未绑定学校模板，必须说明具体以学校/学院最新模板为准；不得编造具体学校硬性规定。",
+            "术语与表达规范优先使用【项目术语表】中的指定译法；术语表为空时只给通用建议并提示补充术语，不得编造术语。",
+            "引用格式建议可提及通用规范（如 GB/T 7714），但不要编造参考文献条目或具体文献。",
+            "团队执行检查清单要具体可执行，覆盖标题、术语、引用、图表公式和版本命名。",
+        ]
+    system = base_system + "\n" + "\n".join(rules + common)
+
+    ctx = []
+    ctx.append("【论文项目】题目：%s；专业：%s；导师：%s；起止时间：%s 至 %s" % (
+        project["title"], project["major"] or "未填写", project["advisor"] or "未填写",
+        project["start_date"] or "未填写", project["end_date"] or "未填写"))
+    if project["description"]:
+        ctx.append("【项目说明】" + project["description"][:1200])
+    if project["extra_requirements"]:
+        ctx.append("【导师/项目补充要求】" + project["extra_requirements"][:800])
+    if task_text:
+        ctx.append("【任务书（来源：任务书正文或附件）】\n" + task_text[:5000])
+    ctx.append("【服务端写作进度与章节大纲（真实统计，必须引用，不得编造）】\n" + _progress_prompt_block(progress))
+    ctx.append("【项目已有材料（真实）】已填写：%s；尚未填写：%s" % (
+        "、".join(present) if present else "暂无", "、".join(missing) if missing else "无"))
+    if current_text:
+        note = "（仅作格式/信息参考，不得把其中旧结论当作本次会议结论）" if action == "team_minutes" else "（仅作参考，避免丢失已有信息）"
+        ctx.append("【现有团队课题文档%s】\n%s" % (note, current_text[:3000]))
+    if terms:
+        ctx.append("【项目术语表】" + "；".join(
+            "%s→%s" % (t.get("term", ""), t.get("replacement") or t.get("term", "")) for t in terms[:50]))
+    if action == "team_style":
+        ctx.append("【当前论文规范】%s（%s）" % (
+            prof.get("name") or "通用规范",
+            "通用规范，未绑定学校模板" if prof.get("builtin") else "已绑定学校模板"))
+    if action == "team_minutes":
+        ctx.append("【本次会议记录原文（来源：%s，%d 字）】\n%s" % (
+            minutes_label, _word_count(minutes_source), minutes_source))
+    elif input_text:
+        label = input_label or "本次输入"
+        ctx.append("【本次输入（来源：%s，%d 字）】\n%s" % (label, _word_count(input_text), input_text))
+    if instruction:
+        ctx.append("【用户补充要求】" + instruction)
+    ctx.append("请根据以上资料生成团队课题文档正文，只输出文档正文。")
+
+    stage_cfg = dict(cfg)
+    stage_cfg["max_tokens"] = 5200
+    started = time.time()
+    content, reasoning, err = _call_model(system, [{"role": "user", "content": "\n\n".join(ctx)}], stage_cfg)
+    if err or not content:
+        return 502, {"error": (err or "模型返回为空") + "；原文未修改，可重试"}
+    result = _normalize_stage_text(content)
+    if not result:
+        return 502, {"error": "模型返回空内容，原文未修改，可重试"}
+    thinking_ms = int((time.time() - started) * 1000)
+    checks = _team_result_checks(action, result, input_text, placeholder_used, prof, terms, minutes_source)
+    checks["team"] = {
+        "action": action, "source_type": source_type,
+        "input_words": _word_count(minutes_source if action == "team_minutes" else input_text),
+        "placeholder_used": bool(placeholder_used),
+        "chapters_count": progress["summary"]["chapter_count"],
+    }
+    if action == "team_minutes":
+        before_words = _word_count(minutes_source)
+    else:
+        before_words = _word_count(current_text)
+    out = {
+        "ok": True, "action": action, "stage": "team", "result": result,
+        "word_before": before_words, "word_after": _word_count(result),
+        "segments": 1, "checks": checks, "context_notes": notes[:12],
+        "thinking_ms": thinking_ms, "model_name": _MODEL_NAME,
+        "version_action": action,
+    }
+    thinking = _clean_thinking(reasoning)
+    if thinking:
+        out["thinking"] = thinking
+    return 200, out
+
+
 def _normalize_stage_text(text):
     s = _squash(text)
     lines = []
@@ -2232,6 +2522,8 @@ def ai_stage(user, payload):
         return 400, {"error": "当前阶段不支持该 AI 操作"}
     if stage == "translation":
         return _ai_translation(user, payload, action)
+    if stage == "team":
+        return _ai_team(user, payload, action)
 
     is_basic = stage in ("task_book", "opening")
     with _LOCK:

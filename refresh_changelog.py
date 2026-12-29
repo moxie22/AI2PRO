@@ -13,7 +13,9 @@ for _k in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy", "ALL_PROXY"
     os.environ.pop(_k, None)
 
 REPO = "moxie22/AI2PRO"
-SOURCE = "https://github.com/%s/commits" % REPO
+# 更新日志跟随实际部署的分支，避免默认分支 main 落后时看不到功能分支提交
+BRANCH = (os.environ.get("CHANGELOG_BRANCH") or os.environ.get("GITHUB_REF_NAME") or "feat/product-center").strip()
+SOURCE = "https://github.com/%s/commits/%s" % (REPO, BRANCH)
 API = "https://api.github.com/repos/%s/commits" % REPO
 BJ = dt.timezone(dt.timedelta(hours=8))
 DEFAULT_OUT = os.path.join(
@@ -26,7 +28,7 @@ def fetch(days=7, max_pages=5):
     cutoff = (dt.datetime.now(BJ) - dt.timedelta(days=days)).date()
     commits = []
     for page in range(1, max_pages + 1):
-        url = "%s?per_page=100&page=%d" % (API, page)
+        url = "%s?sha=%s&per_page=100&page=%d" % (API, BRANCH, page)
         req = urllib.request.Request(url, headers={"User-Agent": "workbuddy-changelog"})
         with urllib.request.urlopen(req, timeout=25) as resp:
             batch = json.load(resp)

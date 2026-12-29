@@ -6,42 +6,42 @@
         @action="onBarAction" />
 
       <div class="cn-stats">
-        <div class="cn-stat"><span>已启用平台</span><b>{{ stats.enabled }} / 3</b></div>
+        <div class="cn-stat"><span>已启用平台</span><b>{{ stats.enabled }} / {{ platformList.length }}</b></div>
         <div class="cn-stat"><span>今日入站消息</span><b>{{ stats.today_in }}</b></div>
         <div class="cn-stat"><span>今日出站消息</span><b>{{ stats.today_out }}</b></div>
         <div class="cn-stat"><span>失败消息</span><b>{{ stats.failed }}</b></div>
       </div>
 
-      <div class="cn-platforms">
-        <div v-for="p in platformList" :key="p.key" class="cn-platform"
-          :class="{ active: selected === p.key }" :data-platform="p.key" @click="selected = p.key">
-          <div class="cn-pl-head">
-            <span class="cn-pl-name">{{ p.label }}</span>
-            <span class="ui-tag" :class="statusClass(p.status)">{{ p.status }}</span>
-          </div>
-          <div class="cn-pl-url">
-            <code>{{ callbackUrls[p.key] || '' }}</code>
-            <button class="ui-btn ui-btn-other" @click.stop="copyUrl(p.key)">复制地址</button>
-          </div>
-          <div class="cn-pl-foot">
-            <label class="ui-switch" @click.stop>
-              <input type="checkbox" :checked="!!p.enabled" @change="e => toggleEnable(p.key, e)">启用
-            </label>
-            <button v-perm="'btn:connectors:save'" class="ui-btn ui-btn-other"
-              @click.stop="testPlatform(p.key)">测试连通性</button>
-          </div>
-          <div v-if="p.last_test" class="cn-pl-test" :class="{ bad: !p.last_test.ok }">
-            {{ p.last_test.ok ? '连通正常' : '凭证异常' }} · {{ p.last_test.elapsed_ms }}ms · {{ p.last_test.at }}
-            <span v-if="p.last_test.error"> · {{ p.last_test.error }}</span>
+      <div class="cn-workspace">
+        <div class="cn-platforms">
+          <div v-for="p in platformList" :key="p.key" class="cn-platform"
+            :class="{ active: selected === p.key }" :data-platform="p.key" @click="selected = p.key">
+            <div class="cn-pl-head">
+              <span class="cn-pl-name">{{ p.label }}</span>
+              <span class="ui-tag" :class="statusClass(p.status)">{{ p.status }}</span>
+            </div>
+            <div class="cn-pl-foot">
+              <label class="ui-switch" @click.stop>
+                <input type="checkbox" :checked="!!p.enabled" @change="e => toggleEnable(p.key, e)">启用
+              </label>
+            </div>
+            <div v-if="p.last_test" class="cn-pl-test" :class="{ bad: !p.last_test.ok }">
+              {{ p.last_test.ok ? '连通正常' : '凭证异常' }} · {{ p.last_test.elapsed_ms }}ms · {{ p.last_test.at }}
+              <span v-if="p.last_test.error"> · {{ p.last_test.error }}</span>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div v-if="current" class="ui-card cn-detail">
-        <div class="cn-detail-head">
-          <h4 class="ui-card-title">{{ currentLabel }}接入配置</h4>
-          <span class="ui-muted">回调地址 {{ callbackUrls[selected] || '' }}</span>
-        </div>
+        <div v-if="current" class="ui-card cn-detail">
+          <div class="cn-detail-head">
+            <h4 class="ui-card-title">{{ currentLabel }}接入配置</h4>
+            <div class="ui-row-actions">
+              <code class="cn-detail-url" :title="callbackUrls[selected] || ''">{{ callbackUrls[selected] || '' }}</code>
+              <button class="ui-btn ui-btn-other" @click="copyUrl(selected)">复制地址</button>
+              <button v-perm="'btn:connectors:save'" class="ui-btn ui-btn-other"
+                @click="testPlatform(selected)">测试连通性</button>
+            </div>
+          </div>
 
         <div class="cn-form-grid">
           <label v-for="f in credentialFields" :key="f.key" class="ui-field">{{ f.label }}
@@ -81,6 +81,7 @@
             <input type="checkbox" :checked="!!((current.events || {})[ev.key])"
               @change="e => toggleEvent(ev.key, e.target.checked)">{{ ev.label }}
           </label>
+        </div>
         </div>
       </div>
 

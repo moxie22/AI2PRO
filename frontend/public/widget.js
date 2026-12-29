@@ -135,20 +135,16 @@
       '.ai-radar{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;border:1px solid rgba(56,189,248,.85);pointer-events:none;opacity:0;z-index:0}',
       '.ai-launcher.open .ai-radar{animation:aiRadar .55s ease-out forwards}',
       '@keyframes aiRadar{0%{transform:scale(1);opacity:.8}100%{transform:scale(4.2);opacity:0}}',
-      '.ai-agent{position:absolute;left:50%;top:50%;width:56px;height:56px;border-radius:50%;border:1px solid rgba(255,255,255,.85);background:rgba(255,255,255,.94);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 8px 22px rgba(15,23,42,.16),0 0 0 1px rgba(59,130,246,.08);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;padding:0;opacity:0;pointer-events:none;transform:translate(-50%,-50%) scale(.2);transition:transform .46s cubic-bezier(.34,1.56,.64,1),opacity .25s,box-shadow .2s,border-color .2s;z-index:2}',
+      '.ai-agent{position:absolute;left:50%;top:50%;width:56px;height:56px;border-radius:50%;border:1px solid rgba(125,211,252,.72);background:linear-gradient(145deg,#2563eb,#4f46e5 55%,#0f172a);box-shadow:0 8px 24px rgba(37,99,235,.38),0 0 0 1px rgba(125,211,252,.18),inset 0 1px 1px rgba(255,255,255,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;padding:0;color:#eaf6ff;opacity:0;pointer-events:none;transform:translate(-50%,-50%) scale(.2);transition:transform .46s cubic-bezier(.34,1.56,.64,1),opacity .25s,box-shadow .2s,border-color .2s;z-index:2}',
       '.ai-launcher.open .ai-agent{opacity:1;pointer-events:auto;transform:translate(calc(-50% + var(--tx,0px)),calc(-50% + var(--ty,0px))) scale(1);transition-delay:var(--d,0ms)}',
-      '.ai-agent:hover{box-shadow:0 10px 26px rgba(59,130,246,.35),0 0 0 2px rgba(56,189,248,.55);border-color:#7dd3fc}',
-      '.ai-agent-ico{width:24px;height:24px;display:flex;align-items:center;justify-content:center}',
-      '.ai-agent-ico svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}',
-      '.ai-agent-txt{font-size:9px;line-height:1.1;color:#334155;font-weight:600;letter-spacing:.2px;white-space:nowrap;font-family:var(--ant-font,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Arial,sans-serif)}',
-      '.ai-agent[data-agent="product_guide"]{background:linear-gradient(145deg,#eff8ff,#dbeafe);border-color:#93c5fd}.ai-agent[data-agent="product_guide"] .ai-agent-ico{color:#1d4ed8}',
-      '.ai-agent[data-agent="paper_writer"]{background:linear-gradient(145deg,#f0fdf4,#dcfce7);border-color:#86efac}.ai-agent[data-agent="paper_writer"] .ai-agent-ico{color:#15803d}',
-      '.ai-agent[data-agent="stock"]{background:linear-gradient(145deg,#fff7ed,#fee2e2);border-color:#fca5a5}.ai-agent[data-agent="stock"] .ai-agent-ico{color:#b91c1c}',
-      '.ai-agent[data-agent="video_extract"]{background:linear-gradient(145deg,#f5f3ff,#ede9fe);border-color:#c4b5fd}.ai-agent[data-agent="video_extract"] .ai-agent-ico{color:#6d28d9}',
-      '.ai-agent[data-agent="go"]{background:linear-gradient(145deg,#ecfdf5,#d1fae5);border-color:#6ee7b7}.ai-agent[data-agent="go"] .ai-agent-ico{color:#047857}',
-      '.ai-agent[data-agent="chat"]{background:linear-gradient(145deg,#ecfeff,#cffafe);border-color:#67e8f9}.ai-agent[data-agent="chat"] .ai-agent-ico{color:#0e7490}',
+      '.ai-agent:hover{box-shadow:0 10px 28px rgba(56,189,248,.55),0 0 0 2px rgba(125,211,252,.78),inset 0 1px 2px rgba(255,255,255,.5);border-color:#bae6fd}',
+      '.ai-launcher.open .ai-agent:hover{transform:translate(calc(-50% + var(--tx,0px)),calc(-50% + var(--ty,0px))) scale(1.06)}',
+      '.ai-agent-ico{width:24px;height:24px;display:flex;align-items:center;justify-content:center;color:#e0f2fe;filter:drop-shadow(0 0 4px rgba(125,211,252,.8))}',
+      '.ai-agent-ico svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}',
+      '.ai-agent-txt{font-size:9px;line-height:1.1;color:#f0f9ff;font-weight:600;letter-spacing:.2px;white-space:nowrap;text-shadow:0 1px 2px rgba(2,6,23,.6);font-family:var(--ant-font,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Arial,sans-serif)}',
       '.ai-agent.off{display:none!important}',
-      '.ai-status{position:absolute;right:4px;bottom:70px;display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;background:rgba(15,23,42,.82);color:#e0f2fe;font-size:10.5px;line-height:1.4;white-space:nowrap;box-shadow:0 4px 14px rgba(15,23,42,.28);border:1px solid rgba(125,211,252,.35);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:none;opacity:.95;transition:opacity .2s,transform .2s;font-family:var(--ant-font,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Arial,sans-serif)}',
+      '.ai-status{position:absolute;right:4px;bottom:70px;display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;background:rgba(15,23,42,.82);color:#e0f2fe;font-size:10.5px;line-height:1.4;white-space:nowrap;box-shadow:0 4px 14px rgba(15,23,42,.28);border:1px solid rgba(125,211,252,.35);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:none;opacity:0;transform:translateY(4px);transition:opacity .2s,transform .2s;font-family:var(--ant-font,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Arial,sans-serif)}',
+      '.ai-status.show{opacity:.95;transform:none}',
       '.ai-status i{width:6px;height:6px;border-radius:50%;background:#38bdf8;box-shadow:0 0 8px #38bdf8;display:inline-block;animation:aiDot 1.8s infinite}',
       '@keyframes aiDot{0%,100%{opacity:1}50%{opacity:.35}}',
       '.ai-launcher.open .ai-status{opacity:0;transform:translateY(4px)}',
@@ -608,15 +604,26 @@
   }
 
   function setStatus(text, holdMs) {
-    var el = document.querySelector('#ai-status span');
-    if (el) el.textContent = text || 'AI 中枢';
+    var box = document.getElementById('ai-status');
+    var el = box ? box.querySelector('span') : null;
+    if (!box || !el) return;
     if (statusResetTimer) { clearTimeout(statusResetTimer); statusResetTimer = null; }
+    if (!text || text === 'AI 中枢') {
+      box.classList.remove('show');
+      el.textContent = '';
+      return;
+    }
+    el.textContent = text;
+    box.classList.add('show');
     if (holdMs) {
       statusResetTimer = setTimeout(function () {
-        var cur = document.querySelector('#ai-status span');
-        if (cur) cur.textContent = 'AI 中枢';
+        showOrHideStatus();
       }, holdMs);
     }
+  }
+  function showOrHideStatus() {
+    var box = document.getElementById('ai-status');
+    if (box) box.classList.remove('show');
   }
 
   function openLauncher() {
@@ -1685,7 +1692,7 @@
         '</button>' +
       '</div>' +
       '<div class="ai-launcher" id="ai-launcher">' +
-        '<div class="ai-status" id="ai-status"><i></i><span>AI 中枢</span></div>' +
+        '<div class="ai-status" id="ai-status"><i></i><span></span></div>' +
         '<span class="ai-radar"></span>' +
         '<button class="ai-agent" type="button" data-agent="chat" aria-label="打开客服">' +
           '<span class="ai-agent-ico"><svg viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5 8 8 0 0 1-3.4-.8L4 20l1.6-4.6a7.5 7.5 0 1 1 14.4-3.9z"/><circle cx="9" cy="11.5" r=".7" fill="currentColor" stroke="none"/><circle cx="12.5" cy="11.5" r=".7" fill="currentColor" stroke="none"/><circle cx="16" cy="11.5" r=".7" fill="currentColor" stroke="none"/></svg></span>' +
@@ -1769,7 +1776,7 @@
         launcherPos.y = 0;
         applyPos('launcher');
         savePos('launcher');
-        setStatus('已归位 · AI 中枢', 2200);
+        setStatus('已归位', 1800);
       });
       launcher.querySelectorAll('.ai-agent').forEach(function (btn) {
         btn.addEventListener('click', function (e) {

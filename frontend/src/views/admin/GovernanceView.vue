@@ -6,10 +6,6 @@
       <!-- 顶部概览 -->
       <div class="gv-top">
         <div class="gv-top-main">
-          <div>
-            <h2 class="gv-title">商品治理</h2>
-            <p class="gv-desc">先看治理前商品，配置并一键生成治理结果，确认落库后查看标准商品和治理报告。</p>
-          </div>
           <div class="gv-top-actions">
             <button class="ui-btn ui-btn-default" @click="goTab('config')">治理配置</button>
             <button class="ui-btn ui-btn-default" :disabled="quickBusy" @click="openQuickConfirm('ai')">AI 治理</button>
@@ -132,7 +128,6 @@
         <div class="ui-card">
           <div class="ui-card-head">
             <h3>治理范围</h3>
-            <p>选择本次要治理的商品范围。</p>
           </div>
           <div class="gv-radio-list">
             <label class="ui-check" :class="{ active: cfg.scopeMode === 'all' }">
@@ -163,7 +158,6 @@
         <div class="ui-card">
           <div class="ui-card-head">
             <h3>治理内容</h3>
-            <p>系统按标准生成治理建议，确认后才会落库。</p>
           </div>
           <div class="gv-dim-list">
             <label class="gv-dim" :class="{ active: cfg.dimensions.includes('category') }">
@@ -214,7 +208,6 @@
               <span>大模型兜底</span>
               <span class="ui-form-field">
                 <input type="checkbox" v-model="cfg.useLlm" />
-                <em>规则判断不了时再由大模型补充</em>
               </span>
             </label>
           </div>
@@ -401,7 +394,7 @@
                 （{{ reportTask.rolledBackAt || reportTask.acceptedAt || reportTask.createdAt || '—' }}）
               </div>
               <div v-else-if="reportTask.status === '待验收'" class="ui-alert info">
-                该批次还在待确认状态，原商品数据尚未被修改；可继续查看前后对比并确认落库，或放弃批次。
+                待确认：原商品数据尚未修改。
               </div>
 
               <div class="ui-stats">
@@ -413,7 +406,7 @@
               </div>
 
               <div v-if="reportPendingCategory" class="ui-alert">
-                另有 {{ reportPendingCategory }} 件商品的类目建议把握不足，本批次不会自动落库，建议后续人工确认类目后再治理。
+                另有 {{ reportPendingCategory }} 件商品的类目建议把握不足，本批次不会自动落库。
               </div>
 
               <div class="gv-compare-head">
@@ -454,7 +447,7 @@
               <div><span>抽样比例</span><b>{{ startConfirm.payload ? startConfirm.payload.sampleRate : cfg.sampleRate }}%</b></div>
               <div><span>治理方式</span><b>{{ startConfirm.payload && startConfirm.payload.governMode === 'ai' ? 'AI 治理（仅大模型）' : '规则优先' }}</b></div>
               <div><span>大模型兜底</span><b>{{ startConfirm.payload ? (startConfirm.payload.useLlm ? '开启' : '关闭') : (cfg.useLlm ? '开启' : '关闭') }}</b></div>
-              <div v-if="startConfirm.payload && startConfirm.payload.governMode === 'ai'"><span>AI 治理说明</span><b>类目/属性/标题全部由大模型直接产出，不走规则层；单批最多 20 件，超出请缩小范围</b></div>
+              <div v-if="startConfirm.payload && startConfirm.payload.governMode === 'ai'"><span>AI 治理说明</span><b>仅大模型生成，单批最多 20 件，超出请缩小范围</b></div>
               <div><span>执行后</span><b>进入治理结果确认，确认后才落库</b></div>
             </div>
             <div v-if="startConfirm.error" class="ui-alert-error">{{ startConfirm.error }}</div>
@@ -469,7 +462,7 @@
 
     <!-- 治理结果确认抽屉 -->
     <ModalDialog :model-value="!!confirmTask" title="治理结果确认" :subtitle="`${confirmTask?.id} · ${confirmTask?.name} · ${confirmTask?.scopeLabel || '—'}`" width="wide" @update:model-value="closeConfirm">
-            <div class="ui-alert info">以下是系统生成的治理建议，确认后才会写入商品库；原商品数据在本步之前保持不变。</div>
+            <div class="ui-alert info">确认后才会写入商品库，原数据保持不变。</div>
 
             <div class="ui-stats">
               <div class="ui-stat"><span>涉及商品</span><b>{{ confirmStats.products.toLocaleString() }}</b></div>
@@ -1124,9 +1117,7 @@ import DataTable from '../../components/DataTable.vue'
 
 /* 顶部概览 */
 .gv-top { background: var(--color-bg); border: 1px solid var(--color-border-light); border-radius: var(--radius-lg); padding: 14px 18px; box-shadow: var(--shadow-card); margin-bottom: 12px; }
-.gv-top-main { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
-.gv-title { margin: 0 0 4px; font-size: var(--font-size-lead); font-weight: 650; color: var(--color-text); }
-.gv-desc { margin: 0; font-size: var(--font-size-sm); color: var(--color-text-secondary); line-height: 1.55; }
+.gv-top-main { display: flex; justify-content: flex-end; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
 .gv-top-actions { display: flex; gap: 8px; align-items: center; flex: none; }
 .gv-summary { display: flex; align-items: stretch; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--color-border-light); padding-top: 12px; }
 .gv-summary > .ui-stat { flex: 1; min-width: 190px; }

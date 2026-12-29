@@ -12,7 +12,6 @@
       <div class="cs-hero">
         <div class="cs-hero-main">
           <h2>本体品类标准</h2>
-          <p>从一级类目逐级查看标准品类，最终查看该品类的标准商品属性。</p>
           <div class="cs-stats">
             <span><b>{{ rootCount }}</b> 个一级类目</span>
             <i></i>
@@ -404,8 +403,7 @@ onMounted(() => loadTree(''))
 .cs-page > :not(.action-bar):not(.ui-filter-card) { margin-top: 12px; }
 .cs-hero { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 20px 22px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
 .cs-hero-main { min-width: 0; }
-.cs-hero h2 { font-size: var(--font-size-lead); font-weight: 650; color: var(--txt); margin-bottom: 4px; }
-.cs-hero p { margin: 0 0 12px; color: var(--muted); font-size: var(--font-size-body); }
+.cs-hero h2 { font-size: var(--font-size-lead); font-weight: 650; color: var(--txt); margin-bottom: 10px; }
 .cs-stats { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: var(--font-size-sm); flex-wrap: wrap; }
 .cs-stats b { font-family: var(--font-mono); color: var(--brand); font-size: var(--font-size-section); font-weight: 650; margin-right: 2px; }
 .cs-stats i { width: 1px; height: 14px; background: var(--line); }

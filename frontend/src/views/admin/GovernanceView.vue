@@ -45,7 +45,7 @@
       </div>
 
       <!-- 一级页签 -->
-      <TabBar v-model="activeTab" :tabs="tabs" aria-label="商品治理流程" />
+      <TabBar :model-value="activeTab" :tabs="tabs" aria-label="商品治理流程" @update:model-value="goTab" />
 
       <!-- 1. 治理前商品库 -->
       <div v-show="activeTab === 'before'" class="gv-panel">
@@ -452,8 +452,9 @@
               <div><span>治理范围</span><b>{{ startConfirm.scopeText }}<template v-if="startConfirm.total">（{{ startConfirm.total.toLocaleString() }} 件）</template></b></div>
               <div><span>治理内容</span><b>{{ startConfirm.dimText }}</b></div>
               <div><span>抽样比例</span><b>{{ startConfirm.payload ? startConfirm.payload.sampleRate : cfg.sampleRate }}%</b></div>
-              <div><span>治理方式</span><b>{{ startConfirm.payload && startConfirm.payload.governMode === 'ai' ? 'AI 治理（大模型主导）' : '规则优先' }}</b></div>
+              <div><span>治理方式</span><b>{{ startConfirm.payload && startConfirm.payload.governMode === 'ai' ? 'AI 治理（仅大模型）' : '规则优先' }}</b></div>
               <div><span>大模型兜底</span><b>{{ startConfirm.payload ? (startConfirm.payload.useLlm ? '开启' : '关闭') : (cfg.useLlm ? '开启' : '关闭') }}</b></div>
+              <div v-if="startConfirm.payload && startConfirm.payload.governMode === 'ai'"><span>AI 治理说明</span><b>类目/属性/标题全部由大模型直接产出，不走规则层；单批最多 20 件，超出请缩小范围</b></div>
               <div><span>执行后</span><b>进入治理结果确认，确认后才落库</b></div>
             </div>
             <div v-if="startConfirm.error" class="ui-alert-error">{{ startConfirm.error }}</div>

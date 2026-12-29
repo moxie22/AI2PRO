@@ -54,19 +54,37 @@ async function postJson(url, body) {
   return sendJson(url, 'POST', body)
 }
 
+async function getBlob(url) {
+  try {
+    const r = await fetch(url, { headers: authHeaders() })
+    if (!r.ok) return null
+    return await r.blob()
+  } catch (e) {
+    return null
+  }
+}
+
 export const api = {
-  // ---- 系统管理：登录、用户与权限 ----
+  // ---- 系统管理：登录、用户、角色与权限 ----
   login: (username, password) => postJson('/api/auth/login', { username, password }),
   logout: () => postJson('/api/auth/logout', {}),
   me: () => getJson('/api/auth/me'),
+  updateProfile: (payload) => sendJson('/api/auth/profile', 'PUT', payload),
+  changeOwnPassword: (payload) => postJson('/api/auth/password', payload),
+  uploadAvatar: (payload) => postJson('/api/auth/avatar', payload),
+  avatarBlob: () => getBlob('/api/auth/avatar'),
   permissionCatalog: () => getJson('/api/permissions/catalog'),
-  userPermissions: (username) => getJson('/api/permissions?username=' + encodeURIComponent(username)),
-  savePermissions: (username, permissions) => postJson('/api/permissions', { username, permissions }),
+  roles: () => getJson('/api/roles'),
+  createRole: (payload) => postJson('/api/roles', payload),
+  updateRole: (payload) => sendJson('/api/roles', 'PUT', payload),
+  saveRolePermissions: (id, permissions) => postJson('/api/roles/permissions', { id, permissions }),
+  deleteRole: (id) => sendJson('/api/roles?id=' + encodeURIComponent(id), 'DELETE'),
   users: () => getJson('/api/users'),
   createUser: (payload) => postJson('/api/users', payload),
   updateUser: (payload) => sendJson('/api/users', 'PUT', payload),
   resetPassword: (id, password) => postJson('/api/users/password', { id, password }),
   deleteUser: (id) => sendJson('/api/users?id=' + encodeURIComponent(id), 'DELETE'),
+  assignUserRoles: (id, role_ids) => postJson('/api/users/roles', { id, role_ids }),
 
   config: () => getJson('/api/config'),
   changelog: (before, size) => getJson('/api/changelog' + (before || size ? '?' + qs({ before, size }) : '')),

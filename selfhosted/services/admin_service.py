@@ -7,12 +7,15 @@ build_status 逻辑与 server.py 一致，START_TIME 用本服务进程启动时
 import json
 import time
 import datetime
+import urllib.request
+import urllib.error
 from urllib.parse import urlparse
 from http.server import ThreadingHTTPServer
 
 from common import (
     ServiceHandler, SERVICE_PORTS, SERVICE_BIND, CONFIG_FILE, KB_FILE,
     DEFAULT_CONFIG, DEEPSEEK_KEY, load_config, save_config, merge_defaults,
+    service_host,
 )
 import tools
 import rag
@@ -23,6 +26,26 @@ import changelog_service
 import auth
 
 START_TIME = time.time()
+
+
+def _file_service_request(method, path, payload=None, timeout=30):
+    """服务内部调用文件服务（不经网关），返回 (status, headers, body bytes)。"""
+    url = "http://%s:%d%s" % (service_host("file"), SERVICE_PORTS["file"], path)
+    data = None
+    headers = {}
+    if payload is not None:
+        data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        headers["Content-Type"] = "application/json; charset=utf-8"
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.status, resp.headers, resp.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.headers, e.read()
+    except Exception as e:
+        body = json.dumps({"error": "file service unavailable", "detail": str(e)[:120]},
+                          ensure_ascii=False).encode("utf-8")
+        return 502, {}, body
 
 
 def _clamp(value, lo, hi, default):
@@ -75,12 +98,16 @@ def validate_config(data):
         "go": _entry_pos(pos.get("go") if isinstance(pos.get("go"), dict) else None),
         "video_extract": _entry_pos(pos.get("video_extract") if isinstance(pos.get("video_extract"), dict) else None),
         "stock": _entry_pos(pos.get("stock") if isinstance(pos.get("stock"), dict) else None),
+        "product_guide": _entry_pos(pos.get("product_guide") if isinstance(pos.get("product_guide"), dict) else None),
+        "paper_writer": _entry_pos(pos.get("paper_writer") if isinstance(pos.get("paper_writer"), dict) else None),
     }
     cfg["entries"] = entries
     from agent_prompt import validate_agent
     from go_agent_prompt import validate_go_agent
     from video_agent_prompt import validate_video_agent
     from stock_agent_prompt import validate_stock_agent
+    from product_guide_prompt import validate_product_guide_agent
+    from paper_writer_prompt import validate_paper_writer_agent
     agent = (cfg.get("agents") or {}).get("customer_service")
     ok, path = validate_agent(agent)
     if not ok:
@@ -97,9 +124,18 @@ def validate_config(data):
     ok, path = validate_stock_agent(stock_agent)
     if not ok:
         raise ValueError(path)
+    guide_agent = (cfg.get("agents") or {}).get("product_guide")
+    ok, path = validate_product_guide_agent(guide_agent)
+    if not ok:
+        raise ValueError(path)
+    paper_agent = (cfg.get("agents") or {}).get("paper_writer")
+    ok, path = validate_paper_writer_agent(paper_agent)
+    if not ok:
+        raise ValueError(path)
     # 悬浮入口由智能体启用状态单一控制，避免两处开关冲突
     for key, value in (("chat", agent), ("go", go_agent), ("video_extract", video_agent),
-                       ("stock", stock_agent)):
+                       ("stock", stock_agent), ("product_guide", guide_agent),
+                       ("paper_writer", paper_agent)):
         entries[key] = bool((value or {}).get("enabled", True))
     cfg["entries"] = entries
     return cfg
@@ -174,6 +210,23 @@ class Handler(ServiceHandler):
             user = auth.get_session(token)
             self._send(200 if user else 401, user or {"error": "未登录或登录已过期"})
             return
+        elif path == "/api/auth/avatar":
+            token = _bearer(self)
+            user = auth.get_session(token)
+            if not user:
+                self._send(401, {"error": "未登录或登录已过期"})
+                return
+            fid = user.get("avatar_file_id")
+            if not fid:
+                self._send(404, {"error": "尚未设置头像"})
+                return
+            status, headers, payload = _file_service_request("GET", "/api/file/download?id=%d" % int(fid))
+            if status != 200:
+                self._send(404, {"error": "头像文件不可用"})
+                return
+            ctype = (headers.get("Content-Type") if headers else "") or "image/jpeg"
+            self._send(200, payload, ctype)
+            return
         elif path == "/api/permissions/catalog":
             self._send(200, {
                 "modules": auth.PERMISSION_CATALOG,
@@ -181,15 +234,8 @@ class Handler(ServiceHandler):
                 "view_menu_perm": auth.VIEW_MENU_PERM,
             })
             return
-        elif path == "/api/permissions":
-            from urllib.parse import parse_qs
-            qs = parse_qs(parsed.query)
-            username = qs.get("username", [""])[0]
-            try:
-                user = auth.get_user_permissions(username)
-                self._send(200, user)
-            except ValueError as e:
-                self._send(400, {"error": str(e)})
+        elif path == "/api/roles":
+            self._send(200, auth.list_roles())
             return
         elif path == "/api/users":
             items = auth.list_users()
@@ -261,6 +307,109 @@ class Handler(ServiceHandler):
             auth.delete_session(_bearer(self))
             self._send(200, {"ok": True})
             return
+        elif path == "/api/auth/password":
+            token = _bearer(self)
+            user = auth.get_session(token)
+            if not user:
+                self._send(401, {"error": "未登录或登录已过期"})
+                return
+            client_ip = (self.headers.get("X-Real-Client-IP") or self.client_address[0]).strip()
+            user_key = "user:" + user["username"]
+            allowed, remain = auth.login_allowed(user_key)
+            if not allowed:
+                auth.log_login(user["username"], client_ip, "locked", "password change too many failures")
+                self._send(429, {"error": "原密码错误次数过多，请 %d 秒后重试" % remain, "retry_after": remain})
+                return
+            data = _body(self)
+            if data is None:
+                self._send(400, {"error": "invalid json"})
+                return
+            try:
+                auth.change_own_password(user["id"], data.get("old_password"), data.get("new_password"))
+            except ValueError as e:
+                if str(e) == "原密码不正确":
+                    auth.note_login_failure(user_key)
+                    auth.log_security_event(user["username"], client_ip, "password_change_fail",
+                                            "old password incorrect")
+                self._send(400, {"error": str(e)})
+                return
+            auth.clear_login_fails(user_key)
+            auth.log_security_event(user["username"], client_ip, "password_change", "ok")
+            self._send(200, {"ok": True, "relogin": True})
+            return
+        elif path == "/api/auth/avatar":
+            token = _bearer(self)
+            user = auth.get_session(token)
+            if not user:
+                self._send(401, {"error": "未登录或登录已过期"})
+                return
+            data = _body(self)
+            if data is None:
+                self._send(400, {"error": "invalid json"})
+                return
+            name = str(data.get("original_name") or "").strip()
+            b64 = data.get("data") or ""
+            if not name or not b64:
+                self._send(400, {"error": "请选择头像图片"})
+                return
+            try:
+                fstatus, _, fbody = _file_service_request(
+                    "POST", "/api/file/upload",
+                    {"biz_type": "avatar", "original_name": name, "data": b64},
+                )
+                fres = json.loads(fbody.decode("utf-8")) if fbody else {}
+            except Exception:
+                fstatus, fres = 502, {}
+            if fstatus != 200 or not fres.get("ok"):
+                err = fres.get("error") or "头像上传失败"
+                if fstatus == 413:
+                    err = "头像不能超过 2MB"
+                elif err.startswith("avatar only accepts"):
+                    err = "头像仅支持 jpg / png / webp 图片"
+                elif err.startswith("invalid extension"):
+                    err = "头像仅支持 jpg / png / webp 图片"
+                self._send(400 if 400 <= fstatus < 500 else 502, {"error": err})
+                return
+            try:
+                updated = auth.update_own_profile(user["id"], avatar_file_id=fres.get("fileId"))
+            except ValueError as e:
+                self._send(400, {"error": str(e)})
+                return
+            self._send(200, {"ok": True, "user": updated})
+            return
+        elif path == "/api/roles/permissions":
+            data = _body(self)
+            if data is None:
+                self._send(400, {"error": "invalid json"})
+                return
+            try:
+                role, affected = auth.update_role(data.get("id"), permissions=data.get("permissions"))
+                self._send(200, {"ok": True, "role": role, "affected_users": affected})
+            except (ValueError, TypeError) as e:
+                self._send(400, {"error": str(e)})
+            return
+        elif path == "/api/roles":
+            data = _body(self)
+            if data is None:
+                self._send(400, {"error": "invalid json"})
+                return
+            try:
+                role = auth.create_role(data.get("name"), data.get("description"), data.get("permissions"))
+                self._send(200, {"ok": True, "role": role, "affected_users": []})
+            except ValueError as e:
+                self._send(400, {"error": str(e)})
+            return
+        elif path == "/api/users/roles":
+            data = _body(self)
+            if data is None:
+                self._send(400, {"error": "invalid json"})
+                return
+            try:
+                user, affected = auth.set_user_roles(data.get("id"), data.get("role_ids"))
+                self._send(200, {"ok": True, "user": user, "affected_users": affected})
+            except (ValueError, TypeError) as e:
+                self._send(400, {"error": str(e)})
+            return
         elif path == "/api/users":
             data = _body(self)
             if data is None:
@@ -270,7 +419,7 @@ class Handler(ServiceHandler):
                 user = auth.create_user(
                     data.get("username"), data.get("password"),
                     data.get("display_name"), data.get("status", 1),
-                    data.get("permissions"),
+                    data.get("role_ids"),
                 )
                 self._send(200, {"ok": True, "user": user})
             except ValueError as e:
@@ -286,17 +435,6 @@ class Handler(ServiceHandler):
                 auth.invalidate_user_sessions(user["id"])
                 self._send(200, {"ok": True, "user": user})
             except (ValueError, TypeError) as e:
-                self._send(400, {"error": str(e)})
-            return
-        elif path == "/api/permissions":
-            data = _body(self)
-            if data is None:
-                self._send(400, {"error": "invalid json"})
-                return
-            try:
-                user = auth.set_user_permissions(data.get("username"), data.get("permissions"))
-                self._send(200, {"ok": True, "user": user})
-            except ValueError as e:
                 self._send(400, {"error": str(e)})
             return
         if path == "/api/config":
@@ -322,6 +460,27 @@ class Handler(ServiceHandler):
 
     def do_PUT(self):
         path = urlparse(self.path).path
+        if path == "/api/auth/profile":
+            token = _bearer(self)
+            user = auth.get_session(token)
+            if not user:
+                self._send(401, {"error": "未登录或登录已过期"})
+                return
+            data = _body(self)
+            if not isinstance(data, dict):
+                self._send(400, {"error": "invalid json"})
+                return
+            kwargs = {}
+            if "display_name" in data:
+                kwargs["display_name"] = data.get("display_name")
+            if "avatar_file_id" in data:
+                kwargs["avatar_file_id"] = data.get("avatar_file_id")
+            try:
+                updated = auth.update_own_profile(user["id"], **kwargs)
+                self._send(200, {"ok": True, "user": updated})
+            except (ValueError, TypeError) as e:
+                self._send(400, {"error": str(e)})
+            return
         if path == "/api/users":
             data = _body(self)
             if data is None:
@@ -340,12 +499,37 @@ class Handler(ServiceHandler):
             except (ValueError, TypeError) as e:
                 self._send(400, {"error": str(e)})
             return
+        if path == "/api/roles":
+            data = _body(self)
+            if data is None:
+                self._send(400, {"error": "invalid json"})
+                return
+            try:
+                role, affected = auth.update_role(
+                    data.get("id"),
+                    name=data.get("name"),
+                    description=data.get("description"),
+                    permissions=data.get("permissions"),
+                )
+                self._send(200, {"ok": True, "role": role, "affected_users": affected})
+            except (ValueError, TypeError) as e:
+                self._send(400, {"error": str(e)})
+            return
         self._send(404, {"error": "not found", "service": "admin"})
 
     def do_DELETE(self):
         from urllib.parse import parse_qs
         parsed = urlparse(self.path)
         path = parsed.path
+        if path == "/api/roles":
+            qs = parse_qs(parsed.query)
+            rid = qs.get("id", [""])[0]
+            try:
+                affected = auth.delete_role(rid)
+                self._send(200, {"ok": True, "affected_users": affected})
+            except (ValueError, TypeError) as e:
+                self._send(400, {"error": str(e)})
+            return
         if path == "/api/users":
             qs = parse_qs(parsed.query)
             uid = qs.get("id", [""])[0]

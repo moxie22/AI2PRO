@@ -266,6 +266,94 @@
               </div>
             </div>
           </template>
+
+          <template v-else-if="selected === 'product_guide'">
+            <div class="ui-card">
+              <div class="ag-panel-head">
+                <h4 class="ui-card-title">场景主提示词</h4>
+                <span class="ui-muted">{{ productGuideMainChars }} / 2000</span>
+              </div>
+              <textarea class="ui-textarea" rows="8" v-model="productGuideAgent.main_prompt" @input="touch"
+                placeholder="填写商品导购智能体主提示词"></textarea>
+              <div class="ag-foot-row">
+                <button class="ui-btn ui-btn-text ui-btn-sm" @click="resetMainPrompt">恢复该智能体默认</button>
+                <span class="ui-muted">只读商品中心商品库，按需求推荐和对比商品；商品库暂无价格、库存、销量、评价数据</span>
+              </div>
+            </div>
+
+            <div class="ui-card">
+              <div class="ag-panel-head"><h4 class="ui-card-title">模型参数</h4></div>
+              <div class="ag-go-params">
+                <label class="ui-field">温度
+                  <input class="ui-input" type="number" min="0" max="2" step="0.1" v-model.number="productGuideAgent.temperature" @input="touch">
+                </label>
+                <label class="ui-field">最大输出
+                  <input class="ui-input" type="number" min="100" max="2000" step="50" v-model.number="productGuideAgent.max_tokens" @input="touch">
+                </label>
+              </div>
+            </div>
+
+            <div class="ui-card">
+              <div class="ag-panel-head"><h4 class="ui-card-title">组装预览</h4></div>
+              <div class="ag-preview-input">
+                <textarea class="ui-textarea" rows="2" v-model="productGuideSample" placeholder="填写样例导购需求，例如：推荐一款激光打印机"></textarea>
+                <button v-perm="'btn:agents:preview'" class="ui-btn ui-btn-primary ui-btn-sm" @click="runPreview">生成预览</button>
+              </div>
+              <div v-if="productGuidePreview" class="ag-preview">
+                <div class="ag-preview-left">
+                  <div class="ag-pv-line">主提示词：{{ productGuidePreview.main_prompt_chars }} 字</div>
+                  <div class="ag-pv-line">系统提示词共 {{ productGuidePreview.system_chars }} 字</div>
+                  <div class="ag-pv-line">数据来源：{{ (productGuidePreview.sources || []).join('、') || '商品中心商品库' }}</div>
+                  <div class="ag-pv-line">温度 {{ productGuidePreview.model_params.temperature }} · 最大输出 {{ productGuidePreview.model_params.max_tokens }}</div>
+                </div>
+                <div class="ag-preview-right"><pre class="ag-pv-text">{{ productGuidePreview.system }}</pre></div>
+              </div>
+            </div>
+          </template>
+
+          <template v-else-if="selected === 'paper_writer'">
+            <div class="ui-card">
+              <div class="ag-panel-head">
+                <h4 class="ui-card-title">场景主提示词</h4>
+                <span class="ui-muted">{{ paperWriterMainChars }} / 2000</span>
+              </div>
+              <textarea class="ui-textarea" rows="8" v-model="paperWriterAgent.main_prompt" @input="touch"
+                placeholder="填写论文全流程写作助手主提示词"></textarea>
+              <div class="ag-foot-row">
+                <button class="ui-btn ui-btn-text ui-btn-sm" @click="resetMainPrompt">恢复该智能体默认</button>
+                <span class="ui-muted">独立论文工作台：项目、8 个阶段、写作改写、外文译文、检查与版本记录</span>
+              </div>
+            </div>
+
+            <div class="ui-card">
+              <div class="ag-panel-head"><h4 class="ui-card-title">模型参数</h4></div>
+              <div class="ag-go-params">
+                <label class="ui-field">温度
+                  <input class="ui-input" type="number" min="0" max="2" step="0.1" v-model.number="paperWriterAgent.temperature" @input="touch">
+                </label>
+                <label class="ui-field">最大输出
+                  <input class="ui-input" type="number" min="100" max="2000" step="50" v-model.number="paperWriterAgent.max_tokens" @input="touch">
+                </label>
+              </div>
+            </div>
+
+            <div class="ui-card">
+              <div class="ag-panel-head"><h4 class="ui-card-title">组装预览</h4></div>
+              <div class="ag-preview-input">
+                <textarea class="ui-textarea" rows="2" v-model="paperWriterSample" placeholder="填写样例论文片段，查看提示词与学术约束"></textarea>
+                <button v-perm="'btn:agents:preview'" class="ui-btn ui-btn-primary ui-btn-sm" @click="runPreview">生成预览</button>
+              </div>
+              <div v-if="paperWriterPreview" class="ag-preview">
+                <div class="ag-preview-left">
+                  <div class="ag-pv-line">主提示词：{{ paperWriterPreview.main_prompt_chars }} 字</div>
+                  <div class="ag-pv-line">系统提示词共 {{ paperWriterPreview.system_chars }} 字</div>
+                  <div class="ag-pv-line">数据来源：{{ (paperWriterPreview.sources || []).join('、') || '论文项目空间' }}</div>
+                  <div class="ag-pv-line">温度 {{ paperWriterPreview.model_params.temperature }} · 最大输出 {{ paperWriterPreview.model_params.max_tokens }}</div>
+                </div>
+                <div class="ag-preview-right"><pre class="ag-pv-text">{{ paperWriterPreview.system }}</pre></div>
+              </div>
+            </div>
+          </template>
         </div>
       </div>
     </div>

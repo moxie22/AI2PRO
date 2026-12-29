@@ -33,6 +33,7 @@ from common import (
 )
 import product_center
 import product_open_api
+import product_guide_service
 import governance_center
 import product_import
 import ontology_import
@@ -800,6 +801,15 @@ class Handler(ServiceHandler):
         if path == "/api/products/governance/titles/generate":
             result = governance_center.title_generate(data.get("ids"))
             self._send(200, result)
+            return
+        if path == "/api/products/guide/chat":
+            try:
+                result = product_guide_service.chat(data)
+                self._send(200, result)
+            except ValueError as e:
+                self._send(400, {"ok": False, "error": str(e)})
+            except Exception as e:
+                self._send(500, {"ok": False, "error": "导购服务异常：" + str(e)[:160]})
             return
         self._send(404, {"error": "not found", "service": "product"})
 

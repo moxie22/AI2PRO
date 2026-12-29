@@ -140,6 +140,7 @@ services:
       SERVICE_BIND: "0.0.0.0"
       ADMIN_TOKEN: "${ADMIN_TOKEN:?ADMIN_TOKEN is required}"
       DEEPSEEK_KEY: "${DEEPSEEK_KEY:?DEEPSEEK_KEY is required}"
+      FILE_HOST: file
       MYSQL_HOST: "${MYSQL_HOST:-}"
       MYSQL_PORT: "${MYSQL_PORT:-3306}"
       MYSQL_USER: "${MYSQL_USER:-}"

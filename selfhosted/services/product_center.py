@@ -16,14 +16,78 @@ import io
 import json
 import os
 import re
+import ssl
 import time
 import urllib.request
 import urllib.error
 from datetime import datetime
 from pathlib import Path
 
+try:
+    import certifi
+except Exception:  # pragma: no cover
+    certifi = None
+
 import calc_cache
 import ontology_tool
+
+
+def _ssl_context():
+    """使用 certifi 根证书，避免 Windows 容器内 Python 不信任系统证书导致模型调用 SSL 失败。"""
+    if certifi is not None:
+        return ssl.create_default_context(cafile=certifi.where())
+    return ssl.create_default_context()
+
+
+# 《[261211]商品标准化项目制度方案(内审v0.1)》第二章 1.2.7.3/1.2.7.5 属性值规范化
+ATTR_VALUE_SYNONYMS = {
+    "颜色": {"大红": "红色", "中国红": "红色"},
+    "尺码": {"FREE SIZE": "均码", "F码": "均码"},
+    "产地": {"中国广东": "广东", "广东省广州市": "广东"},
+    "材质": {"纯棉": "棉100%", "全棉": "棉100%", "100%棉": "棉100%"},
+    "适用人群": {"男女老少都能用": "成人通用"},
+}
+UNIT_ALIASES = (
+    ("千克", "kg"), ("公斤", "kg"), ("毫升", "ml"), ("厘米", "cm"), ("毫米", "mm"),
+    ("千瓦", "kW"), ("分钟", "min"), ("小时", "h"), ("克", "g"), ("米", "m"),
+    ("升", "L"), ("瓦", "W"), ("秒", "s"),
+)
+
+
+def standardize_attr_value(spec, value):
+    """第二章属性填写规范：同义词归一、单位统一、去模糊词、多值顿号分隔。"""
+    spec = spec if isinstance(spec, dict) else {}
+    name = str(spec.get("name") or "").strip()
+    val = str(value or "").strip()
+    if not val:
+        return ""
+    # 1) 典型不规范写法 → 标准写法（1.2.7.5）
+    for k, std in (ATTR_VALUE_SYNONYMS.get(name) or {}).items():
+        if val.lower() == k.lower():
+            val = std
+            break
+    # 2) 去掉数值前后模糊词（1.2.7.3 禁止“左右/大概/约”）
+    val = re.sub(r"^(大约|大概|约)\s*", "", val)
+    val = re.sub(r"\s*(左右|上下|大约|大概|约)$", "", val).strip()
+    # 3) 数值 + 中文单位 → 平台单位池常用英文符号（1.2.7.8）
+    def _unit_sub(m):
+        num, unit = m.group(1), m.group(2)
+        for alias, std in UNIT_ALIASES:
+            if unit == alias:
+                unit = std
+                break
+        return num + unit
+    if re.match(r"^\d+(?:\.\d+)?\s*[\u4e00-\u9fa5a-zA-Z%]+$", val):
+        val = re.sub(r"^(\d+(?:\.\d+)?)\s*([\u4e00-\u9fa5a-zA-Z%]+)$", _unit_sub, val)
+    # 多值统一顿号
+    atype = str(spec.get("type") or "").lower()
+    if "multi" in atype or "多选" in atype:
+        parts = [p.strip() for p in re.split(r"[,，;；]+", val) if p.strip()]
+        val = "、".join(parts)
+    # 归一后仍带模糊词则拒收，不使用猜测值硬填
+    if re.search(r"(左右|大概|大约)", val) or re.match(r"^(约|大约|大概)", val):
+        return ""
+    return val
 
 BASE = Path(__file__).resolve().parent
 DATA = BASE / "data"
@@ -776,6 +840,8 @@ def _extract_by_rules(product, onto):
                 cand = m.group(1).strip()
                 if cand and cand != an and len(cand) <= 30:
                     value, source, conf = cand, "rule", 0.6
+        if value and source != "existing":
+            value = standardize_attr_value(spec, value)
         if value:
             results.append({"name": an, "value": value, "source": source,
                             "confidence": conf, "required": bool(spec.get("required"))})
@@ -835,7 +901,7 @@ def _call_llm_extract(product, onto, existing_names):
     )
     started = time.time()
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with urllib.request.urlopen(req, timeout=30, context=_ssl_context()) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         content = data["choices"][0]["message"].get("content") or ""
         m = re.search(r"\{[\s\S]*\}", content)
@@ -850,6 +916,9 @@ def _call_llm_extract(product, onto, existing_names):
             if name not in wanted or not val:
                 continue
             spec = spec_map.get(name) or {}
+            val = standardize_attr_value(spec, val)
+            if not val:
+                continue
             vals = [str(x).strip() for x in (spec.get("values") or [])]
             if vals and val not in vals:
                 # 容忍大小写一致但写法不同的枚举值

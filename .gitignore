@@ -53,3 +53,4 @@ _onto_paths.tsv
 selfhosted/data/wiki.json
 selfhosted/data/auth_audit.log
 selfhosted/services/_diag_pkgs.py
+*.bak*

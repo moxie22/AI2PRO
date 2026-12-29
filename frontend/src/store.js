@@ -85,6 +85,13 @@ export function can(code) {
   return !!code && store.perms.includes(code)
 }
 
+export function applyUser(user) {
+  if (user && user.username) {
+    store.user = user
+    store.perms = user.permissions || []
+  }
+}
+
 export async function loadMe() {
   if (!getToken()) {
     store.user = null

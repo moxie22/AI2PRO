@@ -32,14 +32,18 @@
         <button class="ui-btn ui-btn-primary" @click="doLogout">切换账号</button>
       </div>
     </main>
+
+    <ProfileDialog v-model="profileOpen" :avatar-url="avatarUrl" />
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { store, VIEW_MODULE, VALID_VIEWS, can, loadAll, loadMe, logout } from '../store'
+import { api } from '../api'
 import { mountWidget } from '../widget'
+import ProfileDialog from '../components/ProfileDialog.vue'
 import OverviewView from './admin/OverviewView.vue'
 import ServiceView from './admin/ServiceView.vue'
 import ConversationView from './admin/ConversationView.vue'
@@ -51,6 +55,7 @@ import ToolsView from './admin/ToolsView.vue'
 import SkillView from './admin/SkillView.vue'
 import AgentView from './admin/AgentView.vue'
 import UsersView from './admin/UsersView.vue'
+import RolesView from './admin/RolesView.vue'
 import PermissionsView from './admin/PermissionsView.vue'
 import ConnectorView from './admin/ConnectorView.vue'
 
@@ -71,6 +76,42 @@ const modules = computed(() => allModules.map(m => Object.assign({}, m, {
 const visibleModules = computed(() => modules.value.length)
 const userName = computed(() => (store.user && (store.user.display_name || store.user.username)) || '未登录')
 const userInitial = computed(() => userName.value.slice(0, 1).toUpperCase())
+
+const profileOpen = ref(false)
+const userMenuOpen = ref(false)
+const userMenuRef = ref(null)
+function openProfileFromMenu() {
+  userMenuOpen.value = false
+  profileOpen.value = true
+}
+function onDocClick(e) {
+  if (!userMenuOpen.value) return
+  if (userMenuRef.value && !userMenuRef.value.contains(e.target)) userMenuOpen.value = false
+}
+function onMenuLogout() {
+  userMenuOpen.value = false
+  doLogout()
+}
+const avatarUrl = ref('')
+let avatarObjectUrl = ''
+let avatarReqSeq = 0
+function clearAvatar() {
+  avatarReqSeq++
+  if (avatarObjectUrl) { URL.revokeObjectURL(avatarObjectUrl); avatarObjectUrl = '' }
+  avatarUrl.value = ''
+}
+async function refreshAvatar() {
+  const fid = store.user && store.user.avatar_file_id
+  if (!fid) { clearAvatar(); return }
+  const seq = ++avatarReqSeq
+  const blob = await api.avatarBlob()
+  if (seq !== avatarReqSeq) return
+  if (!blob) { clearAvatar(); return }
+  if (avatarObjectUrl) URL.revokeObjectURL(avatarObjectUrl)
+  avatarObjectUrl = URL.createObjectURL(blob)
+  avatarUrl.value = avatarObjectUrl
+}
+watch(() => store.user && store.user.avatar_file_id, () => { refreshAvatar() }, { immediate: true })
 
 const comps = {
   overview: OverviewView, service: ServiceView, conversations: ConversationView, products: ProductsView,
@@ -107,6 +148,7 @@ async function doLogout() {
 
 watch(currentView, (v) => {
   store.currentView = v
+  userMenuOpen.value = false
   document.title = '管理后台 · ' + v
 })
 
@@ -116,16 +158,37 @@ onMounted(async () => {
   loadAll()
   mountWidget()
   window.addEventListener('cs-goto', onGoto)
+  document.addEventListener('click', onDocClick)
 })
 onUnmounted(() => {
   window.removeEventListener('cs-goto', onGoto)
+  document.removeEventListener('click', onDocClick)
+  clearAvatar()
 })
 </script>
 
 <style scoped>
 .nav-mod :deep(svg) { width:17px; height:17px; flex:0 0 17px; stroke:var(--brand); fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .nav-mod :deep(*) { display:inline; }
-.user-chip{display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;border:1px solid var(--line);border-radius:20px;background:var(--card2);font-size:var(--font-size-aux);color:var(--muted)}
-.user-chip .avatar{width:24px;height:24px;border-radius:50%;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px}
-.user-chip b{color:var(--txt);font-weight:600}
+.user-menu{position:relative}
+.user-chip{display:flex;align-items:center;gap:8px;padding:4px 8px 4px 4px;border:1px solid transparent;border-radius:20px;background:transparent;font-size:var(--font-size-aux);color:var(--muted);cursor:pointer;font-family:inherit;transition:background .15s,border-color .15s}
+.user-chip:hover,.user-chip.open{background:var(--card2);border-color:var(--line2)}
+.user-chip .avatar{width:28px;height:28px;border-radius:50%;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;overflow:hidden;flex:none}
+.user-chip .avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.user-chip b{color:var(--txt);font-weight:600;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.user-caret{width:12px;height:12px;color:var(--dim);flex:none;transition:transform .15s}
+.user-chip.open .user-caret{transform:rotate(180deg)}
+.user-pop{position:absolute;right:0;top:calc(100% + 8px);z-index:150;width:224px;padding:6px;background:var(--card);border:1px solid var(--line2);border-radius:8px;box-shadow:var(--shadow-pop)}
+.user-pop-head{display:flex;align-items:center;gap:10px;padding:8px 8px 10px;margin-bottom:6px;border-bottom:1px solid var(--line2)}
+.user-pop-avatar{width:38px;height:38px;border-radius:50%;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;overflow:hidden;flex:none}
+.user-pop-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.user-pop-info{min-width:0;display:flex;flex-direction:column;gap:1px}
+.user-pop-name{font-size:var(--font-size-sm);font-weight:600;color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.user-pop-sub{font-size:var(--font-size-aux);color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.user-pop-item{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border:0;border-radius:6px;background:transparent;color:var(--txt);font-size:var(--font-size-sm);font-family:inherit;cursor:pointer;text-align:left;transition:background .15s,color .15s}
+.user-pop-item svg{width:15px;height:15px;flex:none;color:var(--muted)}
+.user-pop-item:hover{background:var(--color-bg-layout)}
+.user-pop-item.danger{color:var(--err)}
+.user-pop-item.danger svg{color:var(--err)}
+.user-pop-item.danger:hover{background:rgba(245,74,69,.08)}
 </style>

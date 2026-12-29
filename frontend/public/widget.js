@@ -685,7 +685,7 @@
     if (window.VideoExtractWidget) window.VideoExtractWidget.close();
     if (window.StockWidget) window.StockWidget.close();
     if (window.ProductGuideWidget) window.ProductGuideWidget.close();
-    if (window.PaperWriterWidget) window.PaperWriterWidget.close();
+    if (key !== 'paper_writer' && window.PaperWriterWidget) window.PaperWriterWidget.close();
     setStatus('已唤醒 · ' + (names[key] || '智能体'), 6000);
     if (key === 'go') {
       if (window.GoWidget) window.GoWidget.toggle();
@@ -719,10 +719,10 @@
       return;
     }
     if (key === 'paper_writer') {
-      var openPw = function () { if (window.PaperWriterWidget) window.PaperWriterWidget.toggle(); };
+      var openPw = function () { if (window.PaperWriterWidget) window.PaperWriterWidget.open(); };
       if (window.PaperWriterWidget) { openPw(); return; }
       var pws = document.createElement('script');
-      pws.src = '/paper_writer.js?v=20261229b';
+      pws.src = '/paper_writer.js?v=20261229c';
       pws.onload = openPw;
       document.head.appendChild(pws);
     }

@@ -1161,10 +1161,9 @@
   function close() {
     var panel = $(PANEL_ID);
     if (!panel) return;
-    flushSave().then(function () {
-      panel.classList.remove('show');
-      document.querySelectorAll('.pw-mask.show').forEach(function (m) { m.classList.remove('show'); });
-    });
+    panel.classList.remove('show');
+    document.querySelectorAll('.pw-mask.show').forEach(function (m) { m.classList.remove('show'); });
+    flushSave().catch(function () {});
   }
   function toggle() {
     var panel = $(PANEL_ID);

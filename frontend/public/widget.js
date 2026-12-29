@@ -349,9 +349,12 @@
     var sx = e.clientX, sy = e.clientY;
     var sl = rect.left, st = rect.top;
     var moved = false;
+    var finished = false;
+    var pid = e.pointerId;
     head.classList.add('cw-dragging');
-    try { head.setPointerCapture(e.pointerId); } catch (err) {}
+    try { head.setPointerCapture(pid); } catch (err) {}
     function onMove(ev) {
+      if (pid != null && ev.pointerId !== pid) return;
       var dx = ev.clientX - sx, dy = ev.clientY - sy;
       if (!moved && Math.abs(dx) <= 2 && Math.abs(dy) <= 2) return;
       moved = true;
@@ -365,16 +368,20 @@
       panel.dataset.gwManualPos = '1';
     }
     function onEnd(ev) {
+      if (finished) return;
+      finished = true;
       head.classList.remove('cw-dragging');
-      try { head.releasePointerCapture(ev.pointerId); } catch (err) {}
+      try { head.releasePointerCapture(pid); } catch (err) {}
       head.removeEventListener('pointermove', onMove);
       head.removeEventListener('pointerup', onEnd);
       head.removeEventListener('pointercancel', onEnd);
+      head.removeEventListener('lostpointercapture', onEnd);
       if (moved) savePanelPos(parseFloat(panel.style.left), parseFloat(panel.style.top));
     }
     head.addEventListener('pointermove', onMove);
     head.addEventListener('pointerup', onEnd);
     head.addEventListener('pointercancel', onEnd);
+    head.addEventListener('lostpointercapture', onEnd);
   }
 
   function loadPos(key) {
@@ -447,17 +454,28 @@
     var cy = r.top + r.height / 2;
     var dx = cx > window.innerWidth / 2 ? -1 : 1;
     var dy = cy > window.innerHeight / 2 ? -1 : 1;
-    var radius = Math.min(152, Math.max(118, Math.min(window.innerWidth, window.innerHeight) * 0.34));
+    var margin = 46;
+    var availX = dx < 0 ? cx - margin : window.innerWidth - cx - margin;
+    var availY = dy < 0 ? cy - margin : window.innerHeight - cy - margin;
+    // 以不超出视口为前提放大展开半径，按钮之间留足间距；双弧交错排布避免 6 个智能体挤成一团
+    var radius = Math.max(132, Math.min(236, Math.min(availX, availY) / 0.99));
     var visible = [];
     launcher.querySelectorAll('.ai-agent').forEach(function (el) {
       if (!el.classList.contains('off')) visible.push(el);
     });
     var n = visible.length;
+    var span = n <= 1 ? 0 : Math.min(84, 17 * (n - 1));
+    var innerR = Math.max(112, radius * 0.55);
     visible.forEach(function (el, i) {
-      var deg = n <= 1 ? 45 : (10 + i * (76 / (n - 1)));
+      var deg = n <= 1 ? 45 : (4 + i * span / (n - 1));
       var rad = deg * Math.PI / 180;
-      el.style.setProperty('--tx', (dx * radius * Math.cos(rad)).toFixed(1) + 'px');
-      el.style.setProperty('--ty', (dy * radius * Math.sin(rad)).toFixed(1) + 'px');
+      var rr = (n >= 4 && i % 2 === 1) ? innerR : radius;
+      var tx = dx * rr * Math.cos(rad);
+      var ty = dy * rr * Math.sin(rad);
+      var bx = Math.min(Math.max(cx + tx, margin - 6), window.innerWidth - (margin - 6));
+      var by = Math.min(Math.max(cy + ty, margin - 6), window.innerHeight - (margin - 6));
+      el.style.setProperty('--tx', (bx - cx).toFixed(1) + 'px');
+      el.style.setProperty('--ty', (by - cy).toFixed(1) + 'px');
       el.style.setProperty('--d', (i * 45) + 'ms');
     });
   }
@@ -548,14 +566,18 @@
     var ox = p.x, oy = p.y;
     var fr = entry.getBoundingClientRect();
     var moved = false;
+    var finished = false;
+    var pid = e.pointerId;
+    // 按下即捕获指针，避免指针移出入口后丢失 pointerup 导致监听残留、鼠标经过就触发拖动
+    try { entry.setPointerCapture(pid); } catch (err) {}
     entry.classList.add('cw-dragging');
 
     function onMove(ev) {
+      if (pid != null && ev.pointerId !== pid) return;
       var dx = ev.clientX - sx, dy = ev.clientY - sy;
       if (!moved) {
-        if (Math.abs(dx) <= 3 && Math.abs(dy) <= 3) return;
+        if (Math.abs(dx) <= 4 && Math.abs(dy) <= 4) return;
         moved = true;
-        try { entry.setPointerCapture(ev.pointerId); } catch (err) {}
       }
       ev.preventDefault();
       var left = Math.min(Math.max(fr.left + dx, 8), window.innerWidth - fr.width - 8);
@@ -566,11 +588,14 @@
       if (panel) anchorPanel(entry, panel);
     }
     function onEnd(ev) {
+      if (finished) return;
+      finished = true;
       entry.classList.remove('cw-dragging');
-      try { entry.releasePointerCapture(ev.pointerId); } catch (err) {}
+      try { entry.releasePointerCapture(pid); } catch (err) {}
       entry.removeEventListener('pointermove', onMove);
       entry.removeEventListener('pointerup', onEnd);
       entry.removeEventListener('pointercancel', onEnd);
+      entry.removeEventListener('lostpointercapture', onEnd);
       if (moved) {
         suppressClick[key] = true;
         setTimeout(function () { suppressClick[key] = false; }, 120);
@@ -580,6 +605,7 @@
     entry.addEventListener('pointermove', onMove);
     entry.addEventListener('pointerup', onEnd);
     entry.addEventListener('pointercancel', onEnd);
+    entry.addEventListener('lostpointercapture', onEnd);
   }
 
   function setStatus(text, holdMs) {
@@ -637,14 +663,18 @@
     var sx = e.clientX, sy = e.clientY;
     var ox = launcherPos.x, oy = launcherPos.y;
     var moved = false;
+    var finished = false;
+    var pid = e.pointerId;
+    // 按下立即捕获指针并绑定完整结束清理，防止指针离开核心后 pointerup 丢失，残留监听让鼠标经过也拖动
+    try { core.setPointerCapture(pid); } catch (err) {}
     launcher.classList.add('cw-dragging');
     function onMove(ev) {
+      if (pid != null && ev.pointerId !== pid) return;
       var dx = ev.clientX - sx, dy = ev.clientY - sy;
       if (!moved) {
-        if (Math.abs(dx) <= 3 && Math.abs(dy) <= 3) return;
+        if (Math.abs(dx) <= 4 && Math.abs(dy) <= 4) return;
         moved = true;
         closeLauncher();
-        try { core.setPointerCapture(ev.pointerId); } catch (err) {}
       }
       ev.preventDefault();
       launcherPos.x = ox + dx;
@@ -652,11 +682,14 @@
       applyPos('launcher');
     }
     function onEnd(ev) {
+      if (finished) return;
+      finished = true;
       launcher.classList.remove('cw-dragging');
-      try { core.releasePointerCapture(ev.pointerId); } catch (err) {}
+      try { core.releasePointerCapture(pid); } catch (err) {}
       core.removeEventListener('pointermove', onMove);
       core.removeEventListener('pointerup', onEnd);
       core.removeEventListener('pointercancel', onEnd);
+      core.removeEventListener('lostpointercapture', onEnd);
       if (moved) {
         suppressLauncherClick = true;
         setTimeout(function () { suppressLauncherClick = false; }, 180);
@@ -668,6 +701,7 @@
     core.addEventListener('pointermove', onMove);
     core.addEventListener('pointerup', onEnd);
     core.addEventListener('pointercancel', onEnd);
+    core.addEventListener('lostpointercapture', onEnd);
   }
 
   function openAgent(key) {

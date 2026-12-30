@@ -129,6 +129,7 @@
       '.cw-fab:active{transform:scale(.94)}',
       '.cw-fab svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}',
       '.ai-launcher{position:fixed;right:20px;bottom:20px;width:60px;height:60px;pointer-events:auto;touch-action:none;z-index:30;will-change:transform}',
+      '.ai-launcher.has-skin{right:14px;bottom:0;width:112px;height:128px}',
       '.ai-launcher.off{display:none!important}',
       '.ai-core{position:absolute;inset:0;border:0;border-radius:50%;cursor:grab;padding:0;background:radial-gradient(circle at 32% 28%,#7dd3fc 0%,#3b82f6 32%,#4f46e5 64%,#1e1b4b 100%);box-shadow:0 0 0 1px rgba(125,211,252,.55),0 8px 26px rgba(59,130,246,.5),inset 0 1px 2px rgba(255,255,255,.6);display:flex;align-items:center;justify-content:center;color:#fff;transition:transform .25s cubic-bezier(.34,1.56,.64,1),box-shadow .25s}',
       '.ai-core:hover{transform:scale(1.07);box-shadow:0 0 0 1px rgba(125,211,252,.85),0 10px 32px rgba(59,130,246,.7)}',
@@ -136,14 +137,21 @@
       '.ai-launcher.cw-dragging .ai-core{cursor:grabbing;transform:scale(.92)}',
       '.ai-core::before{content:"";position:absolute;inset:-5px;border-radius:50%;background:conic-gradient(from 0deg,transparent 0deg,rgba(56,189,248,.9) 80deg,rgba(168,85,247,.9) 160deg,transparent 240deg);filter:blur(5px);opacity:.75;z-index:-1;animation:aiSpin 3.2s linear infinite;pointer-events:none}',
       '.ai-core::after{content:"";position:absolute;inset:0;border-radius:50%;border:1px solid rgba(255,255,255,.45);box-shadow:inset 0 0 12px rgba(255,255,255,.25);pointer-events:none;z-index:3}',
-      '.ai-skin-wrap{position:absolute;inset:0;border-radius:50%;overflow:hidden;pointer-events:none;z-index:1;transform:translate3d(var(--ai-skin-px,0px),var(--ai-skin-py,0px),0) rotate(var(--ai-skin-tilt,0deg)) scale(var(--ai-skin-scale,1));transition:transform .18s ease-out;background:transparent}',
-      '.ai-skin-img{display:none;width:100%;height:100%;object-fit:cover;border-radius:50%;user-select:none;-webkit-user-drag:none;pointer-events:none;transform-origin:50% 78%;animation:aiSkinIdle 3.4s ease-in-out infinite;will-change:transform}',
+      '.ai-skin-wrap{position:absolute;inset:0;border-radius:0;overflow:visible;pointer-events:none;z-index:1;transform:translate3d(var(--ai-skin-px,0px),var(--ai-skin-py,0px),0) rotate(var(--ai-skin-tilt,0deg)) scale(var(--ai-skin-scale,1));transition:transform .18s ease-out;background:transparent}',
+      '.ai-skin-img{display:none;width:100%;height:100%;object-fit:contain;object-position:center bottom;user-select:none;-webkit-user-drag:none;pointer-events:none;transform-origin:50% 82%;animation:aiSkinIdle 3.4s ease-in-out infinite;will-change:transform;filter:drop-shadow(0 5px 5px rgba(15,23,42,.16))}',
       '.ai-launcher.has-skin .ai-skin-img{display:block}',
       '.ai-launcher.has-skin .ai-core>svg{display:none}',
-      '.ai-launcher.has-skin .ai-core{background:#f3f5f8;box-shadow:0 0 0 2px rgba(255,255,255,.92),0 8px 20px -6px rgba(15,23,42,.32),0 0 0 1px rgba(148,163,184,.35)}',
-      '.ai-launcher.has-skin.pet-near .ai-core{box-shadow:0 0 0 2px rgba(255,255,255,.94),0 10px 26px -6px rgba(15,23,42,.36),0 0 0 5px rgba(125,211,252,.18)}',
-      '.ai-launcher.has-skin .ai-core::before{opacity:.22;filter:blur(8px);inset:-7px}',
-      '.ai-launcher.has-skin .ai-core::after{border:1px solid rgba(255,255,255,.7);box-shadow:inset 0 0 10px rgba(15,23,42,.18)}',
+      '.ai-launcher.has-skin .ai-core{background:transparent!important;box-shadow:none!important;border-radius:18px;overflow:visible;cursor:grab;padding:0}',
+      '.ai-launcher.has-skin .ai-core:hover{transform:scale(1.035);box-shadow:none!important}',
+      '.ai-launcher.has-skin .ai-core:active{transform:scale(.96)}',
+      '.ai-launcher.has-skin.pet-near .ai-core{box-shadow:none!important}',
+      '.ai-launcher.has-skin .ai-core:focus-visible{outline:2px solid #60a5fa;outline-offset:4px}',
+      '.ai-launcher.has-skin .ai-core::before,.ai-launcher.has-skin .ai-core::after{display:none!important}',
+      '.ai-launcher.has-skin .ai-pet-shadow{bottom:-2px;width:74px;height:11px;margin-left:-37px;opacity:.55}',
+      '.ai-launcher.has-skin .ai-status{bottom:calc(100% - 4px)}',
+      '.ai-launcher.has-skin .ai-pet-bubble{bottom:calc(100% - 2px)}',
+      '.ai-launcher.has-skin .ai-pet-bubble.below{bottom:auto;top:calc(100% + 2px)}',
+      '.ai-launcher.has-skin .ai-pet-fx{top:44%}',
       '.ai-launcher.open .ai-skin-img{animation:aiSkinOpen .5s cubic-bezier(.34,1.56,.64,1)}',
       '.ai-launcher.cw-dragging .ai-skin-img{animation:none}',
       '.ai-launcher.ai-mood-hop .ai-skin-img{animation:aiSkinHop .62s cubic-bezier(.34,1.56,.64,1)}',
@@ -527,10 +535,18 @@
 
   function applyPos(key) {
     var launcher = document.getElementById('ai-launcher');
-    var baseLeft = window.innerWidth - 80;
-    var baseTop = window.innerHeight - 80;
-    var left = Math.min(Math.max(baseLeft + launcherPos.x, 8), window.innerWidth - 68);
-    var top = Math.min(Math.max(baseTop + launcherPos.y, 8), window.innerHeight - 68);
+    var lw = (launcher && launcher.offsetWidth) || 60;
+    var lh = (launcher && launcher.offsetHeight) || 60;
+    var cs = launcher ? window.getComputedStyle(launcher) : null;
+    var cssRight = cs ? parseFloat(cs.right) : 20;
+    var cssBottom = cs ? parseFloat(cs.bottom) : 20;
+    if (!isFinite(cssRight)) cssRight = 20;
+    if (!isFinite(cssBottom)) cssBottom = 20;
+    var baseLeft = window.innerWidth - cssRight - lw;
+    var baseTop = window.innerHeight - cssBottom - lh;
+    var petMode = !!(launcher && launcher.classList.contains('has-skin'));
+    var left = Math.min(Math.max(baseLeft + launcherPos.x, 8), window.innerWidth - lw - 8);
+    var top = Math.min(Math.max(baseTop + launcherPos.y, 8), window.innerHeight - lh - (petMode ? 0 : 8));
     launcherPos.x = left - baseLeft;
     launcherPos.y = top - baseTop;
     var shift = 'translate3d(' + launcherPos.x + 'px,' + launcherPos.y + 'px,0)';
@@ -816,6 +832,7 @@
     customSkin = next;
     var img = document.getElementById('ai-skin-img');
     launcher.classList.toggle('has-skin', !!customSkin);
+    if (typeof applyPos === 'function') applyPos('launcher');
     if (img) {
       if (customSkin) {
         img.alt = customSkin.name || '自定义悬浮球形象';
@@ -865,12 +882,15 @@
     var launcher = document.getElementById('ai-launcher');
     if (!launcher) return;
     var r = launcher.getBoundingClientRect();
+    var isPet = launcher.classList.contains('has-skin');
     var threshold = 46;
+    var bottomThreshold = isPet ? 86 : 46;
+    var bottomMargin = isPet ? 0 : 16;
     var dx = 0, dy = 0;
-    if (r.left < threshold) dx = 16 - r.left;
-    else if (window.innerWidth - r.right < threshold) dx = (window.innerWidth - 16) - r.right;
+    if (r.left < threshold) dx = 12 - r.left;
+    else if (window.innerWidth - r.right < threshold) dx = (window.innerWidth - 12) - r.right;
     if (r.top < threshold) dy = 16 - r.top;
-    else if (window.innerHeight - r.bottom < threshold) dy = (window.innerHeight - 16) - r.bottom;
+    else if (window.innerHeight - r.bottom < bottomThreshold) dy = (window.innerHeight - bottomMargin) - r.bottom;
     if (dx || dy) {
       launcherPos.x += dx;
       launcherPos.y += dy;

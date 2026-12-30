@@ -174,7 +174,7 @@ function onFile(e) {
         const ctx = canvas.getContext('2d')
         const iw = img.naturalWidth || img.width || size
         const ih = img.naturalHeight || img.height || size
-        const scale = Math.max(size / iw, size / ih)
+        const scale = Math.min(size / iw, size / ih)
         const dw = Math.round(iw * scale)
         const dh = Math.round(ih * scale)
         ctx.clearRect(0, 0, size, size)
@@ -251,7 +251,8 @@ onBeforeUnmount(() => {
 .ws-agent-dot:nth-child(2){transform:translateX(12px);opacity:.94}
 .ws-agent-dot:nth-child(3){transform:translateX(-8px)}
 .ws-ball{position:relative;z-index:1;width:86px;height:86px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 32% 28%,#7dd3fc 0%,#3b82f6 32%,#4f46e5 64%,#1e1b4b 100%);color:#fff;box-shadow:0 12px 26px -8px rgba(37,99,235,.55),0 0 0 2px rgba(255,255,255,.85);overflow:hidden;cursor:pointer;user-select:none}
-.ws-ball.custom{background:#f3f5f8;animation:wsIdle 3.2s ease-in-out infinite}
+.ws-ball.custom{width:104px;height:118px;border-radius:0;background:transparent;box-shadow:none;overflow:visible;animation:wsIdle 3.2s ease-in-out infinite}
+.ws-ball.custom img{object-fit:contain;object-position:center bottom;filter:drop-shadow(0 5px 5px rgba(15,23,42,.16))}
 .ws-ball.pet{animation:wsPet .72s cubic-bezier(.34,1.56,.64,1)}
 .ws-ball img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;user-select:none}
 .ws-ball svg{width:36px;height:36px;fill:currentColor}

@@ -452,11 +452,22 @@ def push_event(event_type, title, detail=""):
 
 
 # ---------------- 回调验签与消息解析 ----------------
+def _parse_ts(value):
+    """安全解析回调时间戳，非法值返回 0（拒绝请求而非抛 500）。"""
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def _check_replay(key):
     now = time.time()
     with _LOCK:
         for k in [k for k, v in _SEEN.items() if now - v > SIGN_WINDOW]:
             _SEEN.pop(k, None)
+        if len(_SEEN) > 20000:
+            for k in sorted(_SEEN, key=_SEEN.get)[:len(_SEEN) - 20000]:
+                _SEEN.pop(k, None)
         if key in _SEEN:
             return False
         _SEEN[key] = now
@@ -466,7 +477,8 @@ def _check_replay(key):
 def _wecom_verify(token, timestamp, nonce, signature):
     if not token or not timestamp or not nonce or not signature:
         return False
-    if abs(time.time() - int(timestamp or 0)) > SIGN_WINDOW:
+    ts = _parse_ts(timestamp)
+    if not ts or abs(time.time() - ts) > SIGN_WINDOW:
         return False
     calc = hashlib.sha1("".join(sorted([token, timestamp, nonce])).encode()).hexdigest()
     return hmac.compare_digest(calc, signature)
@@ -567,15 +579,19 @@ def _handle_wecom(query, body, headers):
 def _handle_dingtalk(query, body, headers):
     cfg = _STATE["platforms"]["dingtalk"]
     secret = cfg.get("sign_secret") or cfg.get("token") or ""
+    if not secret:
+        return 403, {"error": "sign secret not configured"}
     ts = headers.get("X-DingTalk-Timestamp") or query.get("timestamp", [""])[0]
     sign = headers.get("X-DingTalk-Signature") or query.get("sign", [""])[0]
-    if secret:
-        if not ts or abs(time.time() - int(ts or 0) / (1000 if len(ts) > 10 else 1)) > SIGN_WINDOW:
-            return 403, {"error": "timestamp expired"}
-        calc = base64.b64encode(hmac.new(
-            secret.encode(), (str(ts) + "\n" + secret).encode(), hashlib.sha256).digest()).decode()
-        if not (hmac.compare_digest(calc, sign) or hmac.compare_digest(calc, urllib.parse.unquote(sign))):
-            return 403, {"error": "signature invalid"}
+    if not ts or not sign:
+        return 403, {"error": "signature required"}
+    nts = _parse_ts(ts)
+    if not nts or abs(time.time() - nts / (1000 if len(str(ts)) > 10 else 1)) > SIGN_WINDOW:
+        return 403, {"error": "timestamp expired"}
+    calc = base64.b64encode(hmac.new(
+        secret.encode(), (str(ts) + "\n" + secret).encode(), hashlib.sha256).digest()).decode()
+    if not (hmac.compare_digest(calc, sign) or hmac.compare_digest(calc, urllib.parse.unquote(sign))):
+        return 403, {"error": "signature invalid"}
     if not _check_replay("dingtalk:" + str(ts) + ":" + sign):
         return 200, {"ok": True, "ignored": "replay"}
     try:
@@ -604,12 +620,18 @@ def _handle_feishu(query, body, headers):
     nonce = headers.get("X-Lark-Request-Nonce", "")
     sign = headers.get("X-Lark-Signature", "")
     key = cfg.get("encrypt_key") or cfg.get("verification_token") or ""
-    if key and ts and nonce and sign:
-        if abs(time.time() - int(ts or 0)) > SIGN_WINDOW:
-            return 403, {"error": "timestamp expired"}
-        calc = hmac.new(key.encode(), (ts + nonce + raw).encode(), hashlib.sha256).hexdigest()
-        if not hmac.compare_digest(calc, sign):
-            return 403, {"error": "signature invalid"}
+    if not key:
+        return 403, {"error": "verification token not configured"}
+    if not ts or not nonce or not sign:
+        return 403, {"error": "signature required"}
+    nts = _parse_ts(ts)
+    if not nts or abs(time.time() - nts) > SIGN_WINDOW:
+        return 403, {"error": "timestamp expired"}
+    calc = hmac.new(key.encode(), (ts + nonce + raw).encode(), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(calc, sign):
+        return 403, {"error": "signature invalid"}
+    if not _check_replay("feishu:" + ts + ":" + nonce):
+        return 200, {"ok": True, "ignored": "replay"}
     try:
         data = json.loads(raw or "{}")
         if data.get("challenge") and data.get("token") == cfg.get("verification_token"):

@@ -12,6 +12,8 @@
   var POS_KEY_VE = 've_widget_pos';
   var POS_KEY_SA = 'sa_widget_pos';
   var POS_KEY_PG = 'pg_widget_pos';
+  var LAUNCHER_KEY = 'ai_launcher_pos';
+  var PANEL_POS_KEY = 'cw_panel_pos';
   var DRAFT_KEY = 'cw_input_draft';
   var MIN_W = 300, MIN_H = 360;
   var history = [];
@@ -36,12 +38,8 @@
     return [
       '#' + ROOT_ID + ' *{box-sizing:border-box;font-family:var(--ant-font,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Arial,sans-serif)}',
       '#' + ROOT_ID + '{position:fixed;inset:0;z-index:1000;pointer-events:none}',
-      '.cw-entry{position:fixed;right:24px;bottom:24px;pointer-events:auto;touch-action:none;cursor:grab;will-change:transform}',
-      '#cw-entry{right:24px;bottom:24px}',
-      '#gw-entry{right:86px;bottom:24px}',
-      '#ve-entry{right:148px;bottom:24px}',
-      '#sa-entry{right:210px;bottom:24px}',
-      '#pg-entry{right:272px;bottom:24px}',
+      '.cw-entry{position:fixed;right:24px;bottom:24px;pointer-events:none!important;touch-action:none;visibility:hidden!important;opacity:0!important;width:52px;height:52px;will-change:transform}',
+      '#cw-entry,#gw-entry,#ve-entry,#sa-entry,#pg-entry{right:24px;bottom:24px}',
       '.cw-panel{--cw-h:520px;width:360px;height:520px;max-width:calc(100vw - 32px);max-height:calc(100vh - 96px);background:#fff;border:1px solid var(--color-border-light,#eff0f1);border-radius:10px;overflow:hidden;box-shadow:0 8px 24px -8px rgba(0,0,0,.10);display:flex;flex-direction:column;position:fixed;pointer-events:auto;transform-origin:bottom right;transition:opacity .18s,transform .18s}',
       '.cw-panel.hidden{opacity:0;transform:scale(.92) translateY(10px);pointer-events:none;visibility:hidden}',
       '.cw-rz{position:absolute;z-index:5;touch-action:none}',
@@ -137,20 +135,16 @@
       '.ai-radar{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;border:1px solid rgba(56,189,248,.85);pointer-events:none;opacity:0;z-index:0}',
       '.ai-launcher.open .ai-radar{animation:aiRadar .55s ease-out forwards}',
       '@keyframes aiRadar{0%{transform:scale(1);opacity:.8}100%{transform:scale(4.2);opacity:0}}',
-      '.ai-agent{position:absolute;left:50%;top:50%;width:56px;height:56px;border-radius:50%;border:1px solid rgba(255,255,255,.85);background:rgba(255,255,255,.94);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 8px 22px rgba(15,23,42,.16),0 0 0 1px rgba(59,130,246,.08);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;padding:0;opacity:0;pointer-events:none;transform:translate(-50%,-50%) scale(.2);transition:transform .46s cubic-bezier(.34,1.56,.64,1),opacity .25s,box-shadow .2s,border-color .2s;z-index:2}',
+      '.ai-agent{position:absolute;left:50%;top:50%;width:48px;height:48px;border-radius:50%;border:1px solid rgba(148,163,184,.42);background:linear-gradient(145deg,#334155,#1e293b 58%,#0f172a);box-shadow:0 6px 16px rgba(15,23,42,.28),inset 0 1px 1px rgba(255,255,255,.18);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;padding:0;color:#e2e8f0;opacity:0;pointer-events:none;transform:translate(-50%,-50%) scale(.2);transition:transform .46s cubic-bezier(.34,1.56,.64,1),opacity .25s,box-shadow .2s,border-color .2s;z-index:2}',
       '.ai-launcher.open .ai-agent{opacity:1;pointer-events:auto;transform:translate(calc(-50% + var(--tx,0px)),calc(-50% + var(--ty,0px))) scale(1);transition-delay:var(--d,0ms)}',
-      '.ai-agent:hover{box-shadow:0 10px 26px rgba(59,130,246,.35),0 0 0 2px rgba(56,189,248,.55);border-color:#7dd3fc}',
-      '.ai-agent-ico{width:24px;height:24px;display:flex;align-items:center;justify-content:center}',
-      '.ai-agent-ico svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}',
-      '.ai-agent-txt{font-size:9px;line-height:1.1;color:#334155;font-weight:600;letter-spacing:.2px;white-space:nowrap;font-family:var(--ant-font,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Arial,sans-serif)}',
-      '.ai-agent[data-agent="product_guide"]{background:linear-gradient(145deg,#eff8ff,#dbeafe);border-color:#93c5fd}.ai-agent[data-agent="product_guide"] .ai-agent-ico{color:#1d4ed8}',
-      '.ai-agent[data-agent="paper_writer"]{background:linear-gradient(145deg,#f0fdf4,#dcfce7);border-color:#86efac}.ai-agent[data-agent="paper_writer"] .ai-agent-ico{color:#15803d}',
-      '.ai-agent[data-agent="stock"]{background:linear-gradient(145deg,#fff7ed,#fee2e2);border-color:#fca5a5}.ai-agent[data-agent="stock"] .ai-agent-ico{color:#b91c1c}',
-      '.ai-agent[data-agent="video_extract"]{background:linear-gradient(145deg,#f5f3ff,#ede9fe);border-color:#c4b5fd}.ai-agent[data-agent="video_extract"] .ai-agent-ico{color:#6d28d9}',
-      '.ai-agent[data-agent="go"]{background:linear-gradient(145deg,#ecfdf5,#d1fae5);border-color:#6ee7b7}.ai-agent[data-agent="go"] .ai-agent-ico{color:#047857}',
-      '.ai-agent[data-agent="chat"]{background:linear-gradient(145deg,#ecfeff,#cffafe);border-color:#67e8f9}.ai-agent[data-agent="chat"] .ai-agent-ico{color:#0e7490}',
+      '.ai-agent:hover{border-color:rgba(125,211,252,.72);box-shadow:0 8px 20px rgba(56,189,248,.25),0 0 0 1px rgba(125,211,252,.45),inset 0 1px 1px rgba(255,255,255,.22)}',
+      '.ai-launcher.open .ai-agent:hover{transform:translate(calc(-50% + var(--tx,0px)),calc(-50% + var(--ty,0px))) scale(1.05)}',
+      '.ai-agent-ico{width:20px;height:20px;display:flex;align-items:center;justify-content:center;color:#bae6fd;filter:drop-shadow(0 0 3px rgba(56,189,248,.35))}',
+      '.ai-agent-ico svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}',
+      '.ai-agent-txt{font-size:8.5px;line-height:1.1;color:#e2e8f0;font-weight:600;letter-spacing:0;white-space:nowrap;font-family:var(--ant-font,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Arial,sans-serif)}',
       '.ai-agent.off{display:none!important}',
-      '.ai-status{position:absolute;right:4px;bottom:70px;display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;background:rgba(15,23,42,.82);color:#e0f2fe;font-size:10.5px;line-height:1.4;white-space:nowrap;box-shadow:0 4px 14px rgba(15,23,42,.28);border:1px solid rgba(125,211,252,.35);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:none;opacity:.95;transition:opacity .2s,transform .2s;font-family:var(--ant-font,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Arial,sans-serif)}',
+      '.ai-status{position:absolute;right:4px;bottom:70px;display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;background:rgba(15,23,42,.82);color:#e0f2fe;font-size:10.5px;line-height:1.4;white-space:nowrap;box-shadow:0 4px 14px rgba(15,23,42,.28);border:1px solid rgba(125,211,252,.35);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:none;opacity:0;transform:translateY(4px);transition:opacity .2s,transform .2s;font-family:var(--ant-font,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Arial,sans-serif)}',
+      '.ai-status.show{opacity:.95;transform:none}',
       '.ai-status i{width:6px;height:6px;border-radius:50%;background:#38bdf8;box-shadow:0 0 8px #38bdf8;display:inline-block;animation:aiDot 1.8s infinite}',
       '@keyframes aiDot{0%,100%{opacity:1}50%{opacity:.35}}',
       '.ai-launcher.open .ai-status{opacity:0;transform:translateY(4px)}',
@@ -396,7 +390,12 @@
     return { x: 0, y: 0 };
   }
 
-  var pos = { chat: loadPos(POS_KEY), go: loadPos(POS_KEY_GO), video_extract: loadPos(POS_KEY_VE), stock: loadPos(POS_KEY_SA), product_guide: loadPos(POS_KEY_PG) };
+  var launcherPos = loadPos(LAUNCHER_KEY);
+  var launcherOpen = false;
+  var suppressLauncherClick = false;
+  var launcherClickTimer = null;
+  var statusResetTimer = null;
+  var pos = { launcher: launcherPos, chat: launcherPos, go: launcherPos, video_extract: launcherPos, stock: launcherPos, product_guide: launcherPos };
   var ENTRY_IDS = { chat: 'cw-entry', go: 'gw-entry', video_extract: 've-entry', stock: 'sa-entry', product_guide: 'pg-entry' };
   var PANEL_IDS = { chat: 'cw-panel', go: 'gw-panel', video_extract: 've-panel', stock: 'sa-panel', product_guide: 'pg-panel' };
   var POS_KEYS = { chat: POS_KEY, go: POS_KEY_GO, video_extract: POS_KEY_VE, stock: POS_KEY_SA, product_guide: POS_KEY_PG };
@@ -455,7 +454,7 @@
     var availX = dx < 0 ? cx - margin : window.innerWidth - cx - margin;
     var availY = dy < 0 ? cy - margin : window.innerHeight - cy - margin;
     // 单层规则扇形展开：统一半径 + 等角度间隔，避免按钮互叠，也保持扇形整齐顺序
-    var radius = Math.max(150, Math.min(252, Math.min(availX, availY) / 0.99));
+    var radius = Math.max(148, Math.min(236, Math.min(availX, availY) / 0.99));
     var visible = [];
     launcher.querySelectorAll('.ai-agent').forEach(function (el) {
       if (!el.classList.contains('off')) visible.push(el);
@@ -605,15 +604,26 @@
   }
 
   function setStatus(text, holdMs) {
-    var el = document.querySelector('#ai-status span');
-    if (el) el.textContent = text || 'AI 中枢';
+    var box = document.getElementById('ai-status');
+    var el = box ? box.querySelector('span') : null;
+    if (!box || !el) return;
     if (statusResetTimer) { clearTimeout(statusResetTimer); statusResetTimer = null; }
+    if (!text || text === 'AI 中枢') {
+      box.classList.remove('show');
+      el.textContent = '';
+      return;
+    }
+    el.textContent = text;
+    box.classList.add('show');
     if (holdMs) {
       statusResetTimer = setTimeout(function () {
-        var cur = document.querySelector('#ai-status span');
-        if (cur) cur.textContent = 'AI 中枢';
+        showOrHideStatus();
       }, holdMs);
     }
+  }
+  function showOrHideStatus() {
+    var box = document.getElementById('ai-status');
+    if (box) box.classList.remove('show');
   }
 
   function openLauncher() {
@@ -752,7 +762,7 @@
       var openPw = function () { if (window.PaperWriterWidget) window.PaperWriterWidget.open(); };
       if (window.PaperWriterWidget) { openPw(); return; }
       var pws = document.createElement('script');
-      pws.src = '/paper_writer.js?v=20261229j';
+      pws.src = '/paper_writer.js?v=20261229k';
       pws.onload = openPw;
       document.head.appendChild(pws);
     }
@@ -1554,6 +1564,7 @@
       if (window.VideoExtractWidget) window.VideoExtractWidget.close();
       if (window.StockWidget) window.StockWidget.close();
       if (window.ProductGuideWidget) window.ProductGuideWidget.close();
+      if (window.PaperWriterWidget) window.PaperWriterWidget.close();
       var badge = document.getElementById('cw-badge');
       if (badge) badge.classList.remove('show');
       document.getElementById('cw-input').focus();
@@ -1577,16 +1588,22 @@
     if (entries.video_extract === false && window.VideoExtractWidget) window.VideoExtractWidget.close();
     if (entries.stock === false && window.StockWidget) window.StockWidget.close();
     if (entries.product_guide === false && window.ProductGuideWidget) window.ProductGuideWidget.close();
+    if (entries.paper_writer === false && window.PaperWriterWidget) window.PaperWriterWidget.close();
+    var launcher = document.getElementById('ai-launcher');
+    if (launcher) {
+      launcher.querySelectorAll('.ai-agent').forEach(function (b) {
+        var k = b.getAttribute('data-agent');
+        b.classList.toggle('off', entries[k] === false);
+      });
+      var anyOn = ['chat', 'go', 'video_extract', 'stock', 'product_guide', 'paper_writer'].some(function (k) { return entries[k] !== false; });
+      launcher.classList.toggle('off', !anyOn);
+    }
     var saved = entries.pos || {};
     if (saved.launcher && typeof saved.launcher.x === 'number' && typeof saved.launcher.y === 'number') {
       launcherPos.x = saved.launcher.x;
       launcherPos.y = saved.launcher.y;
     }
-    if (saved.product_guide && typeof saved.product_guide.x === 'number' && typeof saved.product_guide.y === 'number') {
-      pos.product_guide = { x: saved.product_guide.x, y: saved.product_guide.y };
-      savePosLocal('product_guide');
-      applyPos('product_guide');
-    }
+    applyPos('launcher');
   }
 
   function loadConfig() {
@@ -1674,6 +1691,37 @@
           '<svg viewBox="0 0 24 24"><path d="M4 7h16l-1.2 12H5.2L4 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/><path d="M9 12h6"/></svg>' +
         '</button>' +
       '</div>' +
+      '<div class="ai-launcher" id="ai-launcher">' +
+        '<div class="ai-status" id="ai-status"><i></i><span></span></div>' +
+        '<span class="ai-radar"></span>' +
+        '<button class="ai-agent" type="button" data-agent="chat" aria-label="打开客服">' +
+          '<span class="ai-agent-ico"><svg viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5 8 8 0 0 1-3.4-.8L4 20l1.6-4.6a7.5 7.5 0 1 1 14.4-3.9z"/><circle cx="9" cy="11.5" r=".7" fill="currentColor" stroke="none"/><circle cx="12.5" cy="11.5" r=".7" fill="currentColor" stroke="none"/><circle cx="16" cy="11.5" r=".7" fill="currentColor" stroke="none"/></svg></span>' +
+          '<span class="ai-agent-txt">客服</span>' +
+        '</button>' +
+        '<button class="ai-agent" type="button" data-agent="go" aria-label="打开围棋对战">' +
+          '<span class="ai-agent-ico"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM9 4v16M15 4v16M4 9h16M4 15h16"/><circle cx="9" cy="9" r="1.6" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.6" fill="#fff" stroke="currentColor"/></svg></span>' +
+          '<span class="ai-agent-txt">围棋</span>' +
+        '</button>' +
+        '<button class="ai-agent" type="button" data-agent="video_extract" aria-label="打开视频提取">' +
+          '<span class="ai-agent-ico"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="13" rx="2"/><path d="M10 6.5l5 3-5 3z" fill="currentColor" stroke="none"/><path d="M12 16v5m0 0-3-3m3 3 3-3"/></svg></span>' +
+          '<span class="ai-agent-txt">视频提取</span>' +
+        '</button>' +
+        '<button class="ai-agent" type="button" data-agent="stock" aria-label="打开股票行情">' +
+          '<span class="ai-agent-ico"><svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 3 8-8"/><path d="M15 7h5v5"/><path d="M3 21h18"/></svg></span>' +
+          '<span class="ai-agent-txt">股票</span>' +
+        '</button>' +
+        '<button class="ai-agent" type="button" data-agent="product_guide" aria-label="打开商品导购">' +
+          '<span class="ai-agent-ico"><svg viewBox="0 0 24 24"><path d="M4 7h16l-1.2 12H5.2L4 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/><path d="M9 12h6"/></svg></span>' +
+          '<span class="ai-agent-txt">商品导购</span>' +
+        '</button>' +
+        '<button class="ai-agent" type="button" data-agent="paper_writer" aria-label="打开论文助手">' +
+          '<span class="ai-agent-ico"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 12h7M9 16h7"/></svg></span>' +
+          '<span class="ai-agent-txt">论文助手</span>' +
+        '</button>' +
+        '<button class="ai-core" id="ai-core" type="button" title="AI 智能中枢 · 点击唤醒 · 拖动移动 · 双击归位" aria-label="AI 智能中枢，点击展开智能体菜单">' +
+          '<svg viewBox="0 0 24 24"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/></svg>' +
+        '</button>' +
+      '</div>' +
       '<div class="cw-lightbox" id="cw-lightbox"></div>';
     document.body.appendChild(root);
     applyPos('chat');
@@ -1708,66 +1756,50 @@
       applyPos('product_guide');
     });
 
-    var chatEntry = document.getElementById('cw-entry');
-    var goEntry = document.getElementById('gw-entry');
-    var veEntry = document.getElementById('ve-entry');
-    var saEntry = document.getElementById('sa-entry');
-    var pgEntry = document.getElementById('pg-entry');
-    chatEntry.addEventListener('pointerdown', function (e) { startDrag(e, 'chat'); });
-    goEntry.addEventListener('pointerdown', function (e) { startDrag(e, 'go'); });
-    veEntry.addEventListener('pointerdown', function (e) { startDrag(e, 'video_extract'); });
-    saEntry.addEventListener('pointerdown', function (e) { startDrag(e, 'stock'); });
-    pgEntry.addEventListener('pointerdown', function (e) { startDrag(e, 'product_guide'); });
-    document.getElementById('cw-fab').addEventListener('click', function () {
-      if (suppressClick.chat) return;
-      toggle();
-    });
-    document.getElementById('gw-fab').addEventListener('click', function () {
-      if (suppressClick.go) return;
-      close();
-      if (window.VideoExtractWidget) window.VideoExtractWidget.close();
-      if (window.StockWidget) window.StockWidget.close();
-      if (window.ProductGuideWidget) window.ProductGuideWidget.close();
-      if (window.GoWidget) window.GoWidget.toggle();
-    });
-    document.getElementById('ve-fab').addEventListener('click', function () {
-      if (suppressClick.video_extract) return;
-      close();
-      if (window.GoWidget) window.GoWidget.close();
-      if (window.StockWidget) window.StockWidget.close();
-      if (window.ProductGuideWidget) window.ProductGuideWidget.close();
-      var open = function () { if (window.VideoExtractWidget) window.VideoExtractWidget.toggle(); };
-      if (window.VideoExtractWidget) { open(); return; }
-      var vs = document.createElement('script');
-      vs.src = '/video_extract.js';
-      vs.onload = open;
-      document.head.appendChild(vs);
-    });
-    document.getElementById('sa-fab').addEventListener('click', function () {
-      if (suppressClick.stock) return;
-      close();
-      if (window.GoWidget) window.GoWidget.close();
-      if (window.VideoExtractWidget) window.VideoExtractWidget.close();
-      if (window.ProductGuideWidget) window.ProductGuideWidget.close();
-      var open = function () { if (window.StockWidget) window.StockWidget.toggle(); };
-      if (window.StockWidget) { open(); return; }
-      var ss = document.createElement('script');
-      ss.src = '/stock_agent.js';
-      ss.onload = open;
-      document.head.appendChild(ss);
-    });
-    document.getElementById('pg-fab').addEventListener('click', function () {
-      if (suppressClick.product_guide) return;
-      close();
-      if (window.GoWidget) window.GoWidget.close();
-      if (window.VideoExtractWidget) window.VideoExtractWidget.close();
-      if (window.StockWidget) window.StockWidget.close();
-      var open = function () { if (window.ProductGuideWidget) window.ProductGuideWidget.toggle(); };
-      if (window.ProductGuideWidget) { open(); return; }
-      var ps = document.createElement('script');
-      ps.src = '/product_guide.js';
-      ps.onload = open;
-      document.head.appendChild(ps);
+    var launcher = document.getElementById('ai-launcher');
+    var core = document.getElementById('ai-core');
+    if (launcher && core) {
+      core.addEventListener('pointerdown', startLauncherDrag);
+      core.addEventListener('click', function () {
+        if (suppressLauncherClick) return;
+        if (launcherClickTimer) return;
+        launcherClickTimer = setTimeout(function () {
+          launcherClickTimer = null;
+          toggleLauncher();
+        }, 210);
+      });
+      core.addEventListener('dblclick', function (e) {
+        e.preventDefault();
+        if (launcherClickTimer) { clearTimeout(launcherClickTimer); launcherClickTimer = null; }
+        closeLauncher();
+        launcherPos.x = 0;
+        launcherPos.y = 0;
+        applyPos('launcher');
+        savePos('launcher');
+        setStatus('已归位', 1800);
+      });
+      launcher.querySelectorAll('.ai-agent').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          openAgent(btn.getAttribute('data-agent'));
+        });
+      });
+      document.addEventListener('pointerdown', function (e) {
+        if (!launcherOpen) return;
+        var l = document.getElementById('ai-launcher');
+        if (l && !l.contains(e.target)) closeLauncher();
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && launcherOpen) closeLauncher();
+      });
+    }
+    ['cw-fab', 'gw-fab', 've-fab', 'sa-fab', 'pg-fab'].forEach(function (id, idx) {
+      var keys = ['chat', 'go', 'video_extract', 'stock', 'product_guide'];
+      var fab = document.getElementById(id);
+      if (fab) fab.addEventListener('click', function () {
+        if (suppressClick[keys[idx]]) return;
+        openAgent(keys[idx]);
+      });
     });
     document.getElementById('cw-close').addEventListener('click', toggle);
     document.getElementById('cw-send').addEventListener('click', function () {

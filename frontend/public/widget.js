@@ -1264,7 +1264,22 @@
         setTimeout(function () { suppressLauncherClick = false; }, 180);
         if (performance.now() - lastT > 120) { velX = 0; velY = 0; }
         if (customSkin) {
-          petThrow(velX, velY);
+          var releaseSpeed = Math.sqrt(velX * velX + velY * velY);
+          if (releaseSpeed > 0.55) {
+            petThrow(velX, velY);
+          } else {
+            cancelPetIdle();
+            clearPetActionState();
+            launcherPos.x = ox + (lastX - sx);
+            launcherPos.y = oy + (lastY - sy);
+            applyPos('launcher');
+            savePos('launcher');
+            playLauncherMood('drop');
+            emitPetFx('star', 3);
+            showPetBubble(pickPetLine('drop'), 1200);
+            petLastInteractAt = Date.now();
+            schedulePetIdle(2800);
+          }
         } else {
           snapLauncherToEdge();
           applyPos('launcher');

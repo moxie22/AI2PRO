@@ -6,7 +6,7 @@
 
       <FilterCard title="筛选条件">
         <input type="text" class="ui-input grow" v-model.trim="keyword" placeholder="搜索角色名 / 说明">
-        <button class="ui-btn ui-btn-other ui-btn-sm" @click="keyword = ''">重置</button>
+        <button class="ui-btn ui-btn-other" @click="keyword = ''">重置</button>
       </FilterCard>
 
       <div class="ui-card role-card ui-card-table">
@@ -29,10 +29,10 @@
                 <td class="ui-table-sub">{{ row.created_at || '—' }}</td>
                 <td>
                   <div class="u-ops">
-                    <button v-perm="'btn:roles:edit'" class="ui-btn ui-btn-other ui-btn-sm" @click="openEdit(row)">编辑</button>
-                    <button v-if="can('menu:permissions')" class="ui-btn ui-btn-secondary ui-btn-sm"
+                    <button v-perm="'btn:roles:edit'" class="ui-btn ui-btn-other" @click="openEdit(row)">编辑</button>
+                    <button v-if="can('menu:permissions')" class="ui-btn ui-btn-secondary"
                       @click="gotoPermissions(row)">配置权限</button>
-                    <button v-perm="'btn:roles:delete'" class="ui-btn ui-btn-danger-plain ui-btn-sm"
+                    <button v-perm="'btn:roles:delete'" class="ui-btn ui-btn-danger-plain"
                       :disabled="row.is_builtin" @click="askDelete(row)">删除</button>
                   </div>
                 </td>
@@ -63,8 +63,8 @@
         <div v-if="form.is_builtin" class="ui-alert ui-alert-info">内置角色不可删除、不可改名，且至少需保留一项系统管理权限。</div>
       </div>
       <template #footer>
-        <button class="ui-btn ui-btn-other ui-btn-sm" @click="closeModal">取消</button>
-        <button class="ui-btn ui-btn-primary ui-btn-sm" :disabled="saving" @click="submitForm">{{ saving ? '保存中…' : '确认保存' }}</button>
+        <button class="ui-btn ui-btn-other" @click="closeModal">取消</button>
+        <button class="ui-btn ui-btn-primary" :disabled="saving" @click="submitForm">{{ saving ? '保存中…' : '确认保存' }}</button>
       </template>
     </ModalDialog>
 
@@ -75,8 +75,8 @@
         该角色已分配给 {{ pendingDelete.user_count }} 个用户，删除后这些用户将失去对应权限并需重新登录。
       </p>
       <template #footer>
-        <button class="ui-btn ui-btn-other ui-btn-sm" @click="pendingDelete = null">取消</button>
-        <button class="ui-btn ui-btn-danger ui-btn-sm" :disabled="saving" @click="confirmDelete">{{ saving ? '删除中…' : '确认删除' }}</button>
+        <button class="ui-btn ui-btn-other" @click="pendingDelete = null">取消</button>
+        <button class="ui-btn ui-btn-danger" :disabled="saving" @click="confirmDelete">{{ saving ? '删除中…' : '确认删除' }}</button>
       </template>
     </ModalDialog>
   </section>

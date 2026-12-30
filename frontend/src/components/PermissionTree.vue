@@ -3,13 +3,13 @@
     <div class="pt-toolbar">
       <span class="pt-summary">已勾选 <b>{{ checked.size }}</b> / {{ total }} 项</span>
       <span class="pt-spacer"></span>
-      <button v-if="!readonly" type="button" class="ui-btn ui-btn-other ui-btn-sm" @click="selectAll">全选全部</button>
-      <button v-if="!readonly" type="button" class="ui-btn ui-btn-other ui-btn-sm" @click="clearAll">清空权限</button>
+      <button v-if="!readonly" type="button" class="ui-btn ui-btn-other" @click="selectAll">全选全部</button>
+      <button v-if="!readonly" type="button" class="ui-btn ui-btn-other" @click="clearAll">清空权限</button>
     </div>
     <div v-for="mod in modules" :key="mod.key" class="pt-mod ui-card">
       <div class="pt-mod-head">
         <h4>{{ mod.label }}</h4>
-        <button v-if="!readonly" type="button" class="ui-btn ui-btn-other ui-btn-sm" @click="toggleModule(mod)">
+        <button v-if="!readonly" type="button" class="ui-btn ui-btn-other" @click="toggleModule(mod)">
           {{ moduleAll(mod) ? '取消本模块' : '全选本模块' }}
         </button>
       </div>

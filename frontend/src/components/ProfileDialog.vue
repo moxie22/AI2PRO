@@ -49,10 +49,10 @@
                   <template v-else>{{ initial }}</template>
                 </span>
                 <div class="pd-avatar-ops">
-                  <button type="button" class="ui-btn ui-btn-default" :disabled="uploading" @click="pickFile">
+                  <button type="button" class="ui-btn ui-btn-other" :disabled="uploading" @click="pickFile">
                     {{ uploading ? '上传中…' : (user.avatar_file_id ? '更换头像' : '上传头像') }}
                   </button>
-                  <button v-if="user.avatar_file_id" type="button" class="ui-link-btn danger" :disabled="savingAvatar" @click="restoreAvatar">
+                  <button v-if="user.avatar_file_id" type="button" class="ui-btn ui-btn-link danger" :disabled="savingAvatar" @click="restoreAvatar">
                     {{ savingAvatar ? '处理中…' : '恢复默认头像' }}
                   </button>
                 </div>
@@ -104,7 +104,7 @@
                   </div>
                   <div class="pd-sec-desc">定期更换登录密码，可提升账号安全性。</div>
                 </div>
-                <button type="button" class="ui-btn ui-btn-default" @click="openPasswordForm">修改密码</button>
+                <button type="button" class="ui-btn ui-btn-other" @click="openPasswordForm">修改密码</button>
               </div>
 
               <div class="pd-sec-card">
@@ -187,7 +187,7 @@
               </div>
 
               <div class="pd-pwd-actions">
-                <button type="button" class="ui-btn ui-btn-default" :disabled="changingPwd" @click="backSecurity">取消</button>
+                <button type="button" class="ui-btn ui-btn-other" :disabled="changingPwd" @click="backSecurity">取消</button>
                 <button type="button" class="ui-btn ui-btn-primary" :disabled="changingPwd" @click="changePwd">
                   {{ changingPwd ? '提交中…' : '确认修改' }}
                 </button>

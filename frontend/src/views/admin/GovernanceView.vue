@@ -89,7 +89,7 @@
                 <td>
                   <div class="gv-product">
                     <div class="gv-thumb">
-                      <img v-if="p.image" :src="p.image" alt="" @error="hideImg" />
+                      <img v-if="p.image" :src="p.image" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" @error="hideImg" />
                       <span v-else>无图</span>
                     </div>
                     <div class="gv-prod-text">
@@ -259,7 +259,7 @@
                   <td>
                     <div class="gv-product">
                       <div class="gv-thumb">
-                        <img v-if="p.image" :src="p.image" alt="" @error="hideImg" />
+                        <img v-if="p.image" :src="p.image" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" @error="hideImg" />
                         <span v-else>无图</span>
                       </div>
                       <div class="gv-prod-text">
@@ -394,6 +394,7 @@
                 （{{ reportTask.rolledBackAt || reportTask.acceptedAt || reportTask.createdAt || '—' }}）
               </div>
               <div v-else-if="reportTask.status === '待验收'" class="ui-alert info">
+                待确认：原商品数据尚未修改。
               </div>
 
               <div class="ui-stats">
@@ -446,7 +447,7 @@
               <div><span>抽样比例</span><b>{{ startConfirm.payload ? startConfirm.payload.sampleRate : cfg.sampleRate }}%</b></div>
               <div><span>治理方式</span><b>{{ startConfirm.payload && startConfirm.payload.governMode === 'ai' ? 'AI 治理（仅大模型）' : '规则优先' }}</b></div>
               <div><span>大模型兜底</span><b>{{ startConfirm.payload ? (startConfirm.payload.useLlm ? '开启' : '关闭') : (cfg.useLlm ? '开启' : '关闭') }}</b></div>
-              <div v-if="startConfirm.payload && startConfirm.payload.governMode === 'ai'"><span>AI 治理说明</span><b>类目/属性/标题全部由大模型直接产出，不走规则层；单批最多 20 件，超出请缩小范围</b></div>
+              <div v-if="startConfirm.payload && startConfirm.payload.governMode === 'ai'"><span>AI 治理说明</span><b>仅大模型生成，单批最多 20 件，超出请缩小范围</b></div>
               <div><span>执行后</span><b>进入治理结果确认，确认后才落库</b></div>
             </div>
             <div v-if="startConfirm.error" class="ui-alert-error">{{ startConfirm.error }}</div>
@@ -461,7 +462,7 @@
 
     <!-- 治理结果确认抽屉 -->
     <ModalDialog :model-value="!!confirmTask" title="治理结果确认" :subtitle="`${confirmTask?.id} · ${confirmTask?.name} · ${confirmTask?.scopeLabel || '—'}`" width="wide" @update:model-value="closeConfirm">
-            <div class="ui-alert info">以下是系统生成的治理建议，确认后才会写入商品库；原商品数据在本步之前保持不变。</div>
+            <div class="ui-alert info">确认后才会写入商品库，原数据保持不变。</div>
 
             <div class="ui-stats">
               <div class="ui-stat"><span>涉及商品</span><b>{{ confirmStats.products.toLocaleString() }}</b></div>

@@ -6,10 +6,6 @@
       <!-- 顶部概览 -->
       <div class="gv-top">
         <div class="gv-top-main">
-          <div>
-            <h2 class="gv-title">商品治理</h2>
-            <p class="gv-desc">先看治理前商品，配置并一键生成治理结果，确认落库后查看标准商品和治理报告。</p>
-          </div>
           <div class="gv-top-actions">
             <button class="ui-btn ui-btn-other" @click="goTab('config')">治理配置</button>
             <button class="ui-btn ui-btn-other" :disabled="quickBusy" @click="openQuickConfirm('ai')">AI 治理</button>
@@ -132,7 +128,6 @@
         <div class="ui-card">
           <div class="ui-card-head">
             <h3>治理范围</h3>
-            <p>选择本次要治理的商品范围。</p>
           </div>
           <div class="gv-radio-list">
             <label class="ui-check" :class="{ active: cfg.scopeMode === 'all' }">
@@ -163,7 +158,6 @@
         <div class="ui-card">
           <div class="ui-card-head">
             <h3>治理内容</h3>
-            <p>系统按标准生成治理建议，确认后才会落库。</p>
           </div>
           <div class="gv-dim-list">
             <label class="gv-dim" :class="{ active: cfg.dimensions.includes('category') }">
@@ -214,7 +208,6 @@
               <span>大模型兜底</span>
               <span class="ui-form-field">
                 <input type="checkbox" v-model="cfg.useLlm" />
-                <em>规则判断不了时再由大模型补充</em>
               </span>
             </label>
           </div>
@@ -401,7 +394,6 @@
                 （{{ reportTask.rolledBackAt || reportTask.acceptedAt || reportTask.createdAt || '—' }}）
               </div>
               <div v-else-if="reportTask.status === '待验收'" class="ui-alert info">
-                该批次还在待确认状态，原商品数据尚未被修改；可继续查看前后对比并确认落库，或放弃批次。
               </div>
 
               <div class="ui-stats">

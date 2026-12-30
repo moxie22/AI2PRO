@@ -234,12 +234,27 @@ def ontology_items():
         return []
 
 
+def _normalized_products(doc=None):
+    hit = calc_cache.get("pc:normalized_products_v1")
+    if hit is not None:
+        return hit
+    if doc is None:
+        doc = _load_doc()
+    items = [_normalize(x) for x in doc.get("items", [])]
+    calc_cache.set("pc:normalized_products_v1", items)
+    return items
+
+
 def _ontology_by_code():
+    hit = calc_cache.get("pc:ontology_by_code_v1")
+    if hit is not None:
+        return hit
     out = {}
     for it in ontology_items():
         code = str(it.get("categoryCode", "")).strip()
         if code:
             out[code] = it
+    calc_cache.set("pc:ontology_by_code_v1", out)
     return out
 
 
@@ -321,7 +336,7 @@ def list_products(page=1, size=20, q="", bound="all", status="all", allowed_ids=
     """商品列表：支持关键词、是否挂类目、治理状态筛选（含 ungoverned 待治理）。"""
     doc = _load_doc()
     images = doc.get("images") or {}
-    items = [_normalize(x) for x in doc.get("items", [])]
+    items = list(_normalized_products(doc))
     kw = str(q or "").strip().lower()
     if kw:
         def match(it):
@@ -389,7 +404,7 @@ def governance_stats(q=""):
     if hit is not None:
         return hit
     doc = _load_doc()
-    items = [_normalize(x) for x in doc.get("items", [])]
+    items = list(_normalized_products(doc))
     kw = str(q or "").strip().lower()
     if kw:
         def match(it):

@@ -34,9 +34,9 @@ export const FIELDS = ['bot_name', 'welcome', 'model', 'temperature', 'max_token
 export const VIEW_MODULE = {
   overview: 'workspace', service: 'service', conversations: 'service', products: 'product',
   governance: 'product', 'category-standards': 'product', kb: 'orchestration', tools: 'orchestration',
-  skills: 'orchestration', agents: 'orchestration', users: 'system', roles: 'system', permissions: 'system', connectors: 'system'
+  skills: 'orchestration', agents: 'orchestration', users: 'system', roles: 'system', permissions: 'system', 'widget-skin': 'system', connectors: 'system'
 }
-export const VALID_VIEWS = ['overview', 'service', 'conversations', 'products', 'governance', 'category-standards', 'kb', 'tools', 'skills', 'agents', 'users', 'roles', 'permissions', 'connectors']
+export const VALID_VIEWS = ['overview', 'service', 'conversations', 'products', 'governance', 'category-standards', 'kb', 'tools', 'skills', 'agents', 'users', 'roles', 'permissions', 'widget-skin', 'connectors']
 
 let toastTimer = null
 export function showToast(msg, type) {

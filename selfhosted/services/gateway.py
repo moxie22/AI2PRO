@@ -90,6 +90,7 @@ def rate_check(path, method, ip):
 PUBLIC_API = (
     ("/api/auth/login", ("POST",)),
     ("/api/config", ("GET",)),
+    ("/api/widget-skin", ("GET", "OPTIONS")),
     ("/api/chat", ("POST",)),
     ("/api/chat/file/upload", ("POST",)),
     ("/api/go", ("GET", "POST", "PUT", "DELETE", "OPTIONS")),

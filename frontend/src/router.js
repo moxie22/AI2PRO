@@ -45,6 +45,7 @@ export const VIEW_PERM = {
   users: 'menu:users',
   roles: 'menu:roles',
   permissions: 'menu:permissions',
+  'widget-skin': 'menu:widget-skin',
   connectors: 'menu:connectors'
 }
 

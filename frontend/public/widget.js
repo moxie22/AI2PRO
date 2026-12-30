@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   if (window.ChatWidget) return;
-  window.ChatWidget = { mount: mount, anchorPanel: anchorPanel, close: close, playMood: playLauncherMood, openSkinPanel: openSkinPanel };
+  window.ChatWidget = { mount: mount, anchorPanel: anchorPanel, close: close, playMood: playLauncherMood };
 
   var STYLE_ID = 'cw-style';
   var ROOT_ID = 'chat-widget-root';
@@ -13,8 +13,6 @@
   var POS_KEY_SA = 'sa_widget_pos';
   var POS_KEY_PG = 'pg_widget_pos';
   var LAUNCHER_KEY = 'ai_launcher_pos';
-  var SKIN_KEY = 'cw_skin_custom_v1';
-  var SKIN_HINT_KEY = 'cw_skin_hint_v1';
   var customSkin = null;
   var launcherMoodTimer = null;
   var PANEL_POS_KEY = 'cw_panel_pos';
@@ -143,32 +141,12 @@
       '.ai-launcher.ai-mood-hop .ai-skin-img{animation:aiSkinHop .62s cubic-bezier(.34,1.56,.64,1)}',
       '.ai-launcher.ai-mood-wiggle .ai-skin-img{animation:aiSkinWiggle .55s ease-in-out}',
       '.ai-launcher.ai-mood-think .ai-skin-img{animation:aiSkinThink .9s ease-in-out}',
-      '@keyframes aiSkinIdle{0%,100%{transform:translateY(0) scale(1) rotate(-1deg)}50%{transform:translateY(-1px) scale(1.035) rotate(1deg)}}',
+      '@keyframes aiSkinIdle{0%,100%{transform:translateY(0) scale(1) rotate(-1.2deg)}30%{transform:translateY(-1.5px) scale(1.045) rotate(1.4deg)}65%{transform:translateY(-.5px) scale(1.02) rotate(-.8deg)}}',
       '@keyframes aiSkinOpen{0%{transform:scale(1)}35%{transform:scale(.9,.86)}70%{transform:scale(1.06,1.05)}100%{transform:scale(1)}}',
-      '@keyframes aiSkinHop{0%,100%{transform:translateY(0) scale(1)}30%{transform:translateY(-5px) scale(.96,1.05)}62%{transform:translateY(0) scale(1.06,.92)}100%{transform:translateY(0) scale(1)}}',
-      '@keyframes aiSkinWiggle{0%,100%{transform:rotate(0)}20%{transform:rotate(-6deg) scale(1.04)}45%{transform:rotate(5deg) scale(1.04)}70%{transform:rotate(-3deg)}}',
-      '@keyframes aiSkinThink{0%,100%{transform:rotate(0) translateY(0)}50%{transform:rotate(3deg) translateY(-1px) scale(1.03)}}',
+      '@keyframes aiSkinHop{0%,100%{transform:translateY(0) scale(1)}28%{transform:translateY(-7px) scale(.94,1.06)}60%{transform:translateY(0) scale(1.07,.91)}82%{transform:translateY(-1px) scale(.99,1.02)}100%{transform:translateY(0) scale(1)}}',
+      '@keyframes aiSkinWiggle{0%,100%{transform:rotate(0)}18%{transform:rotate(-8deg) scale(1.05)}42%{transform:rotate(7deg) scale(1.05)}66%{transform:rotate(-4deg) scale(1.02)}84%{transform:rotate(2deg)}}',
+      '@keyframes aiSkinThink{0%,100%{transform:rotate(0) translateY(0)}50%{transform:rotate(4deg) translateY(-2px) scale(1.04)}}',
       '@media (prefers-reduced-motion:reduce){.ai-skin-img{animation:none!important}.ai-core::before{animation:none!important}}',
-      '.ai-skin-panel{position:fixed;z-index:40;width:248px;background:#fff;border:1px solid #e8ebf0;border-radius:14px;box-shadow:0 14px 36px -12px rgba(15,23,42,.28),0 4px 12px rgba(15,23,42,.08);padding:14px;display:none;pointer-events:auto;font-family:var(--ant-font,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Arial,sans-serif)}',
-      '.ai-skin-panel.show{display:block;animation:aiSkinPanelIn .18s ease-out}',
-      '@keyframes aiSkinPanelIn{from{opacity:0;transform:translateY(6px) scale(.97)}to{opacity:1;transform:none}}',
-      '.ai-skin-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}',
-      '.ai-skin-head b{font-size:13px;color:#1f2329;font-weight:600}',
-      '.ai-skin-x{border:0;background:transparent;color:#8f959e;font-size:18px;line-height:1;padding:0 2px;cursor:pointer;border-radius:4px}',
-      '.ai-skin-x:hover{background:#f5f6f7;color:#1f2329}',
-      '.ai-skin-body{display:flex;align-items:center;gap:11px;margin-bottom:12px}',
-      '.ai-skin-thumb{width:52px;height:52px;border-radius:50%;overflow:hidden;flex:0 0 auto;background:radial-gradient(circle at 32% 28%,#7dd3fc 0%,#3b82f6 32%,#4f46e5 64%,#1e1b4b 100%);display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}',
-      '.ai-skin-thumb img{width:100%;height:100%;object-fit:cover;display:block}',
-      '.ai-skin-thumb svg{width:22px;height:22px;fill:currentColor}',
-      '.ai-skin-meta{min-width:0;display:flex;flex-direction:column;gap:4px}',
-      '.ai-skin-meta b{font-size:12px;color:#1f2329;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}',
-      '.ai-skin-meta span{font-size:10.5px;color:#8f959e;line-height:1.2}',
-      '.ai-skin-actions{display:flex;gap:8px}',
-      '.ai-skin-upload{flex:1;height:32px;border:0;border-radius:8px;background:#3370ff;color:#fff;font-size:12.5px;font-weight:600;cursor:pointer}',
-      '.ai-skin-upload:hover{background:#4e83fd}',
-      '.ai-skin-reset{height:32px;padding:0 12px;border:1px solid #dee0e3;border-radius:8px;background:#fff;color:#646a73;font-size:12.5px;cursor:pointer}',
-      '.ai-skin-reset:hover:not(:disabled){border-color:#3370ff;color:#3370ff}',
-      '.ai-skin-reset:disabled{opacity:.45;cursor:not-allowed}',
       '.ai-core svg{width:28px;height:28px;position:relative;z-index:2;fill:currentColor;filter:drop-shadow(0 0 6px rgba(255,255,255,.8));transition:transform .45s cubic-bezier(.34,1.56,.64,1)}',
       '.ai-launcher.open .ai-core svg{transform:rotate(90deg) scale(.9)}',
       '@keyframes aiSpin{to{transform:rotate(360deg)}}',
@@ -685,55 +663,29 @@
     }
   }
 
-  function readSkin() {
-    try {
-      var raw = window.localStorage.getItem(SKIN_KEY);
-      if (!raw) return null;
-      var obj = JSON.parse(raw);
-      if (!obj || typeof obj.src !== 'string' || obj.src.indexOf('data:image/') !== 0) return null;
-      return obj;
-    } catch (e) { return null; }
+  function normalizeSkin(meta) {
+    if (!meta || !meta.enabled || !meta.url) return null;
+    return {
+      src: String(meta.url),
+      name: meta.name || '自定义形象',
+      version: String(meta.version || meta.url || ''),
+      updated_at: meta.updated_at || ''
+    };
   }
 
-  function saveSkin(obj) {
-    try {
-      window.localStorage.setItem(SKIN_KEY, JSON.stringify(obj));
-      return true;
-    } catch (e) { return false; }
-  }
-
-  function renderSkinThumb() {
-    var thumb = document.getElementById('ai-skin-thumb');
-    if (!thumb) return;
-    thumb.textContent = '';
-    if (customSkin && customSkin.src) {
-      var im = document.createElement('img');
-      im.src = customSkin.src;
-      im.alt = customSkin.name || '悬浮球形象';
-      thumb.appendChild(im);
-    } else {
-      thumb.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/></svg>';
-    }
-  }
-
-  function updateSkinPanel() {
-    renderSkinThumb();
-    var name = document.getElementById('ai-skin-name');
-    if (name) name.textContent = (customSkin && customSkin.name) ? customSkin.name : '默认能量球';
-    var resetBtn = document.getElementById('ai-skin-reset');
-    if (resetBtn) resetBtn.disabled = !(customSkin && customSkin.src);
-  }
-
-  function applySkin(obj) {
-    customSkin = obj && obj.src ? obj : null;
+  function applySkin(meta) {
+    var next = normalizeSkin(meta);
     var launcher = document.getElementById('ai-launcher');
     if (!launcher) return;
+    var changed = (!customSkin && next) || (customSkin && !next) ||
+      (customSkin && next && (customSkin.src !== next.src || customSkin.version !== next.version));
+    customSkin = next;
     var img = document.getElementById('ai-skin-img');
     launcher.classList.toggle('has-skin', !!customSkin);
     if (img) {
       if (customSkin) {
-        img.src = customSkin.src;
         img.alt = customSkin.name || '自定义悬浮球形象';
+        if (img.getAttribute('src') !== customSkin.src) img.src = customSkin.src;
       } else {
         img.removeAttribute('src');
         img.alt = '';
@@ -742,107 +694,25 @@
     launcher.style.setProperty('--ai-skin-px', '0px');
     launcher.style.setProperty('--ai-skin-py', '0px');
     launcher.style.setProperty('--ai-skin-tilt', '0deg');
-    updateSkinPanel();
+    if (changed && customSkin) setTimeout(function () { playLauncherMood('happy'); }, 260);
   }
 
-  function positionSkinPanel() {
-    var panel = document.getElementById('ai-skin-panel');
-    var launcher = document.getElementById('ai-launcher');
-    if (!panel || !launcher || !panel.classList.contains('show')) return;
-    var r = launcher.getBoundingClientRect();
-    var pw = panel.offsetWidth || 248;
-    var ph = panel.offsetHeight || 160;
-    var left = r.left + r.width / 2 - pw / 2;
-    left = Math.max(10, Math.min(left, window.innerWidth - pw - 10));
-    var top = r.top - ph - 14;
-    if (top < 10) top = Math.min(r.bottom + 14, window.innerHeight - ph - 10);
-    panel.style.left = Math.round(left) + 'px';
-    panel.style.top = Math.round(top) + 'px';
+  function refreshWidgetSkin() {
+    fetch('/api/widget-skin', { cache: 'no-store' }).then(function (r) {
+      return r.ok ? r.json() : null;
+    }).then(function (meta) {
+      if (!meta || typeof meta.enabled !== 'boolean') return;
+      var next = normalizeSkin(meta);
+      var same = (!customSkin && !next) ||
+        (customSkin && next && customSkin.src === next.src && customSkin.version === next.version);
+      if (!same) applySkin(meta);
+    }).catch(function () {});
   }
 
-  function openSkinPanel() {
-    var panel = document.getElementById('ai-skin-panel');
-    if (!panel) return;
-    if (launcherOpen) closeLauncher();
-    updateSkinPanel();
-    panel.classList.add('show');
-    positionSkinPanel();
-    requestAnimationFrame(positionSkinPanel);
-  }
-
-  function closeSkinPanel() {
-    var panel = document.getElementById('ai-skin-panel');
-    if (panel) panel.classList.remove('show');
-  }
-
-  function commitSkin(obj) {
-    if (!saveSkin(obj)) {
-      setStatus('图片太大，保存失败', 2800);
-      return;
-    }
-    applySkin(obj);
-    playLauncherMood('happy');
-    setStatus('新形象已上线', 2400);
-  }
-
-  function applyCustomSkinFile(file) {
-    if (!file) return;
-    if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type || '')) {
-      setStatus('仅支持 PNG / JPG / WebP / GIF', 2800);
-      return;
-    }
-    if (file.size > 8 * 1024 * 1024) {
-      setStatus('图片不能超过 8MB', 2800);
-      return;
-    }
-    var reader = new FileReader();
-    reader.onerror = function () { setStatus('图片读取失败', 2600); };
-    reader.onload = function () {
-      var dataUrl = String(reader.result || '');
-      if (!dataUrl) return;
-      if (file.type === 'image/gif') {
-        if (file.size > 1800000) { setStatus('GIF 请控制在 1.8MB 内', 3000); return; }
-        commitSkin({ src: dataUrl, name: file.name || '自定义形象' });
-        return;
-      }
-      var img = new Image();
-      img.onerror = function () { setStatus('图片读取失败', 2600); };
-      img.onload = function () {
-        try {
-          var size = 256;
-          var canvas = document.createElement('canvas');
-          canvas.width = size;
-          canvas.height = size;
-          var ctx = canvas.getContext('2d');
-          var iw = img.naturalWidth || img.width || size;
-          var ih = img.naturalHeight || img.height || size;
-          var scale = Math.max(size / iw, size / ih);
-          var dw = Math.round(iw * scale);
-          var dh = Math.round(ih * scale);
-          ctx.clearRect(0, 0, size, size);
-          ctx.drawImage(img, Math.round((size - dw) / 2), Math.round((size - dh) / 2), dw, dh);
-          var out = canvas.toDataURL('image/png');
-          commitSkin({ src: out, name: file.name || '自定义形象' });
-        } catch (err) {
-          setStatus('图片处理失败', 2600);
-        }
-      };
-      img.src = dataUrl;
-    };
-    reader.readAsDataURL(file);
-  }
-
-  function restoreDefaultSkin() {
-    try { window.localStorage.removeItem(SKIN_KEY); } catch (e) {}
-    applySkin(null);
-    playLauncherMood('bounce');
-    setStatus('已恢复默认形象', 2200);
-  }
-
+  
   function openLauncher() {
     var launcher = document.getElementById('ai-launcher');
     if (!launcher) return;
-    closeSkinPanel();
     launcher.classList.add('open');
     launcherOpen = true;
     layoutFan();
@@ -884,27 +754,15 @@
     var ox = launcherPos.x, oy = launcherPos.y;
     var moved = false;
     var finished = false;
-    var longPressFired = false;
-    var longPressTimer = null;
     var pid = e.pointerId;
     // 按下立即捕获指针并绑定完整结束清理，防止指针离开核心后 pointerup 丢失，残留监听让鼠标经过也拖动
     try { core.setPointerCapture(pid); } catch (err) {}
     launcher.classList.add('cw-dragging');
-    longPressTimer = setTimeout(function () {
-      longPressTimer = null;
-      if (moved || finished) return;
-      longPressFired = true;
-      suppressLauncherClick = true;
-      openSkinPanel();
-      playLauncherMood('bounce');
-    }, 520);
     function onMove(ev) {
       if (pid != null && ev.pointerId !== pid) return;
-      if (longPressFired) return;
       var dx = ev.clientX - sx, dy = ev.clientY - sy;
       if (!moved) {
         if (Math.abs(dx) <= 4 && Math.abs(dy) <= 4) return;
-        if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
         moved = true;
         closeLauncher();
       }
@@ -912,13 +770,12 @@
       launcherPos.x = ox + dx;
       launcherPos.y = oy + dy;
       applyPos('launcher');
-      var tilt = Math.max(-9, Math.min(9, dx / 7));
+      var tilt = Math.max(-12, Math.min(12, dx / 5));
       launcher.style.setProperty('--ai-skin-tilt', tilt.toFixed(1) + 'deg');
     }
     function onEnd(ev) {
       if (finished) return;
       finished = true;
-      if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
       launcher.classList.remove('cw-dragging');
       launcher.style.setProperty('--ai-skin-tilt', '0deg');
       try { core.releasePointerCapture(pid); } catch (err) {}
@@ -926,10 +783,7 @@
       core.removeEventListener('pointerup', onEnd);
       core.removeEventListener('pointercancel', onEnd);
       core.removeEventListener('lostpointercapture', onEnd);
-      if (longPressFired) {
-        suppressLauncherClick = true;
-        setTimeout(function () { suppressLauncherClick = false; }, 240);
-      } else if (moved) {
+      if (moved) {
         suppressLauncherClick = true;
         setTimeout(function () { suppressLauncherClick = false; }, 180);
         snapLauncherToEdge();
@@ -945,7 +799,6 @@
 
   function openAgent(key) {
     closeLauncher();
-    closeSkinPanel();
     playLauncherMood('happy');
     var names = { chat: '客服', go: '围棋对战', video_extract: '视频提取', stock: '股票行情', product_guide: '商品导购', paper_writer: '论文助手' };
     if (key === 'chat') {
@@ -1842,7 +1695,7 @@
   }
 
   function loadConfig() {
-    fetch('/api/config').then(function (r) { return r.json(); }).then(function (cfg) {
+    fetch('/api/config', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (cfg) {
       if (cfg.bot_name) {
         botName = cfg.bot_name;
         var n = document.getElementById('cw-name');
@@ -1855,6 +1708,7 @@
         if (history.length === 0) addMsg('bot', welcome);
       }
       applyEntries(cfg.entries);
+      if (cfg.widget_skin) applySkin(cfg.widget_skin);
     }).catch(function () {});
   }
 
@@ -1953,19 +1807,10 @@
           '<span class="ai-agent-ico"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 12h7M9 16h7"/></svg></span>' +
           '<span class="ai-agent-txt">论文助手</span>' +
         '</button>' +
-        '<button class="ai-core" id="ai-core" type="button" title="点击展开 · 拖动移动 · 双击归位 · 长按换形象" aria-label="AI 智能中枢，点击展开智能体菜单，长按更换形象">' +
+        '<button class="ai-core" id="ai-core" type="button" title="点击展开 · 拖动移动 · 双击归位" aria-label="AI 智能中枢，点击展开智能体菜单">' +
           '<svg viewBox="0 0 24 24"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/></svg>' +
           '<span class="ai-skin-wrap"><img class="ai-skin-img" id="ai-skin-img" alt="" draggable="false"></span>' +
         '</button>' +
-      '</div>' +
-      '<div class="ai-skin-panel" id="ai-skin-panel" aria-label="悬浮球形象">' +
-        '<div class="ai-skin-head"><b>悬浮球形象</b><button type="button" class="ai-skin-x" id="ai-skin-close" title="关闭">&times;</button></div>' +
-        '<div class="ai-skin-body"><div class="ai-skin-thumb" id="ai-skin-thumb"></div><div class="ai-skin-meta"><b id="ai-skin-name">默认能量球</b><span>PNG / JPG / WebP / GIF</span></div></div>' +
-        '<div class="ai-skin-actions">' +
-          '<button type="button" class="ai-skin-upload" id="ai-skin-upload">上传图片</button>' +
-          '<button type="button" class="ai-skin-reset" id="ai-skin-reset" disabled>恢复默认</button>' +
-        '</div>' +
-        '<input type="file" id="ai-skin-file" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none">' +
       '</div>' +
       '<div class="cw-lightbox" id="cw-lightbox"></div>';
     document.body.appendChild(root);
@@ -1999,13 +1844,19 @@
       applyPos('video_extract');
       applyPos('stock');
       applyPos('product_guide');
-      positionSkinPanel();
     });
 
     var launcher = document.getElementById('ai-launcher');
     var core = document.getElementById('ai-core');
     if (launcher && core) {
-      applySkin(readSkin());
+      try {
+        window.localStorage.removeItem('cw_skin_custom_v1');
+        window.localStorage.removeItem('cw_skin_hint_v1');
+      } catch (err) {}
+      var skinImg = document.getElementById('ai-skin-img');
+      if (skinImg) skinImg.addEventListener('error', function () {
+        if (customSkin && skinImg.getAttribute('src') === customSkin.src) launcher.classList.remove('has-skin');
+      });
       core.addEventListener('pointerdown', startLauncherDrag);
       core.addEventListener('pointermove', function (e) {
         if (!customSkin || launcher.classList.contains('cw-dragging')) return;
@@ -2013,14 +1864,13 @@
         if (!r.width) return;
         var nx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / (r.width / 2)));
         var ny = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / (r.height / 2)));
-        launcher.style.setProperty('--ai-skin-px', (nx * 2).toFixed(1) + 'px');
-        launcher.style.setProperty('--ai-skin-py', (ny * 2).toFixed(1) + 'px');
+        launcher.style.setProperty('--ai-skin-px', (nx * 3).toFixed(1) + 'px');
+        launcher.style.setProperty('--ai-skin-py', (ny * 3).toFixed(1) + 'px');
       });
       core.addEventListener('pointerleave', function () {
         launcher.style.setProperty('--ai-skin-px', '0px');
         launcher.style.setProperty('--ai-skin-py', '0px');
       });
-      core.addEventListener('contextmenu', function (e) { e.preventDefault(); });
       core.addEventListener('click', function () {
         if (suppressLauncherClick) return;
         if (launcherClickTimer) return;
@@ -2047,44 +1897,23 @@
           openAgent(btn.getAttribute('data-agent'));
         });
       });
-      var skinUpload = document.getElementById('ai-skin-upload');
-      var skinFile = document.getElementById('ai-skin-file');
-      var skinReset = document.getElementById('ai-skin-reset');
-      var skinClose = document.getElementById('ai-skin-close');
-      if (skinUpload && skinFile) skinUpload.addEventListener('click', function () { skinFile.value = ''; skinFile.click(); });
-      if (skinFile) skinFile.addEventListener('change', function () {
-        if (skinFile.files && skinFile.files[0]) applyCustomSkinFile(skinFile.files[0]);
-        skinFile.value = '';
-      });
-      if (skinReset) skinReset.addEventListener('click', restoreDefaultSkin);
-      if (skinClose) skinClose.addEventListener('click', closeSkinPanel);
       document.addEventListener('pointerdown', function (e) {
-        var sp = document.getElementById('ai-skin-panel');
-        if (sp && sp.classList.contains('show')) {
-          var l = document.getElementById('ai-launcher');
-          if (!sp.contains(e.target) && (!l || !l.contains(e.target))) closeSkinPanel();
-        }
         if (!launcherOpen) return;
-        var l2 = document.getElementById('ai-launcher');
-        if (l2 && !l2.contains(e.target)) closeLauncher();
+        var l = document.getElementById('ai-launcher');
+        if (l && !l.contains(e.target)) closeLauncher();
       });
       document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') {
-          var sp = document.getElementById('ai-skin-panel');
-          if (sp && sp.classList.contains('show')) { closeSkinPanel(); return; }
-          if (launcherOpen) closeLauncher();
-        }
+        if (e.key === 'Escape' && launcherOpen) closeLauncher();
       });
-      var skinHintShown = false;
-      try { skinHintShown = window.localStorage.getItem(SKIN_HINT_KEY) === '1'; } catch (err) {}
-      if (!skinHintShown && !customSkin) {
-        setTimeout(function () {
-          if (!launcherOpen && !customSkin && !launcherClickTimer) {
-            setStatus('长按可换形象', 3200);
-            try { window.localStorage.setItem(SKIN_HINT_KEY, '1'); } catch (err) {}
-          }
-        }, 1200);
-      }
+      setInterval(function () {
+        if (customSkin && !launcherOpen && !launcher.classList.contains('cw-dragging') && !document.hidden) {
+          playLauncherMood('think');
+        }
+      }, 11000);
+      setInterval(refreshWidgetSkin, 30000);
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) refreshWidgetSkin();
+      });
     }
     ['cw-fab', 'gw-fab', 've-fab', 'sa-fab', 'pg-fab'].forEach(function (id, idx) {
       var keys = ['chat', 'go', 'video_extract', 'stock', 'product_guide'];
@@ -2119,6 +1948,7 @@
     });
     initVoice();
     loadDraft();
+    refreshWidgetSkin();
     loadConfig();
     if (!window.GoWidget) {
       var gs = document.createElement('script');

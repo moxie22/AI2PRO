@@ -104,6 +104,9 @@ PERMISSION_CATALOG = [
                 {"code": "btn:permissions:view", "name": "查看用户权限"},
                 {"code": "btn:permissions:save", "name": "保存权限配置"},
             ]},
+            {"code": "menu:widget-skin", "name": "悬浮球形象", "buttons": [
+                {"code": "btn:widget-skin:save", "name": "保存与发布悬浮球形象"},
+            ]},
             {"code": "menu:connectors", "name": "连接器", "buttons": [
                 {"code": "btn:connectors:save", "name": "保存连接器配置"},
                 {"code": "btn:connectors:push", "name": "发送消息与事件推送"},
@@ -132,6 +135,7 @@ VIEW_MENU_PERM = {
     "users": "menu:users",
     "roles": "menu:roles",
     "permissions": "menu:permissions",
+    "widget-skin": "menu:widget-skin",
     "connectors": "menu:connectors",
 }
 
@@ -154,6 +158,9 @@ API_PERM_RULES = (
                                          "btn:permissions:view", "btn:permissions:save")),
     ("/api/permissions", "GET", ("btn:permissions:view", "btn:permissions:save")),
     ("/api/permissions", "POST", ("btn:permissions:save",)),
+    # 悬浮球形象：GET 公开读取，写操作需后台按钮权限
+    ("/api/widget-skin", "POST", ("btn:widget-skin:save",)),
+    ("/api/widget-skin", "DELETE", ("btn:widget-skin:save",)),
     # 连接器：Caddy 直反代 connector_service，鉴权规则在此统一定义
     ("/api/connectors/messages", "GET", ("menu:connectors",)),
     ("/api/connectors/test", "POST", ("btn:connectors:save",)),

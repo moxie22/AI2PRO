@@ -87,6 +87,9 @@ export const api = {
   assignUserRoles: (id, role_ids) => postJson('/api/users/roles', { id, role_ids }),
 
   config: () => getJson('/api/config'),
+  widgetSkin: () => getJson('/api/widget-skin'),
+  saveWidgetSkin: (payload) => postJson('/api/widget-skin', payload),
+  resetWidgetSkin: () => sendJson('/api/widget-skin', 'DELETE'),
   changelog: (before, size) => getJson('/api/changelog' + (before || size ? '?' + qs({ before, size }) : '')),
   agentDefaults: (agent) => getJson('/api/agent/defaults' + (agent ? '?agent=' + encodeURIComponent(agent) : '')),
   agentPreview: (payload) => postJson('/api/agent/preview', payload),

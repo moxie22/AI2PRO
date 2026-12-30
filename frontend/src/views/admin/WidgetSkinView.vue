@@ -9,7 +9,7 @@
         <div class="ui-card ws-preview-card">
           <div class="ws-card-head">
             <h4 class="ui-card-title">线上效果预览</h4>
-            <span class="ui-tag" :class="current.enabled ? 'ui-tag-ok' : ''">{{ current.enabled ? '已发布' : '默认形象' }}</span>
+            <span class="ui-tag" :class="statusLabel === '已发布' ? 'ui-tag-ok' : ''">{{ statusLabel }}</span>
           </div>
           <div class="ws-stage">
             <div class="ws-fan">
@@ -22,9 +22,7 @@
           </div>
           <div class="ws-preview-meta">
             <b>{{ displayName }}</b>
-            <span>{{ statusText }}</span>
           </div>
-          <p class="ws-tip">保存后全站用户与游客页面统一展示该形象，访客无法自行替换。</p>
         </div>
 
         <div class="ui-card ws-config-card">
@@ -32,20 +30,13 @@
             <h4 class="ui-card-title">形象图片</h4>
           </div>
           <div class="ws-upload-row">
-            <button v-perm="'btn:widget-skin:save'" class="ui-btn ui-btn-other" :disabled="saving" @click="pickFile">选择图片</button>
+            <button v-perm="'btn:widget-skin:save'" class="ui-btn ui-btn-other" :disabled="saving" @click="pickFile">{{ pendingImage ? '重新选择' : '选择图片' }}</button>
             <button v-if="pendingImage" class="ui-btn ui-btn-other" :disabled="saving" @click="clearPending">取消选择</button>
             <input ref="fileRef" class="ws-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" @change="onFile">
           </div>
-          <div class="ws-formats">
-            <div><span>支持格式</span><b>PNG / JPG / WebP / GIF</b></div>
-            <div><span>静态图片</span><b>自动居中裁成圆形，适配主球尺寸</b></div>
-            <div><span>GIF 动图</span><b>保留原动画，2MB 以内</b></div>
-          </div>
-          <div v-if="pendingName" class="ws-pending">已选择：{{ pendingName }}，点击右上角“保存并发布”后全站生效</div>
           <div class="ws-actions">
             <button v-perm="'btn:widget-skin:save'" class="ui-btn ui-btn-other" :disabled="!current.enabled || saving" @click="reset">恢复默认形象</button>
           </div>
-          <p v-if="!canSave" class="ws-tip">当前账号只能查看。需要修改时，请在角色权限中勾选「悬浮球形象」和「保存与发布悬浮球形象」。</p>
         </div>
       </div>
     </div>
@@ -67,11 +58,9 @@ const hopping = ref(false)
 const canSave = computed(() => can('btn:widget-skin:save'))
 const previewImage = computed(() => pendingImage.value || (current.value.enabled ? current.value.url : ''))
 const displayName = computed(() => pendingName.value || current.value.name || '默认能量球')
-const statusText = computed(() => {
-  if (pendingName.value) return '待发布 · 点击右上角保存并发布'
-  if (!current.value.enabled) return '当前全站展示默认能量球'
-  const who = current.value.updated_by ? ' · ' + current.value.updated_by : ''
-  return '更新于 ' + (current.value.updated_at || '—') + who
+const statusLabel = computed(() => {
+  if (pendingImage.value) return '待发布'
+  return current.value.enabled ? '已发布' : '默认形象'
 })
 
 async function load() {
@@ -162,7 +151,7 @@ async function save() {
     }
     current.value = res.data.widget_skin || current.value
     clearPending()
-    showToast('已发布，全站用户与游客页面自动生效', 'ok')
+    showToast('已发布', 'ok')
   } catch (e) {
     showToast('发布失败：' + e.message, 'err')
   } finally {
@@ -171,7 +160,7 @@ async function save() {
 }
 
 async function reset() {
-  if (!window.confirm('确定恢复默认能量球吗？全站用户与游客页面都会恢复默认形象。')) return
+  if (!window.confirm('确定恢复默认形象吗？')) return
   saving.value = true
   try {
     const res = await api.resetWidgetSkin()
@@ -211,15 +200,8 @@ onMounted(load)
 .ws-ball svg{width:36px;height:36px;fill:currentColor}
 .ws-preview-meta{display:flex;flex-direction:column;gap:3px;margin-top:12px}
 .ws-preview-meta b{font-size:var(--font-size-sm);color:var(--color-text)}
-.ws-preview-meta span{font-size:var(--font-size-caption);color:var(--color-text-tertiary)}
-.ws-tip{margin:10px 0 0;font-size:var(--font-size-caption);line-height:1.55;color:var(--color-text-tertiary)}
 .ws-upload-row{display:flex;align-items:center;gap:8px}
 .ws-file{display:none}
-.ws-formats{display:grid;gap:8px;margin-top:14px;padding:12px;border:1px solid var(--color-border-light);border-radius:10px;background:var(--color-bg-layout)}
-.ws-formats div{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-.ws-formats span{font-size:var(--font-size-caption);color:var(--color-text-tertiary);flex:none}
-.ws-formats b{font-size:var(--font-size-aux);font-weight:500;color:var(--color-text);text-align:right}
-.ws-pending{margin-top:12px;padding:9px 10px;border-radius:8px;background:rgba(51,112,255,.08);color:#2b5bd7;font-size:var(--font-size-caption);line-height:1.5}
 .ws-actions{display:flex;gap:8px;margin-top:14px}
 @keyframes wsIdle{0%,100%{transform:translateY(0) scale(1) rotate(-1deg)}50%{transform:translateY(-1.5px) scale(1.045) rotate(1.2deg)}}
 @keyframes wsHop{0%,100%{transform:translateY(0) scale(1)}30%{transform:translateY(-6px) scale(.96,1.05)}62%{transform:translateY(0) scale(1.06,.92)}100%{transform:translateY(0) scale(1)}}

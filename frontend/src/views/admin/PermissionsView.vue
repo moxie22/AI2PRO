@@ -8,43 +8,14 @@
           <option value="">选择角色</option>
           <option v-for="r in roles" :key="r.id" :value="r.id">{{ r.name }}{{ r.is_builtin ? '（内置）' : '' }} · {{ r.user_count || 0 }} 人</option>
         </select>
-        <button class="ui-btn ui-btn-other" :disabled="!selectedUser" @click="selectAll">全选全部</button>
-        <button class="ui-btn ui-btn-other" :disabled="!selectedUser" @click="clearAll">清空权限</button>
         <span class="p-spacer"></span>
-        <span class="p-summary">已勾选 <b>{{ checked.size }}</b> / {{ catalog.all_permissions.length }} 项</span>
         <button v-if="can('btn:permissions:save')" class="ui-btn ui-btn-primary"
-          :disabled="!selectedUser || saving" @click="save">{{ saving ? '保存中…' : '保存权限配置' }}</button>
+          :disabled="!selectedRole || saving" @click="save">{{ saving ? '保存中…' : '保存权限配置' }}</button>
       </FilterCard>
 
       <div v-if="!selectedRole" class="ui-empty-card">请选择角色，勾选该角色可访问的菜单与按钮权限。</div>
 
-      <div v-else class="p-modules">
-        <div v-for="mod in catalog.modules" :key="mod.key" class="ui-card p-mod">
-          <div class="p-mod-head">
-            <h4>{{ mod.label }}</h4>
-            <button class="ui-btn ui-btn-other" @click="toggleModule(mod)">
-              {{ moduleAll(mod) ? '取消本模块' : '全选本模块' }}
-            </button>
-          </div>
-          <div class="p-menus">
-            <div v-for="m in mod.menus" :key="m.code" class="p-menu">
-              <label class="p-menu-row">
-                <input type="checkbox" :checked="checked.has(m.code)" @change="toggle(m.code)">
-                <span class="p-menu-name">{{ m.name }}</span>
-                <span class="p-code">{{ m.code }}</span>
-                <span class="p-kind">菜单</span>
-              </label>
-              <div class="p-buttons">
-                <label v-for="b in m.buttons" :key="b.code" class="p-btn-item">
-                  <input type="checkbox" :checked="checked.has(b.code)" @change="toggle(b.code)">
-                  <span>{{ b.name }}</span>
-                  <code>{{ b.code }}</code>
-                </label>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+      <PermissionTree v-else v-model="checkedList" :modules="catalog.modules" />
     </div>
   </section>
 </template>

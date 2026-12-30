@@ -227,7 +227,47 @@
             </div>
           </template>
 
-          <template v-else>
+          <template v-else-if="selected === 'paper_writer'">
+            <div class="ui-card">
+              <div class="ag-panel-head">
+                <h4 class="ui-card-title">场景主提示词</h4>
+                <span class="ui-muted">{{ paperWriterMainChars }} / 2000</span>
+              </div>
+              <textarea class="ui-textarea" rows="8" v-model="paperWriterAgent.main_prompt" @input="touch"
+                placeholder="填写论文全流程写作助手主提示词"></textarea>
+            </div>
+
+            <div class="ui-card">
+              <div class="ag-panel-head"><h4 class="ui-card-title">模型参数</h4></div>
+              <div class="ag-go-params">
+                <label class="ui-field">温度
+                  <input class="ui-input" type="number" min="0" max="2" step="0.1" v-model.number="paperWriterAgent.temperature" @input="touch">
+                </label>
+                <label class="ui-field">最大输出
+                  <input class="ui-input" type="number" min="100" max="2000" step="50" v-model.number="paperWriterAgent.max_tokens" @input="touch">
+                </label>
+              </div>
+            </div>
+
+            <div class="ui-card">
+              <div class="ag-panel-head"><h4 class="ui-card-title">组装预览</h4></div>
+              <div class="ag-preview-input">
+                <textarea class="ui-textarea" rows="2" v-model="paperWriterSample" placeholder="填写样例论文片段，查看提示词与学术约束"></textarea>
+                <button v-perm="'btn:agents:preview'" class="ui-btn ui-btn-other" @click="runPreview">生成预览</button>
+              </div>
+              <div v-if="paperWriterPreview" class="ag-preview">
+                <div class="ag-preview-left">
+                  <div class="ag-pv-line">主提示词：{{ paperWriterPreview.main_prompt_chars }} 字</div>
+                  <div class="ag-pv-line">系统提示词共 {{ paperWriterPreview.system_chars }} 字</div>
+                  <div class="ag-pv-line">数据来源：{{ (paperWriterPreview.sources || []).join('、') || '论文项目空间' }}</div>
+                  <div class="ag-pv-line">温度 {{ paperWriterPreview.model_params.temperature }} · 最大输出 {{ paperWriterPreview.model_params.max_tokens }}</div>
+                </div>
+                <div class="ag-preview-right"><pre class="ag-pv-text">{{ paperWriterPreview.system }}</pre></div>
+              </div>
+            </div>
+          </template>
+
+          <template v-else-if="selected === 'stock'">
             <div class="ui-card">
               <div class="ag-panel-head">
                 <h4 class="ui-card-title">场景主提示词</h4>
@@ -263,94 +303,6 @@
                   <div class="ag-pv-line">温度 {{ stockPreview.model_params.temperature }} · 最大输出 {{ stockPreview.model_params.max_tokens }}</div>
                 </div>
                 <div class="ag-preview-right"><pre class="ag-pv-text">{{ stockPreview.system }}</pre></div>
-              </div>
-            </div>
-          </template>
-
-          <template v-else-if="selected === 'product_guide'">
-            <div class="ui-card">
-              <div class="ag-panel-head">
-                <h4 class="ui-card-title">场景主提示词</h4>
-                <span class="ui-muted">{{ productGuideMainChars }} / 2000</span>
-              </div>
-              <textarea class="ui-textarea" rows="8" v-model="productGuideAgent.main_prompt" @input="touch"
-                placeholder="填写商品导购智能体主提示词"></textarea>
-              <div class="ag-foot-row">
-                <button class="ui-btn ui-btn-text ui-btn-sm" @click="resetMainPrompt">恢复该智能体默认</button>
-                <span class="ui-muted">只读商品中心商品库，按需求推荐和对比商品；商品库暂无价格、库存、销量、评价数据</span>
-              </div>
-            </div>
-
-            <div class="ui-card">
-              <div class="ag-panel-head"><h4 class="ui-card-title">模型参数</h4></div>
-              <div class="ag-go-params">
-                <label class="ui-field">温度
-                  <input class="ui-input" type="number" min="0" max="2" step="0.1" v-model.number="productGuideAgent.temperature" @input="touch">
-                </label>
-                <label class="ui-field">最大输出
-                  <input class="ui-input" type="number" min="100" max="2000" step="50" v-model.number="productGuideAgent.max_tokens" @input="touch">
-                </label>
-              </div>
-            </div>
-
-            <div class="ui-card">
-              <div class="ag-panel-head"><h4 class="ui-card-title">组装预览</h4></div>
-              <div class="ag-preview-input">
-                <textarea class="ui-textarea" rows="2" v-model="productGuideSample" placeholder="填写样例导购需求，例如：推荐一款激光打印机"></textarea>
-                <button v-perm="'btn:agents:preview'" class="ui-btn ui-btn-primary ui-btn-sm" @click="runPreview">生成预览</button>
-              </div>
-              <div v-if="productGuidePreview" class="ag-preview">
-                <div class="ag-preview-left">
-                  <div class="ag-pv-line">主提示词：{{ productGuidePreview.main_prompt_chars }} 字</div>
-                  <div class="ag-pv-line">系统提示词共 {{ productGuidePreview.system_chars }} 字</div>
-                  <div class="ag-pv-line">数据来源：{{ (productGuidePreview.sources || []).join('、') || '商品中心商品库' }}</div>
-                  <div class="ag-pv-line">温度 {{ productGuidePreview.model_params.temperature }} · 最大输出 {{ productGuidePreview.model_params.max_tokens }}</div>
-                </div>
-                <div class="ag-preview-right"><pre class="ag-pv-text">{{ productGuidePreview.system }}</pre></div>
-              </div>
-            </div>
-          </template>
-
-          <template v-else-if="selected === 'paper_writer'">
-            <div class="ui-card">
-              <div class="ag-panel-head">
-                <h4 class="ui-card-title">场景主提示词</h4>
-                <span class="ui-muted">{{ paperWriterMainChars }} / 2000</span>
-              </div>
-              <textarea class="ui-textarea" rows="8" v-model="paperWriterAgent.main_prompt" @input="touch"
-                placeholder="填写论文全流程写作助手主提示词"></textarea>
-              <div class="ag-foot-row">
-                <button class="ui-btn ui-btn-text ui-btn-sm" @click="resetMainPrompt">恢复该智能体默认</button>
-                <span class="ui-muted">独立论文工作台：项目、8 个阶段、写作改写、外文译文、检查与版本记录</span>
-              </div>
-            </div>
-
-            <div class="ui-card">
-              <div class="ag-panel-head"><h4 class="ui-card-title">模型参数</h4></div>
-              <div class="ag-go-params">
-                <label class="ui-field">温度
-                  <input class="ui-input" type="number" min="0" max="2" step="0.1" v-model.number="paperWriterAgent.temperature" @input="touch">
-                </label>
-                <label class="ui-field">最大输出
-                  <input class="ui-input" type="number" min="100" max="2000" step="50" v-model.number="paperWriterAgent.max_tokens" @input="touch">
-                </label>
-              </div>
-            </div>
-
-            <div class="ui-card">
-              <div class="ag-panel-head"><h4 class="ui-card-title">组装预览</h4></div>
-              <div class="ag-preview-input">
-                <textarea class="ui-textarea" rows="2" v-model="paperWriterSample" placeholder="填写样例论文片段，查看提示词与学术约束"></textarea>
-                <button v-perm="'btn:agents:preview'" class="ui-btn ui-btn-primary ui-btn-sm" @click="runPreview">生成预览</button>
-              </div>
-              <div v-if="paperWriterPreview" class="ag-preview">
-                <div class="ag-preview-left">
-                  <div class="ag-pv-line">主提示词：{{ paperWriterPreview.main_prompt_chars }} 字</div>
-                  <div class="ag-pv-line">系统提示词共 {{ paperWriterPreview.system_chars }} 字</div>
-                  <div class="ag-pv-line">数据来源：{{ (paperWriterPreview.sources || []).join('、') || '论文项目空间' }}</div>
-                  <div class="ag-pv-line">温度 {{ paperWriterPreview.model_params.temperature }} · 最大输出 {{ paperWriterPreview.model_params.max_tokens }}</div>
-                </div>
-                <div class="ag-preview-right"><pre class="ag-pv-text">{{ paperWriterPreview.system }}</pre></div>
               </div>
             </div>
           </template>
@@ -444,11 +396,13 @@ const goAgent = computed(() => (store.cfg && store.cfg.agents && store.cfg.agent
 const videoAgent = computed(() => (store.cfg && store.cfg.agents && store.cfg.agents.video_extract) || {})
 const stockAgent = computed(() => (store.cfg && store.cfg.agents && store.cfg.agents.stock) || {})
 const guideAgent = computed(() => (store.cfg && store.cfg.agents && store.cfg.agents.product_guide) || {})
-const agentList = computed(() => [agent.value, goAgent.value, videoAgent.value, stockAgent.value, guideAgent.value].filter(Boolean))
+const paperWriterAgent = computed(() => (store.cfg && store.cfg.agents && store.cfg.agents.paper_writer) || {})
+const agentList = computed(() => [agent.value, goAgent.value, videoAgent.value, stockAgent.value, guideAgent.value, paperWriterAgent.value].filter(Boolean))
 const goMainChars = computed(() => (goAgent.value.main_prompt || '').length)
 const videoMainChars = computed(() => (videoAgent.value.main_prompt || '').length)
 const stockMainChars = computed(() => (stockAgent.value.main_prompt || '').length)
 const guideMainChars = computed(() => (guideAgent.value.main_prompt || '').length)
+const paperWriterMainChars = computed(() => (paperWriterAgent.value.main_prompt || '').length)
 const stage = ref('S4')
 const scene = ref('query')
 const currentStage = computed(() => stages.find(s => s.code === stage.value) || stages[3])
@@ -477,6 +431,8 @@ const stockSample = ref('')
 const stockPreview = ref(null)
 const guideSample = ref('')
 const guidePreview = ref(null)
+const paperWriterSample = ref('')
+const paperWriterPreview = ref(null)
 
 function touch() { markDirty() }
 function goto(v) { window.dispatchEvent(new CustomEvent('cs-goto', { detail: v })) }
@@ -489,6 +445,7 @@ function targetAgent(id) {
   if (id === 'video_extract') return videoAgent.value
   if (id === 'stock') return stockAgent.value
   if (id === 'product_guide') return guideAgent.value
+  if (id === 'paper_writer') return paperWriterAgent.value
   return agent.value
 }
 async function toggleAgent(id, e) {
@@ -518,7 +475,8 @@ async function defaults(which = selected.value) {
   return api.agentDefaults(which === 'go' ? 'go'
     : which === 'video_extract' ? 'video_extract'
       : which === 'stock' ? 'stock'
-        : which === 'product_guide' ? 'product_guide' : '')
+        : which === 'product_guide' ? 'product_guide'
+          : which === 'paper_writer' ? 'paper_writer' : '')
 }
 async function resetAll() {
   const d = await defaults()
@@ -529,6 +487,7 @@ async function resetAll() {
   videoPreview.value = null
   stockPreview.value = null
   guidePreview.value = null
+  paperWriterPreview.value = null
   showToast('已恢复默认，点击保存配置生效', 'ok')
 }
 async function runPreview() {
@@ -541,6 +500,8 @@ async function runPreview() {
     payload = { agent: 'stock', draft: stockAgent.value, sample_input: stockSample.value }
   } else if (selected.value === 'product_guide') {
     payload = { agent: 'product_guide', draft: guideAgent.value, sample_input: guideSample.value }
+  } else if (selected.value === 'paper_writer') {
+    payload = { agent: 'paper_writer', draft: paperWriterAgent.value, sample_input: paperWriterSample.value }
   } else {
     payload = { sample_input: sampleInput.value, agent: 'customer_service', draft: agent.value }
   }
@@ -554,6 +515,7 @@ async function runPreview() {
   else if (selected.value === 'video_extract') videoPreview.value = res.data
   else if (selected.value === 'stock') stockPreview.value = res.data
   else if (selected.value === 'product_guide') guidePreview.value = res.data
+  else if (selected.value === 'paper_writer') paperWriterPreview.value = res.data
   else preview.value = res.data
 }
 </script>

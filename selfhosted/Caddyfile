@@ -1,3 +1,9 @@
+{
+	log {
+		output file C:\\cs-bot\\caddy\\caddy.log
+	}
+}
+
 # 规格 022 前后端完全分离：对外单入口 8000（HTTP）；8443 为自签 HTTPS，供浏览器麦克风授权使用。
 # 静态页面走 frontend/dist，/api/* 反代到后端网关宿主机 8100。
 # 路径与拆分前一致：/ 首页，/chat 对话，/admin/{view} 后台视图（history 回退 index.html）。
@@ -62,6 +68,10 @@
 		header Cache-Control "no-cache"
 		file_server
 	}
+	handle /paper_writer.js {
+		header Cache-Control "no-cache"
+		file_server
+	}
 	handle /earth.gif {
 		header Cache-Control "public, max-age=3600"
 		file_server
@@ -75,11 +85,18 @@
 		file_server
 	}
 
-	# history 路由回退：非静态请求交给 index.html，由 Vue 路由接管
+	# 合并版入口独立于并发部署的 index.html，避免其他构建覆盖连接器与论文助手
+	handle /index.html {
+		header Cache-Control "no-cache"
+		rewrite * /index-merged.html
+		file_server
+	}
+
+	# history 路由回退：非静态请求交给合并版入口，由 Vue 路由接管
 	# 默认入口走协商缓存：内容未变返回 304，发布后立即生效
 	handle {
 		header Cache-Control "no-cache"
-		try_files {path} /index.html
+		try_files {path} /index-merged.html
 		file_server
 	}
 }
@@ -88,7 +105,11 @@
 	import cs_site
 }
 
-:8443, :443 {
+:8443 {
 	tls C:\cs-bot\caddy\certs\server.pem C:\cs-bot\caddy\certs\server-key.pem
+	import cs_site
+}
+
+wuhuanjun.com, www.wuhuanjun.com {
 	import cs_site
 }

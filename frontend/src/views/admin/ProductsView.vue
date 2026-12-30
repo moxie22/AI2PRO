@@ -218,7 +218,7 @@
             </thead>
             <tbody>
               <tr v-for="it in items" :key="it.id" class="ui-table-row-click" @click="openDetail(it.id)">
-                <td><img class="ui-table-thumb" :src="it.image || ''" :alt="it.name || ''" loading="lazy" @error="hideImg"></td>
+                <td><img class="ui-table-thumb" :src="it.image || ''" :alt="it.name || ''" loading="lazy" decoding="async" referrerpolicy="no-referrer" @error="hideImg"></td>
                 <td>
                   <div class="ui-table-main">{{ it.name || '—' }}</div>
                   <div class="ui-table-sub">{{ it.id }}</div>

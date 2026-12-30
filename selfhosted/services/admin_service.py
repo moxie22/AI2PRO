@@ -24,6 +24,7 @@ import baseline
 import visitlog
 import changelog_service
 import auth
+import widget_skin
 
 START_TIME = time.time()
 
@@ -242,7 +243,18 @@ class Handler(ServiceHandler):
             self._send(200, {"items": items, "total": len(items)})
             return
         elif path == "/api/config":
-            self._send(200, load_config())
+            cfg = load_config()
+            cfg["widget_skin"] = widget_skin.effective()
+            self._send(200, cfg)
+        elif path == "/api/widget-skin":
+            self._send(200, widget_skin.effective())
+        elif path == "/api/widget-skin/image":
+            found = widget_skin.image()
+            if not found:
+                self._send(404, {"error": "未设置悬浮球形象"})
+                return
+            payload, ctype = found
+            self._send(200, payload, ctype)
         elif path == "/api/changelog":
             from urllib.parse import parse_qs
             qs = {k: v[0] for k, v in parse_qs(parsed.query).items()}
@@ -437,6 +449,21 @@ class Handler(ServiceHandler):
             except (ValueError, TypeError) as e:
                 self._send(400, {"error": str(e)})
             return
+        if path == "/api/widget-skin":
+            data = _body(self)
+            if not isinstance(data, dict):
+                self._send(400, {"error": "invalid json"})
+                return
+            try:
+                skin = widget_skin.save_upload(
+                    data.get("image"), data.get("name") or "",
+                    self.headers.get("X-Auth-User") or "",
+                )
+            except ValueError as e:
+                self._send(400, {"error": str(e)})
+                return
+            self._send(200, {"ok": True, "widget_skin": skin})
+            return
         if path == "/api/config":
             length = int(self.headers.get("Content-Length", "0"))
             raw = self.rfile.read(length) if length else b"{}"
@@ -521,6 +548,9 @@ class Handler(ServiceHandler):
         from urllib.parse import parse_qs
         parsed = urlparse(self.path)
         path = parsed.path
+        if path == "/api/widget-skin":
+            self._send(200, {"ok": True, "widget_skin": widget_skin.reset()})
+            return
         if path == "/api/roles":
             qs = parse_qs(parsed.query)
             rid = qs.get("id", [""])[0]

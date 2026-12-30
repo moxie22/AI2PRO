@@ -244,6 +244,7 @@ API_ROUTES = (
     ("/api/products", "product"),
     ("/api/go", "go"),
     ("/api/file", "file"),
+    ("/api/widget-skin", "admin"),
     ("/api/changelog", "admin"),
     ("/api/config", "admin"),
     ("/api/status", "admin"),

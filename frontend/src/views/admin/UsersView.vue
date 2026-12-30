@@ -44,12 +44,11 @@
                   <div class="u-ops">
                     <button v-perm="'btn:users:edit'" class="ui-btn ui-btn-other" @click="openEdit(row)">编辑</button>
                     <button v-perm="'btn:users:reset_password'" class="ui-btn ui-btn-other" @click="openPwd(row)">重置密码</button>
+                    <button v-perm="'btn:users:edit'" class="ui-btn ui-btn-secondary" @click="openRoles(row)">分配角色</button>
                     <button v-perm="'btn:users:edit'" class="ui-btn ui-btn-other"
                       :disabled="row.is_init" @click="toggleStatus(row)">{{ row.status ? '停用' : '启用' }}</button>
                     <button v-perm="'btn:users:edit'" class="ui-btn ui-btn-danger-plain"
-                      :disabled="row.is_init" @click="removeUser(row)">删除</button>
-                    <button v-perm="'btn:permissions:view'" class="ui-btn ui-btn-secondary"
-                      @click="gotoPermissions(row.username)">分配权限</button>
+                      :disabled="row.is_init" @click="askDelete(row)">删除</button>
                   </div>
                 </td>
               </tr>
@@ -141,8 +140,8 @@
       <p class="u-confirm">确认删除账号「{{ pendingDelete && pendingDelete.username }}」？</p>
       <p class="u-confirm-sub">该账号的会话、角色绑定与权限将一并清除。</p>
       <template #footer>
-        <button class="ui-btn ui-btn-other ui-btn-sm" @click="pendingDelete = null">取消</button>
-        <button class="ui-btn ui-btn-danger ui-btn-sm" :disabled="saving" @click="confirmDelete">{{ saving ? '删除中…' : '确认删除' }}</button>
+        <button class="ui-btn ui-btn-other" @click="pendingDelete = null">取消</button>
+        <button class="ui-btn ui-btn-danger" :disabled="saving" @click="confirmDelete">{{ saving ? '删除中…' : '确认删除' }}</button>
       </template>
     </ModalDialog>
   </section>

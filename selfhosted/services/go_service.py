@@ -4,6 +4,8 @@
 席位：对战 2 个，排队 10 个。两个对战席位都准备后开局；
 准备时获得 10 秒保护期，保护期内不可被排队席位踢走，10 秒后可再次准备刷新保护。
 认输触发嘲讽特效，6 秒后重开棋局并清空对战席位，由排队席位补位。
+围棋智能体可经 /api/go/ai-seat 进入空对战席位，轮到 AI 时异步调用围棋智能体自动落子，
+使单人也能完成完整对局；重开棋局后 AI 保持坐席，可由访客请求离场。
 """
 import hashlib
 import json
@@ -16,6 +18,7 @@ from urllib.parse import parse_qs, urlparse
 from common import ServiceHandler, SERVICE_BIND, call_model, load_config
 from go_agent_prompt import (
     AGENT_ID as GO_AGENT_ID, board_description, assemble_go, parse_advice, default_go_agent,
+    coord_label,
 )
 
 GO_PORT = int(os.environ.get("GO_PORT", "8106"))
@@ -26,6 +29,9 @@ PROTECT_SEC = 10
 REOPEN_SEC = 6
 SEEN_TTL = 60
 ADVICE_MIN_INTERVAL = 3
+AI_UID = "__go_ai__"
+AI_AVATAR = ("🤖", "#3370ff")
+AI_MOVE_TIMEOUT = 55
 TAUNT_POOL = [
     "这手棋有点意思啊",
     "别犹豫了，落子吧",
@@ -44,6 +50,8 @@ AVATARS = [
 LOCK = threading.RLock()
 _ADVICE_LAST = {}
 _ADVICE_BUSY = set()
+_AI_BUSY = False
+_AI_RETRY_AT = 0
 STATE = {
     "seats": [None, None],
     "queue": [],
@@ -59,6 +67,8 @@ STATE = {
     "reopen_at": 0,
     "events": [],
     "seq": 0,
+    "ai_active": False,
+    "ai_thinking": False,
 }
 
 
@@ -68,6 +78,17 @@ def avatar_of(uid):
 
 
 def make_player(uid, avatar=None):
+    if str(uid) == AI_UID:
+        emo, color = AI_AVATAR
+        return {
+            "uid": AI_UID,
+            "avatar": emo,
+            "color_hex": color,
+            "ready": True,
+            "protected_until": 0,
+            "seen": time.time(),
+            "is_ai": True,
+        }
     emo, color = avatar_of(uid)
     return {
         "uid": str(uid),
@@ -76,6 +97,7 @@ def make_player(uid, avatar=None):
         "ready": False,
         "protected_until": 0,
         "seen": time.time(),
+        "is_ai": False,
     }
 
 
@@ -88,7 +110,12 @@ def public_player(p, now):
         "color_hex": p["color_hex"],
         "ready": p["ready"],
         "protected_in": max(0, p["protected_until"] - now),
+        "is_ai": bool(p.get("is_ai")),
     }
+
+
+def ai_seat_index():
+    return next((i for i, p in enumerate(STATE["seats"]) if p and p["uid"] == AI_UID), -1)
 
 
 def push_event(kind, text="", actor="", target=""):
@@ -121,17 +148,42 @@ def reset_board():
     STATE["reopen_at"] = 0
 
 
+def restore_ai_seat():
+    """AI 坐席保持模式下，把 AI 放回空对战席位并自动准备。"""
+    if not STATE["ai_active"] or ai_seat_index() >= 0:
+        return
+    for i, p in enumerate(STATE["seats"]):
+        if p is None:
+            STATE["seats"][i] = make_player(AI_UID)
+            push_event("ai_seat", "围棋AI 进入对战席位", actor=AI_UID)
+            return
+
+
 def reopen_if_due(now):
     if not STATE["reopen_at"] or now < STATE["reopen_at"]:
         return False
+    prev_humans = [p for p in STATE["seats"] if p and not p.get("is_ai")
+                   and now - p["seen"] <= SEEN_TTL]
     STATE["seats"] = [None, None]
     STATE["queue"] = STATE["queue"][:QUEUE_MAX]
     reset_board()
     STATE["phase"] = "waiting"
+    STATE["ai_thinking"] = False
     for i in range(2):
         if STATE["queue"]:
             STATE["seats"][i] = STATE["queue"].pop(0)
+    restore_ai_seat()
+    if STATE["ai_active"]:
+        for p in prev_humans:
+            for i, cur in enumerate(STATE["seats"]):
+                if cur is None:
+                    p["ready"] = True
+                    p["protected_until"] = 0
+                    STATE["seats"][i] = p
+                    break
     push_event("reopen", "棋局重开，等待双方准备")
+    start_if_ready()
+    _schedule_ai_turn()
     return True
 
 
@@ -149,7 +201,7 @@ def touch_seen(uid, now):
 def sweep_offline(now):
     changed = False
     for i, p in enumerate(STATE["seats"]):
-        if p and now - p["seen"] > SEEN_TTL:
+        if p and not p.get("is_ai") and now - p["seen"] > SEEN_TTL:
             STATE["seats"][i] = None
             changed = True
     keep = []
@@ -176,6 +228,7 @@ def refill_seats():
         if p is None and STATE["queue"]:
             STATE["seats"][i] = STATE["queue"].pop(0)
             push_event("seat", "排队玩家补位", actor=STATE["seats"][i]["uid"])
+    restore_ai_seat()
 
 
 def start_if_ready():
@@ -191,7 +244,11 @@ def start_if_ready():
         STATE["winner"] = 0
         STATE["reason"] = ""
         STATE["reopen_at"] = 0
+        STATE["ai_thinking"] = False
         push_event("start", "双方已准备，对局开始")
+        _schedule_ai_turn()
+        return True
+    return False
 
 
 def neighbors(x, y):
@@ -255,6 +312,120 @@ def place_stone(x, y):
     return True, "", len(captured)
 
 
+def _fallback_moves():
+    """按靠近最近一手的顺序给出合法空点候选，保证模型异常时对局不中断。"""
+    board = STATE["board"] or []
+    if not board:
+        return []
+    ko = STATE["ko"] if isinstance(STATE["ko"], (list, tuple)) else None
+    empties = [(x, y) for y in range(SIZE) for x in range(SIZE)
+               if board[y][x] == 0 and ko != (x, y)]
+    ref = STATE["last_move"] or [9, 9]
+    empties.sort(key=lambda p: abs(p[0] - ref[0]) + abs(p[1] - ref[1]))
+    return empties
+
+
+def _schedule_ai_turn(delay=0.15):
+    """在锁内安全排程：定时器线程稍后判断是否需要 AI 应手。"""
+    threading.Timer(delay, _maybe_ai_turn).start()
+
+
+def _maybe_ai_turn():
+    global _AI_BUSY
+    with LOCK:
+        if STATE["phase"] != "playing" or STATE["ai_thinking"] or _AI_BUSY:
+            return
+        if time.time() < _AI_RETRY_AT:
+            return
+        seat = ai_seat_index()
+        if seat < 0 or STATE["turn"] != seat + 1:
+            return
+        STATE["ai_thinking"] = True
+        _AI_BUSY = True
+        pos = {
+            "board": [row[:] for row in STATE["board"]] if STATE["board"] else None,
+            "turn": STATE["turn"],
+            "last_move": list(STATE["last_move"]) if STATE["last_move"] else None,
+            "ko": list(STATE["ko"]) if isinstance(STATE["ko"], (list, tuple)) else None,
+            "captures": dict(STATE["captures"]),
+            "moves": STATE["moves"],
+            "seq": STATE["seq"],
+        }
+    threading.Thread(target=_ai_play, args=(pos,), daemon=True).start()
+
+
+def _ai_play(pos):
+    """调用围棋智能体为 AI 坐席落子；模型异常时用合法空点应手，避免卡死对局。"""
+    global _AI_BUSY, _AI_RETRY_AT
+    try:
+        cfg = load_config()
+        agent = (cfg.get("agents") or {}).get(GO_AGENT_ID) or default_go_agent()
+        if not agent.get("enabled", True):
+            with LOCK:
+                push_event("ai_error", "围棋智能体未启用，AI 暂停应手", actor=AI_UID)
+                _AI_RETRY_AT = time.time() + 8
+            return
+        desc = board_description(pos["board"], pos["turn"], pos["last_move"],
+                                 pos["ko"], pos["captures"], pos["moves"])
+        assembly = assemble_go(cfg, desc)
+        params = dict(cfg)
+        params["temperature"] = assembly["model_params"]["temperature"]
+        params["max_tokens"] = assembly["model_params"]["max_tokens"]
+        side = "黑棋" if pos["turn"] == 1 else "白棋"
+        messages = [
+            {"role": "system", "content": assembly["system"]},
+            {"role": "user", "content": "请以%s身份直接落子，按输出格式给出推荐落点。" % side},
+        ]
+        message, usage, elapsed_ms = call_model(messages, None, params, timeout=AI_MOVE_TIMEOUT)
+        parsed = parse_advice(str(message.get("content") or "").strip(), pos["board"])
+        mv = parsed.get("move")
+        with LOCK:
+            if STATE["phase"] != "playing" or STATE["seq"] != pos["seq"]:
+                return
+            seat = ai_seat_index()
+            if seat < 0 or STATE["turn"] != seat + 1:
+                return
+            candidates = []
+            if mv and 0 <= mv["x"] < SIZE and 0 <= mv["y"] < SIZE:
+                candidates.append((mv["x"], mv["y"]))
+            candidates.extend(_fallback_moves())
+            for x, y in candidates:
+                ok, msg, captured = place_stone(x, y)
+                if not ok:
+                    continue
+                if captured:
+                    push_event("capture", "提子 %d 颗" % captured, actor=AI_UID)
+                push_event("ai_move", "围棋AI 落子 " + coord_label(x, y), actor=AI_UID)
+                for p in STATE["seats"]:
+                    if p and p["uid"] != AI_UID:
+                        p["seen"] = time.time()
+                _schedule_ai_turn()
+                return
+            push_event("ai_error", "围棋AI 暂无合法落点", actor=AI_UID)
+            _AI_RETRY_AT = time.time() + 8
+    except Exception:
+        with LOCK:
+            if STATE["seq"] == pos["seq"] and STATE["phase"] == "playing":
+                push_event("ai_error", "围棋AI 思考超时，稍后重新应手", actor=AI_UID)
+                _AI_RETRY_AT = time.time() + 8
+                for x, y in _fallback_moves():
+                    ok, msg, captured = place_stone(x, y)
+                    if not ok:
+                        continue
+                    if captured:
+                        push_event("capture", "提子 %d 颗" % captured, actor=AI_UID)
+                    push_event("ai_move", "围棋AI 落子 " + coord_label(x, y), actor=AI_UID)
+                    for p in STATE["seats"]:
+                        if p and p["uid"] != AI_UID:
+                            p["seen"] = time.time()
+                    _schedule_ai_turn()
+                    break
+    finally:
+        with LOCK:
+            STATE["ai_thinking"] = False
+            _AI_BUSY = False
+
+
 def snapshot(uid, since=0):
     now = time.time()
     reopen_if_due(now)
@@ -283,6 +454,9 @@ def snapshot(uid, since=0):
         "reopen_in": max(0, STATE["reopen_at"] - now) if STATE["reopen_at"] else 0,
         "my_seat": my_seat,
         "my_queue": my_queue,
+        "ai_seat": ai_seat_index(),
+        "ai_active": STATE["ai_active"],
+        "ai_thinking": STATE["ai_thinking"],
         "seq": STATE["seq"],
         "events": events[-30:],
         "now": int(now),
@@ -393,7 +567,7 @@ class Handler(ServiceHandler):
         path = urlparse(self.path).path
         data = self._body()
         uid = str(data.get("uid", "") or "").strip()[:80]
-        if not uid:
+        if not uid or uid == AI_UID:
             self._send(400, {"error": "uid required"})
             return
         now = time.time()
@@ -404,6 +578,46 @@ class Handler(ServiceHandler):
             reopen_if_due(now)
             sweep_offline(now)
             touch_seen(uid, now)
+
+            if path == "/api/go/ai-seat":
+                mode = str(data.get("mode", "join") or "join").strip().lower()
+                if mode == "leave":
+                    STATE["ai_active"] = False
+                    for i, p in enumerate(STATE["seats"]):
+                        if p and p["uid"] == AI_UID:
+                            STATE["seats"][i] = None
+                            if STATE["phase"] == "playing":
+                                STATE["phase"] = "finished"
+                                STATE["winner"] = 1 if i == 1 else 2
+                                STATE["reason"] = "leave"
+                                STATE["reopen_at"] = now + REOPEN_SEC
+                                push_event("finish", "围棋AI 离场，本局结束")
+                            else:
+                                push_event("ai_seat", "围棋AI 离开对战席位", actor=AI_UID)
+                    STATE["ai_thinking"] = False
+                    refill_seats()
+                    if STATE["phase"] == "waiting":
+                        start_if_ready()
+                    self._send(200, {"ok": True, **snapshot(uid, 0)})
+                    return
+                STATE["ai_active"] = True
+                if ai_seat_index() >= 0:
+                    if STATE["phase"] == "waiting":
+                        start_if_ready()
+                    self._send(200, {"ok": True, "message": "围棋AI 已在席位中", **snapshot(uid, 0)})
+                    return
+                if STATE["phase"] == "playing":
+                    self._send(409, {"error": "对局进行中，暂不可入座", **snapshot(uid, 0)})
+                    return
+                seat = next((i for i, p in enumerate(STATE["seats"]) if p is None), -1)
+                if seat < 0:
+                    self._send(409, {"error": "对战席位已满", **snapshot(uid, 0)})
+                    return
+                STATE["seats"][seat] = make_player(AI_UID)
+                push_event("ai_seat", "围棋AI 进入对战席位", actor=AI_UID)
+                start_if_ready()
+                self._send(200, {"ok": True, **snapshot(uid, 0)})
+                return
 
             if path == "/api/go/join":
                 if any(p and p["uid"] == uid for p in STATE["seats"]) or any(p["uid"] == uid for p in STATE["queue"]):
@@ -523,6 +737,7 @@ class Handler(ServiceHandler):
                     return
                 if captured:
                     push_event("capture", "提子 %d 颗" % captured, actor=uid)
+                _schedule_ai_turn()
                 self._send(200, {"ok": True, **snapshot(uid, 0)})
                 return
 

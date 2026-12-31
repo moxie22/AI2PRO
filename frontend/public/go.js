@@ -10,6 +10,7 @@
   var STYLE_ID = 'gw-style';
   var VISITOR_KEY = 'cw_visitor_id';
   var PANEL_POS_KEY = 'gw_panel_pos';
+  var AI_UID = '__go_ai__';
   var POLL_MS = 1500;
   var SIZE = 19;
   var CELL = 30;
@@ -38,6 +39,7 @@
   }
 
   function shortName(id) {
+    if (id === AI_UID) return '围棋AI';
     return id === uid ? '你' : ('访客' + String(id || '').slice(-4));
   }
 
@@ -61,6 +63,7 @@
       '.gw-card-h{font-size:12px;font-weight:600;color:#646a73;margin-bottom:8px;display:flex;justify-content:space-between}',
       '.gw-seat{display:flex;align-items:center;gap:8px;padding:7px 8px;border:1px solid #e5e6eb;border-radius:6px;background:#fff;margin-bottom:6px;font-size:12.5px}',
       '.gw-seat.mine{border-color:#3370ff;background:#f0f5ff}',
+      '.gw-seat.ai{border-color:#bed3ff;background:#f4f8ff}',
       '.gw-av{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:17px;flex:0 0 28px;color:#fff}',
       '.gw-seat-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '.gw-tag{font-size:11px;color:#646a73;white-space:nowrap}',
@@ -306,13 +309,17 @@
     var html = '<div class="gw-card-h"><span>对战席位</span><span>2 席</span></div>';
     for (var i = 0; i < 2; i++) {
       var p = state.seats[i];
-      html += '<div class="gw-seat' + (p && p.uid === uid ? ' mine' : '') + '">';
+      html += '<div class="gw-seat' + (p && p.uid === uid ? ' mine' : '') + (p && p.is_ai ? ' ai' : '') + '">';
       if (p) {
         html += '<div class="gw-av" style="background:' + p.color_hex + '">' + p.avatar + '</div>';
         html += '<div class="gw-seat-n">' + shortName(p.uid) + '</div>';
-        var tag = p.ready
-          ? (p.protected_in > 0 ? '保护 ' + Math.ceil(p.protected_in) + 's' : '已准备')
-          : (state.phase === 'playing' ? (i + 1 === state.turn ? '执子中' : '等待') : '未准备');
+        var tag = p.is_ai
+          ? (state.phase === 'playing'
+              ? (i + 1 === state.turn ? (state.ai_thinking ? 'AI 思考中' : '执子中') : '等待')
+              : 'AI 坐席')
+          : (p.ready
+              ? (p.protected_in > 0 ? '保护 ' + Math.ceil(p.protected_in) + 's' : '已准备')
+              : (state.phase === 'playing' ? (i + 1 === state.turn ? '执子中' : '等待') : '未准备'));
         html += '<span class="gw-tag' + (p.ready ? ' on' : '') + '">' + tag + '</span>';
         if (state.my_queue >= 0) {
           html += '<button class="gw-kick" data-kick="' + p.uid + '"' +
@@ -350,8 +357,11 @@
       msg = state.reason === 'resign' ? '一方认输，' + Math.ceil(state.reopen_in) + ' 秒后重开并踢走对战席位' :
         '本局结束，' + Math.ceil(state.reopen_in) + ' 秒后重开';
     } else if (state.phase === 'playing') {
+      var aiTurn = state.ai_seat >= 0 && state.turn === state.ai_seat + 1;
       msg = state.my_seat >= 0
-        ? (state.turn === state.my_seat + 1 ? '轮到你落子（执' + (state.my_seat === 0 ? '黑' : '白') + '）' : '对手思考中')
+        ? (state.turn === state.my_seat + 1
+            ? '轮到你落子（执' + (state.my_seat === 0 ? '黑' : '白') + '）'
+            : (aiTurn && state.ai_thinking ? '围棋AI 思考中…' : '对手思考中'))
         : '对局进行中，观战模式';
     } else if (state.my_seat >= 0) {
       var me = state.seats[state.my_seat];
@@ -361,7 +371,9 @@
     } else if (state.my_queue >= 0) {
       msg = '排队中（第 ' + (state.my_queue + 1) + ' 位），可发起踢人进入对战席位';
     } else {
-      msg = state.seats.every(function (s) { return s; }) ? '对战席位已满，进入排队' : '点击「进入席位」加入对局';
+      msg = state.seats.every(function (s) { return s; })
+        ? '对战席位已满，进入排队'
+        : (state.ai_seat >= 0 ? '点击「进入席位」与围棋AI 对弈' : '点击「进入席位」加入对局，或让 AI 先入座');
     }
     el.textContent = msg;
   }
@@ -370,6 +382,10 @@
     var box = document.getElementById('gw-actions');
     if (!box) return;
     var html = '';
+    var aiInSeat = state.ai_seat >= 0;
+    html += '<button class="gw-btn ai" data-act="ai-seat"' +
+      (state.phase === 'playing' && !aiInSeat ? ' disabled title="对局进行中"' : '') + '>' +
+      (aiInSeat ? 'AI 离开对战坐席' : 'AI 进入对战坐席') + '</button>';
     if (state.my_seat < 0 && state.my_queue < 0) {
       html += '<button class="gw-btn primary" data-act="join">进入席位</button>';
     } else if (state.my_queue >= 0) {
@@ -487,6 +503,8 @@
         toast('席位变动：' + e.text);
       } else if (e.kind === 'queue') {
         toast('排队席位已满，可发起抢位');
+      } else if (e.kind === 'ai_seat' || e.kind === 'ai_error') {
+        toast(e.text);
       }
     });
   }
@@ -558,6 +576,10 @@
   }
 
   function act(name) {
+    if (name === 'ai-seat') {
+      var aiIn = state && state.ai_seat >= 0;
+      return post('/api/go/ai-seat', { mode: aiIn ? 'leave' : 'join' });
+    }
     if (name === 'advice') return requestAdvice();
     if (name === 'join') return post('/api/go/join');
     if (name === 'leave') return post('/api/go/leave');

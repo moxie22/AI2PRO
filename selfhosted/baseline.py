@@ -12,7 +12,7 @@ BASELINE = {
     "workspace": {"name": "工作台", "prefix": "WORK", "version": "1.0.2.7"},
     "service":   {"name": "客服中心", "prefix": "CHAT", "version": "1.0.1.2"},
     "product":   {"name": "商品中心", "prefix": "ITEM", "version": "1.0.0.9"},
-    "orchestration": {"name": "编排中心", "prefix": "FLOW", "version": "1.0.2.0"},
+    "orchestration": {"name": "编排中心", "prefix": "FLOW", "version": "1.0.2.1"},
     "system":    {"name": "系统管理", "prefix": "SYST", "version": "1.0.2.9"},
 }
 

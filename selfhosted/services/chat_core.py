@@ -226,7 +226,8 @@ def rank_products_result(result, question="", limit=PRODUCT_RECOMMEND_LIMIT):
             key = c.get("code") or c.get("id") or ""
             if key:
                 existing[key] = c
-    images = None if len(existing) >= len(top) else _product_images()
+    top_codes = [str(it.get('id') or it.get('code') or '') for it in top]
+    images = _product_images() if any(code not in existing for code in top_codes) else None
     cards = []
     for it in top:
         code = str(it.get("id") or it.get("code") or "")

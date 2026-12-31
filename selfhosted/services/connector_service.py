@@ -697,13 +697,8 @@ class Handler(BaseHTTPRequestHandler):
         return user
 
     def _origin(self):
-        # 不采信客户端可伪造的 X-Forwarded-Host / X-Forwarded-Proto，回调地址固定为 HTTPS 8443
-        host = (self.headers.get("Host") or "8.148.176.224:8443").strip()
-        if ":" in host:
-            host = host.rsplit(":", 1)[0] + ":8443"
-        else:
-            host = host + ":8443"
-        return "https://" + host
+        # 不采信客户端可伪造的 Host / X-Forwarded-*，回调地址固定为已备案域名
+        return "https://wuhuanjun.com"
 
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)

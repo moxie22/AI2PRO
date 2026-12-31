@@ -36,6 +36,8 @@ SECURITY_HEADERS = (
     ("X-Frame-Options", "SAMEORIGIN"),
     ("Referrer-Policy", "no-referrer"),
     ("Permissions-Policy", "camera=(), microphone=(self), geolocation=()"),
+    ("Strict-Transport-Security", "max-age=31536000; includeSubDomains"),
+    ("X-Permitted-Cross-Domain-Policies", "none"),
 )
 
 # 公开接口限流：按来源 IP 滑动窗口，阻断模型额度刷取、垃圾文件上传与登录爆破。

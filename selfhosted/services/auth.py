@@ -282,14 +282,29 @@ def validate_password_strength(password):
 LOGIN_MAX_FAILS = 10
 LOGIN_WINDOW = 300
 LOGIN_LOCK_SECS = 300
+LOGIN_FAIL_MAX_KEYS = 5000
 _LOGIN_FAILS = {}
 _LOGIN_LOCK = threading.Lock()
+
+
+def _prune_login_fails(now):
+    """清理过期与超量失败记录，避免大量不同来源 IP 堆积耗尽内存。"""
+    if len(_LOGIN_FAILS) <= LOGIN_FAIL_MAX_KEYS:
+        return
+    for k, (_, first, lock_until) in list(_LOGIN_FAILS.items()):
+        if lock_until <= now and now - first > LOGIN_WINDOW:
+            _LOGIN_FAILS.pop(k, None)
+    excess = len(_LOGIN_FAILS) - LOGIN_FAIL_MAX_KEYS
+    if excess > 0:
+        for k in sorted(_LOGIN_FAILS, key=lambda x: _LOGIN_FAILS[x][1])[:excess]:
+            _LOGIN_FAILS.pop(k, None)
 
 
 def login_allowed(key):
     """返回 (是否允许尝试, 剩余锁定秒数)。"""
     now = time.time()
     with _LOGIN_LOCK:
+        _prune_login_fails(now)
         item = _LOGIN_FAILS.get(key)
         if not item:
             return True, 0
@@ -304,6 +319,7 @@ def login_allowed(key):
 def note_login_failure(key):
     now = time.time()
     with _LOGIN_LOCK:
+        _prune_login_fails(now)
         fails, first, lock_until = _LOGIN_FAILS.get(key, (0, now, 0))
         if lock_until > now:
             return

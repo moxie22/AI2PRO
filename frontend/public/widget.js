@@ -21,6 +21,7 @@
   var petAtlasLastKey = '';
   var petAtlasLook = -1;
   var petAtlasTrack = { row: 0, loop: true, hold: -1, startedAt: 0 };
+  var petLastAutoAction = '';
   var launcherMoodTimer = null;
   var petBubbleTimer = null;
   var petHoverTimer = null;
@@ -200,7 +201,11 @@
       '.ai-launcher.ai-pet-wave .ai-skin-img{animation:aiPetWave 1.25s ease-in-out}',
       '.ai-launcher.ai-pet-peek .ai-skin-img{animation:aiPetPeek 1.7s ease-in-out}',
       '.ai-launcher.ai-pet-sleep .ai-skin-img{animation:aiPetSleep 3.2s ease-in-out infinite}',
+      '.ai-launcher.ai-pet-look .ai-skin-img{animation:aiPetLook 2.4s ease-in-out}',
+      '.ai-launcher.ai-pet-think .ai-skin-img{animation:aiPetThink 1.7s ease-in-out infinite}',
       '.ai-launcher.ai-pet-thrown .ai-skin-img{animation:none}',
+      '@keyframes aiPetLook{0%,100%{transform:rotate(0) translateY(0)}25%{transform:rotate(-3deg) translateX(-2px)}55%{transform:rotate(3deg) translateX(2px)}80%{transform:rotate(-1deg)}}',
+      '@keyframes aiPetThink{0%,100%{transform:rotate(0) translateY(0)}50%{transform:rotate(2.5deg) translateY(-2px) scale(1.02)}}',
       '@keyframes aiPetWalk{0%,100%{transform:translateY(0) rotate(-5deg) scale(1)}25%{transform:translateY(-5px) rotate(3deg) scale(.97,1.04)}50%{transform:translateY(0) rotate(5deg) scale(1)}75%{transform:translateY(-5px) rotate(-3deg) scale(.97,1.04)}}',
       '@keyframes aiPetWave{0%,100%{transform:rotate(0) translateY(0)}15%{transform:rotate(9deg) translateY(-2px) scale(1.03)}35%{transform:rotate(-9deg) translateY(0) scale(1.03)}55%{transform:rotate(8deg) translateY(-2px) scale(1.03)}75%{transform:rotate(-7deg) translateY(0) scale(1.02)}}',
       '@keyframes aiPetPeek{0%,100%{transform:translateY(0)}28%,52%{transform:translateY(64%) rotate(-3deg)}74%{transform:translateY(-7%) scale(1.04)}}',
@@ -884,7 +889,7 @@
       petAtlasLastKey = '';
       drawPetAtlasFrame(0, 0);
       if (!petAtlasRaf) petAtlasRaf = requestAnimationFrame(petAtlasTick);
-      schedulePetIdle(1200);
+      schedulePetIdle(900);
     };
     img.onerror = function () {
       petAtlasReady = false;
@@ -975,13 +980,24 @@
     if (petThrowRaf) { cancelAnimationFrame(petThrowRaf); petThrowRaf = 0; }
     if (launcher) {
       var wasThrown = launcher.classList.contains('ai-pet-thrown');
-      ['ai-pet-walk', 'ai-pet-wave', 'ai-pet-peek', 'ai-pet-sleep', 'ai-pet-thrown'].forEach(function (c) {
+      ['ai-pet-walk', 'ai-pet-wave', 'ai-pet-peek', 'ai-pet-sleep', 'ai-pet-thrown', 'ai-pet-look', 'ai-pet-think'].forEach(function (c) {
         launcher.classList.remove(c);
       });
       if (wasThrown) launcher.style.setProperty('--ai-skin-tilt', '0deg');
     }
     petActiveAction = '';
     petAtlasIdleNow();
+  }
+  function petPickAutoAction() {
+    var roll = Math.random();
+    if (roll < 0.34) return 'walk';
+    if (roll < 0.47) return 'look';
+    if (roll < 0.59) return 'think';
+    if (roll < 0.71) return 'hop';
+    if (roll < 0.81) return 'wave';
+    if (roll < 0.89) return 'peek';
+    if (roll < 0.95) return 'sleep';
+    return 'walk';
   }
   function schedulePetIdle(ms) {
     cancelPetIdle();
@@ -990,48 +1006,51 @@
       petIdleTimer = null;
       var launcher = document.getElementById('ai-launcher');
       if (!launcher || !hasPetVisual() || launcherOpen || launcher.classList.contains('cw-dragging') || document.hidden || petActiveAction) {
-        if (hasPetVisual()) schedulePetIdle(3500);
+        if (hasPetVisual()) schedulePetIdle(1800);
         return;
       }
       if (document.getElementById('ai-pet-menu') && document.getElementById('ai-pet-menu').classList.contains('show')) {
-        schedulePetIdle(3500);
+        schedulePetIdle(2200);
         return;
       }
-      if (Date.now() - petLastInteractAt < 3200) { schedulePetIdle(2500); return; }
-      var roll = Math.random();
-      if (roll < 0.42) petPerform('walk');
-      else if (roll < 0.58) petPerform('peek');
-      else if (roll < 0.72) petPerform('sleep');
-      else if (roll < 0.86) petPerform('hop');
-      else petPerform('wave');
-    }, ms || (4500 + Math.random() * 3500));
+      if (Date.now() - petLastInteractAt < 2800) { schedulePetIdle(1400); return; }
+      var action = petPickAutoAction();
+      if (action === petLastAutoAction) {
+        action = petPickAutoAction();
+        if (action === petLastAutoAction) action = 'look';
+      }
+      petLastAutoAction = action;
+      petPerform(action, true);
+    }, ms || (2200 + Math.random() * 2000));
   }
-  function petWalk() {
+  function petWalk(silent) {
     var launcher = document.getElementById('ai-launcher');
     if (!launcher) return;
     petActiveAction = 'walk';
     launcher.classList.add('ai-pet-walk');
-    emitPetFx('spark', 2);
+    if (!silent) emitPetFx('spark', 2);
     var r = launcher.getBoundingClientRect();
     var lw = launcher.offsetWidth || 112;
     var minLeft = 12;
     var maxLeft = Math.max(minLeft, window.innerWidth - lw - 12);
     var cur = Math.min(Math.max(r.left, minLeft), maxLeft);
-    var dir = cur > (minLeft + maxLeft) / 2 ? -1 : 1;
+    var dir = Math.random() < 0.5 ? -1 : 1;
+    if (dir < 0 && cur - minLeft < 60) dir = 1;
+    if (dir > 0 && maxLeft - cur < 60) dir = -1;
     if (cur >= maxLeft - 18) dir = -1;
     else if (cur <= minLeft + 18) dir = 1;
     petAtlasSet(dir > 0 ? 1 : 2, true);
-    var dist = 60 + Math.random() * 68;
+    var dist = 110 + Math.random() * 170;
     var target = Math.min(maxLeft, Math.max(minLeft, cur + dir * dist));
-    if (Math.abs(target - cur) < 10) target = Math.min(maxLeft, Math.max(minLeft, cur - dir * dist));
+    if (Math.abs(target - cur) < 36) target = Math.min(maxLeft, Math.max(minLeft, cur - dir * dist));
     var dx = target - cur;
     if (Math.abs(dx) < 4) {
       clearPetActionState();
-      schedulePetIdle(2800);
+      schedulePetIdle(2200);
       return;
     }
     var startPX = launcherPos.x;
-    var dur = 1000 + Math.min(500, Math.abs(dx) * 3);
+    var dur = 900 + Math.min(1400, Math.abs(dx) * 3.6);
     var t0 = 0;
     function step(ts) {
       if (petActiveAction !== 'walk') return;
@@ -1047,9 +1066,9 @@
         launcher.classList.remove('ai-pet-walk');
         petActiveAction = '';
         petAtlasIdleNow();
-        petLastInteractAt = Date.now();
+        if (!silent) petLastInteractAt = Date.now();
         savePos('launcher');
-        schedulePetIdle(2600 + Math.random() * 2000);
+        schedulePetIdle(1800 + Math.random() * 1600);
       }
     }
     petWalkRaf = requestAnimationFrame(step);
@@ -1157,28 +1176,29 @@
       schedulePetIdle(2600);
     }, 900);
   }
-  function petPerform(action) {
+  function petPerform(action, silent) {
     var launcher = document.getElementById('ai-launcher');
     if (!launcher || !launcher.classList.contains('has-skin')) return;
     if (launcher.classList.contains('cw-dragging') || petActiveAction === 'thrown') return;
     closePetMenu();
     if (launcherOpen) closeLauncher();
     cancelPetIdle();
-    petLastInteractAt = Date.now();
+    if (!silent) petLastInteractAt = Date.now();
     if (action === 'pet') { petPatted(); return; }
     if (action === 'home') { petResetHome(); return; }
     clearPetActionState();
+    var nextDelay = silent ? (1700 + Math.random() * 1400) : 2400;
     if (action === 'hop') {
       petActiveAction = 'hop';
       petAtlasSet(4, true);
       playLauncherMood('hop');
-      emitPetFx('spark', 4);
-      showPetBubble(pickPetLine('happy'), 1200);
+      emitPetFx('spark', silent ? 2 : 4);
+      if (!silent) showPetBubble(pickPetLine('happy'), 1200);
       petActionTimer = setTimeout(function () {
         petActionTimer = null;
         petActiveAction = '';
         petAtlasIdleNow();
-        schedulePetIdle(2400);
+        schedulePetIdle(nextDelay);
       }, 920);
       return;
     }
@@ -1186,48 +1206,74 @@
       petActiveAction = 'wave';
       petAtlasSet(3, true);
       launcher.classList.add('ai-pet-wave');
-      showPetBubble(pickPetLine('wave'), 1400);
-      emitPetFx('star', 3);
+      if (!silent) showPetBubble(pickPetLine('wave'), 1400);
+      emitPetFx('star', silent ? 2 : 3);
       petActionTimer = setTimeout(function () {
         petActionTimer = null;
         launcher.classList.remove('ai-pet-wave');
         petActiveAction = '';
         petAtlasIdleNow();
-        schedulePetIdle(2400);
+        schedulePetIdle(nextDelay);
       }, 1280);
+      return;
+    }
+    if (action === 'look') {
+      petActiveAction = 'look';
+      petAtlasSet(7, true);
+      launcher.classList.add('ai-pet-look');
+      petActionTimer = setTimeout(function () {
+        petActionTimer = null;
+        launcher.classList.remove('ai-pet-look');
+        petActiveAction = '';
+        petAtlasIdleNow();
+        schedulePetIdle(nextDelay);
+      }, 2300 + Math.random() * 600);
+      return;
+    }
+    if (action === 'think') {
+      petActiveAction = 'think';
+      petAtlasSet(6, true);
+      launcher.classList.add('ai-pet-think');
+      petActionTimer = setTimeout(function () {
+        petActionTimer = null;
+        launcher.classList.remove('ai-pet-think');
+        petActiveAction = '';
+        petAtlasIdleNow();
+        schedulePetIdle(nextDelay);
+      }, 2300 + Math.random() * 700);
       return;
     }
     if (action === 'peek') {
       petActiveAction = 'peek';
       launcher.classList.add('ai-pet-peek');
-      showPetBubble('偷偷看一眼～', 1400);
+      if (!silent) showPetBubble('偷偷看一眼～', 1400);
       petActionTimer = setTimeout(function () {
         petActionTimer = null;
         launcher.classList.remove('ai-pet-peek');
         petActiveAction = '';
         petAtlasIdleNow();
-        schedulePetIdle(2400);
+        schedulePetIdle(nextDelay);
       }, 1750);
       return;
     }
     if (action === 'sleep') {
       petActiveAction = 'sleep';
       launcher.classList.add('ai-pet-sleep');
-      showPetBubble(pickPetLine('sleep'), 1500);
+      if (!silent) showPetBubble(pickPetLine('sleep'), 1500);
       emitPetFx('zzz', 4);
-      petFxTimer = setTimeout(function () { petFxTimer = null; emitPetFx('zzz', 3); }, 1700);
+      petFxTimer = setTimeout(function () { petFxTimer = null; emitPetFx('zzz', 3); }, 1500);
       petActionTimer = setTimeout(function () {
         petActionTimer = null;
         launcher.classList.remove('ai-pet-sleep');
-        showPetBubble(pickPetLine('wake'), 1400);
+        if (!silent) showPetBubble(pickPetLine('wake'), 1400);
         emitPetFx('spark', 2);
         petActiveAction = '';
         petAtlasIdleNow();
-        schedulePetIdle(2600);
-      }, 4300);
+        schedulePetIdle(nextDelay + 500);
+      }, silent ? 3200 : 4300);
       return;
     }
-    if (action === 'walk') { petWalk(); }
+    if (action === 'walk') { petWalk(silent); }
   }
 
   function normalizeSkin(meta) {
@@ -1265,7 +1311,7 @@
       cancelPetIdle();
       clearPetActionState();
       petAtlasIdleNow();
-      if (hasPetVisual()) schedulePetIdle(1900);
+      if (hasPetVisual()) schedulePetIdle(1200);
     }
     if (changed && hasPetVisual()) setTimeout(function () { playLauncherMood('happy'); }, 260);
   }

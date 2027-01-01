@@ -44,6 +44,7 @@ SECURITY_HEADERS = (
 # (路径前缀, 方法或 None, 窗口内最大次数, 窗口秒数)
 # 登录爆破防护由 auth 模块按失败次数统计（成功登录不占额度），此处只限公开业务接口。
 RATE_LIMITS = (
+    ("/api/auth/login", "POST", 30, 60),
     ("/api/chat/file/upload", "POST", 20, 60),
     ("/api/chat", "POST", 60, 60),
     ("/api/go", None, 120, 60),

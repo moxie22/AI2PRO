@@ -22,11 +22,16 @@
 
 	# 阻断历史备份与隐藏文件被公网直读
 	@backup {
-		path_regexp backup \.(bak|old|orig|swp|tmp)|\/\.
+		path_regexp backup \.(bak|old|orig|swp|tmp|sql|env|tar\.gz|tgz|zip|log|py|sh)|\/\.
 	}
 	handle @backup {
 		respond 404
 	}
+	# 公开配置类接口禁止中间缓存，避免令牌与运行配置滞留代理/CDN
+	@nocache {
+		path /api/config /api/widget-skin /api/baseline /api/connectors/config /api/changelog
+	}
+	header @nocache Cache-Control "no-store"
 	header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
 
 	# 请求体上限 40MB：与网关一致，阻断超大上传耗尽资源
@@ -54,6 +59,11 @@
 	# Vite 指纹资源：文件名随内容变化，可长期强缓存
 	handle /assets/* {
 		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	handle /pets/* {
+		header Cache-Control "public, max-age=86400"
 		file_server
 	}
 

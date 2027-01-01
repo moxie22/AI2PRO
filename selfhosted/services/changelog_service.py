@@ -26,11 +26,19 @@ _cache_mtime = None
 
 
 def _ensure_redis(mtime, data):
-    """确保 Redis 中存在当前版本缓存；单次写入失败后可由后续请求自愈补齐。"""
+    """确保 Redis 中存在当前版本缓存；文件已更新或缓存缺失时自愈覆盖。"""
     try:
         client = db._redis()
-        if client is None or client.get(REDIS_KEY):
+        if client is None:
             return
+        raw = client.get(REDIS_KEY)
+        if raw:
+            try:
+                old = json.loads(raw)
+                if isinstance(old, dict) and old.get("mtime") == mtime and isinstance(old.get("data"), dict):
+                    return
+            except Exception:
+                pass
         blob = json.dumps({"mtime": mtime, "data": data}, ensure_ascii=False)
         if len(blob.encode("utf-8")) <= 4 * 1024 * 1024:
             client.set(REDIS_KEY, blob, ex=REDIS_TTL)

@@ -174,7 +174,6 @@
       '.ai-launcher.has-skin .ai-core:focus-visible{outline:2px solid #60a5fa;outline-offset:4px}',
       '.ai-launcher.has-skin .ai-core::before,.ai-launcher.has-skin .ai-core::after{display:none!important}',
       '.ai-launcher.has-skin .ai-pet-shadow{bottom:-2px;width:74px;height:11px;margin-left:-37px;opacity:.55}',
-      '.ai-launcher.has-skin .ai-status{bottom:calc(100% - 4px)}',
       '.ai-launcher.has-skin .ai-pet-bubble{bottom:calc(100% - 2px)}',
       '.ai-launcher.has-skin .ai-pet-bubble.below{bottom:auto;top:calc(100% + 2px)}',
       '.ai-launcher.has-skin .ai-pet-fx{top:44%}',
@@ -249,11 +248,6 @@
       '.ai-agent-ico svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}',
       '.ai-agent-txt{font-size:8.5px;line-height:1.1;color:#e2e8f0;font-weight:600;letter-spacing:0;white-space:nowrap;font-family:var(--ant-font,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Arial,sans-serif)}',
       '.ai-agent.off{display:none!important}',
-      '.ai-status{position:absolute;right:4px;bottom:70px;display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;background:rgba(15,23,42,.82);color:#e0f2fe;font-size:10.5px;line-height:1.4;white-space:nowrap;box-shadow:0 4px 14px rgba(15,23,42,.28);border:1px solid rgba(125,211,252,.35);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:none;opacity:0;transform:translateY(4px);transition:opacity .2s,transform .2s;font-family:var(--ant-font,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Arial,sans-serif)}',
-      '.ai-status.show{opacity:.95;transform:none}',
-      '.ai-status i{width:6px;height:6px;border-radius:50%;background:#38bdf8;box-shadow:0 0 8px #38bdf8;display:inline-block;animation:aiDot 1.8s infinite}',
-      '@keyframes aiDot{0%,100%{opacity:1}50%{opacity:.35}}',
-      '.ai-launcher.open .ai-status{opacity:0;transform:translateY(4px)}',
       '.cw-badge{position:absolute;top:-2px;right:-2px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--color-danger,#f54a45);color:#fff;font-size:11px;line-height:18px;text-align:center;border:2px solid #fff;display:none}',
       '.cw-badge.show{display:block}',
       '.cw-row.bot.with-trace{flex-direction:column;align-items:stretch}',
@@ -500,7 +494,6 @@
   var launcherOpen = false;
   var suppressLauncherClick = false;
   var launcherClickTimer = null;
-  var statusResetTimer = null;
   var pos = { launcher: launcherPos, chat: launcherPos, go: launcherPos, video_extract: launcherPos, stock: launcherPos, product_guide: launcherPos, product_audit: launcherPos };
   var ENTRY_IDS = { chat: 'cw-entry', go: 'gw-entry', video_extract: 've-entry', stock: 'sa-entry', product_guide: 'pg-entry', product_audit: 'pa-entry' };
   var PANEL_IDS = { chat: 'cw-panel', go: 'gw-panel', video_extract: 've-panel', stock: 'sa-panel', product_guide: 'pg-panel', product_audit: 'pa-panel' };
@@ -715,29 +708,6 @@
     entry.addEventListener('pointerup', onEnd);
     entry.addEventListener('pointercancel', onEnd);
     entry.addEventListener('lostpointercapture', onEnd);
-  }
-
-  function setStatus(text, holdMs) {
-    var box = document.getElementById('ai-status');
-    var el = box ? box.querySelector('span') : null;
-    if (!box || !el) return;
-    if (statusResetTimer) { clearTimeout(statusResetTimer); statusResetTimer = null; }
-    if (!text || text === 'AI 中枢') {
-      box.classList.remove('show');
-      el.textContent = '';
-      return;
-    }
-    el.textContent = text;
-    box.classList.add('show');
-    if (holdMs) {
-      statusResetTimer = setTimeout(function () {
-        showOrHideStatus();
-      }, holdMs);
-    }
-  }
-  function showOrHideStatus() {
-    var box = document.getElementById('ai-status');
-    if (box) box.classList.remove('show');
   }
 
   function playLauncherMood(mood) {
@@ -1269,7 +1239,6 @@
     if (launcherOpen) closeLauncher();
     cancelPetIdle();
     clearPetActionState();
-    setStatus('');
     launcherPos.x = 0;
     launcherPos.y = 0;
     applyPos('launcher');
@@ -1594,12 +1563,8 @@
   function openAgent(key) {
     closeLauncher();
     playLauncherMood('happy');
-    var names = { chat: '客服', go: '围棋对战', video_extract: '视频提取', stock: '股票行情', product_guide: '商品导购', paper_writer: '论文助手', product_audit: '商品审核' };
     if (key === 'chat') {
       toggle();
-      var p = document.getElementById('cw-panel');
-      var opened = p && !p.classList.contains('hidden');
-      setStatus(opened ? '已唤醒 · 客服' : 'AI 中枢', opened ? 6000 : 0);
       return;
     }
     close();
@@ -1609,7 +1574,6 @@
     if (window.ProductGuideWidget) window.ProductGuideWidget.close();
     if (key !== 'paper_writer' && window.PaperWriterWidget) window.PaperWriterWidget.close();
     if (window.ProductAuditWidget) window.ProductAuditWidget.close();
-    setStatus('已唤醒 · ' + (names[key] || '智能体'), 6000);
     if (key === 'go') {
       if (window.GoWidget) window.GoWidget.toggle();
       return;
@@ -1618,7 +1582,7 @@
       var openVe = function () { if (window.VideoExtractWidget) window.VideoExtractWidget.toggle(); };
       if (window.VideoExtractWidget) { openVe(); return; }
       var vs = document.createElement('script');
-      vs.src = '/video_extract.js';
+      vs.src = '/video_extract.js?v=20270101b';
       vs.onload = openVe;
       document.head.appendChild(vs);
       return;
@@ -1627,7 +1591,7 @@
       var openSa = function () { if (window.StockWidget) window.StockWidget.toggle(); };
       if (window.StockWidget) { openSa(); return; }
       var ss = document.createElement('script');
-      ss.src = '/stock_agent.js';
+      ss.src = '/stock_agent.js?v=20270101b';
       ss.onload = openSa;
       document.head.appendChild(ss);
       return;
@@ -1636,7 +1600,7 @@
       var openPg = function () { if (window.ProductGuideWidget) window.ProductGuideWidget.toggle(); };
       if (window.ProductGuideWidget) { openPg(); return; }
       var ps = document.createElement('script');
-      ps.src = '/product_guide.js?v=20261229a';
+      ps.src = '/product_guide.js?v=20270101b';
       ps.onload = openPg;
       document.head.appendChild(ps);
       return;
@@ -1654,7 +1618,7 @@
       var openPa = function () { if (window.ProductAuditWidget) window.ProductAuditWidget.toggle(); };
       if (window.ProductAuditWidget) { openPa(); return; }
       var pas = document.createElement('script');
-      pas.src = '/product_audit.js';
+      pas.src = '/product_audit.js?v=20270101b';
       pas.onload = openPa;
       document.head.appendChild(pas);
     }
@@ -2597,7 +2561,6 @@
         '<span class="ai-pet-shadow" aria-hidden="true"></span>' +
         '<div class="ai-pet-bubble" id="ai-pet-bubble" aria-live="polite"></div>' +
         '<div class="ai-pet-fx" id="ai-pet-fx" aria-hidden="true"></div>' +
-        '<div class="ai-status" id="ai-status"><i></i><span></span></div>' +
         '<span class="ai-radar"></span>' +
         '<button class="ai-agent" type="button" data-agent="chat" aria-label="打开客服">' +
           '<span class="ai-agent-ico"><svg viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5 8 8 0 0 1-3.4-.8L4 20l1.6-4.6a7.5 7.5 0 1 1 14.4-3.9z"/><circle cx="9" cy="11.5" r=".7" fill="currentColor" stroke="none"/><circle cx="12.5" cy="11.5" r=".7" fill="currentColor" stroke="none"/><circle cx="16" cy="11.5" r=".7" fill="currentColor" stroke="none"/></svg></span>' +
@@ -2762,7 +2725,6 @@
           playLauncherMood('bounce');
           emitPetFx('star', 4);
           showPetBubble(pickPetLine('reset'), 1100);
-          setStatus('');
         } else {
           petResetHome();
         }

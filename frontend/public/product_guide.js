@@ -35,7 +35,6 @@
       '.pg-head{padding:12px 16px;border-bottom:1px solid #eff0f1;display:flex;align-items:center;gap:10px;flex:0 0 auto;background:#fafbfc;cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}',
       '.pg-head.pg-dragging{cursor:grabbing}',
       '.pg-title{font-size:15px;font-weight:600;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-      '.pg-tag{font-size:11px;color:#1f5f8b;background:#eef7fc;border-radius:12px;padding:3px 9px;white-space:nowrap}',
       '.pg-close{border:0;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:#646a73;padding:2px 6px;border-radius:4px}',
       '.pg-close:hover{background:#f2f3f5}',
       '.pg-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:14px 16px;background:#f7f8fa;display:flex;flex-direction:column;gap:12px}',
@@ -114,7 +113,6 @@
       '.pg-send{border:0;border-radius:7px;padding:9px 15px;font-size:13px;font-weight:500;cursor:pointer;background:#1f5f8b;color:#fff;white-space:nowrap}',
       '.pg-send:hover{background:#184b6e}',
       '.pg-send:disabled{opacity:.55;cursor:not-allowed}',
-      '.pg-hint{font-size:11px;color:#8f959e;line-height:1.5;margin-top:6px}',
       '.pg-toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:rgba(31,35,41,.84);color:#fff;padding:6px 12px;border-radius:6px;font-size:12px;z-index:7;pointer-events:none;white-space:nowrap;display:none}',
       '.pg-toast.show{display:block}',
       '.pg-fab{background:rgba(31,95,139,.74)!important}',
@@ -546,7 +544,6 @@
       history.push({ role: 'assistant', content: d.reply || '' });
       if (history.length > 12) history = history.slice(-12);
       contextIds = Array.isArray(d.context_ids) ? d.context_ids : [];
-      if (d.model_note) toast(d.model_note);
     }).catch(function (e) {
       if (wait && wait.parentNode) wait.parentNode.removeChild(wait);
       addMsg('bot', '请求失败：' + (e && e.message ? e.message : '网络异常'), 'err');
@@ -599,11 +596,10 @@
     p.innerHTML =
       '<div class="pg-head">' +
         '<div class="pg-title">商品导购智能体</div>' +
-        '<span class="pg-tag">选品助手</span>' +
         '<button class="pg-close" id="pg-close" title="收起">&times;</button>' +
       '</div>' +
       '<div class="pg-body" id="pg-body">' +
-        '<div class="pg-row bot"><div class="pg-bubble">你好，我是商品导购智能体。告诉我品类、品牌、用途或关键属性，我从商品库帮你筛选合适商品；也可以说“随便推荐几款”。</div></div>' +
+        '<div class="pg-row bot"><div class="pg-bubble">告诉我品类、品牌或用途，我从商品库帮你筛选。</div></div>' +
         '<div class="pg-samples" id="pg-samples"></div>' +
       '</div>' +
       '<div class="pg-foot">' +

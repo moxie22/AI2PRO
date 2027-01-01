@@ -13,7 +13,7 @@ export function mountWidget() {
   }
   loadPromise = new Promise((resolve) => {
     const s = document.createElement('script')
-    s.src = '/widget.js?v=20270101a'
+    s.src = '/widget.js?v=20270101b'
     s.onload = () => resolve()
     s.onerror = () => resolve()
     document.head.appendChild(s)

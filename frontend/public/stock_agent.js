@@ -46,7 +46,6 @@
       '.sa-head{padding:12px 16px;border-bottom:1px solid #eff0f1;display:flex;align-items:center;gap:10px;flex:0 0 auto;background:#fafbfc;cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}',
       '.sa-head.sa-dragging{cursor:grabbing}',
       '.sa-title{font-size:15px;font-weight:600;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-      '.sa-tag{font-size:11px;color:#7e2a30;background:#fdf0f0;border-radius:12px;padding:3px 9px;white-space:nowrap}',
       '.sa-close{border:0;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:#646a73;padding:2px 6px;border-radius:4px}',
       '.sa-close:hover{background:#f2f3f5}',
       '.sa-body{padding:14px 16px 16px;overflow:auto;display:flex;flex-direction:column;gap:12px}',
@@ -58,7 +57,6 @@
       '.sa-btn:disabled{opacity:.55;cursor:not-allowed}',
       '.sa-btn-primary{background:#7e2a30;color:#fff}',
       '.sa-btn-primary:hover{background:#682126}',
-      '.sa-hint{font-size:12px;color:#8f959e;line-height:1.5}',
       '.sa-codes{display:flex;gap:6px;flex-wrap:wrap;min-height:24px;align-items:center}',
       '.sa-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid #dee0e3;border-radius:14px;padding:3px 8px;font-size:12px;color:#1f2329;background:#fff;cursor:pointer}',
       '.sa-chip:hover{border-color:#7e2a30;color:#7e2a30}',
@@ -91,9 +89,7 @@
       '.sa-chart-wrap{border:1px solid #eff0f1;border-radius:8px;padding:8px;background:#fff;display:none}',
       '.sa-chart-wrap.show{display:block}',
       '#sa-canvas{width:100%;height:260px;display:block;cursor:crosshair}',
-      '.sa-chart-legend{display:flex;gap:12px;font-size:11px;color:#8f959e;padding:4px 2px 0;flex-wrap:wrap}',
-      '.sa-toast{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:rgba(31,35,41,.82);color:#fff;padding:6px 12px;border-radius:6px;font-size:12px;z-index:7;pointer-events:none;white-space:nowrap;display:none}',
-      '.sa-toast.show{display:block}'
+      '.sa-chart-legend{display:flex;gap:12px;font-size:11px;color:#8f959e;padding:4px 2px 0;flex-wrap:wrap}'
     ].join('');
   }
 
@@ -137,14 +133,6 @@
     if (!box) return;
     box.textContent = text || '';
     box.className = 'sa-msg' + (text ? ' show ' + (kind || 'info') : '');
-  }
-
-  function toast(text) {
-    var box = document.getElementById('sa-toast');
-    if (!box) return;
-    box.textContent = text;
-    box.classList.add('show');
-    setTimeout(function () { box.classList.remove('show'); }, 2200);
   }
 
   function api(path, payload) {
@@ -247,7 +235,6 @@
         codes = d.data.codes;
         if (code === currentCode) currentCode = '';
         renderCodes();
-        toast('已移除 ' + code.replace(/^(sh|sz)/, '').toUpperCase());
       }
     }).catch(function () {});
   }
@@ -423,7 +410,6 @@
     busy = true;
     var btn = document.getElementById('sa-query');
     if (btn) btn.disabled = true;
-    message('正在查询行情与 K 线…', 'info');
     api('/api/stock/query', { code: code, period: period }).then(function (res) {
       var d = res.data || {};
       if (!d.ok) {
@@ -497,7 +483,6 @@
     p.innerHTML =
       '<div class="sa-head">' +
         '<div class="sa-title">股票智能体</div>' +
-        '<span class="sa-tag">工具中心 · 行情查询</span>' +
         '<button class="sa-close" id="sa-close" title="收起">&times;</button>' +
       '</div>' +
       '<div class="sa-body">' +
@@ -507,7 +492,6 @@
             '<input class="sa-code-input" id="sa-code" type="text" placeholder="输入 A 股 6 位代码，例如 600519" maxlength="12">' +
             '<button class="sa-btn sa-btn-primary" id="sa-query" type="button">查看行情</button>' +
           '</div>' +
-          '<div class="sa-hint">沪深 A 股；系统按用户记住最多 5 个代码，点击下方代码可切换查看。</div>' +
         '</div>' +
         '<div class="sa-codes" id="sa-codes"></div>' +
         '<div class="sa-msg" id="sa-msg"></div>' +
@@ -526,8 +510,7 @@
           '<canvas id="sa-canvas"></canvas>' +
           '<div class="sa-chart-legend"><span>红涨绿跌 · 不复权</span><span style="color:#e6a23c">MA5</span><span style="color:#8b5cf6">MA10</span><span style="color:#3370ff">MA20</span><span id="sa-chart-source"></span></div>' +
         '</div>' +
-      '</div>' +
-      '<div class="sa-toast" id="sa-toast"></div>';
+      '</div>';
     document.body.appendChild(p);
     document.getElementById('sa-close').addEventListener('click', close);
     document.getElementById('sa-query').addEventListener('click', function () { query(); });

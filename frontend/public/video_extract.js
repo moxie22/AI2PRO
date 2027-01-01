@@ -33,14 +33,12 @@
       '.ve-head{padding:12px 16px;border-bottom:1px solid #eff0f1;display:flex;align-items:center;gap:10px;flex:0 0 auto;background:#fafbfc;cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}',
       '.ve-head.ve-dragging{cursor:grabbing}',
       '.ve-title{font-size:15px;font-weight:600;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-      '.ve-tag{font-size:11px;color:#3370ff;background:#f0f5ff;border-radius:12px;padding:3px 9px;white-space:nowrap}',
       '.ve-close{border:0;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:#646a73;padding:2px 6px;border-radius:4px}',
       '.ve-close:hover{background:#f2f3f5}',
       '.ve-body{padding:14px 16px 16px;overflow:auto;display:flex;flex-direction:column;gap:12px}',
       '.ve-label{font-size:12px;font-weight:600;color:#646a73;margin-bottom:6px}',
       '.ve-url{width:100%;min-height:64px;resize:vertical;border:1px solid #dee0e3;border-radius:6px;padding:8px 10px;font-size:13px;line-height:1.5;outline:none;font-family:inherit;color:#1f2329}',
       '.ve-url:focus{border-color:#3370ff;box-shadow:0 0 0 2px rgba(51,112,255,.12)}',
-      '.ve-hint{font-size:12px;color:#8f959e;line-height:1.5}',
       '.ve-actions{display:flex;gap:8px;align-items:center}',
       '.ve-btn{border:0;border-radius:6px;padding:8px 16px;font-size:13px;font-weight:500;cursor:pointer;transition:background .18s,opacity .18s}',
       '.ve-btn-primary{background:#3370ff;color:#fff}',
@@ -60,9 +58,7 @@
       '.ve-meta-sub{font-size:12px;color:#646a73;display:flex;gap:12px;flex-wrap:wrap}',
       '.ve-foot{display:flex;gap:8px;align-items:center}',
       '.ve-save{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;background:#3370ff;color:#fff;border-radius:6px;padding:8px 16px;font-size:13px;font-weight:500}',
-      '.ve-save:hover{background:#245bdb}',
-      '.ve-toast{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:rgba(31,35,41,.82);color:#fff;padding:6px 12px;border-radius:6px;font-size:12px;z-index:7;pointer-events:none;white-space:nowrap;display:none}',
-      '.ve-toast.show{display:block}'
+      '.ve-save:hover{background:#245bdb}'
     ].join('');
   }
 
@@ -108,14 +104,6 @@
     box.className = 've-msg' + (text ? ' show ' + (kind || 'info') : '');
   }
 
-  function toast(text) {
-    var box = document.getElementById('ve-toast');
-    if (!box) return;
-    box.textContent = text;
-    box.classList.add('show');
-    setTimeout(function () { box.classList.remove('show'); }, 2200);
-  }
-
   function fmtDuration(sec) {
     var n = Math.max(0, parseInt(sec || 0, 10));
     var m = Math.floor(n / 60), s = n % 60;
@@ -150,8 +138,7 @@
     document.getElementById('ve-meta-sub').textContent =
       (d.author ? '作者：' + d.author : '') +
       ' · 时长 ' + fmtDuration(d.duration) +
-      (d.size ? ' · ' + fmtSize(d.size) : '') +
-      ' · 平台 ' + (d.platform || '抖音');
+      (d.size ? ' · ' + fmtSize(d.size) : '');
     var save = document.getElementById('ve-save');
     save.href = d.download_url;
     save.setAttribute('download', (d.title || '抖音视频').replace(/[\\/:*?"<>|]/g, '_').slice(0, 60) + '.mp4');
@@ -169,7 +156,6 @@
     btn.disabled = true;
     btn.textContent = '提取中…';
     resetResult();
-    message('正在解析视频链接并获取无水印视频…', 'info');
     fetch('/api/video/extract', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -183,7 +169,6 @@
         }
         message('');
         renderResult(d.data);
-        toast('视频提取完成');
       }).catch(function () {
         message('网络异常，请稍后重试', 'err');
       }).then(function () {
@@ -246,14 +231,12 @@
     p.innerHTML =
       '<div class="ve-head">' +
         '<div class="ve-title">视频提取智能体</div>' +
-        '<span class="ve-tag">工具中心 · extract_video</span>' +
         '<button class="ve-close" id="ve-close" title="收起">&times;</button>' +
       '</div>' +
       '<div class="ve-body">' +
         '<div>' +
           '<div class="ve-label">视频链接</div>' +
           '<textarea class="ve-url" id="ve-url" placeholder="粘贴抖音视频链接或完整分享文案，例如 https://v.douyin.com/xxxxx/"></textarea>' +
-          '<div class="ve-hint">当前支持抖音公开视频；提取后可在下方预览并保存到本地。</div>' +
         '</div>' +
         '<div class="ve-actions">' +
           '<button class="ve-btn ve-btn-primary" id="ve-extract" type="button">提取视频</button>' +
@@ -270,8 +253,7 @@
             '<a class="ve-save" id="ve-save" href="#" download="抖音视频.mp4">保存到本地</a>' +
           '</div>' +
         '</div>' +
-      '</div>' +
-      '<div class="ve-toast" id="ve-toast"></div>';
+      '</div>';
     document.body.appendChild(p);
     document.getElementById('ve-close').addEventListener('click', close);
     document.getElementById('ve-extract').addEventListener('click', extract);

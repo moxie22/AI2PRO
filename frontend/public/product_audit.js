@@ -20,7 +20,6 @@
       '.pa-head{padding:12px 16px;border-bottom:1px solid #eff0f1;display:flex;align-items:center;gap:10px;flex:0 0 auto;background:#fafbfc;cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}',
       '.pa-head.pa-dragging{cursor:grabbing}',
       '.pa-title{font-size:15px;font-weight:600;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-      '.pa-tag{font-size:11px;color:#3370ff;background:#f0f5ff;border-radius:12px;padding:3px 9px;white-space:nowrap}',
       '.pa-close{border:0;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:#646a73;padding:2px 6px;border-radius:4px}',
       '.pa-close:hover{background:#f2f3f5}',
       '.pa-body{padding:14px 16px 16px;overflow:auto;display:flex;flex-direction:column;gap:12px}',
@@ -28,7 +27,6 @@
       '.pa-drop{border:1px dashed #c9cdd4;border-radius:8px;background:#fafbfc;padding:14px;display:flex;flex-direction:column;gap:6px;align-items:flex-start;cursor:pointer;transition:border-color .18s,background .18s}',
       '.pa-drop:hover,.pa-drop.over{border-color:#3370ff;background:#f0f5ff}',
       '.pa-file{font-size:13px;color:#1f2329;font-weight:500;word-break:break-all}',
-      '.pa-hint{font-size:12px;color:#8f959e;line-height:1.5}',
       '.pa-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}',
       '.pa-btn{border:0;border-radius:6px;padding:7px 14px;font-size:13px;font-weight:500;cursor:pointer;transition:background .18s,opacity .18s}',
       '.pa-btn-primary{background:#3370ff;color:#fff}',
@@ -50,10 +48,6 @@
       '.pa-pass{color:#00a870}',
       '.pa-review{color:#ed7b2f}',
       '.pa-reject{color:#cb2634}',
-      '.pa-table{width:100%;border-collapse:collapse;font-size:12px}',
-      '.pa-table th,.pa-table td{border:1px solid #e5e6eb;padding:5px 8px;text-align:left;vertical-align:top}',
-      '.pa-table th{background:#f7f8fa;color:#646a73;font-weight:600}',
-      '.pa-table td.num{text-align:right;white-space:nowrap}',
       '.pa-list{display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto}',
       '.pa-item{border:1px solid #eff0f1;border-radius:6px;padding:8px 10px;font-size:12px;line-height:1.6}',
       '.pa-item-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}',
@@ -67,9 +61,7 @@
       '.pa-download{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;background:#3370ff;color:#fff;border-radius:6px;padding:7px 14px;font-size:13px;font-weight:500}',
       '.pa-download:hover{background:#245bdb}',
       '.pa-download.alt{background:#f2f3f5;color:#1f2329}',
-      '.pa-download.alt:hover{background:#e5e6eb}',
-      '.pa-toast{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:rgba(31,35,41,.82);color:#fff;padding:6px 12px;border-radius:6px;font-size:12px;z-index:7;pointer-events:none;white-space:nowrap;display:none}',
-      '.pa-toast.show{display:block}'
+      '.pa-download.alt:hover{background:#e5e6eb}'
     ].join('');
   }
 
@@ -120,14 +112,6 @@
     box.className = 'pa-msg' + (text ? ' show ' + (kind || 'info') : '');
   }
 
-  function toast(text) {
-    var box = document.getElementById('pa-toast');
-    if (!box) return;
-    box.textContent = text;
-    box.classList.add('show');
-    setTimeout(function () { box.classList.remove('show'); }, 2200);
-  }
-
   function tokenHeader() {
     try {
       var t = window.localStorage.getItem('cs_auth_token');
@@ -152,7 +136,7 @@
 
   function showFile(file) {
     var el = document.getElementById('pa-file');
-    if (el) el.textContent = file ? file.name : '点击选择或拖入商品清单（.xlsx / .csv，单次最多 2000 条）';
+    if (el) el.textContent = file ? file.name : '点击选择或拖入商品清单';
     var btn = document.getElementById('pa-run');
     if (btn) btn.disabled = busy || !file;
   }
@@ -162,7 +146,6 @@
     var box = document.getElementById('pa-result');
     if (!box || !batch) return;
     var s = batch.summary || {};
-    var m = batch.maturity || {};
     var cls = function (v) {
       return v === '通过' ? 'pass' : (v === '待复核' ? 'review' : 'reject');
     };
@@ -173,9 +156,6 @@
       ['不通过', s.reject || 0, 'pa-reject']
     ].map(function (k) {
       return '<div class="pa-kpi"><div class="pa-kpi-v ' + k[2] + '">' + k[1] + '</div><div class="pa-kpi-l">' + k[0] + '</div></div>';
-    }).join('');
-    var findings = (m.findings || []).map(function (f) {
-      return '<tr><td>' + esc(f.key) + '</td><td class="num">' + f.value + '</td><td class="num">' + f.pct + '%</td><td>' + esc(f.note) + '</td></tr>';
     }).join('');
     var items = (batch.results || []).slice(0, 20).map(function (r) {
       return '<div class="pa-item"><div class="pa-item-head">'
@@ -189,18 +169,11 @@
     box.innerHTML =
       '<div class="pa-label">审核汇总 · ' + esc(batch.name || '') + '（' + esc(batch.created_at || '') + '）</div>'
       + '<div class="pa-kpis">' + kpis + '</div>'
-      + '<div class="pa-hint">语义裁决：' + (s.adjudicated_by === 'model' ? '模型裁决' : 'SOP判据确定性兜底')
-      + (s.duplicates ? ' · 同 SKU 去重跳过 ' + s.duplicates + ' 条' : '')
-      + ' · 耗时 ' + (s.elapsed_ms || 0) + ' ms</div>'
-      + '<div class="pa-label">SOP 成熟度实测</div>'
-      + '<table class="pa-table"><thead><tr><th>观察项</th><th>条数</th><th>占比</th><th>说明</th></tr></thead><tbody>'
-      + findings + '</tbody></table>'
-      + '<div class="pa-label">逐条审核结果（前 ' + Math.min(20, (batch.results || []).length) + ' 条，完整明细请下载）</div>'
+      + '<div class="pa-label">逐条结果</div>'
       + '<div class="pa-list">' + items + '</div>'
       + '<div class="pa-foot">'
-      + '<a class="pa-download" href="' + downloadUrl('/api/product-audit/report?id=' + bid + '&format=html') + '">下载审核结果报告（HTML）</a>'
-      + '<a class="pa-download alt" href="' + downloadUrl('/api/product-audit/report?id=' + bid + '&format=md') + '">下载结果报告（MD）</a>'
-      + '<a class="pa-download alt" href="' + downloadUrl('/api/product-audit/details?id=' + bid) + '">下载审核明细（Excel）</a>'
+      + '<a class="pa-download" href="' + downloadUrl('/api/product-audit/report?id=' + bid + '&format=html') + '">下载审核结果报告</a>'
+      + '<a class="pa-download alt" href="' + downloadUrl('/api/product-audit/details?id=' + bid) + '">下载审核明细</a>'
       + '</div>';
     box.classList.add('show');
     anchor();
@@ -236,7 +209,7 @@
     apiFetch('/api/product-audit/result?id=' + encodeURIComponent(id), { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (d) {
-        if (d && d.batch) { renderBatch(d.batch); toast('已载入批次 ' + id); }
+        if (d && d.batch) { renderBatch(d.batch); }
         else message('审核批次不存在', 'err');
       })
       .catch(function () { message('载入批次失败', 'err'); });
@@ -252,7 +225,6 @@
     var btn = document.getElementById('pa-run');
     btn.disabled = true;
     btn.textContent = '审核中…';
-    message('正在按 SOP 八步审核商品清单，规则比对与语义裁决进行中…', 'info');
     var form = new FormData();
     form.append('file', file);
     apiFetch('/api/product-audit/run', { method: 'POST', body: form })
@@ -269,7 +241,6 @@
                       maturity: d.maturity, results: d.results || [] });
         loadBatch(d.id);
         loadBatches();
-        toast('审核完成，可下载报告与明细');
       })
       .catch(function () { message('网络异常或审核超时，请稍后重试', 'err'); })
       .then(function () {
@@ -277,16 +248,6 @@
         btn.disabled = false;
         btn.textContent = '开始审核';
       });
-  }
-
-  function downloadSample(kind) {
-    var a = document.createElement('a');
-    a.href = downloadUrl(kind === 'maturity'
-      ? '/api/product-audit/sample/maturity' : '/api/product-audit/sample');
-    a.download = kind === 'maturity' ? '商品审核SOP成熟度100条测试清单.xlsx' : '商品审核样例清单.xlsx';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
   }
 
   function startDrag(e) {
@@ -342,25 +303,20 @@
     p.innerHTML =
       '<div class="pa-head">' +
         '<div class="pa-title">商品审核智能体</div>' +
-        '<span class="pa-tag">SOP 八步 · 规则+语义</span>' +
         '<button class="pa-close" id="pa-close" title="收起">&times;</button>' +
       '</div>' +
       '<div class="pa-body">' +
         '<div class="pa-drop" id="pa-drop">' +
           '<input type="file" id="pa-file-input" accept=".xlsx,.csv" style="display:none">' +
-          '<div class="pa-file" id="pa-file">点击选择或拖入商品清单（.xlsx / .csv，单次最多 2000 条）</div>' +
-          '<div class="pa-hint">按《商品审核SOP》执行字段、类目、不可售品类、属性、品牌、单位、违禁词与结论汇总八步审核；同 SKU 仅审最新一条。</div>' +
+          '<div class="pa-file" id="pa-file">点击选择或拖入商品清单</div>' +
         '</div>' +
         '<div class="pa-actions">' +
           '<button class="pa-btn pa-btn-primary" id="pa-run" type="button" disabled>开始审核</button>' +
-          '<button class="pa-btn pa-btn-secondary" id="pa-sample" type="button">下载 100 条样例清单</button>' +
-          '<button class="pa-btn pa-btn-secondary" id="pa-maturity" type="button">下载 SOP 成熟度 100 条测试清单</button>' +
         '</div>' +
         '<div class="pa-msg" id="pa-msg"></div>' +
         '<div class="pa-section" id="pa-result"></div>' +
         '<div class="pa-section" id="pa-batches"></div>' +
-      '</div>' +
-      '<div class="pa-toast" id="pa-toast"></div>';
+      '</div>';
     document.body.appendChild(p);
     document.getElementById('pa-close').addEventListener('click', close);
     var fileInput = document.getElementById('pa-file-input');
@@ -380,8 +336,6 @@
       showFile(fileInput.files && fileInput.files[0]);
     });
     document.getElementById('pa-run').addEventListener('click', run);
-    document.getElementById('pa-sample').addEventListener('click', function () { downloadSample('sample'); });
-    document.getElementById('pa-maturity').addEventListener('click', function () { downloadSample('maturity'); });
     document.querySelector('.pa-head').addEventListener('pointerdown', startDrag);
     window.addEventListener('resize', function () {
       if (!p.classList.contains('hidden')) anchor();

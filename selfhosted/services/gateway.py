@@ -119,7 +119,9 @@ PUBLIC_API = (
     ("/api/video", ("GET", "POST", "OPTIONS")),
     ("/api/stock", ("GET", "POST", "OPTIONS")),
     ("/api/products/guide/chat", ("POST", "OPTIONS")),
-    ("/api/product-audit", ("GET", "POST", "OPTIONS")),
+    ("/api/product-audit/info", ("GET", "OPTIONS")),
+    ("/api/product-audit/sample", ("GET", "OPTIONS")),
+    ("/api/product-audit/sample/maturity", ("GET", "OPTIONS")),
 )
 
 

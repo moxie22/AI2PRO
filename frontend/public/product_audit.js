@@ -154,7 +154,24 @@
     return fetch(url, Object.assign({}, opts, { headers: headers }));
   }
 
-  function downloadUrl(path) { return path; }
+  function downloadFile(url, name) {
+    apiFetch(url, { cache: 'no-store' })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.blob();
+      })
+      .then(function (blob) {
+        var href = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = href;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.setTimeout(function () { URL.revokeObjectURL(href); }, 3000);
+      })
+      .catch(function () { message('下载失败，请重新登录后再试', 'err'); });
+  }
 
   function showFile(file) {
     var drop = document.getElementById('pa-drop');
@@ -218,10 +235,16 @@
       + stepsHtml
       + '<div class="pa-list">' + items + '</div>'
       + '<div class="pa-foot">'
-      + '<a class="pa-download" href="' + downloadUrl('/api/product-audit/report?id=' + bid + '&format=html') + '">下载审核结果报告</a>'
-      + '<a class="pa-download alt" href="' + downloadUrl('/api/product-audit/details?id=' + bid) + '">下载审核明细</a>'
+      + '<a class="pa-download" href="/api/product-audit/report?id=' + bid + '&format=html" data-dl="商品审核结果报告.html">下载审核结果报告</a>'
+      + '<a class="pa-download alt" href="/api/product-audit/details?id=' + bid + '" data-dl="商品审核明细.xlsx">下载审核明细</a>'
       + '</div>';
     box.classList.add('show');
+    box.querySelectorAll('.pa-download').forEach(function (a) {
+      a.addEventListener('click', function (e) {
+        e.preventDefault();
+        downloadFile(a.getAttribute('href'), a.getAttribute('data-dl') || 'download');
+      });
+    });
     if (trace.length) {
       var detail = document.getElementById('pa-step-detail');
       box.querySelectorAll('.pa-step').forEach(function (btn) {

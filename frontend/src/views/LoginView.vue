@@ -71,11 +71,11 @@ const username = ref('')
 const shake = ref(false)
 const handoff = ref(false)
 const clock = ref('')
-const decryptedTitle = ref('AI2PRO')
+const decryptedTitle = ref('wuhuanjun')
 
 const CIPHER_CHARS = '01ABCDEF#@$%&*<>?/\\|=+~'
-const TARGET_TITLE = 'AI2PRO'
-const PROMPT = 'guest@ai2pro:~$'
+const TARGET_TITLE = 'wuhuanjun'
+const PROMPT = 'guest@wuhuanjun:~$'
 
 let titleTimer = null
 let clockTimer = null
@@ -159,7 +159,7 @@ function scrambleTitle() {
 
 function boot() {
   const seq = [
-    ['sys', '[BOOT] AI2PRO AUTH GATEWAY // SECURE SHELL'],
+    ['sys', '[BOOT] wuhuanjun AUTH GATEWAY // SECURE SHELL'],
     ['info', '[SYS] 安全隧道已建立 · PBKDF2-SHA256 凭据派生 · Bearer 会话'],
     ['info', '[SYS] 权限矩阵就绪：菜单级 / 按钮级访问控制']
   ]

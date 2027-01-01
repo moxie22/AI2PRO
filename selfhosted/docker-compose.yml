@@ -150,9 +150,11 @@ services:
       REDIS_PORT: "${REDIS_PORT:-6379}"
       REDIS_DB: "${REDIS_DB:-0}"
       REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
+      SITE_DIST_DIR: /app/web_dist
     volumes:
       - ./data:/app/data
       - ./services:/app/services:ro
+      - ../web/dist:/app/web_dist
     restart: unless-stopped
 
   file:

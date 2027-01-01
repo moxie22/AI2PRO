@@ -22,7 +22,8 @@ _VALUES = {}
 _ORDER = []
 MAX_ENTRIES = 32
 _REDIS_TTL = 3600
-_MAX_REDIS_BYTES = 4 * 1024 * 1024
+# 压缩后上限 24MB：大对象由 db._pack 做 gzip+base64，跨服务共享，不再因 4MB 门槛退化为本地重算
+_MAX_REDIS_BYTES = 24 * 1024 * 1024
 
 
 def version():
@@ -59,7 +60,7 @@ def get(key):
         if client is not None:
             raw = client.get("cs:calc:%s:%s" % (ver, key))
             if raw is not None:
-                val = json.loads(raw)
+                val = db._unpack(raw)
                 _put(key, ver, val)
                 return val
     except Exception:
@@ -76,8 +77,8 @@ def set(key, value, expected_ver=None):
         _put(key, ver, value)
         client = db._redis()
         if client is not None:
-            raw = json.dumps(value, ensure_ascii=False)
-            if len(raw.encode("utf-8")) <= _MAX_REDIS_BYTES:
+            raw = db._pack(value)
+            if len(raw) <= _MAX_REDIS_BYTES:
                 client.set("cs:calc:%s:%s" % (ver, key), raw, ex=_REDIS_TTL)
         return True
     except Exception:

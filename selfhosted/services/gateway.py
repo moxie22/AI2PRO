@@ -25,8 +25,8 @@ import admin_view
 import auth
 
 PORT = int(os.environ.get("PORT", "8100"))
-# 请求体上限 40MB：覆盖最大 30MB 本体导入 multipart，阻断超大请求耗尽内存
-MAX_BODY = 40 * 1024 * 1024
+# 请求体上限 80MB：覆盖首页视频上传（≤80MB）与 30MB 本体导入 multipart，阻断超大请求耗尽内存
+MAX_BODY = 80 * 1024 * 1024
 # 静态回退开关：默认关闭（纯 API）；回滚时置 on 恢复原直出。
 STATIC_FALLBACK = os.environ.get("STATIC_FALLBACK", "off").strip().lower() == "on"
 
@@ -45,6 +45,7 @@ SECURITY_HEADERS = (
 # 登录爆破防护由 auth 模块按失败次数统计（成功登录不占额度），此处只限公开业务接口。
 RATE_LIMITS = (
     ("/api/auth/login", "POST", 30, 60),
+    ("/api/site-config", "POST", 10, 60),
     ("/api/chat/file/upload", "POST", 20, 60),
     ("/api/chat", "POST", 60, 60),
     ("/api/go", None, 120, 60),
@@ -100,6 +101,7 @@ def rate_check(path, method, ip):
 PUBLIC_API = (
     ("/api/auth/login", ("POST",)),
     ("/api/config", ("GET",)),
+    ("/api/site-config", ("GET", "OPTIONS")),
     ("/api/widget-skin", ("GET", "OPTIONS")),
     ("/api/chat", ("POST",)),
     ("/api/chat/file/upload", ("POST",)),

@@ -23,6 +23,10 @@ from http.server import BaseHTTPRequestHandler
 
 import tools
 import db
+
+# 服务启动后异步预热共享缓存，避免用户首个请求触发 53MB 本体全表重扫
+db.warm_cache_async()
+
 from agent_prompt import default_agent, DEFAULT_MAIN_PROMPTS
 
 # agent_prompt 导入时把父目录插到搜索路径首位，使后续业务模块误加载镜像内旧文件；
@@ -245,6 +249,7 @@ API_ROUTES = (
     ("/api/go", "go"),
     ("/api/file", "file"),
     ("/api/widget-skin", "admin"),
+    ("/api/site-config", "admin"),
     ("/api/changelog", "admin"),
     ("/api/config", "admin"),
     ("/api/status", "admin"),

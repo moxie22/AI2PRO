@@ -87,6 +87,18 @@ export const api = {
   assignUserRoles: (id, role_ids) => postJson('/api/users/roles', { id, role_ids }),
 
   config: () => getJson('/api/config'),
+  siteConfig: () => getJson('/api/site-config'),
+  saveSiteConfig: (formData) => {
+    const headers = authHeaders()
+    delete headers['Content-Type']
+    return fetch('/api/site-config', { method: 'POST', headers, body: formData })
+      .then(async (r) => {
+        let data = {}
+        try { data = await r.json() } catch (e) { data = {} }
+        if (r.status === 401) onUnauthorized()
+        return { ok: r.ok, status: r.status, data }
+      })
+  },
   widgetSkin: () => getJson('/api/widget-skin'),
   saveWidgetSkin: (payload) => postJson('/api/widget-skin', payload),
   resetWidgetSkin: () => sendJson('/api/widget-skin', 'DELETE'),

@@ -42,6 +42,7 @@ export const VIEW_PERM = {
   tools: 'menu:tools',
   skills: 'menu:skills',
   agents: 'menu:agents',
+  'system-config': 'menu:system-config',
   users: 'menu:users',
   roles: 'menu:roles',
   permissions: 'menu:permissions',

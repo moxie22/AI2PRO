@@ -10,7 +10,9 @@ Redis 连接参数：REDIS_HOST、REDIS_PORT、REDIS_PASSWORD、REDIS_DB，密�
 Redis 缓存本体、商品、配置、知识库四类热点，进程内再缓存已解析对象；缺参数或连接失败时静默降级直读。
 运行态数据（口令、库名）不进仓库，只留在服务器环境变量。
 """
+import base64
 import datetime
+import gzip
 import json
 import os
 import queue
@@ -48,9 +50,37 @@ _L1 = {}
 _ONTOLOGY_NAV = None
 _L1_TTL = 3600
 _L2_TTL = 600
+_L2_ONTOLOGY_TTL = 3600
 _REDIS_RETRY = 30
 _redis_client = None
 _redis_checked_at = 0.0
+# 大对象压缩后写 Redis：53MB 本体 gzip 后约数 MB，跨服务共享且容器重启无需全表重扫
+_PACK_THRESHOLD = 256 * 1024
+_GZ_MARK = "GZ1:"
+# 版本号进程内短缓存：把每次读取的 Redis GET 降到最多 1 次 / 2 秒，写入侧立即失效
+_VER_CACHE = {}
+_VER_TTL = 2.0
+_VER_LOCK = threading.Lock()
+
+
+def _pack(value):
+    """序列化缓存值；超过阈值用 gzip+base64 压缩，保持纯 ASCII 兼容 decode_responses。"""
+    raw = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    if len(raw) >= _PACK_THRESHOLD:
+        try:
+            return _GZ_MARK + base64.b64encode(
+                gzip.compress(raw.encode("utf-8"), compresslevel=1)
+            ).decode("ascii")
+        except Exception:
+            pass
+    return raw
+
+
+def _unpack(raw):
+    """反序列化缓存值，兼容压缩格式与历史未压缩 JSON。"""
+    if isinstance(raw, str) and raw.startswith(_GZ_MARK):
+        return json.loads(gzip.decompress(base64.b64decode(raw[len(_GZ_MARK):])).decode("utf-8"))
+    return json.loads(raw)
 
 # 慢查询观测：超过阈值把 SQL 摘要写入 data/slow_sql.log，不依赖 MySQL SUPER 权限。
 SLOW_SQL_MS = max(1, int(os.environ.get("SLOW_SQL_MS", "300") or 300))
@@ -112,12 +142,20 @@ def _redis():
 
 def _cache_version(key):
     """返回 Redis 中的缓存版本号；Redis 不可用时返回 None。"""
+    now = time.time()
+    with _VER_LOCK:
+        hit = _VER_CACHE.get(key)
+        if hit is not None and hit[0] > now:
+            return hit[1]
     client = _redis()
     if client is None:
         return None
     try:
         val = client.get(CACHE_VER_PREFIX + key)
-        return val if val is not None else "0"
+        val = val if val is not None else "0"
+        with _VER_LOCK:
+            _VER_CACHE[key] = (now + _VER_TTL, val)
+        return val
     except Exception:
         return None
 
@@ -138,14 +176,14 @@ def _cache_get(key):
         raw = client.get(key)
         if raw is None:
             return None
-        val = json.loads(raw)
+        val = _unpack(raw)
         _L1[key] = (now + _L1_TTL, ver, val)
         return val
     except Exception:
         return None
 
 
-def _cache_set(key, value):
+def _cache_set(key, value, ttl=None):
     """写进程内对象缓存与 Redis；Redis 失败静默忽略。"""
     import time
     client = _redis()
@@ -154,7 +192,7 @@ def _cache_set(key, value):
     if client is None:
         return
     try:
-        client.set(key, json.dumps(value, ensure_ascii=False), ex=_L2_TTL)
+        client.set(key, _pack(value), ex=ttl or _L2_TTL)
     except Exception:
         pass
 
@@ -165,6 +203,9 @@ def _cache_del(key):
     if key == CACHE_ONTOLOGY:
         _ONTOLOGY_NAV = None
     _L1.pop(key, None)
+    with _VER_LOCK:
+        _VER_CACHE.pop(key, None)
+        _VER_CACHE.pop(CACHE_GOV_ALL, None)
     _bump_gov_version()
     client = _redis()
     if client is None:
@@ -178,6 +219,8 @@ def _cache_del(key):
 
 def _bump_gov_version():
     """递增治理计算缓存版本，并清空当前进程的计算结果。"""
+    with _VER_LOCK:
+        _VER_CACHE.pop(CACHE_GOV_ALL, None)
     try:
         import calc_cache
         calc_cache.clear()
@@ -907,11 +950,10 @@ def load_config():
     conn = _connect()
     try:
         with conn.cursor() as cur:
-            cur.execute("SELECT `key`, `value` FROM config")
+            cur.execute("SELECT `key`, `value` FROM config WHERE `key` NOT LIKE %s AND `key` <> %s",
+                        (_INDEX_PREFIX + "%", _INDEX_META))
             out = {}
             for key, value in cur.fetchall():
-                if str(key).startswith(_INDEX_PREFIX) or key == _INDEX_META:
-                    continue
                 try:
                     out[key] = json.loads(value)
                 except Exception:
@@ -1707,6 +1749,16 @@ def load_ontology():
     cached = _l1_get(CACHE_ONTOLOGY)
     if cached is not None:
         return cached
+    client = _redis()
+    if client is not None:
+        try:
+            raw = client.get(CACHE_ONTOLOGY)
+            if raw is not None:
+                out = _unpack(raw)
+                _l1_set(CACHE_ONTOLOGY, out)
+                return out
+        except Exception:
+            pass
     conn = _connect()
     try:
         with conn.cursor() as cur:
@@ -1718,9 +1770,52 @@ def load_ontology():
                 except Exception:
                     continue
             _l1_set(CACHE_ONTOLOGY, out)
+            client = _redis()
+            if client is not None:
+                try:
+                    client.set(CACHE_ONTOLOGY, _pack(out), ex=_L2_ONTOLOGY_TTL)
+                except Exception:
+                    pass
             return out
     finally:
         conn.close()
+
+
+def warm_cache_async():
+    """后台预热共享缓存：分布式锁确保多服务并发启动只压缩一次大对象。
+
+    容器重启后用户首个请求直接命中 Redis 压缩缓存，避免 53MB 本体全表重扫。
+    """
+    if not mysql_enabled() or os.environ.get("CACHE_WARM", "1").strip().lower() != "1":
+        return
+    def _run():
+        client = _redis()
+        if client is None:
+            return
+        try:
+            if client.get(CACHE_ONTOLOGY) is not None and client.get(CACHE_PRODUCTS) is not None:
+                return
+            if not client.set("cs:warm_lock", "1", nx=True, ex=120):
+                for _ in range(40):
+                    time.sleep(0.25)
+                    if client.get(CACHE_ONTOLOGY) is not None:
+                        return
+                return
+        except Exception:
+            return
+        try:
+            load_config()
+            load_products()
+            ensure_ontology_search_index()
+            load_ontology()
+        except Exception:
+            pass
+        finally:
+            try:
+                client.delete("cs:warm_lock")
+            except Exception:
+                pass
+    threading.Thread(target=_run, daemon=True, name="cs-cache-warm").start()
 
 
 # ---------- 本体品类穿透（规格 036） ----------

@@ -5,6 +5,7 @@
 build_status 逻辑与 server.py 一致，START_TIME 用本服务进程启动时间。
 """
 import json
+import re
 import time
 import datetime
 import urllib.request
@@ -25,8 +26,30 @@ import visitlog
 import changelog_service
 import auth
 import widget_skin
+import site_config
 
 START_TIME = time.time()
+
+
+def _parse_multipart(body, boundary):
+    """解析 multipart/form-data，返回 {field: bytes}。仅用于站点配置上传。"""
+    if not boundary:
+        raise ValueError("缺少 multipart boundary")
+    delim = b"--" + boundary.encode("latin-1")
+    parts = {}
+    for chunk in body.split(delim):
+        if not chunk or chunk in (b"--\r\n", b"--", b"\r\n"):
+            continue
+        head, sep, data = chunk.lstrip(b"\r\n").partition(b"\r\n\r\n")
+        if not sep:
+            continue
+        m = re.search(rb'name="([^"]+)"', head)
+        if not m:
+            continue
+        if data.endswith(b"\r\n"):
+            data = data[:-2]
+        parts[m.group(1).decode("utf-8", "ignore")] = data
+    return parts
 
 
 def _file_service_request(method, path, payload=None, timeout=30):
@@ -248,6 +271,8 @@ class Handler(ServiceHandler):
             self._send(200, cfg)
         elif path == "/api/widget-skin":
             self._send(200, widget_skin.effective())
+        elif path == "/api/site-config":
+            self._send(200, site_config.effective())
         elif path == "/api/widget-skin/image":
             found = widget_skin.image()
             if not found:
@@ -463,6 +488,38 @@ class Handler(ServiceHandler):
                 self._send(400, {"error": str(e)})
                 return
             self._send(200, {"ok": True, "widget_skin": skin})
+            return
+        if path == "/api/site-config":
+            length = int(self.headers.get("Content-Length", "0") or 0)
+            if length > site_config.MAX_VIDEO_BYTES + 4 * 1024 * 1024:
+                self._send(413, {"error": "上传内容超过限制"})
+                return
+            raw = self.rfile.read(length) if length else b""
+            ctype = self.headers.get("Content-Type", "")
+            try:
+                if ctype.startswith("multipart/form-data"):
+                    m = re.search(r'boundary="?([^";\s]+)"?', ctype)
+                    parts = _parse_multipart(raw, m.group(1) if m else "")
+                    site_name = parts.get("site_name", b"").decode("utf-8", "ignore")
+                    video = parts.get("video")
+                    poster = parts.get("poster")
+                else:
+                    data = json.loads(raw or b"{}")
+                    if not isinstance(data, dict):
+                        raise ValueError("invalid json")
+                    site_name = data.get("site_name", "")
+                    video = poster = None
+                cfg = site_config.save(
+                    site_name=site_name, video=video, poster=poster,
+                    updated_by=self.headers.get("X-Auth-User") or "",
+                )
+            except ValueError as e:
+                self._send(400, {"error": str(e)})
+                return
+            except Exception as e:
+                self._send(500, {"error": "保存站点配置失败：" + str(e)[:120]})
+                return
+            self._send(200, {"ok": True, "site_config": cfg})
             return
         if path == "/api/config":
             length = int(self.headers.get("Content-Length", "0"))

@@ -402,12 +402,23 @@ def preview_skill(skill, sample_input=""):
     }
 
 
+USAGE_CACHE_PREFIX = "cs:skill:usage_stats:"
+USAGE_CACHE_TTL = 60
+
+
 def usage_stats(limit=1000):
-    """从对话链路日志统计技能命中次数与最近调用记录。"""
+    """从对话链路日志统计技能命中次数与最近调用记录；Redis 缓存 60 秒避免全表 LIKE 扫描。"""
+    lim = int(max(1, min(5000, limit)))
     try:
         import db
         if not db.mysql_enabled():
             return {"items": [], "total_calls": 0}
+        client = db._redis()
+        ck = USAGE_CACHE_PREFIX + str(lim)
+        if client is not None:
+            raw = client.get(ck)
+            if raw is not None:
+                return db._unpack(raw)
         conn = db._connect()
         try:
             with conn.cursor() as cur:
@@ -447,6 +458,12 @@ def usage_stats(limit=1000):
                 "tools": info.get("tools") or [],
                 "steps": [s.get("name") for s in (info.get("steps") or []) if isinstance(s, dict)],
             })
-    return {"items": sorted(counts.values(), key=lambda x: -x["call_count"]),
-            "total_calls": sum(x["call_count"] for x in counts.values()),
-            "records": records}
+    out = {"items": sorted(counts.values(), key=lambda x: -x["call_count"]),
+           "total_calls": sum(x["call_count"] for x in counts.values()),
+           "records": records}
+    try:
+        if client is not None:
+            client.set(ck, db._pack(out), ex=USAGE_CACHE_TTL)
+    except Exception:
+        pass
+    return out

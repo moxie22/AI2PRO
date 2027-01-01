@@ -1,31 +1,117 @@
-# Linux 容器编排专用入口：对外单端口 8000。
-# 静态文件走挂载的 frontend/dist，/api/* 反代到同网络内的 gateway 容器。
-:8000 {
-	root * /srv/dist
+{
+	log {
+		output file /opt/cs-bot/caddy/caddy.log
+	}
+}
+
+(cs_site) {
+	root * /opt/cs-bot/web/dist
 	encode gzip
 
+	header -Server
+	header X-Content-Type-Options "nosniff"
+	header X-Frame-Options "SAMEORIGIN"
+	header Referrer-Policy "no-referrer"
+	header Permissions-Policy "camera=(), microphone=(self), geolocation=()"
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	header X-Permitted-Cross-Domain-Policies "none"
+
+	# 阻断历史备份、敏感文件与隐藏路径被公网直读
+	@backup {
+		path_regexp backup \.(bak|old|orig|swp|tmp|sql|env|tar\.gz|tgz|zip|log|py|sh)|\/\.
+	}
+	handle @backup {
+		respond 404
+	}
+	# 公开配置类接口禁止中间缓存，避免令牌与运行配置滞留代理/CDN
+	@nocache {
+		path /api/config /api/widget-skin /api/baseline /api/connectors/config /api/changelog
+	}
+	header @nocache Cache-Control "no-store"
+	header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+
+	request_body {
+		max_size 40MB
+	}
+
+	handle /api/connectors* {
+		reverse_proxy 127.0.0.1:8107 {
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Host {host}
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+
 	handle /api/* {
-		reverse_proxy gateway:8000
+		reverse_proxy 127.0.0.1:8100 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
+	handle /assets/* {
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	handle /pets/* {
+		header Cache-Control "public, max-age=86400"
+		file_server
 	}
 
 	handle /widget.js {
+		header Cache-Control "no-cache"
 		file_server
 	}
 	handle /go.js {
+		header Cache-Control "no-cache"
+		file_server
+	}
+	handle /video_extract.js {
+		header Cache-Control "no-cache"
+		file_server
+	}
+	handle /stock_agent.js {
+		header Cache-Control "no-cache"
+		file_server
+	}
+	handle /product_guide.js {
+		header Cache-Control "no-cache"
+		file_server
+	}
+	handle /paper_writer.js {
+		header Cache-Control "no-cache"
 		file_server
 	}
 	handle /earth.gif {
+		header Cache-Control "public, max-age=3600"
 		file_server
 	}
 	handle /hero.mp4 {
+		header Cache-Control "public, max-age=3600"
 		file_server
 	}
 	handle /hero-poster.jpg {
+		header Cache-Control "public, max-age=3600"
+		file_server
+	}
+
+	handle /index.html {
+		header Cache-Control "no-cache"
+		rewrite * /index-merged.html
 		file_server
 	}
 
 	handle {
-		try_files {path} /index.html
+		header Cache-Control "no-cache"
+		try_files {path} /index-merged.html
 		file_server
 	}
+}
+
+:8000 {
+	redir https://wuhuanjun.com{uri} 308
+}
+
+wuhuanjun.com, www.wuhuanjun.com {
+	import cs_site
 }

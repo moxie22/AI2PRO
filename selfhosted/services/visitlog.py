@@ -6,6 +6,7 @@
 """
 import datetime
 import json
+import os
 import uuid
 
 import db
@@ -392,14 +393,23 @@ def conversation_detail(trace_id):
     return out
 
 
+_TREND_30D_CACHE = {"mtime": None, "data": []}
+
+
 def _update_trend_30d():
-    """近 30 天代码更新频率，按提交作者分为 moxie22、zkk-bot 与总线。"""
+    """近 30 天代码更新频率，按提交作者分为 moxie22、zkk-bot 与总线。
+
+    更新日志数据文件按 mtime 复用解析结果，避免每次看板请求重复解析 81KB JSON。
+    """
     try:
         import changelog_service
+        st = os.stat(changelog_service.DATA_FILE)
+        if _TREND_30D_CACHE["mtime"] == st.st_mtime_ns:
+            return _TREND_30D_CACHE["data"]
         with open(changelog_service.DATA_FILE, encoding="utf-8") as f:
             raw = json.load(f)
     except Exception:
-        return []
+        return _TREND_30D_CACHE["data"] or []
     days = raw.get("days") if isinstance(raw, dict) else None
     if not isinstance(days, list):
         return []
@@ -424,6 +434,8 @@ def _update_trend_30d():
         d = (today - datetime.timedelta(days=i)).strftime("%Y-%m-%d")
         c = by_date.get(d, {"moxie22": 0, "zkk-bot": 0, "total": 0})
         out.append({"date": d, "moxie22": c["moxie22"], "zkk-bot": c["zkk-bot"], "total": c["total"]})
+    _TREND_30D_CACHE["mtime"] = st.st_mtime_ns
+    _TREND_30D_CACHE["data"] = out
     return out
 
 

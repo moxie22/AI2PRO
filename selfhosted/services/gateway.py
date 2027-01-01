@@ -14,8 +14,7 @@ import os
 import json
 import threading
 import time
-import urllib.request
-import urllib.error
+import http.client
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlparse
@@ -140,6 +139,24 @@ def is_sensitive(path):
     return path.startswith(("/api/auth/", "/api/users", "/api/permissions", "/api/roles"))
 
 
+# 线程本地上游长连接：复用业务服务 TCP 连接，避免每次转发新建连接与 TIME_WAIT 堆积。
+_UPSTREAM_LOCAL = threading.local()
+
+
+def _upstream_conn(host, port):
+    conn = getattr(_UPSTREAM_LOCAL, "conn", None)
+    if conn is not None and (conn.host, conn.port) != (host, port):
+        try:
+            conn.close()
+        except Exception:
+            pass
+        conn = None
+    if conn is None:
+        conn = http.client.HTTPConnection(host, port, timeout=600)
+        _UPSTREAM_LOCAL.conn = conn
+    return conn
+
+
 def _bearer_token(headers):
     """仅接受 Authorization Bearer：不接受 Cookie 认证，消除跨站请求伪造入口。"""
     value = headers.get("Authorization", "")
@@ -170,8 +187,8 @@ class Gateway(BaseHTTPRequestHandler):
         # 后台接口与页面同源，不开放跨域；仅访客公开接口保留 CORS 供客服组件嵌入
         if public:
             self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Access-Control-Allow-Headers",
-                             "Content-Type, X-API-Key, Authorization")
+            # 公开嵌入接口只接受内容类型，不向跨域页面宣告可携带凭证头
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
         if isinstance(body, bytes) and len(body) > 1024 * 1024:
             self.send_header("Accept-Ranges", "bytes")
@@ -235,7 +252,6 @@ class Gateway(BaseHTTPRequestHandler):
         """把当前请求原样转发到目标服务，并原样回传响应。"""
         port = SERVICE_PORTS[service]
         host = service_host(service)
-        url = "http://%s:%d%s" % (host, port, self.path)
         try:
             length = int(self.headers.get("Content-Length", "0") or "0")
         except ValueError:
@@ -271,27 +287,29 @@ class Gateway(BaseHTTPRequestHandler):
         incoming_host = self.headers.get("Host")
         if incoming_host:
             headers["X-Forwarded-Host"] = incoming_host
-        req = urllib.request.Request(url, data=body, headers=headers, method=self.command)
-        try:
-            with urllib.request.urlopen(req, timeout=600) as resp:
+        for attempt in range(2):
+            conn = _upstream_conn(host, port)
+            try:
+                conn.request(self.command, self.path, body=body, headers=headers)
+                resp = conn.getresponse()
                 payload = resp.read()
-                ctype = resp.headers.get("Content-Type", "application/json; charset=utf-8")
-                extra = tuple((k, resp.headers[k]) for k in
+                ctype = resp.getheader("Content-Type", "application/json; charset=utf-8")
+                extra = tuple((k, resp.getheader(k)) for k in
                               ("Content-Disposition", "Content-Range", "Accept-Ranges")
-                              if resp.headers.get(k))
+                              if resp.getheader(k))
                 self._send(resp.status, payload, ctype, public=public, sensitive=sensitive,
                            extra_headers=extra)
-        except urllib.error.HTTPError as e:
-            payload = e.read()
-            ctype = e.headers.get("Content-Type", "application/json; charset=utf-8")
-            extra = tuple((k, e.headers[k]) for k in
-                          ("Content-Disposition", "Content-Range", "Accept-Ranges")
-                          if e.headers.get(k))
-            self._send(e.code, payload, ctype, public=public, sensitive=sensitive,
-                       extra_headers=extra)
-        except urllib.error.URLError as e:
-            self._send(502, {"error": "service unavailable", "service": service,
-                             "detail": str(e.reason)[:200]}, public=public, sensitive=sensitive)
+                return
+            except (http.client.HTTPException, OSError) as e:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+                _UPSTREAM_LOCAL.conn = None
+                if attempt:
+                    self._send(502, {"error": "service unavailable", "service": service,
+                                     "detail": str(e)[:200]}, public=public, sensitive=sensitive)
+                    return
 
     def _static(self, path):
         """回滚专用：原静态直出逻辑，默认不参与新链路。"""
@@ -327,6 +345,14 @@ class Gateway(BaseHTTPRequestHandler):
     def _auth_gate(self, path, method, real_ip=""):
         """后台接口统一验登录态与权限，返回 (user, error_response)。"""
         if is_public_api(path, method):
+            # 公开接口允许访客免登录，但登录用户仍解析凭证并透传身份，
+            # 避免客服、围棋、审核样例等公开链路丢失 owner 与审计归属。
+            token = _bearer_token(self.headers)
+            if token:
+                try:
+                    return auth.get_session(token), None
+                except Exception:
+                    return None, None
             return None, None
         token = _bearer_token(self.headers)
         user = auth.get_session(token)

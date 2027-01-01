@@ -82,7 +82,8 @@ def rate_check(path, method, ip):
                     # 先清过期，再按最近命中时间强制淘汰最旧一批，避免海量来源 IP 撑爆内存
                     for k in [k for k, v in _RATE_BUCKETS.items() if not v or now - v[-1] > 600]:
                         _RATE_BUCKETS.pop(k, None)
-                    excess = len(_RATE_BUCKETS) - RATE_BUCKET_MAX_KEYS
+                    # 为当前请求预留一个槽位，确保写入后总量严格不超过上限
+                    excess = len(_RATE_BUCKETS) + 1 - RATE_BUCKET_MAX_KEYS
                     if excess > 0:
                         for k in sorted(_RATE_BUCKETS, key=lambda x: _RATE_BUCKETS[x][-1])[:excess]:
                             _RATE_BUCKETS.pop(k, None)

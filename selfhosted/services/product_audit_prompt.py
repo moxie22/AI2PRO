@@ -10,35 +10,38 @@ import re
 import urllib.error
 import urllib.request
 
-MAX_PROMPT_CHARS = 2000
-MAX_SYSTEM_CHARS = 8000
+from pathlib import Path
+
+SOP_FILE = Path(__file__).resolve().parent / "audit_data" / "商品审核SOP.md"
+MAX_PROMPT_CHARS = 24000
+MAX_SYSTEM_CHARS = 32000
 AGENT_ID = "product_audit"
 AGENT_NAME = "商品审核智能体"
-DATA_SOURCES = ("商品治理结果（类目池/属性池/单位池/品牌池）", "违禁词与不可售品牌品类清单", "商品审核SOP")
+DATA_SOURCES = ("商品治理结果（类目池/属性池/单位池/品牌池）", "违禁词与不可售品牌品类清单", "商品审核SOP全文")
 
-DEFAULT_MAIN_PROMPT = (
-    "你是商品准入审核员，对供应商推送的待审商品逐条审核，判断能否进入商品库，输出结论、依据原文和修改要求。\n"
-    "最终结论只有通过、待复核、不通过三种；只做入库审核，不判断是否上架，不修改商品数据，不擅自新增清单之外的规则。\n"
-    "按顺序执行八个步骤：1 字段核验、2 类目核验、3 不可售品类核验（3-1 规则精确命中，3-2 AI语义相似）、"
-    "4 商品属性核验、5 品牌核验、6 单位核验、7 违禁词核验、8 结论汇总。\n"
-    "步骤 1、2、3、5、7 的审核结论模板原样写进「说明」行；步骤 4、5、6 的待治理写进「待治理」行，不改变最终结论；"
-    "某一步不通过不终止后续步骤，最终结论按步骤 8 合并。\n"
-    "步骤 3-2 仅依据 SOP 三条判据语义判断：①品类名与路径任一级相同/已确认别名；②品类名是路径某级上下位词或作为构词成分出现在路径里；"
-    "③判断依据原文里的商品例词出现在类目路径、标题、详情、属性值里。任一成立判待复核。\n"
-    "硬约束：违禁词按词级精确命中不做语义推断，只查类目名与商品标题；影响场景为仅类目名的只查类目名；"
-    "放行只认白名单写明的保护词并记录保护词、规则族、放行理由，保护不得扩大解释；"
-    "命中禁售/违禁不通过必须引用判断依据原文；字段缺失标记后继续审核。"
-    "比对前统一去首尾空格、全角转半角、英文不分大小写、中文括号转半角；类目名与属性名按原文比对，不做同义改写。"
-)
 
-SEMANTIC_SYSTEM = (
-    "你是商品准入审核的语义判别器，只按给定三条判据判断「不可售品类」与「待审商品类目信息」是否高度相似，不新增规则。\n"
-    "判据①：品类名与类目完整路径任一级名称相同，或互为系统已确认的同义写法、别名；\n"
-    "判据②：品类名是路径某级的上下位词，或作为构词成分出现在类目路径里；\n"
-    "判据③：该品类判断依据原文里的商品例词出现在类目路径、标题、详情、属性值里。\n"
-    "任一判据成立即输出 true；三项均不成立输出 false。例词仅作为同词出现，不按字面相似扩大命中范围。\n"
+def full_sop():
+    """读取《商品审核SOP》原文，作为系统提示词上下文直接提供给模型，不做缩写。"""
+    try:
+        return SOP_FILE.read_text(encoding="utf-8").strip()
+    except Exception:
+        return ""
+
+
+FULL_SOP = full_sop()
+DEFAULT_MAIN_PROMPT = FULL_SOP
+
+SEMANTIC_OUTPUT = (
     "只输出 JSON 对象：{\"decisions\":[{\"id\":1,\"hit\":true,\"criteria\":[\"①\"],\"reason\":\"一句话\"}]}，不要代码块与其他文字。"
 )
+
+
+def semantic_system():
+    return ("以下是《商品审核SOP》全文，作为本次判定的系统提示词上下文，严格按原文执行，不新增规则：\n\n"
+            + FULL_SOP + "\n\n"
+            + "本次仅执行步骤 3-2 的语义裁决：按 SOP 步骤 3-2 三条判据判断候选是否高度相似，"
+              "任一判据成立输出 true，三项均不成立输出 false；例词仅作为同词出现，不按字面相似扩大命中范围。\n"
+            + SEMANTIC_OUTPUT)
 
 
 def _safe_float(value, default, lo, hi):
@@ -50,12 +53,16 @@ def _safe_float(value, default, lo, hi):
 
 def default_product_audit_agent(saved=None):
     saved = saved if isinstance(saved, dict) else {}
+    prompt = str(saved.get("main_prompt") or "")
+    # 旧配置保存的是缩写版提示词，自动升级为完整 SOP 原文；用户自行扩充的完整版本保留
+    if not prompt or ("示例一" not in prompt and len(prompt) < 6000):
+        prompt = DEFAULT_MAIN_PROMPT
     return {
         "id": AGENT_ID,
         "name": AGENT_NAME,
-        "desc": "按商品审核SOP执行八步准入审核，规则类步骤调用确定性工具，语义类步骤调用模型裁决，输出报告与明细。",
+        "desc": "按《商品审核SOP》原文执行准入审核，输出报告与明细。",
         "enabled": bool(saved.get("enabled", True)),
-        "main_prompt": str(saved.get("main_prompt") or DEFAULT_MAIN_PROMPT),
+        "main_prompt": prompt,
         "temperature": _safe_float(saved.get("temperature"), 0.1, 0, 2),
         "max_tokens": int(_safe_float(saved.get("max_tokens"), 800, 100, 2000)),
     }
@@ -87,12 +94,13 @@ def validate_product_audit_agent(agent):
 def build_system_prompt(agent):
     cfg = default_product_audit_agent(agent)
     rules_block = (
-        "【执行方式】先由系统按 SOP 步骤 1、2、3-1、4、5、6、7、8 调用确定性工具完成规则比对，"
-        "并逐条提供规则原文、命中词、命中字段、放行保护词与待治理项；步骤 3-2 由规则层召回候选证据后交模型裁决。\n"
+        "\n\n【执行方式】系统按 SOP 原文调用确定性工具完成规则比对，"
+        "并逐条提供规则原文、命中词、命中字段、放行保护词与待治理项；"
+        "SOP 中标注为 AI 语义判断的环节，由规则层召回候选证据后交模型裁决。\n"
         "【证据口径】只引用系统规则原文与清单数据，不得凭记忆补规则；规则原文查不到的写明缺哪一项。\n"
         "【输出口径】按 SOP 输出模板给出汇总行与逐条商品段：结论、步骤结论、类目、品牌、销售单位、命中、放行、说明、待治理、修改要求。"
     )
-    text = str(cfg["main_prompt"]) + "\n" + rules_block
+    text = str(cfg["main_prompt"]) + rules_block
     truncated = len(text) > MAX_SYSTEM_CHARS
     return text[:MAX_SYSTEM_CHARS], truncated
 
@@ -106,6 +114,8 @@ def preview_product_audit_agent(cfg, data):
     system, truncated = build_system_prompt(agent)
     return {
         "agent": AGENT_ID,
+        "sop_included": FULL_SOP in system,
+        "sop_chars": len(FULL_SOP),
         "main_prompt_chars": len(agent["main_prompt"]),
         "system": system,
         "system_chars": len(system),
@@ -147,7 +157,7 @@ def semantic_adjudicate_batch(items, agent=None):
     payload = {
         "model": model,
         "messages": [
-            {"role": "system", "content": SEMANTIC_SYSTEM},
+            {"role": "system", "content": semantic_system()},
             {"role": "user", "content": "逐条判断下列候选是否命中任一判据：\n" + "\n".join(lines)},
         ],
         "temperature": 0,

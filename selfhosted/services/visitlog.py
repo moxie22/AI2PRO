@@ -392,6 +392,41 @@ def conversation_detail(trace_id):
     return out
 
 
+def _update_trend_30d():
+    """近 30 天代码更新频率，按提交作者分为 moxie22、zkk-bot 与总线。"""
+    try:
+        import changelog_service
+        with open(changelog_service.DATA_FILE, encoding="utf-8") as f:
+            raw = json.load(f)
+    except Exception:
+        return []
+    days = raw.get("days") if isinstance(raw, dict) else None
+    if not isinstance(days, list):
+        return []
+    by_date = {}
+    for day in days:
+        if not isinstance(day, dict):
+            continue
+        date = str(day.get("date") or "")
+        items = day.get("items") or []
+        counts = {"moxie22": 0, "zkk-bot": 0}
+        for it in items:
+            if not isinstance(it, dict):
+                continue
+            author = str(it.get("author") or "")
+            if author in counts:
+                counts[author] += 1
+        counts["total"] = len(items)
+        by_date[date] = counts
+    today = datetime.date.today()
+    out = []
+    for i in range(29, -1, -1):
+        d = (today - datetime.timedelta(days=i)).strftime("%Y-%m-%d")
+        c = by_date.get(d, {"moxie22": 0, "zkk-bot": 0, "total": 0})
+        out.append({"date": d, "moxie22": c["moxie22"], "zkk-bot": c["zkk-bot"], "total": c["total"]})
+    return out
+
+
 def dashboard_stats(status=None):
     """聚合四看板数据，返回 spec 中 dashboard 对象。
 
@@ -401,7 +436,7 @@ def dashboard_stats(status=None):
     out = {
         "users": {"today_visitors": None, "total_visitors": None,
                   "today_sessions": None, "active_sessions": None,
-                  "trend_7d": [], "trend_30d": [], "entries": []},
+                  "trend_7d": [], "trend_30d": [], "update_trend_30d": [], "entries": []},
         "service": {"today_rounds": None, "total_rounds": None,
                     "hit_rate": None, "avg_ms": None, "tool_calls": None,
                     "miss_rate": None},
@@ -411,15 +446,26 @@ def dashboard_stats(status=None):
         "orchestration": {"tools_enabled": None, "tools_total": None,
                           "config_done": None, "config_total": None,
                           "kb_count": None, "doc_count": None,
-                          "doc_parsed": None},
+                          "doc_parsed": None, "skill_calls": None,
+                          "tool_calls": None},
     }
+    out["users"]["update_trend_30d"] = _update_trend_30d()
+    try:
+        import skill_center
+        out["orchestration"]["skill_calls"] = int(skill_center.usage_stats().get("total_calls") or 0)
+    except Exception:
+        pass
+    try:
+        out["orchestration"]["tool_calls"] = sum(int(v or 0) for v in tool_call_counts().values())
+    except Exception:
+        pass
     if not db.mysql_enabled():
         return out
     conn = None
     try:
         conn = db._connect()
         with conn.cursor() as cur:
-            # ---- 系统用户看板 ----
+            # ---- 系统运行看板 ----
             out["users"]["today_visitors"] = _scalar(
                 cur, "SELECT COUNT(DISTINCT `visitor_id`) FROM visitor_session "
                      "WHERE `started_at`>=CURDATE() AND `started_at`<CURDATE()+INTERVAL 1 DAY")

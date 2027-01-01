@@ -264,6 +264,14 @@ INIT_USERS = ("moxie22", "zkk-bot")
 INIT_PASSWORD = os.environ.get("INIT_PASSWORD", "123456")
 SESSION_TTL = 6 * 3600
 SESSION_IDLE_TTL = 2 * 3600
+
+
+def _session_ttl():
+    try:
+        import site_config
+        return int(site_config.runtime("session_ttl_hours", 6)) * 3600
+    except Exception:
+        return SESSION_TTL
 _PBKDF2_ROUNDS = 120000
 # 密码强度：不少于 10 位、同时含字母与数字，且不得为常见弱口令。
 WEAK_PASSWORDS = frozenset((
@@ -635,7 +643,7 @@ def enforce_session_ttl():
                         str(created_at or "")[:19], "%Y-%m-%d %H:%M:%S").timestamp())
                 except (TypeError, ValueError):
                     continue
-                cap = created_ts + SESSION_TTL
+                cap = created_ts + _session_ttl()
                 if int(expires_at or 0) > cap:
                     cur.execute("UPDATE sys_session SET expires_at=%s WHERE token_hash=%s",
                                 (cap, token_hash))
@@ -718,7 +726,7 @@ def create_session(user_id):
             cur.execute(
                 "INSERT INTO sys_session (`token_hash`,`user_id`,`created_at`,`expires_at`) "
                 "VALUES (%s,%s,%s,%s)",
-                (_token_hash(token), user_id, _now(), now_ts + SESSION_TTL),
+                (_token_hash(token), user_id, _now(), now_ts + _session_ttl()),
             )
             cur.execute("DELETE FROM sys_session WHERE expires_at < %s", (now_ts,))
     finally:

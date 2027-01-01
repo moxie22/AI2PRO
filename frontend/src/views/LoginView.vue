@@ -43,7 +43,7 @@
 
       <div class="terminal-foot">
         <span class="foot-left"><i class="pulse"></i>{{ handoff ? 'HANDOFF' : phase === 'busy' ? 'DECRYPTING' : 'READY' }}</span>
-        <span class="foot-right">PBKDF2-SHA256 · BEARER SESSION · RBAC</span>
+        <span class="foot-right">{{ icpNo || 'PBKDF2-SHA256 · BEARER SESSION · RBAC' }}</span>
       </div>
     </section>
   </div>
@@ -72,6 +72,7 @@ const shake = ref(false)
 const handoff = ref(false)
 const clock = ref('')
 const decryptedTitle = ref('wuhuanjun')
+const icpNo = ref('')
 
 const CIPHER_CHARS = '01ABCDEF#@$%&*<>?/\\|=+~'
 const TARGET_TITLE = 'wuhuanjun'
@@ -359,6 +360,10 @@ onMounted(() => {
   }, 1000)
   clock.value = new Date().toLocaleTimeString('zh-CN', { hour12: false })
   focusInput()
+  fetch('/api/site-config', { cache: 'no-store' })
+    .then(r => r.json())
+    .then(cfg => { if (cfg) icpNo.value = cfg.icp_no || '' })
+    .catch(() => {})
 })
 onUnmounted(() => {
   cancelAnimationFrame(rafId)

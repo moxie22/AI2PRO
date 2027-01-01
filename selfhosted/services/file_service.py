@@ -254,7 +254,12 @@ def parse_pending_once():
         try:
             path = ROOT / meta["rel_path"]
             text = docparse.extract(path)
-            chunks = docparse.split(text)[:MAX_CHUNKS_PER_DOC]
+            try:
+                import site_config
+                chunk_limit = int(site_config.runtime("doc_chunk_limit", MAX_CHUNKS_PER_DOC))
+            except Exception:
+                chunk_limit = MAX_CHUNKS_PER_DOC
+            chunks = docparse.split(text)[:chunk_limit]
             if not chunks:
                 raise ValueError("no text extracted")
             file_chunks = [

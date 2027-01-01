@@ -311,7 +311,7 @@
             <div class="ui-card">
               <div class="ag-panel-head">
                 <h4 class="ui-card-title">场景主提示词</h4>
-                <span class="ui-muted">{{ auditMainChars }} / 2000</span>
+                <span class="ui-muted">{{ auditMainChars }} / 24000</span>
               </div>
               <textarea class="ui-textarea" rows="8" v-model="auditAgent.main_prompt" @input="touch"
                 placeholder="填写商品审核智能体主提示词"></textarea>

@@ -60,6 +60,35 @@
         <span v-else class="ui-muted">暂无数据</span>
       </div>
 
+      <!-- 多折线：近 30 天更新频率（按用户分线 + 总线） -->
+      <div v-else-if="type === 'multiline'" class="c-multi">
+        <div class="cml-legend">
+          <span v-for="s in multiSeries" :key="s.name" class="cml-item">
+            <i :style="{ background: s.color }"></i>{{ s.name }}<b>{{ s.total }}</b>
+          </span>
+        </div>
+        <div v-if="multiSeries.length" class="cml-plot" @mousemove="onMultiHover" @mouseleave="hoverIdx = -1">
+          <svg viewBox="0 0 320 84" preserveAspectRatio="none">
+            <g class="cl-grid">
+              <line v-for="gy in [8, 32, 56, 80]" :key="gy" x1="0" :y1="gy" x2="320" :y2="gy"
+                vector-effect="non-scaling-stroke" />
+            </g>
+            <path v-for="s in multiSeries" :key="s.name" :d="s.path" fill="none" :stroke="s.color"
+              stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" />
+            <line v-if="hoverIdx >= 0" class="cl-guide" :x1="multiX(hoverIdx)" y1="4"
+              :x2="multiX(hoverIdx)" y2="80" vector-effect="non-scaling-stroke" />
+          </svg>
+          <div v-if="hoverIdx >= 0" class="cl-tip cml-tip"
+            :style="{ left: 'clamp(88px, ' + (multiX(hoverIdx) / 320 * 100) + '%, calc(100% - 88px))', top: '6%' }">
+            <b>{{ multiDates[hoverIdx] }}</b>
+            <span v-for="s in multiSeries" :key="s.name"><i :style="{ background: s.color }"></i>{{ s.name }} {{ s.values[hoverIdx] }}</span>
+          </div>
+          <span v-for="(pt, i) in multiAxis" :key="'m' + i" class="c-line-date"
+            :style="{ left: (multiX(i) / 320 * 100) + '%' }">{{ pt }}</span>
+        </div>
+        <span v-else class="ui-muted">暂无数据</span>
+      </div>
+
       <!-- 环形：命中率 / 覆盖率 -->
       <div v-else-if="type === 'ring'" class="c-ring">
         <div class="cr-box">
@@ -126,6 +155,7 @@ const props = defineProps({
   tone: { type: String, default: '' },
   target: { type: String, default: '' },
   points: { type: Array, default: () => [] },
+  series: { type: Array, default: () => [] },
   percent: { type: Number, default: null },
   grade: { type: String, default: '' },
   stroke: { type: String, default: 'var(--color-primary)' },
@@ -134,6 +164,7 @@ const props = defineProps({
   on: { type: Boolean, default: false },
   rows: { type: Array, default: () => [] },
   pos: { type: Object, required: true },         // { x, y, w, h }
+  baseH: { type: Number, default: LAYOUT_BASE.h },
   dragging: { type: Boolean, default: false },
   editing: { type: Boolean, default: false },
   goto: { type: String, default: '' },           // 点击穿透目标，空则不穿透
@@ -153,9 +184,9 @@ const posStyle = computed(() => {
   const p = props.pos
   return {
     left: `calc(${p.x}% + ${CTRL_GAP}px)`,
-    top: `${p.y / 100 * LAYOUT_BASE.h + CTRL_GAP}px`,
+    top: `${p.y / 100 * props.baseH + CTRL_GAP}px`,
     width: `calc(${p.w}% - ${CTRL_GAP * 2}px)`,
-    height: `${p.h / 100 * LAYOUT_BASE.h - CTRL_GAP * 2}px`
+    height: `${p.h / 100 * props.baseH - CTRL_GAP * 2}px`
   }
 })
 const offset = computed(() => props.percent == null ? C : C * (1 - Math.max(0, Math.min(100, props.percent)) / 100))
@@ -185,6 +216,42 @@ const area = computed(() => {
   if (!p.length) return ''
   return smoothLine.value + ' L ' + p[p.length - 1].x + ' 84 L ' + p[0].x + ' 84 Z'
 })
+const multiDates = computed(() => props.series[0] ? (props.series[0].dates || []) : [])
+const multiAxis = computed(() => multiDates.value
+  .map((d, i) => ({ d, i }))
+  .filter(x => x.i === 0 || x.i === multiDates.value.length - 1 || x.i % 7 === 0)
+  .map(x => x.d.slice(5)))
+function multiX(i) {
+  const n = multiDates.value.length
+  return 8 + (320 - 16) * (n <= 1 ? 0.5 : i / (n - 1))
+}
+const multiSeries = computed(() => {
+  const n = multiDates.value.length
+  if (!n) return []
+  const all = props.series.flatMap(s => s.values || [])
+  const mx = Math.max(1, ...all)
+  return props.series.map(s => {
+    const vals = (s.values || []).map(v => Number(v) || 0)
+    const path = vals.map((v, i) => {
+      const x = multiX(i).toFixed(1)
+      const y = (8 + (84 - 16) * (1 - Math.min(v, mx) / mx)).toFixed(1)
+      return (i ? 'L ' : 'M ') + x + ' ' + y
+    }).join(' ')
+    return { name: s.name, color: s.color, values: vals, total: vals.reduce((a, b) => a + b, 0), path }
+  })
+})
+function onMultiHover(e) {
+  const rect = e.currentTarget.getBoundingClientRect()
+  const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
+  const x = 8 + (320 - 16) * ratio
+  let best = 0, dist = Infinity
+  for (let i = 0; i < multiDates.value.length; i++) {
+    const d = Math.abs(multiX(i) - x)
+    if (d < dist) { dist = d; best = i }
+  }
+  hoverIdx.value = best
+}
+
 function onLineHover(e) {
   const rect = e.currentTarget.getBoundingClientRect()
   const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
@@ -282,6 +349,17 @@ watch(() => props.pos, () => requestAnimationFrame(measure), { deep: true })
 .c-line-val,.c-line-date{position:absolute;transform:translateX(-50%);font-size:10px;line-height:1;white-space:nowrap;pointer-events:none;font-family:var(--font-mono)}
 .c-line-val{transform:translate(-50%,calc(-100% - 8px));color:#7df9ff;font-weight:600}
 .c-line-date{bottom:0;color:var(--color-text-tertiary)}
+
+/* 多折线 */
+.c-multi{width:100%;height:100%;display:flex;flex-direction:column;gap:4px;min-height:0}
+.cml-legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:10px;color:var(--color-text-secondary)}
+.cml-item{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.cml-item i,.cml-tip i{display:inline-block;width:7px;height:7px;border-radius:50%;flex:none}
+.cml-item b{font-family:var(--font-mono);color:var(--color-text)}
+.cml-plot{position:relative;flex:1;min-height:0;width:100%}
+.cml-plot svg{width:100%;height:100%;overflow:visible}
+.cml-tip{flex-direction:column;align-items:flex-start;gap:2px;top:0!important;transform:translateX(-50%)}
+.cml-tip span{display:inline-flex;align-items:center;gap:4px}
 
 /* 环形 */
 .c-ring{width:100%;height:100%;display:flex;align-items:center;justify-content:center}

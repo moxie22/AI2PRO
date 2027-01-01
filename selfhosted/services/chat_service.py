@@ -71,7 +71,8 @@ class Handler(ServiceHandler):
                 self._send(200, default_agent())
         elif path.startswith("/api/product-audit"):
             code, payload, ctype, extra = product_audit_service.handle(
-                "GET", path, parse_qs(parsed.query))
+                "GET", path, parse_qs(parsed.query),
+                owner=self.headers.get("X-Auth-User", ""))
             self._send(code, payload, ctype, extra_headers=extra)
         elif path == "/api/tools":
             cfg = load_config()
@@ -216,7 +217,8 @@ class Handler(ServiceHandler):
         raw = self.rfile.read(length) if length else b"{}"
         if path.startswith("/api/product-audit"):
             code, payload, ctype, extra = product_audit_service.handle(
-                "POST", path, {}, raw, self.headers.get("Content-Type") or "")
+                "POST", path, {}, raw, self.headers.get("Content-Type") or "",
+                owner=self.headers.get("X-Auth-User", ""))
             self._send(code, payload, ctype, extra_headers=extra)
             return
         try:

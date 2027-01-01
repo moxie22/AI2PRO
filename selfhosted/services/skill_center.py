@@ -116,6 +116,62 @@ def default_skills():
                 {"id": "e4", "from": "n_time", "to": "n_end"},
             ],
         },
+        {
+            "id": "product_audit",
+            "name": "商品审核技能",
+            "description": "按《商品审核SOP》原文逐条执行字段、类目、不可售品类、属性、品牌、单位、违禁词与结论汇总，逐步记录执行依据。",
+            "enabled": False,
+            "priority": 40,
+            "keywords": ["商品审核", "准入审核", "审核清单", "不可售品类", "违禁词", "审核报告"],
+            "prompt": "按《商品审核SOP》原文执行准入审核，逐步调用对应核验工具并引用判断依据原文；只引用系统规则，不新增清单之外的规则。",
+            "nodes": [
+                {"id": "n_start", "type": "start", "name": "接收商品清单", "tool": "", "prompt": "",
+                 "on_fail": "stop", "x": 30, "y": 150},
+                {"id": "n_field", "type": "tool", "name": "字段核验", "tool": "tool_field_check",
+                 "prompt": "按 SOP 步骤 1 逐项核验必填字段与价格，缺项标字段缺失后继续。",
+                 "on_fail": "stop", "x": 180, "y": 40},
+                {"id": "n_cat", "type": "tool", "name": "类目核验", "tool": "tool_category_check",
+                 "prompt": "按 SOP 步骤 2 核验类目编码存在与类目完整路径一致。",
+                 "on_fail": "stop", "x": 180, "y": 260},
+                {"id": "n_unsell_rule", "type": "tool", "name": "不可售品类规则核验", "tool": "tool_unsellable_category_rule",
+                 "prompt": "按 SOP 步骤 3-1 精确命中不可售品类清单并引用判断依据原文。",
+                 "on_fail": "stop", "x": 360, "y": 40},
+                {"id": "n_unsell_ai", "type": "tool", "name": "不可售品类语义核验", "tool": "tool_unsellable_category_semantic",
+                 "prompt": "按 SOP 步骤 3-2 三条判据对候选做语义相似裁决，只裁决不新增规则。",
+                 "on_fail": "fallback_model", "x": 360, "y": 260},
+                {"id": "n_attr", "type": "tool", "name": "商品属性核验", "tool": "tool_attribute_check",
+                 "prompt": "按 SOP 步骤 4 核验属性名命中类目挂载模板与属性值类型、值域。",
+                 "on_fail": "stop", "x": 540, "y": 40},
+                {"id": "n_brand", "type": "tool", "name": "品牌核验", "tool": "tool_brand_check",
+                 "prompt": "按 SOP 步骤 5 核验不可售品牌清单与系统品牌库。",
+                 "on_fail": "stop", "x": 540, "y": 260},
+                {"id": "n_unit", "type": "tool", "name": "单位核验", "tool": "tool_unit_check",
+                 "prompt": "按 SOP 步骤 6 核验销售单位是否命中系统单位库。",
+                 "on_fail": "stop", "x": 720, "y": 40},
+                {"id": "n_word", "type": "tool", "name": "违禁词核验", "tool": "tool_banned_word_check",
+                 "prompt": "按 SOP 步骤 7 做词级精确命中与放行白名单核对，引用判断依据原文。",
+                 "on_fail": "stop", "x": 720, "y": 260},
+                {"id": "n_summary", "type": "tool", "name": "结论汇总", "tool": "tool_summary",
+                 "prompt": "按 SOP 步骤 8 合并各步骤结论、说明、待治理与修改要求。",
+                 "on_fail": "stop", "x": 900, "y": 150},
+                {"id": "n_end", "type": "end", "name": "输出报告与明细", "tool": "",
+                 "prompt": "按 SOP 模板输出审核结果报告与逐条审核明细。",
+                 "on_fail": "stop", "x": 1080, "y": 150},
+            ],
+            "edges": [
+                {"id": "e1", "from": "n_start", "to": "n_field"},
+                {"id": "e2", "from": "n_start", "to": "n_cat"},
+                {"id": "e3", "from": "n_field", "to": "n_unsell_rule"},
+                {"id": "e4", "from": "n_cat", "to": "n_unsell_ai"},
+                {"id": "e5", "from": "n_unsell_rule", "to": "n_attr"},
+                {"id": "e6", "from": "n_unsell_ai", "to": "n_brand"},
+                {"id": "e7", "from": "n_attr", "to": "n_unit"},
+                {"id": "e8", "from": "n_brand", "to": "n_word"},
+                {"id": "e9", "from": "n_unit", "to": "n_summary"},
+                {"id": "e10", "from": "n_word", "to": "n_summary"},
+                {"id": "e11", "from": "n_summary", "to": "n_end"},
+            ],
+        },
     ]
 
 
@@ -128,7 +184,13 @@ def get_skills(cfg=None):
     saved = cfg.get("skills")
     if not isinstance(saved, list):
         return default_skills()
-    return [normalize_skill(s) for s in saved if isinstance(s, dict)]
+    items = [normalize_skill(s) for s in saved if isinstance(s, dict)]
+    known = {s["id"] for s in items}
+    # 旧配置自动补齐内置技能，保证技能中心始终可见
+    for s in default_skills():
+        if s["id"] not in known:
+            items.append(normalize_skill(s))
+    return items
 
 
 def normalize_skill(skill):

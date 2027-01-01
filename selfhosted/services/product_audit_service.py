@@ -190,8 +190,42 @@ def _maturity(summary, results, book):
             "dataset": book.meta}
 
 
-def run_batch(rows, name="手动上传"):
-    """执行一批商品审核，返回完整批次对象并落盘。"""
+def _step_trace(results, summary, adjudicated_by):
+    """按技能节点聚合每步执行结果，供技能中心与窗口定位需要优化的步骤。"""
+    labels = {
+        "1": ("字段核验", "tool_field_check", "rule"),
+        "2": ("类目核验", "tool_category_check", "rule"),
+        "3": ("不可售品类核验", "tool_unsellable_category_rule", "rule"),
+        "4": ("商品属性核验", "tool_attribute_check", "rule"),
+        "5": ("品牌核验", "tool_brand_check", "rule"),
+        "6": ("单位核验", "tool_unit_check", "rule"),
+        "7": ("违禁词核验", "tool_banned_word_check", "rule"),
+        "8": ("结论汇总", "tool_summary", "rule"),
+    }
+    trace = []
+    for key, (label, tool, kind) in labels.items():
+        counts = {"通过": 0, "待复核": 0, "不通过": 0}
+        samples = []
+        for r in results:
+            st = (r.get("steps") or {}).get(key) or "通过"
+            counts[st] = counts.get(st, 0) + 1
+            note = (r.get("step_notes") or {}).get(key) or ""
+            if note and len(samples) < 3 and note not in samples:
+                samples.append(str(note)[:160])
+        if key == "3":
+            kind = "ai_semantic" if adjudicated_by == "model" else "rule"
+        trace.append({
+            "step": key, "name": label, "tool": tool, "kind": kind,
+            "counts": counts,
+            "hits": counts["不通过"] + counts["待复核"],
+            "samples": samples,
+        })
+    return {"steps": trace, "adjudicated_by": adjudicated_by,
+            "elapsed_ms": summary.get("elapsed_ms", 0)}
+
+
+def run_batch(rows, name="手动上传", owner=""):
+    """执行一批商品审核，返回完整批次对象并落盘；owner 为认证用户，用于历史隔离。"""
     book = data.get_book()
     audited, skipped = _dedup(rows)
     started = time.time()
@@ -218,9 +252,11 @@ def run_batch(rows, name="手动上传"):
     batch_id = datetime.datetime.now().strftime("%Y%m%d%H%M%S") + "-" + str(int(time.time() * 1000) % 100000)
     batch = {
         "id": batch_id, "name": name,
+        "owner": str(owner or "")[:64],
         "created_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "summary": summary, "results": results,
         "maturity": _maturity(summary, results, book),
+        "skill_trace": _step_trace(results, summary, adjudicated_by),
     }
     AUDIT_DIR.mkdir(parents=True, exist_ok=True)
     try:
@@ -236,18 +272,25 @@ def run_batch(rows, name="手动上传"):
     return batch
 
 
-def get_batch(batch_id):
+def _owned(batch, owner):
+    """批次归属校验：无主历史批次不向任何用户展示，防止跨用户串看。"""
+    if not owner or not isinstance(batch, dict):
+        return None
+    return batch if batch.get("owner") == owner else None
+
+
+def get_batch(batch_id, owner=""):
     with _LOCK:
         b = _BATCHES.get(batch_id)
     if b:
-        return b
+        return _owned(b, owner)
     p = AUDIT_DIR / (str(batch_id) + ".json")
     if p.exists():
         try:
             b = json.loads(p.read_text(encoding="utf-8"))
             with _LOCK:
                 _BATCHES[batch_id] = b
-            return b
+            return _owned(b, owner)
         except Exception:
             pass
     return None
@@ -391,27 +434,39 @@ def sample_excel():
     return out.getvalue()
 
 
-def _batch_list():
-    """返回最近 20 个批次（含重启后从磁盘恢复的历史批次）。"""
+def _batch_list(owner="", limit=1):
+    """仅返回指定用户最近 limit 个批次（默认最近一次），含重启后从磁盘恢复的记录。"""
+    if not owner:
+        return []
     items = []
     seen = set()
     with _LOCK:
         for b in _BATCHES.values():
+            if b.get("owner") != owner:
+                continue
             seen.add(b["id"])
             items.append({"id": b["id"], "name": b["name"],
                           "created_at": b["created_at"], "summary": b["summary"]})
     if AUDIT_DIR.exists():
-        for p in sorted(AUDIT_DIR.glob("*.json"), key=lambda x: x.name, reverse=True)[:20]:
+        for p in sorted(AUDIT_DIR.glob("*.json"), key=lambda x: x.name, reverse=True)[:60]:
             if p.stem in seen:
                 continue
             try:
                 b = json.loads(p.read_text(encoding="utf-8"))
+                if b.get("owner") != owner:
+                    continue
+                seen.add(b["id"])
                 items.append({"id": b["id"], "name": b["name"],
                               "created_at": b["created_at"], "summary": b["summary"]})
             except Exception:
                 continue
     items.sort(key=lambda x: x["id"], reverse=True)
-    return items[:20]
+    return items[:limit]
+
+
+def latest_batch(owner=""):
+    items = _batch_list(owner, limit=1)
+    return get_batch(items[0]["id"], owner) if items else None
 
 
 def _download_bytes(content, filename, ctype="application/octet-stream"):
@@ -419,7 +474,7 @@ def _download_bytes(content, filename, ctype="application/octet-stream"):
             [("Content-Disposition", "attachment; filename*=UTF-8''" + urllib.parse.quote(filename))])
 
 
-def handle(method, path, query=None, body=b"", content_type=""):
+def handle(method, path, query=None, body=b"", content_type="", owner=""):
     """统一请求入口，返回 (status, payload, content_type, extra_headers)。
 
     chat_service 直接调用本函数承载 /api/product-audit/*，无需额外容器与端口。
@@ -433,6 +488,8 @@ def handle(method, path, query=None, body=b"", content_type=""):
                     "agent": prompt.default_product_audit_agent(
                         (load_config().get("agents") or {}).get("product_audit")),
                     "dataset": data.meta(), "tools": engine.TOOL_CATALOG,
+                    "skill": {"id": "product_audit", "name": "商品审核技能",
+                              "steps": engine.TOOL_CATALOG},
                 }, "application/json; charset=utf-8", [])
             if path == "/api/product-audit/sample":
                 return _download_bytes(sample_excel(), "商品审核样例清单.xlsx")
@@ -442,12 +499,16 @@ def handle(method, path, query=None, body=b"", content_type=""):
                     return _download_bytes(bundle.read_bytes(), "商品审核SOP成熟度100条测试清单.xlsx")
                 return _download_bytes(sample_excel(), "商品审核样例清单.xlsx")
             if path == "/api/product-audit/batches":
-                return (200, {"items": _batch_list()},
+                return (200, {"items": _batch_list(owner, limit=1)},
+                        "application/json; charset=utf-8", [])
+            if path == "/api/product-audit/latest":
+                b = latest_batch(owner)
+                return (200, {"ok": True, "batch": b},
                         "application/json; charset=utf-8", [])
             bid = (qs.get("id") or [""])[0]
-            batch = get_batch(bid) if bid else None
+            batch = get_batch(bid, owner) if bid else None
             if not batch:
-                return (404, {"error": "审核批次不存在"}, "application/json; charset=utf-8", [])
+                return (404, {"error": "审核记录不存在或无权访问"}, "application/json; charset=utf-8", [])
             if path == "/api/product-audit/result":
                 return (200, {"ok": True, "batch": batch},
                         "application/json; charset=utf-8", [])
@@ -493,9 +554,10 @@ def handle(method, path, query=None, body=b"", content_type=""):
                 if not rows:
                     return (400, {"error": "清单中没有可审核的商品行"},
                             "application/json; charset=utf-8", [])
-                batch = run_batch(rows, name)
+                batch = run_batch(rows, name, owner=owner)
                 return (200, {"ok": True, "id": batch["id"], "summary": batch["summary"],
                               "maturity": batch["maturity"],
+                              "skill_trace": batch.get("skill_trace"),
                               "results": batch["results"][:20],
                               "total_results": len(batch["results"])},
                         "application/json; charset=utf-8", [])
@@ -525,13 +587,16 @@ class Handler(ServiceHandler):
 
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
-        self._reply(handle("GET", parsed.path, urllib.parse.parse_qs(parsed.query)))
+        self._reply(handle("GET", parsed.path, urllib.parse.parse_qs(parsed.query),
+                           owner=self.headers.get("X-Auth-User", "")))
 
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
         length = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(length) if length else b""
-        self._reply(handle("POST", parsed.path, {}, body, self.headers.get("Content-Type") or ""))
+        self._reply(handle("POST", parsed.path, {}, body,
+                           self.headers.get("Content-Type") or "",
+                           owner=self.headers.get("X-Auth-User", "")))
 
 
 def _md_to_html(md):

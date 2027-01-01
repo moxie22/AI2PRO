@@ -23,6 +23,7 @@ from urllib.parse import urlparse
 from common import PUBLIC, SERVICE_PORTS, route_service, service_host
 import admin_view
 import auth
+import site_config
 
 PORT = int(os.environ.get("PORT", "8100"))
 # 请求体上限 80MB：覆盖首页视频上传（≤80MB）与 30MB 本体导入 multipart，阻断超大请求耗尽内存
@@ -78,6 +79,13 @@ def rate_check(path, method, ip):
     """返回 (是否放行, 需要等待的秒数)。仅对公开接口限流，后台已登录请求不受影响。"""
     for prefix, rule_method, limit, window in RATE_LIMITS:
         if (path == prefix or path.startswith(prefix + "/")) and (rule_method is None or method == rule_method):
+            try:
+                if prefix == "/api/auth/login":
+                    limit = int(site_config.runtime("login_rate_limit", 30))
+                elif prefix == "/api/product-audit/run":
+                    limit = int(site_config.runtime("audit_rate_limit", 10))
+            except Exception:
+                pass
             now = time.monotonic()
             key = (prefix, ip)
             with _RATE_LOCK:
@@ -231,7 +239,11 @@ class Gateway(BaseHTTPRequestHandler):
         except ValueError:
             self._send(400, {"error": "invalid content length"}, public=public)
             return
-        if length < 0 or length > MAX_BODY:
+        try:
+            max_body = int(site_config.runtime("max_body_mb", 80)) * 1024 * 1024
+        except Exception:
+            max_body = MAX_BODY
+        if length < 0 or length > max_body:
             # 排空请求体（限量）再回 413，避免未读数据触发 TCP RST 使客户端收不到响应
             drain = min(length if length > 0 else 0, 64 * 1024 * 1024)
             while drain > 0:

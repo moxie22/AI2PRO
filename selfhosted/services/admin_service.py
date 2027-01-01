@@ -503,20 +503,27 @@ class Handler(ServiceHandler):
             raw = self.rfile.read(length) if length else b""
             ctype = self.headers.get("Content-Type", "")
             try:
+                options = None
                 if ctype.startswith("multipart/form-data"):
                     m = re.search(r'boundary="?([^";\s]+)"?', ctype)
                     parts = _parse_multipart(raw, m.group(1) if m else "")
                     site_name = parts.get("site_name", b"").decode("utf-8", "ignore")
                     video = parts.get("video")
                     poster = parts.get("poster")
+                    opt_raw = parts.get("options", b"").decode("utf-8", "ignore").strip()
+                    if opt_raw:
+                        options = json.loads(opt_raw)
                 else:
                     data = json.loads(raw or b"{}")
                     if not isinstance(data, dict):
                         raise ValueError("invalid json")
                     site_name = data.get("site_name", "")
+                    options = data.get("options")
+                    if options is None:
+                        options = {k: v for k, v in data.items() if k != "site_name"}
                     video = poster = None
                 cfg = site_config.save(
-                    site_name=site_name, video=video, poster=poster,
+                    site_name=site_name, video=video, poster=poster, options=options,
                     updated_by=self.headers.get("X-Auth-User") or "",
                 )
             except ValueError as e:

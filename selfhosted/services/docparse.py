@@ -79,7 +79,16 @@ def _extract_docx(path):
     return "\n".join(parts).strip()
 
 
-def _extract_xlsx(path, max_rows_per_sheet=120, max_chars=400000):
+def _extract_xlsx(path, max_rows_per_sheet=None, max_chars=None):
+    try:
+        import site_config
+        if max_rows_per_sheet is None:
+            max_rows_per_sheet = int(site_config.runtime("doc_preview_rows", 120))
+        if max_chars is None:
+            max_chars = max(120000, int(max_rows_per_sheet) * 3333)
+    except Exception:
+        max_rows_per_sheet = max_rows_per_sheet or 120
+        max_chars = max_chars or 400000
     """用 openpyxl 逐表逐行抽取单元格文本，超宽表按上限截断避免切片与向量队列阻塞。
 
     单表最多取前 max_rows_per_sheet 行非空行，全文件最多 max_chars 字，

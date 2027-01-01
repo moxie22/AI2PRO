@@ -1,20 +1,11 @@
 <template>
   <section class="view active" id="view-governance">
     <div class="view-scroll view-col">
-      <ActionBar use-emit-back back-label="返回商品库" title="商品治理" @back="goProducts" />
+      <ActionBar use-emit-back back-label="返回商品库" title="商品治理"
+        :actions="topActions" @action="onTopAction" @back="goProducts" />
 
       <!-- 顶部概览 -->
       <div class="gv-top">
-        <div class="gv-top-main">
-          <div class="gv-top-actions">
-            <button class="ui-btn ui-btn-other" @click="goTab('config')">治理配置</button>
-            <button class="ui-btn ui-btn-other" :disabled="quickBusy" @click="openQuickConfirm('ai')">AI 治理</button>
-            <button class="ui-btn ui-btn-primary" :disabled="quickBusy" @click="openQuickConfirm('rule')">
-              {{ quickBusy ? '正在生成治理结果…' : '一键治理' }}
-            </button>
-          </div>
-        </div>
-
         <div class="gv-summary">
           <button class="ui-stat clickable" :class="{ active: activeTab === 'before' }" @click="goTab('before')">
             <span class="ui-stat-label"><i class="ui-stat-dot primary"></i>待治理商品</span>
@@ -557,6 +548,15 @@ const tabs = [
 ]
 const activeTab = ref('before')
 const quickBusy = ref(false)
+const topActions = computed(() => [
+  { key: 'config', label: '治理配置', kind: 'other' },
+  { key: 'ai', label: 'AI 治理', kind: 'other', disabled: quickBusy.value },
+  { key: 'rule', label: quickBusy.value ? '正在生成治理结果…' : '一键治理', kind: 'primary', disabled: quickBusy.value }
+])
+function onTopAction(key) {
+  if (key === 'config') goTab('config')
+  else if (key === 'ai' || key === 'rule') openQuickConfirm(key === 'ai' ? 'ai' : 'rule')
+}
 
 const overview = reactive({ total: 0, unbound: 0, partial: 0, done: 0 })
 const pendingTotal = computed(() => (overview.unbound || 0) + (overview.partial || 0))

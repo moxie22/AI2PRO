@@ -9,11 +9,11 @@ import re
 
 # 模块基线：name 展示名，prefix 固定前缀，version 当前版本号（不含前缀）
 BASELINE = {
-    "workspace": {"name": "工作台", "prefix": "WORK", "version": "1.0.2.9"},
+    "workspace": {"name": "工作台", "prefix": "WORK", "version": "1.0.3.0"},
     "service":   {"name": "客服中心", "prefix": "CHAT", "version": "1.0.1.2"},
-    "product":   {"name": "商品中心", "prefix": "ITEM", "version": "1.0.0.9"},
-    "orchestration": {"name": "编排中心", "prefix": "FLOW", "version": "1.0.2.2"},
-    "system":    {"name": "系统管理", "prefix": "SYST", "version": "1.0.4.4"},
+    "product":   {"name": "商品中心", "prefix": "ITEM", "version": "1.0.1.0"},
+    "orchestration": {"name": "编排中心", "prefix": "FLOW", "version": "1.0.2.3"},
+    "system":    {"name": "系统管理", "prefix": "SYST", "version": "1.0.4.5"},
 }
 
 RULE = "四段十进制个位，从最右段起加1，满10归0向左进1，前缀不变。"
@@ -31,7 +31,7 @@ def next_version(version):
     """计算四段十进制版本号的下一位，逐段进位。
 
     输入形如 '1.0.0.1'，每段必须是 0-9 的个位。
-    满 10 归 0 向左进 1：'1.0.0.9' -> '1.0.1.0'。
+    满 10 归 0 向左进 1：'1.0.1.0' -> '1.0.1.0'。
     不合法输入抛 ValueError。
     """
     if not _VERSION_RE.match(version):
@@ -66,7 +66,7 @@ def payload():
 def _self_test():
     cases = {
         "1.0.0.1": "1.0.0.2",
-        "1.0.0.9": "1.0.1.0",
+        "1.0.1.0": "1.0.1.0",
         "1.0.9.9": "1.1.0.0",
         "1.9.9.9": "2.0.0.0",
         "0.0.0.9": "0.0.1.0",

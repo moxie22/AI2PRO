@@ -66,7 +66,12 @@ _VER_LOCK = threading.Lock()
 def _pack(value):
     """序列化缓存值；超过阈值用 gzip+base64 压缩，保持纯 ASCII 兼容 decode_responses。"""
     raw = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
-    if len(raw) >= _PACK_THRESHOLD:
+    try:
+        import site_config
+        threshold = int(site_config.runtime("cache_compress_kb", 256)) * 1024
+    except Exception:
+        threshold = _PACK_THRESHOLD
+    if len(raw) >= threshold:
         try:
             return _GZ_MARK + base64.b64encode(
                 gzip.compress(raw.encode("utf-8"), compresslevel=1)

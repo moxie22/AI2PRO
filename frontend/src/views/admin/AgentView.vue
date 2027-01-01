@@ -306,6 +306,47 @@
               </div>
             </div>
           </template>
+
+          <template v-else-if="selected === 'product_audit'">
+            <div class="ui-card">
+              <div class="ag-panel-head">
+                <h4 class="ui-card-title">场景主提示词</h4>
+                <span class="ui-muted">{{ auditMainChars }} / 2000</span>
+              </div>
+              <textarea class="ui-textarea" rows="8" v-model="auditAgent.main_prompt" @input="touch"
+                placeholder="填写商品审核智能体主提示词"></textarea>
+            </div>
+
+            <div class="ui-card">
+              <div class="ag-panel-head"><h4 class="ui-card-title">模型参数</h4></div>
+              <div class="ag-go-params">
+                <label class="ui-field">温度
+                  <input class="ui-input" type="number" min="0" max="2" step="0.1" v-model.number="auditAgent.temperature" @input="touch">
+                </label>
+                <label class="ui-field">最大输出
+                  <input class="ui-input" type="number" min="100" max="2000" step="50" v-model.number="auditAgent.max_tokens" @input="touch">
+                </label>
+              </div>
+            </div>
+
+            <div class="ui-card">
+              <div class="ag-panel-head"><h4 class="ui-card-title">组装预览</h4></div>
+              <div class="ag-preview-input">
+                <textarea class="ui-textarea" rows="2" v-model="auditSample" placeholder="填写样例商品标题或类目路径，查看提示词与工具约束"></textarea>
+                <button v-perm="'btn:agents:preview'" class="ui-btn ui-btn-other" @click="runPreview">生成预览</button>
+              </div>
+              <div v-if="auditPreview" class="ag-preview">
+                <div class="ag-preview-left">
+                  <div class="ag-pv-line">主提示词：{{ auditPreview.main_prompt_chars }} 字</div>
+                  <div class="ag-pv-line">系统提示词共 {{ auditPreview.system_chars }} 字</div>
+                  <div class="ag-pv-line">规则来源：{{ (auditPreview.sources || []).join('、') }}</div>
+                  <div class="ag-pv-line">调用工具：{{ (auditPreview.tools || []).join('、') }}</div>
+                  <div class="ag-pv-line">温度 {{ auditPreview.model_params.temperature }} · 最大输出 {{ auditPreview.model_params.max_tokens }}</div>
+                </div>
+                <div class="ag-preview-right"><pre class="ag-pv-text">{{ auditPreview.system }}</pre></div>
+              </div>
+            </div>
+          </template>
         </div>
       </div>
     </div>
@@ -397,12 +438,14 @@ const videoAgent = computed(() => (store.cfg && store.cfg.agents && store.cfg.ag
 const stockAgent = computed(() => (store.cfg && store.cfg.agents && store.cfg.agents.stock) || {})
 const guideAgent = computed(() => (store.cfg && store.cfg.agents && store.cfg.agents.product_guide) || {})
 const paperWriterAgent = computed(() => (store.cfg && store.cfg.agents && store.cfg.agents.paper_writer) || {})
-const agentList = computed(() => [agent.value, goAgent.value, videoAgent.value, stockAgent.value, guideAgent.value, paperWriterAgent.value].filter(Boolean))
+const auditAgent = computed(() => (store.cfg && store.cfg.agents && store.cfg.agents.product_audit) || {})
+const agentList = computed(() => [agent.value, goAgent.value, videoAgent.value, stockAgent.value, guideAgent.value, paperWriterAgent.value, auditAgent.value].filter(Boolean))
 const goMainChars = computed(() => (goAgent.value.main_prompt || '').length)
 const videoMainChars = computed(() => (videoAgent.value.main_prompt || '').length)
 const stockMainChars = computed(() => (stockAgent.value.main_prompt || '').length)
 const guideMainChars = computed(() => (guideAgent.value.main_prompt || '').length)
 const paperWriterMainChars = computed(() => (paperWriterAgent.value.main_prompt || '').length)
+const auditMainChars = computed(() => (auditAgent.value.main_prompt || '').length)
 const stage = ref('S4')
 const scene = ref('query')
 const currentStage = computed(() => stages.find(s => s.code === stage.value) || stages[3])
@@ -433,6 +476,8 @@ const guideSample = ref('')
 const guidePreview = ref(null)
 const paperWriterSample = ref('')
 const paperWriterPreview = ref(null)
+const auditSample = ref('')
+const auditPreview = ref(null)
 
 function touch() { markDirty() }
 function goto(v) { window.dispatchEvent(new CustomEvent('cs-goto', { detail: v })) }
@@ -446,6 +491,7 @@ function targetAgent(id) {
   if (id === 'stock') return stockAgent.value
   if (id === 'product_guide') return guideAgent.value
   if (id === 'paper_writer') return paperWriterAgent.value
+  if (id === 'product_audit') return auditAgent.value
   return agent.value
 }
 async function toggleAgent(id, e) {
@@ -476,7 +522,8 @@ async function defaults(which = selected.value) {
     : which === 'video_extract' ? 'video_extract'
       : which === 'stock' ? 'stock'
         : which === 'product_guide' ? 'product_guide'
-          : which === 'paper_writer' ? 'paper_writer' : '')
+          : which === 'paper_writer' ? 'paper_writer'
+            : which === 'product_audit' ? 'product_audit' : '')
 }
 async function resetAll() {
   const d = await defaults()
@@ -488,6 +535,7 @@ async function resetAll() {
   stockPreview.value = null
   guidePreview.value = null
   paperWriterPreview.value = null
+  auditPreview.value = null
   showToast('已恢复默认，点击保存配置生效', 'ok')
 }
 async function runPreview() {
@@ -502,6 +550,8 @@ async function runPreview() {
     payload = { agent: 'product_guide', draft: guideAgent.value, sample_input: guideSample.value }
   } else if (selected.value === 'paper_writer') {
     payload = { agent: 'paper_writer', draft: paperWriterAgent.value, sample_input: paperWriterSample.value }
+  } else if (selected.value === 'product_audit') {
+    payload = { agent: 'product_audit', draft: auditAgent.value, sample_input: auditSample.value }
   } else {
     payload = { sample_input: sampleInput.value, agent: 'customer_service', draft: agent.value }
   }
@@ -516,6 +566,7 @@ async function runPreview() {
   else if (selected.value === 'stock') stockPreview.value = res.data
   else if (selected.value === 'product_guide') guidePreview.value = res.data
   else if (selected.value === 'paper_writer') paperWriterPreview.value = res.data
+  else if (selected.value === 'product_audit') auditPreview.value = res.data
   else preview.value = res.data
 }
 </script>

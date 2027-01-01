@@ -79,19 +79,47 @@ def _extract_docx(path):
     return "\n".join(parts).strip()
 
 
-def _extract_xlsx(path):
-    """用 openpyxl 逐表逐行抽取单元格文本。"""
+def _extract_xlsx(path, max_rows_per_sheet=120, max_chars=400000):
+    """用 openpyxl 逐表逐行抽取单元格文本，超宽表按上限截断避免切片与向量队列阻塞。
+
+    单表最多取前 max_rows_per_sheet 行非空行，全文件最多 max_chars 字，
+    并在截断处写明各表总行数与省略行数，保证知识库可检索且不失真。
+    """
     from openpyxl import load_workbook
     wb = load_workbook(str(path), data_only=True, read_only=True)
     parts = []
+    total = 0
+    truncated = False
     try:
         for ws in wb.worksheets:
+            if total >= max_chars:
+                truncated = True
+                continue
+            max_row = ws.max_row
+            parts.append("【工作表】%s%s" % (ws.title, ("（共 %d 行）" % max_row) if max_row else ""))
+            taken = 0
+            more = False
             for row in ws.iter_rows(values_only=True):
                 cells = [str(c).strip() for c in row if c is not None and str(c).strip()]
-                if cells:
-                    parts.append(" | ".join(cells))
+                if not cells:
+                    continue
+                if taken >= max_rows_per_sheet:
+                    more = True
+                    break
+                line = " | ".join(cells)
+                if total + len(line) + 1 > max_chars:
+                    truncated = True
+                    more = True
+                    break
+                parts.append(line)
+                total += len(line) + 1
+                taken += 1
+            if more:
+                parts.append("（本表收录前 %d 行非空行用于检索，其余见原文件）" % taken)
     finally:
         wb.close()
+    if truncated:
+        parts.append("（文档内容超出知识库检索上限，已截断；完整数据请以原文件为准）")
     return "\n".join(parts).strip()
 
 

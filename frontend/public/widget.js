@@ -12,6 +12,7 @@
   var POS_KEY_VE = 've_widget_pos';
   var POS_KEY_SA = 'sa_widget_pos';
   var POS_KEY_PG = 'pg_widget_pos';
+  var POS_KEY_PA = 'pa_widget_pos';
   var LAUNCHER_KEY = 'ai_launcher_pos';
   var customSkin = null;
   var PET_ATLAS = { url: '/pets/nailong/spritesheet.webp', cols: 8, rows: 11, cw: 192, ch: 208, frames: [7, 8, 8, 4, 5, 8, 6, 6, 6, 8, 8], durs: [210, 92, 92, 140, 122, 190, 205, 96, 190, 150, 150] };
@@ -47,7 +48,7 @@
   var MIN_W = 300, MIN_H = 360;
   var history = [];
   var busy = false;
-  var suppressClick = { chat: false, go: false, video_extract: false, stock: false, product_guide: false };
+  var suppressClick = { chat: false, go: false, video_extract: false, stock: false, product_guide: false, product_audit: false };
   var botName = '客服';
   var welcome = '你好，有什么可以帮你？';
   var pendingFiles = [];
@@ -68,7 +69,7 @@
       '#' + ROOT_ID + ' *{box-sizing:border-box;font-family:var(--ant-font,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Arial,sans-serif)}',
       '#' + ROOT_ID + '{position:fixed;inset:0;z-index:1000;pointer-events:none}',
       '.cw-entry{position:fixed;right:24px;bottom:24px;pointer-events:none!important;touch-action:none;visibility:hidden!important;opacity:0!important;width:52px;height:52px;will-change:transform}',
-      '#cw-entry,#gw-entry,#ve-entry,#sa-entry,#pg-entry{right:24px;bottom:24px}',
+      '#cw-entry,#gw-entry,#ve-entry,#sa-entry,#pg-entry,#pa-entry{right:24px;bottom:24px}',
       '.cw-panel{--cw-h:520px;width:360px;height:520px;max-width:calc(100vw - 32px);max-height:calc(100vh - 96px);background:#fff;border:1px solid var(--color-border-light,#eff0f1);border-radius:10px;overflow:hidden;box-shadow:0 8px 24px -8px rgba(0,0,0,.10);display:flex;flex-direction:column;position:fixed;pointer-events:auto;transform-origin:bottom right;transition:opacity .18s,transform .18s}',
       '.cw-panel.hidden{opacity:0;transform:scale(.92) translateY(10px);pointer-events:none;visibility:hidden}',
       '.cw-rz{position:absolute;z-index:5;touch-action:none}',
@@ -142,6 +143,8 @@
       '.sa-fab:hover{background:rgba(126,42,48,.9)!important}',
       '.pg-fab{background:rgba(31,95,139,.74)!important}',
       '.pg-fab:hover{background:rgba(24,75,110,.92)!important}',
+      '.pa-fab{background:rgba(15,110,86,.76)!important}',
+      '.pa-fab:hover{background:rgba(12,86,67,.92)!important}',
       '.cw-entry.off{display:none!important}',
       '.cw-fab{width:52px;height:52px;border-radius:50%;background:rgba(0,0,0,.38);border:1px solid rgba(255,255,255,.55);cursor:grab;touch-action:none;box-shadow:0 6px 16px -8px rgba(0,0,0,.32);display:flex;align-items:center;justify-content:center;position:relative;color:#fff;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);transition:background .18s,transform .18s}',
       '.cw-entry.cw-dragging,.cw-entry.cw-dragging .cw-fab{cursor:grabbing}',
@@ -498,10 +501,10 @@
   var suppressLauncherClick = false;
   var launcherClickTimer = null;
   var statusResetTimer = null;
-  var pos = { launcher: launcherPos, chat: launcherPos, go: launcherPos, video_extract: launcherPos, stock: launcherPos, product_guide: launcherPos };
-  var ENTRY_IDS = { chat: 'cw-entry', go: 'gw-entry', video_extract: 've-entry', stock: 'sa-entry', product_guide: 'pg-entry' };
-  var PANEL_IDS = { chat: 'cw-panel', go: 'gw-panel', video_extract: 've-panel', stock: 'sa-panel', product_guide: 'pg-panel' };
-  var POS_KEYS = { chat: POS_KEY, go: POS_KEY_GO, video_extract: POS_KEY_VE, stock: POS_KEY_SA, product_guide: POS_KEY_PG };
+  var pos = { launcher: launcherPos, chat: launcherPos, go: launcherPos, video_extract: launcherPos, stock: launcherPos, product_guide: launcherPos, product_audit: launcherPos };
+  var ENTRY_IDS = { chat: 'cw-entry', go: 'gw-entry', video_extract: 've-entry', stock: 'sa-entry', product_guide: 'pg-entry', product_audit: 'pa-entry' };
+  var PANEL_IDS = { chat: 'cw-panel', go: 'gw-panel', video_extract: 've-panel', stock: 'sa-panel', product_guide: 'pg-panel', product_audit: 'pa-panel' };
+  var POS_KEYS = { chat: POS_KEY, go: POS_KEY_GO, video_extract: POS_KEY_VE, stock: POS_KEY_SA, product_guide: POS_KEY_PG, product_audit: POS_KEY_PA };
 
   function savePosLocal(key) {
     var next = { x: Math.round(pos[key].x), y: Math.round(pos[key].y) };
@@ -1591,7 +1594,7 @@
   function openAgent(key) {
     closeLauncher();
     playLauncherMood('happy');
-    var names = { chat: '客服', go: '围棋对战', video_extract: '视频提取', stock: '股票行情', product_guide: '商品导购', paper_writer: '论文助手' };
+    var names = { chat: '客服', go: '围棋对战', video_extract: '视频提取', stock: '股票行情', product_guide: '商品导购', paper_writer: '论文助手', product_audit: '商品审核' };
     if (key === 'chat') {
       toggle();
       var p = document.getElementById('cw-panel');
@@ -1605,6 +1608,7 @@
     if (window.StockWidget) window.StockWidget.close();
     if (window.ProductGuideWidget) window.ProductGuideWidget.close();
     if (key !== 'paper_writer' && window.PaperWriterWidget) window.PaperWriterWidget.close();
+    if (window.ProductAuditWidget) window.ProductAuditWidget.close();
     setStatus('已唤醒 · ' + (names[key] || '智能体'), 6000);
     if (key === 'go') {
       if (window.GoWidget) window.GoWidget.toggle();
@@ -1644,6 +1648,15 @@
       pws.src = '/paper_writer.js?v=20261229k';
       pws.onload = openPw;
       document.head.appendChild(pws);
+      return;
+    }
+    if (key === 'product_audit') {
+      var openPa = function () { if (window.ProductAuditWidget) window.ProductAuditWidget.toggle(); };
+      if (window.ProductAuditWidget) { openPa(); return; }
+      var pas = document.createElement('script');
+      pas.src = '/product_audit.js';
+      pas.onload = openPa;
+      document.head.appendChild(pas);
     }
   }
 
@@ -2444,6 +2457,7 @@
       if (window.StockWidget) window.StockWidget.close();
       if (window.ProductGuideWidget) window.ProductGuideWidget.close();
       if (window.PaperWriterWidget) window.PaperWriterWidget.close();
+      if (window.ProductAuditWidget) window.ProductAuditWidget.close();
       var badge = document.getElementById('cw-badge');
       if (badge) badge.classList.remove('show');
       document.getElementById('cw-input').focus();
@@ -2457,24 +2471,27 @@
     var veEntry = document.getElementById('ve-entry');
     var saEntry = document.getElementById('sa-entry');
     var pgEntry = document.getElementById('pg-entry');
+    var paEntry = document.getElementById('pa-entry');
     if (chatEntry) chatEntry.classList.toggle('off', entries.chat === false);
     if (goEntry) goEntry.classList.toggle('off', entries.go === false);
     if (veEntry) veEntry.classList.toggle('off', entries.video_extract === false);
     if (saEntry) saEntry.classList.toggle('off', entries.stock === false);
     if (pgEntry) pgEntry.classList.toggle('off', entries.product_guide === false);
+    if (paEntry) paEntry.classList.toggle('off', entries.product_audit === false);
     if (entries.chat === false) close();
     if (entries.go === false && window.GoWidget) window.GoWidget.close();
     if (entries.video_extract === false && window.VideoExtractWidget) window.VideoExtractWidget.close();
     if (entries.stock === false && window.StockWidget) window.StockWidget.close();
     if (entries.product_guide === false && window.ProductGuideWidget) window.ProductGuideWidget.close();
     if (entries.paper_writer === false && window.PaperWriterWidget) window.PaperWriterWidget.close();
+    if (entries.product_audit === false && window.ProductAuditWidget) window.ProductAuditWidget.close();
     var launcher = document.getElementById('ai-launcher');
     if (launcher) {
       launcher.querySelectorAll('.ai-agent').forEach(function (b) {
         var k = b.getAttribute('data-agent');
         b.classList.toggle('off', entries[k] === false);
       });
-      var anyOn = ['chat', 'go', 'video_extract', 'stock', 'product_guide', 'paper_writer'].some(function (k) { return entries[k] !== false; });
+      var anyOn = ['chat', 'go', 'video_extract', 'stock', 'product_guide', 'paper_writer', 'product_audit'].some(function (k) { return entries[k] !== false; });
       launcher.classList.toggle('off', !anyOn);
     }
     var saved = entries.pos || {};
@@ -2571,6 +2588,11 @@
           '<svg viewBox="0 0 24 24"><path d="M4 7h16l-1.2 12H5.2L4 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/><path d="M9 12h6"/></svg>' +
         '</button>' +
       '</div>' +
+      '<div class="cw-entry" id="pa-entry" title="按住拖动移动商品审核入口">' +
+        '<button class="cw-fab pa-fab" id="pa-fab" title="按住拖动，点击商品审核" aria-label="按住拖动，点击商品审核">' +
+          '<svg viewBox="0 0 24 24"><path d="M9 3h6l1 3H8z"/><path d="M7 6h10l1 4v9a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-9z"/><path d="m9.5 13 1.8 1.8 3.4-3.6"/></svg>' +
+        '</button>' +
+      '</div>' +
       '<div class="ai-launcher" id="ai-launcher">' +
         '<span class="ai-pet-shadow" aria-hidden="true"></span>' +
         '<div class="ai-pet-bubble" id="ai-pet-bubble" aria-live="polite"></div>' +
@@ -2601,6 +2623,10 @@
           '<span class="ai-agent-ico"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 12h7M9 16h7"/></svg></span>' +
           '<span class="ai-agent-txt">论文助手</span>' +
         '</button>' +
+        '<button class="ai-agent" type="button" data-agent="product_audit" aria-label="打开商品审核">' +
+          '<span class="ai-agent-ico"><svg viewBox="0 0 24 24"><path d="M9 3h6l1 3H8z"/><path d="M7 6h10l1 4v9a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-9z"/><path d="m9.5 13 1.8 1.8 3.4-3.6"/></svg></span>' +
+          '<span class="ai-agent-txt">商品审核</span>' +
+        '</button>' +
         '<button class="ai-core" id="ai-core" type="button" title="点击展开 · 拖动甩抛 · 右键动作 · 双击归位" aria-label="AI 智能中枢，点击展开智能体菜单">' +
           '<svg viewBox="0 0 24 24"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/></svg>' +
           '<span class="ai-skin-wrap"><img class="ai-skin-img" id="ai-skin-img" alt="" draggable="false"><canvas class="ai-skin-img ai-pet-canvas" id="ai-pet-canvas" width="192" height="208" aria-hidden="true"></canvas></span>' +
@@ -2624,6 +2650,7 @@
     applyPos('video_extract');
     applyPos('stock');
     applyPos('product_guide');
+    applyPos('product_audit');
 
     var panel = document.getElementById('cw-panel');
     var saved = loadSize();
@@ -2649,6 +2676,7 @@
       applyPos('video_extract');
       applyPos('stock');
       applyPos('product_guide');
+    applyPos('product_audit');
       applyPos('launcher');
     });
 
@@ -2774,8 +2802,8 @@
         }
       });
     }
-    ['cw-fab', 'gw-fab', 've-fab', 'sa-fab', 'pg-fab'].forEach(function (id, idx) {
-      var keys = ['chat', 'go', 'video_extract', 'stock', 'product_guide'];
+    ['cw-fab', 'gw-fab', 've-fab', 'sa-fab', 'pg-fab', 'pa-fab'].forEach(function (id, idx) {
+      var keys = ['chat', 'go', 'video_extract', 'stock', 'product_guide', 'product_audit'];
       var fab = document.getElementById(id);
       if (fab) fab.addEventListener('click', function () {
         if (suppressClick[keys[idx]]) return;

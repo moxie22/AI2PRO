@@ -38,6 +38,7 @@ ALLOWED_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".pdf",
                ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
                ".txt", ".md", ".csv", ".mp4", ".webm"}
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
+MAX_CHUNKS_PER_DOC = 2000
 # 访客附件白名单：禁 svg（内嵌脚本风险），不含可执行文件与压缩包
 CHAT_ALLOWED_EXT = (IMAGE_EXT - {".svg"}) | {".mp4", ".webm", ".pdf", ".docx", ".xlsx"}
 CHAT_INLINE_EXT = IMAGE_EXT - {".svg"} | {".mp4", ".webm", ".pdf"}
@@ -253,7 +254,7 @@ def parse_pending_once():
         try:
             path = ROOT / meta["rel_path"]
             text = docparse.extract(path)
-            chunks = docparse.split(text)
+            chunks = docparse.split(text)[:MAX_CHUNKS_PER_DOC]
             if not chunks:
                 raise ValueError("no text extracted")
             file_chunks = [
@@ -304,7 +305,13 @@ def embed_pending_once(limit=8):
 
 
 def _doc_worker():
-    """后台解析线程：每 DOC_SCAN_INTERVAL 秒扫描一次待解析文档。"""
+    """后台解析线程：启动时复位僵死 processing，每 DOC_SCAN_INTERVAL 秒扫描待解析文档。"""
+    try:
+        n = db.recover_stale_processing()
+        if n:
+            print("[file] recovered %d stale processing docs" % n)
+    except Exception as e:
+        print("[file] recover stale failed: %s" % str(e)[:200])
     while True:
         try:
             parse_pending_once()

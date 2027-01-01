@@ -25,6 +25,9 @@ from product_guide_prompt import (AGENT_ID as PRODUCT_GUIDE_AGENT_ID,
                                   default_product_guide_agent, preview_product_guide_agent)
 from paper_writer_prompt import (AGENT_ID as PAPER_WRITER_AGENT_ID,
                                  default_paper_writer_agent, preview_paper_writer_agent)
+from product_audit_prompt import (AGENT_ID as PRODUCT_AUDIT_AGENT_ID,
+                                  default_product_audit_agent, preview_product_audit_agent)
+import product_audit_service
 import paper_service
 from chat_core import handle_chat
 
@@ -62,8 +65,14 @@ class Handler(ServiceHandler):
                 self._send(200, default_product_guide_agent())
             elif qs.get("agent") == PAPER_WRITER_AGENT_ID:
                 self._send(200, default_paper_writer_agent())
+            elif qs.get("agent") == PRODUCT_AUDIT_AGENT_ID:
+                self._send(200, default_product_audit_agent())
             else:
                 self._send(200, default_agent())
+        elif path.startswith("/api/product-audit"):
+            code, payload, ctype, extra = product_audit_service.handle(
+                "GET", path, parse_qs(parsed.query))
+            self._send(code, payload, ctype, extra_headers=extra)
         elif path == "/api/tools":
             cfg = load_config()
             enabled = set(cfg.get("tools_enabled", []))
@@ -205,6 +214,11 @@ class Handler(ServiceHandler):
         path = urlparse(self.path).path
         length = int(self.headers.get("Content-Length", "0"))
         raw = self.rfile.read(length) if length else b"{}"
+        if path.startswith("/api/product-audit"):
+            code, payload, ctype, extra = product_audit_service.handle(
+                "POST", path, {}, raw, self.headers.get("Content-Type") or "")
+            self._send(code, payload, ctype, extra_headers=extra)
+            return
         try:
             data = json.loads(raw or b"{}")
         except Exception:
@@ -214,7 +228,7 @@ class Handler(ServiceHandler):
         if path == "/api/agent/preview":
             agent_id = str(data.get("agent") or "customer_service")
             if agent_id not in ("customer_service", GO_AGENT_ID, VIDEO_AGENT_ID, STOCK_AGENT_ID,
-                               PRODUCT_GUIDE_AGENT_ID, PAPER_WRITER_AGENT_ID):
+                               PRODUCT_GUIDE_AGENT_ID, PAPER_WRITER_AGENT_ID, PRODUCT_AUDIT_AGENT_ID):
                 self._send(400, {"error": "unknown agent"})
                 return
             cfg = load_config()
@@ -228,6 +242,8 @@ class Handler(ServiceHandler):
                 result = preview_product_guide_agent(cfg, data)
             elif agent_id == PAPER_WRITER_AGENT_ID:
                 result = preview_paper_writer_agent(cfg, data)
+            elif agent_id == PRODUCT_AUDIT_AGENT_ID:
+                result = preview_product_audit_agent(cfg, data)
             else:
                 result = preview_agent(cfg, data)
             if result.get("error"):

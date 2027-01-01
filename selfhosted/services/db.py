@@ -2456,6 +2456,24 @@ def list_files(biz_type="", ref_id=""):
         conn.close()
 
 
+def recover_stale_processing(minutes=10):
+    """把长时间卡在 processing 的文档复位为 pending，供解析线程重试。"""
+    if not mysql_enabled():
+        return 0
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE `file` SET `parse_status`='pending' "
+                "WHERE `biz_type`='doc' AND `parse_status`='processing' "
+                "AND `created_at` < DATE_SUB(NOW(), INTERVAL %s MINUTE)", (minutes,))
+            n = cur.rowcount
+        conn.commit()
+        return n
+    finally:
+        conn.close()
+
+
 def pending_docs():
     """返回待解析的文档元数据（biz_type=doc 且 parse_status=pending）。"""
     if not mysql_enabled():
@@ -2510,17 +2528,29 @@ def delete_file(file_id):
 # ---------- file_chunk（规格 024）----------
 
 def save_chunks(file_id, chunks):
-    """整文件覆盖写入切片。chunks 为 [(chunk_index, text, content_hash)]。"""
+    """整文件覆盖写入切片。chunks 为 [(chunk_index, text, content_hash)]。
+
+    分批 executemany 提交，避免大表产生数万条逐条 INSERT 长时间占用事务。
+    """
     if not mysql_enabled():
         return 0
     conn = _connect()
     try:
         with conn.cursor() as cur:
             cur.execute("DELETE FROM `file_chunk` WHERE `file_id`=%s", (file_id,))
+            conn.commit()
+            sql = ("INSERT INTO `file_chunk` (`file_id`, `chunk_index`, `text`, `content_hash`) "
+                   "VALUES (%s,%s,%s,%s)")
+            batch = []
             for idx, text, ch in chunks:
-                cur.execute(
-                    "INSERT INTO `file_chunk` (`file_id`, `chunk_index`, `text`, `content_hash`) "
-                    "VALUES (%s,%s,%s,%s)", (file_id, idx, text, ch))
+                batch.append((file_id, idx, text, ch))
+                if len(batch) >= 500:
+                    cur.executemany(sql, batch)
+                    conn.commit()
+                    batch = []
+            if batch:
+                cur.executemany(sql, batch)
+                conn.commit()
         return len(chunks)
     finally:
         conn.close()

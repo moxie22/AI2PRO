@@ -17,6 +17,7 @@ _spec.loader.exec_module(_base)
 
 import video_extract
 import stock_service
+import product_audit_engine as audit_engine
 
 STOCK_QUOTE_TOOL = {
     "name": "get_stock_quote",
@@ -88,7 +89,40 @@ EXTRACT_VIDEO_TOOL = {
     "source": "抖音分享页",
 }
 
-TOOLS = list(_base.TOOLS) + [EXTRACT_VIDEO_TOOL, STOCK_QUOTE_TOOL, STOCK_KLINE_TOOL]
+AUDIT_TOOLS = [{
+    "name": t["name"],
+    "description": "商品审核SOP步骤%s（%s）：%s" % (t["step"], "AI语义" if t["kind"] == "ai_semantic" else "规则", t["description"]),
+    "parameters": {
+        "type": "object",
+        "properties": {"商品标题": {"type": "string", "description": "待审商品标题"},
+                       "类目编码": {"type": "string", "description": "系统类目编码"},
+                       "类目完整路径": {"type": "string", "description": "一级>二级>三级>四级类目完整路径"},
+                       "类目名称": {"type": "string", "description": "四级类目名称"},
+                       "品牌": {"type": "string", "description": "品牌原值"},
+                       "销售单位": {"type": "string", "description": "销售单位原值"},
+                       "属性值": {"type": "string", "description": "属性名=属性值，多属性用分号分隔"},
+                       "商品详情": {"type": "string", "description": "商品详情"},
+                       "价格": {"type": "string", "description": "价格"},
+                       "图片": {"type": "string", "description": "图片链接"}},
+        "required": ["商品标题"],
+    },
+    "run": (lambda fn: lambda params: _ok(fn(params)))({
+        "tool_field_check": audit_engine.tool_field_check,
+        "tool_category_check": audit_engine.tool_category_check,
+        "tool_unsellable_category_rule": audit_engine.tool_unsellable_category_rule,
+        "tool_unsellable_category_semantic": lambda p: audit_engine.tool_unsellable_category_semantic(p),
+        "tool_attribute_check": audit_engine.tool_attribute_check,
+        "tool_brand_check": audit_engine.tool_brand_check,
+        "tool_unit_check": audit_engine.tool_unit_check,
+        "tool_banned_word_check": audit_engine.tool_banned_word_check,
+        "tool_summary": lambda p: audit_engine.audit_product(p),
+    }[t["name"]]),
+    "category": "商品审核工具",
+    "source": "商品审核SOP + 商品治理结果 + 违禁词与不可售品牌品类清单",
+} for t in audit_engine.TOOL_CATALOG]
+
+TOOLS = (list(_base.TOOLS) + [EXTRACT_VIDEO_TOOL, STOCK_QUOTE_TOOL, STOCK_KLINE_TOOL]
+         + AUDIT_TOOLS)
 BY_NAME = {t["name"]: t for t in TOOLS}
 _ok = _base._ok
 _err = _base._err

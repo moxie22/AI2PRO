@@ -345,14 +345,8 @@ class Gateway(BaseHTTPRequestHandler):
     def _auth_gate(self, path, method, real_ip=""):
         """后台接口统一验登录态与权限，返回 (user, error_response)。"""
         if is_public_api(path, method):
-            # 公开接口允许访客免登录，但登录用户仍解析凭证并透传身份，
-            # 避免客服、围棋、审核样例等公开链路丢失 owner 与审计归属。
-            token = _bearer_token(self.headers)
-            if token:
-                try:
-                    return auth.get_session(token), None
-                except Exception:
-                    return None, None
+            # 公开接口一律按访客语义处理，不透传 X-Auth-User：
+            # 股票自选、围棋席位等按 visitor_id 隔离，避免登录态覆盖访客归属。
             return None, None
         token = _bearer_token(self.headers)
         user = auth.get_session(token)

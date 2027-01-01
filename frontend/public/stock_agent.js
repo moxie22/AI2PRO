@@ -50,10 +50,10 @@
       '.sa-close:hover{background:#f2f3f5}',
       '.sa-body{padding:14px 16px 16px;overflow:auto;display:flex;flex-direction:column;gap:12px}',
       '.sa-label{font-size:12px;font-weight:600;color:#646a73;margin-bottom:6px}',
-      '.sa-input-row{display:flex;gap:8px}',
-      '.sa-code-input{flex:1;min-width:0;border:1px solid #dee0e3;border-radius:6px;padding:8px 10px;font-size:13px;outline:none;font-family:inherit;color:#1f2329}',
-      '.sa-code-input:focus{border-color:#7e2a30;box-shadow:0 0 0 2px rgba(126,42,48,.10)}',
-      '.sa-btn{border:0;border-radius:6px;padding:8px 15px;font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap;transition:background .18s,opacity .18s}',
+      '.sa-input-row{display:flex;align-items:center;border:1px solid #dee0e3;border-radius:8px;background:#fff;overflow:hidden;transition:border-color .18s,box-shadow .18s}',
+      '.sa-input-row:focus-within{border-color:#7e2a30;box-shadow:0 0 0 2px rgba(126,42,48,.10)}',
+      '.sa-code-input{flex:1;min-width:0;border:0;background:transparent;padding:9px 12px;font-size:13px;outline:none;font-family:inherit;color:#1f2329}',
+      '.sa-btn{border:0;border-radius:0;padding:9px 16px;font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap;transition:background .18s,opacity .18s}',
       '.sa-btn:disabled{opacity:.55;cursor:not-allowed}',
       '.sa-btn-primary{background:#7e2a30;color:#fff}',
       '.sa-btn-primary:hover{background:#682126}',
@@ -89,7 +89,10 @@
       '.sa-chart-wrap{border:1px solid #eff0f1;border-radius:8px;padding:8px;background:#fff;display:none}',
       '.sa-chart-wrap.show{display:block}',
       '#sa-canvas{width:100%;height:260px;display:block;cursor:crosshair}',
-      '.sa-chart-legend{display:flex;gap:12px;font-size:11px;color:#8f959e;padding:4px 2px 0;flex-wrap:wrap}'
+      '.sa-chart-legend{display:flex;gap:12px;font-size:11px;color:#8f959e;padding:4px 2px 0;flex-wrap:wrap;align-items:center}',
+      '.sa-legend-swatch{display:inline-block;width:10px;height:3px;border-radius:2px;vertical-align:3px;margin-right:3px}',
+      '.sa-legend-swatch.up{background:' + UP + '}',
+      '.sa-legend-swatch.down{background:' + DOWN + '}'
     ].join('');
   }
 
@@ -178,13 +181,7 @@
     var box = document.getElementById('sa-codes');
     if (!box) return;
     box.innerHTML = '';
-    if (!codes.length) {
-      var empty = document.createElement('span');
-      empty.className = 'sa-empty';
-      empty.textContent = '暂无已保存代码，输入 6 位代码查看行情后自动记住（最多 5 个）';
-      box.appendChild(empty);
-      return;
-    }
+    if (!codes.length) return;
     codes.forEach(function (c) {
       var chip = document.createElement('span');
       chip.className = 'sa-chip' + (c === currentCode ? ' active' : '');
@@ -285,8 +282,7 @@
       return '<div class="sa-cell">' + x[0] + '<b>' + x[1] + '</b></div>';
     }).join('');
     document.getElementById('sa-source').textContent =
-      '来源：' + (q.source || '行情源') + ' · 数据时点：' + (q.updated_at || '未提供') +
-      ' · 单位：人民币元（CNY） · 仅供行情查看，不构成投资建议';
+      '来源：' + (q.source || '行情源') + ' · ' + (q.updated_at || '') + ' · 仅供行情查看，不构成投资建议';
   }
 
   function drawChart() {
@@ -486,12 +482,9 @@
         '<button class="sa-close" id="sa-close" title="收起">&times;</button>' +
       '</div>' +
       '<div class="sa-body">' +
-        '<div>' +
-          '<div class="sa-label">股票代码</div>' +
-          '<div class="sa-input-row">' +
-            '<input class="sa-code-input" id="sa-code" type="text" placeholder="输入 A 股 6 位代码，例如 600519" maxlength="12">' +
-            '<button class="sa-btn sa-btn-primary" id="sa-query" type="button">查看行情</button>' +
-          '</div>' +
+        '<div class="sa-input-row">' +
+          '<input class="sa-code-input" id="sa-code" type="text" placeholder="6 位代码" maxlength="12">' +
+          '<button class="sa-btn sa-btn-primary" id="sa-query" type="button">查看行情</button>' +
         '</div>' +
         '<div class="sa-codes" id="sa-codes"></div>' +
         '<div class="sa-msg" id="sa-msg"></div>' +
@@ -508,7 +501,7 @@
         '<div class="sa-periods" id="sa-periods"></div>' +
         '<div class="sa-chart-wrap" id="sa-chart-wrap">' +
           '<canvas id="sa-canvas"></canvas>' +
-          '<div class="sa-chart-legend"><span>红涨绿跌 · 不复权</span><span style="color:#e6a23c">MA5</span><span style="color:#8b5cf6">MA10</span><span style="color:#3370ff">MA20</span><span id="sa-chart-source"></span></div>' +
+          '<div class="sa-chart-legend"><span><i class="sa-legend-swatch up"></i><i class="sa-legend-swatch down"></i></span><span style="color:#e6a23c">MA5</span><span style="color:#8b5cf6">MA10</span><span style="color:#3370ff">MA20</span><span id="sa-chart-source"></span></div>' +
         '</div>' +
       '</div>';
     document.body.appendChild(p);

@@ -165,6 +165,7 @@
       '.pw-btn.danger:hover{background:#fff5f5;border-color:#fca5a5;color:#991b1b}',
       '.pw-btn.sm{padding:5px 9px;font-size:12px;border-radius:6px}',
       '.pw-top-actions{display:flex;align-items:center;gap:6px;margin-left:auto;flex-wrap:wrap}',
+      '.pw-top-sep{width:1px;height:16px;background:#dbe2ea;margin:0 4px}',
       '.pw-save-state{font-size:11.5px;color:#64748b;margin-right:4px;white-space:nowrap}',
       '.pw-save-state.dirty{color:#b45309}.pw-save-state.saving{color:#2563eb}.pw-save-state.err{color:#b42318}',
       '.pw-x{border:0;background:transparent;font-size:22px;line-height:1;color:#64748b;cursor:pointer;padding:2px 7px;border-radius:6px}',
@@ -214,7 +215,10 @@
       '.pw-ai-col.tips{width:300px;flex:0 0 300px;padding:16px;color:#64748b;font-size:12.5px;line-height:1.8;background:#fbfdff}',
       '.pw-ai-head{display:flex;align-items:center;justify-content:space-between;font-size:13.5px;font-weight:700;color:#12263f}',
       '.pw-ai-tag{font-size:10.5px;color:#1d4ed8;background:#eef5ff;border:1px solid #cfe0ff;border-radius:10px;padding:2px 7px}',
-      '.pw-ai-hint{font-size:11.5px;color:#64748b;background:#f8fafc;border:1px solid #eef1f5;border-radius:8px;padding:7px 9px;line-height:1.55}',
+      '.pw-sel-meta{font-size:11px;color:#94a3b8;font-weight:400}',
+      '.pw-progress{position:relative;height:3px;border-radius:2px;background:#e6edf7;overflow:hidden}',
+      '.pw-progress::after{content:"";position:absolute;left:0;top:0;height:100%;width:35%;background:#2563eb;animation:pwProg 1.1s ease-in-out infinite}',
+      '@keyframes pwProg{0%{left:-35%}100%{left:100%}}',
       '.pw-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}',
       '.pw-action{border:1px solid #dbe5f3;background:#fff;border-radius:8px;padding:7px 6px;font-size:12px;color:#334155;cursor:pointer;font-family:inherit;transition:all .15s}',
       '.pw-action:hover{border-color:#93c5fd;background:#f4f9ff}',
@@ -225,6 +229,7 @@
       '.pw-field-row{display:flex;gap:7px}.pw-field-row .pw-field{flex:1;min-width:0}',
       '.pw-check{display:flex;align-items:center;gap:6px;font-size:12px;color:#475467;cursor:pointer;user-select:none}',
       '.pw-run{width:100%;border:0;border-radius:9px;padding:10px;background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}',
+      '.pw-run:disabled{opacity:.45;cursor:not-allowed}',
       '.pw-run:disabled{opacity:.55;cursor:not-allowed}',
       '.pw-result{display:flex;flex-direction:column;gap:8px}',
       '.pw-think{border:1px solid #e6edf7;border-radius:8px;background:#f8fbff;overflow:hidden}',
@@ -323,7 +328,7 @@
     root.innerHTML = [
       '<div class="pw-modal">',
       '  <header class="pw-top">',
-      '    <div class="pw-brand"><span class="pw-brand-ico">✎</span>论文助手<span class="pw-badge">全流程写作</span></div>',
+      '    <div class="pw-brand"><span class="pw-brand-ico">✎</span>论文助手</div>',
       '    <div class="pw-project-box">',
       '      <select id="pw-project-select" class="pw-select" title="切换论文项目"></select>',
       '      <button class="pw-btn sm" id="pw-new-project">+ 新建项目</button>',
@@ -331,11 +336,12 @@
       '    </div>',
       '    <div class="pw-top-actions">',
       '      <span id="pw-save-state" class="pw-save-state">已保存</span>',
+      '      <span class="pw-top-sep"></span>',
       '      <button class="pw-btn sm" id="pw-template-btn">论文规范</button>',
       '      <button class="pw-btn sm" id="pw-check-btn">综合检查</button>',
       '      <button class="pw-btn sm" id="pw-terms-btn">术语表</button>',
       '      <button class="pw-btn sm" id="pw-versions-btn">版本记录</button>',
-      '      <button class="pw-btn sm" id="pw-export-btn">导出 Word</button>',
+      '      <button class="pw-btn sm primary" id="pw-export-btn">导出 Word</button>',
       '      <button class="pw-x" id="pw-close-btn" title="关闭">&times;</button>',
       '    </div>',
       '  </header>',
@@ -346,7 +352,7 @@
       '  <div class="pw-toast" id="pw-toast"></div>',
       '  <div class="pw-mask" id="pw-form-mask"><div class="pw-dialog"><div class="pw-dialog-head"><span id="pw-form-title"></span><button class="pw-x" id="pw-form-x">&times;</button></div><div class="pw-dialog-body"><div class="pw-form-grid" id="pw-form-fields"></div></div><div class="pw-dialog-foot"><button class="pw-btn" id="pw-form-cancel">取消</button><button class="pw-btn primary" id="pw-form-ok">确定</button></div></div></div>',
       '  <div class="pw-mask" id="pw-versions-mask"><div class="pw-dialog wide"><div class="pw-dialog-head"><span>版本记录</span><button class="pw-x" id="pw-versions-x">&times;</button></div><div class="pw-dialog-body" id="pw-versions-body"></div></div></div>',
-      '  <div class="pw-mask" id="pw-terms-mask"><div class="pw-dialog wide"><div class="pw-dialog-head"><span>项目术语表</span><button class="pw-x" id="pw-terms-x">&times;</button></div><div class="pw-dialog-body"><div class="pw-note">术语会在 AI 改写和翻译时作为锁定项；指定译法/写法留空时按原术语保留。</div><div id="pw-terms-list"></div><div class="pw-term-row"><input class="pw-mini-input" id="pw-term-new" placeholder="术语原文"><input class="pw-mini-input" id="pw-term-repl" placeholder="指定译法/写法（选填）"><input class="pw-mini-input" id="pw-term-note" placeholder="备注（选填）"><button class="pw-btn primary sm" id="pw-term-add">添加</button></div></div></div></div>',
+      '  <div class="pw-mask" id="pw-terms-mask"><div class="pw-dialog wide"><div class="pw-dialog-head"><span>项目术语表</span><button class="pw-x" id="pw-terms-x">&times;</button></div><div class="pw-dialog-body"><div id="pw-terms-list"></div><div class="pw-term-row"><input class="pw-mini-input" id="pw-term-new" placeholder="术语原文"><input class="pw-mini-input" id="pw-term-repl" placeholder="指定译法/写法（选填）"><input class="pw-mini-input" id="pw-term-note" placeholder="备注（选填）"><button class="pw-btn primary sm" id="pw-term-add">添加</button></div></div></div></div>',
       '  <div class="pw-mask" id="pw-template-mask"><div class="pw-dialog xwide"><div class="pw-dialog-head"><span>论文规范与学校模板</span><button class="pw-x" id="pw-template-x">&times;</button></div><div class="pw-dialog-body" id="pw-template-body"></div></div></div>',
       '  <div class="pw-mask" id="pw-check-mask"><div class="pw-dialog xwide"><div class="pw-dialog-head"><span>论文综合检查</span><button class="pw-x" id="pw-check-x">&times;</button></div><div class="pw-dialog-body" id="pw-check-body"></div></div></div>',
       '</div>'
@@ -612,22 +618,16 @@
   function renderStageMain() {
     var stage = currentStage();
     var content = (state.stageData && state.stageData.content) || '';
-    var tips = stage.tips.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
     var hasStageAi = !!STAGE_AI_ACTIONS[state.stage];
     var aside = hasStageAi ?
-      '<aside class="pw-ai-col" id="pw-sai-panel">' + renderStageAiPanelHtml() + '</aside>' :
-      '<aside class="pw-ai-col tips">' +
-        '<div class="pw-ai-head">本阶段说明 <span class="pw-ai-tag">' + esc(stage.name) + '</span></div>' +
-        '<ul style="margin:8px 0 0 18px;padding:0;line-height:1.9">' + tips + '</ul>' +
-        '<div class="pw-note" style="margin-top:10px">内容会归属当前论文项目，保存后自动生成版本；关闭页面或切换阶段前会自动保存。</div>' +
-      '</aside>';
+      '<aside class="pw-ai-col" id="pw-sai-panel">' + renderStageAiPanelHtml() + '</aside>' : '';
     $('pw-main').innerHTML =
       renderStageHeader() +
       '<div class="pw-workspace">' +
         '<div class="pw-editor-col">' +
           '<div class="pw-doc-toolbar"><span>文档内容</span><span id="pw-word-count">' + wordCount(content) + ' 字</span></div>' +
           '<textarea class="pw-textarea" id="pw-stage-text" placeholder="在这里编写或粘贴' + esc(stage.name) + '内容，也可以上传附件后导入正文…">' + esc(content) + '</textarea>' +
-          '<div class="pw-attach-box"><div class="pw-toolbar"><button class="pw-btn sm" id="pw-upload-btn">上传 Word/PDF/TXT</button><input type="file" id="pw-file-input" accept=".docx,.pdf,.txt" style="display:none"><span class="pw-count">上传后自动解析文本，可导入正文或作为 AI 来源</span></div><div class="pw-attach-list" id="pw-attach-list"></div></div>' +
+          '<div class="pw-attach-box"><div class="pw-toolbar"><button class="pw-btn sm" id="pw-upload-btn">上传 Word/PDF/TXT</button><input type="file" id="pw-file-input" accept=".docx,.pdf,.txt" style="display:none"></div><div class="pw-attach-list" id="pw-attach-list"></div></div>' +
         '</div>' +
         aside +
       '</div>';
@@ -641,7 +641,7 @@
       return '<button type="button" class="pw-chapter-item' + (active ? ' active' : '') + '" data-cid="' + c.id + '">' +
         '<div class="pw-chapter-title">' + esc(c.title || '未命名章节') + '</div>' +
         '<div class="pw-chapter-meta">' + (c.word_count || wordCount(c.content)) + ' 字' + (c.target_words ? ' / ' + c.target_words : '') + '</div></button>';
-    }).join('') : '<div class="pw-note" style="padding:8px 4px">还没有章节，点击右上角「+ 新章节」开始写作。</div>';
+    }).join('') : '<button class="pw-btn sm" id="pw-empty-add">+ 新章节</button>';
 
     var editorHtml = ch ? (
       '<div class="pw-toolbar">' +
@@ -651,8 +651,8 @@
         '<button class="pw-btn sm danger" id="pw-del-chapter">删除章节</button>' +
       '</div>' +
       '<textarea class="pw-textarea pw-write-text" id="pw-ch-content" placeholder="在这里输入正文，或上传 Word/PDF/TXT 导入正文；选中一段后使用右侧 AI 改写…">' + esc(ch.content || '') + '</textarea>' +
-      '<div class="pw-attach-box"><div class="pw-toolbar"><button class="pw-btn sm" id="pw-upload-btn">上传文档导入正文</button><input type="file" id="pw-file-input" accept=".docx,.pdf,.txt" style="display:none"><span class="pw-count">支持 Word/PDF/TXT，上传后可在附件列表点击「导入正文」</span></div><div class="pw-attach-list" id="pw-attach-list"></div></div>'
-    ) : '<div class="pw-empty"><div style="font-size:28px">✍️</div><div>先创建一个章节开始写作</div><button class="pw-btn primary" id="pw-empty-add">+ 新建章节</button></div>';
+      '<div class="pw-attach-box"><div class="pw-toolbar"><button class="pw-btn sm" id="pw-upload-btn">上传文档导入正文</button><input type="file" id="pw-file-input" accept=".docx,.pdf,.txt" style="display:none"></div><div class="pw-attach-list" id="pw-attach-list"></div></div>'
+    ) : '<div class="pw-empty"><div style="font-size:28px">✍️</div><button class="pw-btn primary" id="pw-empty-add">+ 新建章节</button></div>';
 
     var timelineHtml = '<details class="pw-timeline"><summary>写作记录时间线（' + state.logs.length + '）</summary><div class="pw-timeline-list" id="pw-timeline-list">' + renderLogsHtml() + '</div></details>';
 
@@ -684,29 +684,28 @@
       return '<button type="button" class="pw-action' + (state.ai.action === key ? ' active' : '') + '" data-action="' + key + '">' + ACTION_LABELS[key] + '</button>';
     }).join('');
     var res = state.ai.result;
-    return '<div class="pw-ai-head">AI 改写 <span class="pw-ai-tag">选中文本后使用</span></div>' +
-      '<div class="pw-ai-hint" id="pw-sel-hint">请先在正文中选中要改写的片段；如需处理当前章节全文，勾选下方「整章处理」。</div>' +
+    return '<div class="pw-ai-head">AI 改写 <span class="pw-sel-meta" id="pw-sel-hint"></span></div>' +
       '<div class="pw-actions" id="pw-ai-actions">' + actionsHtml + '</div>' +
       '<div class="pw-field-row"><label class="pw-field">改写强度<select id="pw-ai-strength"><option value="light">轻</option><option value="medium">中</option><option value="deep">深</option></select></label>' +
       '<label class="pw-field">语气风格<select id="pw-ai-tone"><option>学术严谨</option><option>简洁明了</option><option>答辩陈述风</option></select></label></div>' +
       '<div class="pw-field-row"><label class="pw-field">目标字数<input id="pw-ai-target" type="number" min="0" value="' + esc(state.ai.target_words) + '" placeholder="选填"></label>' +
       '<label class="pw-field">学科/专业<input id="pw-ai-discipline" value="' + esc(state.ai.discipline) + '" placeholder="选填"></label></div>' +
       '<label class="pw-field">补充要求<input id="pw-ai-custom" value="' + esc(state.ai.custom) + '" placeholder="例如：保留第一人称、不要口语化"></label>' +
-      '<label class="pw-check"><input type="checkbox" id="pw-ai-whole"' + (state.ai.whole ? ' checked' : '') + '> 整章处理（未选中时处理当前章节全文）</label>' +
+      '<label class="pw-check"><input type="checkbox" id="pw-ai-whole"' + (state.ai.whole ? ' checked' : '') + '> 整章处理</label>' +
       '<label class="pw-check"><input type="checkbox" id="pw-ai-lock"' + (state.ai.lock_terms ? ' checked' : '') + '> 锁定术语、数字与引用标记</label>' +
-      '<button class="pw-run" id="pw-ai-run">开始改写</button>' +
+      '<button class="pw-run" id="pw-ai-run" disabled>开始改写</button>' +
       '<div class="pw-result" id="pw-ai-result">' + renderAiResultHtml() + '</div>';
   }
 
   function renderAiResultHtml() {
     if (state.ai.loading) {
-      return '<div class="pw-note" id="pw-ai-loading">正在深度思考并改写，请稍候… <span id="pw-ai-timer">0s</span></div>';
+      return '<div class="pw-progress"></div><span id="pw-ai-timer" style="display:block;text-align:right;font-size:11px;color:#94a3b8">0s</span>';
     }
     var d = state.ai.result;
-    if (!d) return '<div class="pw-note">改写结果会显示在这里，确认后才会应用到正文。</div>';
+    if (!d) return '';
     var out = [];
     if (d.thinking) {
-      out.push('<details class="pw-think"><summary>已深度思考（用时 ' + Math.max(1, Math.round((d.thinking_ms || 0) / 1000)) + ' 秒）</summary><pre>' + esc(d.thinking) + '</pre></details>');
+      out.push('<details class="pw-think"><summary>思考过程</summary><pre>' + esc(d.thinking) + '</pre></details>');
     }
     out.push('<div class="pw-result-stats"><span>字数 ' + d.word_before + ' → ' + d.word_after + '</span>' + (d.segments > 1 ? '<span>分段 ' + d.segments + ' 段</span>' : '') + (d.model_name ? '<span style="margin-left:auto;color:#94a3b8">' + esc(d.model_name) + '</span>' : '') + '</div>');
     var ctxNotes = d.context_notes || [];
@@ -1079,16 +1078,16 @@
   function renderStageAiResultHtml() {
     var box = state.stageAi;
     if (box.loading) {
-      return '<div class="pw-note" id="pw-sai-loading">正在深度思考并生成，请稍候… <span id="pw-sai-timer">0s</span></div>';
+      return '<div class="pw-progress"></div><span id="pw-sai-timer" style="display:block;text-align:right;font-size:11px;color:#94a3b8">0s</span>';
     }
     if (box.error) {
       return '<div class="pw-warn">' + esc(box.error) + '</div>';
     }
     var d = box.result;
-    if (!d) return '<div class="pw-note">生成结果会先显示在这里，确认后才会写入正文。</div>';
+    if (!d) return '';
     var out = [];
     if (d.thinking) {
-      out.push('<details class="pw-think"><summary>已深度思考（用时 ' + Math.max(1, Math.round((d.thinking_ms || 0) / 1000)) + ' 秒）</summary><pre>' + esc(d.thinking) + '</pre></details>');
+      out.push('<details class="pw-think"><summary>思考过程</summary><pre>' + esc(d.thinking) + '</pre></details>');
     }
     var statText = '';
     if (d.action === 'opening_section') statText = '本节 ' + esc(d.word_after == null ? '—' : d.word_after) + ' 字';
@@ -1200,7 +1199,6 @@
       return '<button type="button" class="pw-action' + (a.key === active ? ' active' : '') + '" data-sai-action="' + a.key + '">' + esc(a.label) + '</button>';
     }).join('');
     var stage = currentStage();
-    var tips = stage.tips.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
     var sourceHtml = '';
     if ((state.stage === 'task_book' || state.stage === 'guidance' || state.stage === 'translation') && state.attachments && state.attachments.length) {
       var autoLabel = state.stage === 'guidance' ? '自动（优先本次输入，其次附件/正文）' :
@@ -1214,7 +1212,7 @@
       }).join('');
       sourceHtml = '<label class="pw-field">' + fieldLabel + '<select id="pw-sai-source">' + opts + '</select></label>';
     } else if (state.stage === 'translation') {
-      sourceHtml = '<div class="pw-note">暂无附件：可在左侧上传 Word/PDF/TXT，或直接粘贴/选中原文。</div>';
+      sourceHtml = '';
     }
     var sourceTextHtml = '';
     if (state.stage === 'guidance') {
@@ -1303,13 +1301,11 @@
       renderStageTemplateBriefHtml() +
       autoContextHtml +
       '<div class="pw-actions" id="pw-sai-actions">' + btns + '</div>' +
-      '<div class="pw-note" style="margin:4px 0 8px">' + esc(cur.desc || '') + '</div>' +
       translationOptionsHtml +
       sectionHtml + sourceTextHtml + sourceHtml +
       '<label class="pw-field">补充要求（选填）<textarea id="pw-sai-instruction" style="min-height:52px" placeholder="' + esc(insPlaceholder) + '">' + esc(state.stageAi.instruction) + '</textarea></label>' +
       '<button class="pw-run" id="pw-sai-run"' + (state.stageAi.loading ? ' disabled' : '') + '>' + runText + '</button>' +
-      '<div class="pw-result" id="pw-sai-result">' + renderStageAiResultHtml() + '</div>' +
-      '<details style="margin-top:10px"><summary class="pw-note" style="cursor:pointer">本阶段说明</summary><ul style="margin:6px 0 0 18px;padding:0;line-height:1.8;font-size:11.5px;color:#64748b">' + tips + '</ul></details>';
+      '<div class="pw-result" id="pw-sai-result">' + renderStageAiResultHtml() + '</div>';
   }
   function bindStageAiEvents() {
     var actions = $('pw-sai-actions');
@@ -1528,9 +1524,11 @@
     var ta = $('pw-ch-content');
     if (!ta) return;
     var len = Math.abs((ta.selectionEnd || 0) - (ta.selectionStart || 0));
-    if (state.ai.whole) box.textContent = '已开启整章处理：将处理当前章节全文（约 ' + wordCount(ta.value) + ' 字，长文自动分段）。';
-    else if (len > 0) box.textContent = '已选中 ' + len + ' 个字符，点击下方动作开始改写。';
-    else box.textContent = '请先在正文中选中要改写的片段；如需处理当前章节全文，勾选「整章处理」。';
+    var run = $('pw-ai-run');
+    if (state.ai.whole) box.textContent = '整章 · ' + wordCount(ta.value) + ' 字';
+    else if (len > 0) box.textContent = '已选 ' + len + ' 字';
+    else box.textContent = '';
+    if (run) run.disabled = state.ai.loading || (!state.ai.whole && len <= 0);
   }
   function renderAiResultBox() {
     var box = $('pw-ai-result');

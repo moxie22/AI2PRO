@@ -44,6 +44,9 @@
       '.pg-bubble{max-width:86%;padding:9px 12px;border-radius:10px;line-height:1.65;white-space:pre-wrap;word-break:break-word;font-size:13px;background:#fff;border:1px solid #eff0f1;border-top-left-radius:3px}',
       '.pg-row.user .pg-bubble{background:#1f5f8b;color:#fff;border:0;border-top-left-radius:10px;border-top-right-radius:3px}',
       '.pg-bubble.err{background:#fff2f0;border-color:#ffccc7;color:#cb2634}',
+      '.pg-wait .pg-bubble{display:flex;gap:4px;align-items:center;padding:12px 14px}',
+      '.pg-wait .pg-bubble::after{content:"";width:5px;height:5px;border-radius:50%;background:#8f959e;box-shadow:9px 0 0 #8f959e,18px 0 0 #8f959e;animation:pgDots 1s ease-in-out infinite}',
+      '@keyframes pgDots{0%,100%{opacity:.35}50%{opacity:1}}',
       '.pg-think{max-width:92%;flex:0 0 auto;background:#f7f8fa;border:1px solid #eceef1;border-radius:9px;overflow:hidden}',
       '.pg-think summary{cursor:pointer;list-style:none;padding:8px 10px;font-size:12px;color:#646a73;user-select:none;display:flex;align-items:center;gap:6px}',
       '.pg-think summary::-webkit-details-marker{display:none}',
@@ -200,8 +203,7 @@
     var details = document.createElement('details');
     details.className = 'pg-think';
     var summary = document.createElement('summary');
-    var sec = Math.max(1, Math.round((ms || 0) / 1000));
-    summary.textContent = '已深度思考（用时 ' + sec + ' 秒）';
+    summary.textContent = '思考过程';
     var box = document.createElement('div');
     box.className = 'pg-think-body';
     box.textContent = text;
@@ -517,7 +519,7 @@
     closeDetail();
     var samplesBox = document.getElementById('pg-samples');
     if (samplesBox) samplesBox.style.display = 'none';
-    var wait = addMsg('bot', '正在深度思考并筛选商品…', 'pg-wait');
+    var wait = addMsg('bot', '', 'pg-wait');
     var waitBubble = wait ? wait.querySelector('.pg-bubble') : null;
     var startedAt = Date.now();
     var payload = {
@@ -599,12 +601,11 @@
         '<button class="pg-close" id="pg-close" title="收起">&times;</button>' +
       '</div>' +
       '<div class="pg-body" id="pg-body">' +
-        '<div class="pg-row bot"><div class="pg-bubble">告诉我品类、品牌或用途，我从商品库帮你筛选。</div></div>' +
         '<div class="pg-samples" id="pg-samples"></div>' +
       '</div>' +
       '<div class="pg-foot">' +
         '<div class="pg-input-row">' +
-          '<textarea class="pg-input" id="pg-input" rows="1" placeholder="描述你的选品需求，例如：推荐一款 24V 工程车灯" maxlength="1000"></textarea>' +
+          '<textarea class="pg-input" id="pg-input" rows="1" placeholder="输入选品需求" maxlength="1000"></textarea>' +
           '<button class="pg-send" id="pg-send" type="button">发送</button>' +
         '</div>' +
       '</div>' +

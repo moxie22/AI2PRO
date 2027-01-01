@@ -12,6 +12,7 @@
   var busy = false;
   var currentBatch = null;
   var batches = [];
+  var view = 'result';
 
   function css() {
     return [
@@ -23,33 +24,56 @@
       '.pa-close{border:0;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:#646a73;padding:2px 6px;border-radius:4px}',
       '.pa-close:hover{background:#f2f3f5}',
       '.pa-body{padding:14px 16px 16px;overflow:auto;display:flex;flex-direction:column;gap:12px}',
-      '.pa-label{font-size:12px;font-weight:600;color:#646a73;margin-bottom:6px}',
-      '.pa-drop{border:1px dashed #c9cdd4;border-radius:8px;background:#fafbfc;padding:14px;display:flex;flex-direction:column;gap:6px;align-items:flex-start;cursor:pointer;transition:border-color .18s,background .18s}',
+      '.pa-drop{position:relative;border:1px dashed #c9cdd4;border-radius:8px;background:#fafbfc;padding:16px;display:flex;align-items:center;gap:10px;cursor:pointer;overflow:hidden;transition:border-color .18s,background .18s}',
       '.pa-drop:hover,.pa-drop.over{border-color:#3370ff;background:#f0f5ff}',
-      '.pa-file{font-size:13px;color:#1f2329;font-weight:500;word-break:break-all}',
-      '.pa-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}',
-      '.pa-btn{border:0;border-radius:6px;padding:7px 14px;font-size:13px;font-weight:500;cursor:pointer;transition:background .18s,opacity .18s}',
+      '.pa-drop.has-file{border-style:solid;border-color:#b6d0ff;background:#f5f9ff;border-left:3px solid #3370ff}',
+      '.pa-drop.busy{cursor:progress}',
+      '.pa-drop.busy::before{content:"";position:absolute;left:0;top:0;height:2px;width:35%;background:#3370ff;animation:paProg 1.1s ease-in-out infinite}',
+      '@keyframes paProg{0%{left:-35%}100%{left:100%}}',
+      '.pa-drop-ico{width:28px;height:28px;flex:0 0 28px;color:#8f959e;display:flex;align-items:center;justify-content:center}',
+      '.pa-drop.has-file .pa-drop-ico{color:#3370ff}',
+      '.pa-drop-ico svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}',
+      '.pa-file{font-size:13px;color:#8f959e;font-weight:500;word-break:break-all;flex:1;min-width:0}',
+      '.pa-drop.has-file .pa-file{color:#1f2329}',
+      '.pa-actions{display:flex;gap:8px;align-items:center}',
+      '.pa-btn{border:0;border-radius:6px;padding:8px 16px;font-size:13px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;transition:background .18s,opacity .18s}',
       '.pa-btn-primary{background:#3370ff;color:#fff}',
       '.pa-btn-primary:hover{background:#245bdb}',
-      '.pa-btn-secondary{background:#f2f3f5;color:#1f2329}',
-      '.pa-btn-secondary:hover{background:#e5e6eb}',
       '.pa-btn:disabled{opacity:.55;cursor:not-allowed}',
-      '.pa-btn-sm{padding:5px 10px;font-size:12px}',
+      '.pa-spinner{display:none;width:12px;height:12px;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;animation:paSpin .7s linear infinite}',
+      '.pa-drop.busy ~ .pa-actions .pa-spinner{display:inline-block}',
+      '.pa-drop.busy ~ .pa-actions .pa-btn-label{display:none}',
+      '@keyframes paSpin{to{transform:rotate(360deg)}}',
       '.pa-msg{font-size:12px;line-height:1.5;border-radius:6px;padding:8px 10px;display:none}',
       '.pa-msg.show{display:block}',
       '.pa-msg.err{background:#fff2f0;border:1px solid #ffccc7;color:#cb2634}',
-      '.pa-msg.info{background:#f0f5ff;border:1px solid #d6e4ff;color:#245bdb}',
-      '.pa-section{border-top:1px solid #eff0f1;padding-top:12px;display:none;flex-direction:column;gap:10px}',
-      '.pa-section.show{display:flex}',
-      '.pa-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}',
-      '.pa-kpi{border:1px solid #eff0f1;border-radius:6px;padding:8px 10px;background:#fafbfc}',
-      '.pa-kpi-v{font-size:18px;font-weight:600;line-height:1.2}',
-      '.pa-kpi-l{font-size:11px;color:#8f959e;margin-top:3px}',
-      '.pa-pass{color:#00a870}',
-      '.pa-review{color:#ed7b2f}',
-      '.pa-reject{color:#cb2634}',
-      '.pa-list{display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto}',
-      '.pa-item{border:1px solid #eff0f1;border-radius:6px;padding:8px 10px;font-size:12px;line-height:1.6}',
+      '.pa-tabs{display:none;gap:20px;border-bottom:1px solid #eff0f1;margin-top:2px}',
+      '.pa-tabs.show{display:flex}',
+      '.pa-tab{border:0;background:transparent;padding:0 0 8px;font-size:13px;color:#8f959e;cursor:pointer;position:relative;font-family:inherit}',
+      '.pa-tab.active{color:#1f2329;font-weight:600}',
+      '.pa-tab.active::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:#3370ff;border-radius:2px}',
+      '.pa-tab i{font-style:normal;font-size:11px;color:#8f959e;margin-left:4px}',
+      '.pa-view{display:none;flex-direction:column;gap:10px}',
+      '.pa-view.show{display:flex}',
+      '.pa-bar{display:flex;height:6px;border-radius:3px;overflow:hidden;background:#f2f3f5}',
+      '.pa-bar span{display:block;height:100%}',
+      '.pa-bar .pass{background:#00a870}',
+      '.pa-bar .review{background:#ed7b2f}',
+      '.pa-bar .reject{background:#cb2634}',
+      '.pa-bar-nums{display:flex;gap:14px;font-size:12px;color:#646a73;font-variant-numeric:tabular-nums}',
+      '.pa-bar-nums b{font-weight:600;color:#1f2329;margin-left:4px}',
+      '.pa-bar-nums .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:1px}',
+      '.pa-bar-nums .dot.pass{background:#00a870}',
+      '.pa-bar-nums .dot.review{background:#ed7b2f}',
+      '.pa-bar-nums .dot.reject{background:#cb2634}',
+      '.pa-bar-nums .pass b{color:#00a870}',
+      '.pa-bar-nums .review b{color:#ed7b2f}',
+      '.pa-bar-nums .reject b{color:#cb2634}',
+      '.pa-list{display:flex;flex-direction:column;gap:6px;max-height:260px;overflow:auto}',
+      '.pa-item{border:1px solid #eff0f1;border-left:3px solid #c9cdd4;border-radius:6px;padding:8px 10px;font-size:12px;line-height:1.6}',
+      '.pa-item.pass{border-left-color:#00a870}',
+      '.pa-item.review{border-left-color:#ed7b2f}',
+      '.pa-item.reject{border-left-color:#cb2634}',
       '.pa-item-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}',
       '.pa-badge{font-size:11px;border-radius:10px;padding:1px 7px;white-space:nowrap}',
       '.pa-badge.pass{background:#e8f8f2;color:#00a870}',
@@ -57,6 +81,18 @@
       '.pa-badge.reject{background:#fff0ee;color:#cb2634}',
       '.pa-item-title{font-weight:600;color:#1f2329;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '.pa-item-note{color:#646a73;margin-top:4px;word-break:break-word}',
+      '.pa-mod{margin-top:5px;padding:4px 8px;background:#fff7f6;border-left:2px solid #cb2634;border-radius:0 4px 4px 0;color:#cb2634;word-break:break-word}',
+      '.pa-hist{display:flex;flex-direction:column;gap:4px;max-height:260px;overflow:auto}',
+      '.pa-hist-row{display:flex;align-items:center;gap:10px;border:1px solid #eff0f1;border-radius:6px;padding:9px 11px;cursor:pointer;transition:border-color .18s,background .18s}',
+      '.pa-hist-row:hover,.pa-hist-row.active{border-color:#b6d0ff;background:#f5f9ff}',
+      '.pa-hist-name{flex:1;min-width:0;font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.pa-hist-time{font-size:11px;color:#8f959e;white-space:nowrap}',
+      '.pa-hist-nums{display:flex;gap:7px;font-size:11px;font-variant-numeric:tabular-nums;color:#646a73}',
+      '.pa-hist-nums span{display:inline-flex;align-items:center;gap:3px}',
+      '.pa-hist-nums .dot{display:inline-block;width:6px;height:6px;border-radius:50%}',
+      '.pa-hist-nums .dot.pass{background:#00a870}',
+      '.pa-hist-nums .dot.review{background:#ed7b2f}',
+      '.pa-hist-nums .dot.reject{background:#cb2634}',
       '.pa-foot{display:flex;gap:8px;flex-wrap:wrap;align-items:center}',
       '.pa-download{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;background:#3370ff;color:#fff;border-radius:6px;padding:7px 14px;font-size:13px;font-weight:500}',
       '.pa-download:hover{background:#245bdb}',
@@ -135,10 +171,37 @@
   }
 
   function showFile(file) {
+    var drop = document.getElementById('pa-drop');
     var el = document.getElementById('pa-file');
-    if (el) el.textContent = file ? file.name : '点击选择或拖入商品清单';
+    if (drop) drop.classList.toggle('has-file', !!file);
+    if (el) el.textContent = file ? file.name : '选择商品清单';
     var btn = document.getElementById('pa-run');
     if (btn) btn.disabled = busy || !file;
+  }
+
+  function setBusy(on) {
+    busy = on;
+    var drop = document.getElementById('pa-drop');
+    var btn = document.getElementById('pa-run');
+    if (drop) drop.classList.toggle('busy', on);
+    if (btn) {
+      btn.disabled = on || !(document.getElementById('pa-file-input') || {}).files ||
+                     !((document.getElementById('pa-file-input') || {}).files || []).length;
+      btn.setAttribute('aria-busy', on ? 'true' : 'false');
+    }
+  }
+
+  function switchView(next) {
+    view = next;
+    var tabs = document.querySelectorAll('.pa-tab');
+    tabs.forEach(function (t) { t.classList.toggle('active', t.getAttribute('data-view') === next); });
+    var r = document.getElementById('pa-result');
+    var h = document.getElementById('pa-batches');
+    if (r) r.classList.toggle('show', next === 'result' && !!currentBatch);
+    if (h) h.classList.toggle('show', next === 'history' && batches.length > 0);
+    var t = document.querySelector('.pa-tabs');
+    if (t) t.classList.toggle('show', !!currentBatch || batches.length > 0);
+    anchor();
   }
 
   function renderBatch(batch) {
@@ -149,53 +212,62 @@
     var cls = function (v) {
       return v === '通过' ? 'pass' : (v === '待复核' ? 'review' : 'reject');
     };
-    var kpis = [
-      ['总条数', s.total || 0, ''],
-      ['通过', s.pass || 0, 'pa-pass'],
-      ['待复核', s.review || 0, 'pa-review'],
-      ['不通过', s.reject || 0, 'pa-reject']
-    ].map(function (k) {
-      return '<div class="pa-kpi"><div class="pa-kpi-v ' + k[2] + '">' + k[1] + '</div><div class="pa-kpi-l">' + k[0] + '</div></div>';
+    var n = { pass: s.pass || 0, review: s.review || 0, reject: s.reject || 0 };
+    var total = n.pass + n.review + n.reject || 1;
+    var bar = ['pass', 'review', 'reject'].map(function (k) {
+      return n[k] ? '<span class="' + k + '" style="width:' + (n[k] / total * 100) + '%"></span>' : '';
+    }).join('');
+    var nums = ['pass', 'review', 'reject'].map(function (k) {
+      return '<span class="' + k + '"><i class="dot ' + k + '"></i>' +
+        (k === 'pass' ? '通过' : k === 'review' ? '待复核' : '不通过') + '<b>' + n[k] + '</b></span>';
     }).join('');
     var items = (batch.results || []).slice(0, 20).map(function (r) {
-      return '<div class="pa-item"><div class="pa-item-head">'
-        + '<span class="pa-badge ' + cls(r.conclusion) + '">' + esc(r.conclusion) + '</span>'
+      var c = cls(r.conclusion);
+      return '<div class="pa-item ' + c + '"><div class="pa-item-head">'
+        + '<span class="pa-badge ' + c + '">' + esc(r.conclusion) + '</span>'
         + '<span class="pa-item-title">' + esc(r.title || '（无标题）') + '</span></div>'
-        + '<div class="pa-item-note">' + esc(r.explain || '') + '</div>'
-        + (r.modification && r.modification !== '无' ? '<div class="pa-item-note">修改要求：' + esc(r.modification) + '</div>' : '')
+        + (r.explain ? '<div class="pa-item-note">' + esc(r.explain) + '</div>' : '')
+        + (r.modification && r.modification !== '无' ? '<div class="pa-mod">' + esc(r.modification) + '</div>' : '')
         + '</div>';
     }).join('');
     var bid = encodeURIComponent(batch.id);
     box.innerHTML =
-      '<div class="pa-label">审核汇总 · ' + esc(batch.name || '') + '（' + esc(batch.created_at || '') + '）</div>'
-      + '<div class="pa-kpis">' + kpis + '</div>'
-      + '<div class="pa-label">逐条结果</div>'
+      '<div class="pa-bar">' + bar + '</div>'
+      + '<div class="pa-bar-nums">' + nums + '</div>'
       + '<div class="pa-list">' + items + '</div>'
       + '<div class="pa-foot">'
       + '<a class="pa-download" href="' + downloadUrl('/api/product-audit/report?id=' + bid + '&format=html') + '">下载审核结果报告</a>'
       + '<a class="pa-download alt" href="' + downloadUrl('/api/product-audit/details?id=' + bid) + '">下载审核明细</a>'
       + '</div>';
-    box.classList.add('show');
-    anchor();
+    switchView('result');
   }
 
   function renderBatches() {
     var box = document.getElementById('pa-batches');
     if (!box) return;
-    if (!batches.length) { box.classList.remove('show'); return; }
-    box.innerHTML = '<div class="pa-label">历史审核批次</div><div class="pa-list">'
+    if (!batches.length) {
+      box.innerHTML = '';
+      switchView(view);
+      return;
+    }
+    box.innerHTML = '<div class="pa-hist">'
       + batches.map(function (b) {
         var s = b.summary || {};
-        return '<div class="pa-item"><div class="pa-item-head">'
-          + '<span class="pa-item-title">' + esc(b.name || b.id) + '</span>'
-          + '<button class="pa-btn pa-btn-secondary pa-btn-sm" data-batch="' + esc(b.id) + '" type="button">查看</button></div>'
-          + '<div class="pa-item-note">' + esc(b.created_at || '') + ' · 通过 ' + (s.pass || 0)
-          + ' / 待复核 ' + (s.review || 0) + ' / 不通过 ' + (s.reject || 0) + '</div></div>';
+        return '<div class="pa-hist-row' + (currentBatch && currentBatch.id === b.id ? ' active' : '') + '" data-batch="' + esc(b.id) + '">'
+          + '<span class="pa-hist-name">' + esc(b.name || b.id) + '</span>'
+          + '<span class="pa-hist-time">' + esc(b.created_at || '') + '</span>'
+          + '<span class="pa-hist-nums">'
+          + '<span><i class="dot pass"></i>' + (s.pass || 0) + '</span>'
+          + '<span><i class="dot review"></i>' + (s.review || 0) + '</span>'
+          + '<span><i class="dot reject"></i>' + (s.reject || 0) + '</span>'
+          + '</span></div>';
       }).join('') + '</div>';
-    box.classList.add('show');
-    box.querySelectorAll('[data-batch]').forEach(function (btn) {
-      btn.addEventListener('click', function () { loadBatch(btn.getAttribute('data-batch')); });
+    box.querySelectorAll('[data-batch]').forEach(function (row) {
+      row.addEventListener('click', function () { loadBatch(row.getAttribute('data-batch')); });
     });
+    var histCount = document.querySelector('.pa-tab[data-view=history] i');
+    if (histCount) histCount.textContent = batches.length;
+    switchView(view);
   }
 
   function loadBatches() {
@@ -221,10 +293,7 @@
     var file = input && input.files && input.files[0];
     if (!file) { message('请先选择商品清单文件', 'err'); return; }
     if (file.size > 30 * 1024 * 1024) { message('文件超过 30MB 上限', 'err'); return; }
-    busy = true;
-    var btn = document.getElementById('pa-run');
-    btn.disabled = true;
-    btn.textContent = '审核中…';
+    setBusy(true);
     var form = new FormData();
     form.append('file', file);
     apiFetch('/api/product-audit/run', { method: 'POST', body: form })
@@ -243,11 +312,7 @@
         loadBatches();
       })
       .catch(function () { message('网络异常或审核超时，请稍后重试', 'err'); })
-      .then(function () {
-        busy = false;
-        btn.disabled = false;
-        btn.textContent = '开始审核';
-      });
+      .then(function () { setBusy(false); });
   }
 
   function startDrag(e) {
@@ -308,14 +373,16 @@
       '<div class="pa-body">' +
         '<div class="pa-drop" id="pa-drop">' +
           '<input type="file" id="pa-file-input" accept=".xlsx,.csv" style="display:none">' +
-          '<div class="pa-file" id="pa-file">点击选择或拖入商品清单</div>' +
+          '<span class="pa-drop-ico"><svg viewBox="0 0 24 24"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></span>' +
+          '<span class="pa-file" id="pa-file">选择商品清单</span>' +
         '</div>' +
         '<div class="pa-actions">' +
-          '<button class="pa-btn pa-btn-primary" id="pa-run" type="button" disabled>开始审核</button>' +
+          '<button class="pa-btn pa-btn-primary" id="pa-run" type="button" disabled><i class="pa-spinner"></i><span class="pa-btn-label">开始审核</span></button>' +
         '</div>' +
         '<div class="pa-msg" id="pa-msg"></div>' +
-        '<div class="pa-section" id="pa-result"></div>' +
-        '<div class="pa-section" id="pa-batches"></div>' +
+        '<div class="pa-tabs"><button class="pa-tab active" data-view="result" type="button">结果</button><button class="pa-tab" data-view="history" type="button">历史<i></i></button></div>' +
+        '<div class="pa-view" id="pa-result"></div>' +
+        '<div class="pa-view" id="pa-batches"></div>' +
       '</div>';
     document.body.appendChild(p);
     document.getElementById('pa-close').addEventListener('click', close);
@@ -336,6 +403,9 @@
       showFile(fileInput.files && fileInput.files[0]);
     });
     document.getElementById('pa-run').addEventListener('click', run);
+    document.querySelectorAll('.pa-tab').forEach(function (t) {
+      t.addEventListener('click', function () { switchView(t.getAttribute('data-view')); });
+    });
     document.querySelector('.pa-head').addEventListener('pointerdown', startDrag);
     window.addEventListener('resize', function () {
       if (!p.classList.contains('hidden')) anchor();

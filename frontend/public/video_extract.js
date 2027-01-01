@@ -36,16 +36,23 @@
       '.ve-close{border:0;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:#646a73;padding:2px 6px;border-radius:4px}',
       '.ve-close:hover{background:#f2f3f5}',
       '.ve-body{padding:14px 16px 16px;overflow:auto;display:flex;flex-direction:column;gap:12px}',
-      '.ve-label{font-size:12px;font-weight:600;color:#646a73;margin-bottom:6px}',
-      '.ve-url{width:100%;min-height:64px;resize:vertical;border:1px solid #dee0e3;border-radius:6px;padding:8px 10px;font-size:13px;line-height:1.5;outline:none;font-family:inherit;color:#1f2329}',
-      '.ve-url:focus{border-color:#3370ff;box-shadow:0 0 0 2px rgba(51,112,255,.12)}',
+      '.ve-url-wrap{position:relative;overflow:hidden;border:1px solid #dee0e3;border-radius:8px;background:#fafbfc;transition:border-color .18s,box-shadow .18s}',
+      '.ve-url-wrap:focus-within{border-color:#3370ff;box-shadow:0 0 0 2px rgba(51,112,255,.12);background:#fff}',
+      '.ve-url-wrap.busy::before{content:"";position:absolute;left:0;top:0;height:2px;width:35%;background:#3370ff;animation:veProg 1.1s ease-in-out infinite;z-index:2}',
+      '@keyframes veProg{0%{left:-35%}100%{left:100%}}',
+      '.ve-url{display:block;width:100%;min-height:64px;resize:vertical;border:0;background:transparent;padding:10px 34px 10px 12px;font-size:13px;line-height:1.5;outline:none;font-family:inherit;color:#1f2329}',
+      '.ve-clear{position:absolute;right:8px;top:8px;border:0;background:transparent;color:#8f959e;font-size:17px;line-height:1;padding:2px 5px;border-radius:4px;cursor:pointer;display:none}',
+      '.ve-clear.show{display:block}',
+      '.ve-clear:hover{background:#e5e6eb;color:#1f2329}',
       '.ve-actions{display:flex;gap:8px;align-items:center}',
-      '.ve-btn{border:0;border-radius:6px;padding:8px 16px;font-size:13px;font-weight:500;cursor:pointer;transition:background .18s,opacity .18s}',
+      '.ve-btn{border:0;border-radius:6px;padding:8px 16px;font-size:13px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;transition:background .18s,opacity .18s}',
       '.ve-btn-primary{background:#3370ff;color:#fff}',
       '.ve-btn-primary:hover{background:#245bdb}',
       '.ve-btn:disabled{opacity:.55;cursor:not-allowed}',
-      '.ve-btn-secondary{background:#f2f3f5;color:#1f2329}',
-      '.ve-btn-secondary:hover{background:#e5e6eb}',
+      '.ve-spinner{display:none;width:12px;height:12px;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;animation:veSpin .7s linear infinite}',
+      '.ve-url-wrap.busy ~ .ve-actions .ve-spinner{display:inline-block}',
+      '.ve-url-wrap.busy ~ .ve-actions .ve-btn-label{display:none}',
+      '@keyframes veSpin{to{transform:rotate(360deg)}}',
       '.ve-msg{font-size:12px;line-height:1.5;border-radius:6px;padding:8px 10px;display:none}',
       '.ve-msg.show{display:block}',
       '.ve-msg.err{background:#fff2f0;border:1px solid #ffccc7;color:#cb2634}',
@@ -146,15 +153,20 @@
     anchor();
   }
 
+  function setBusy(on) {
+    busy = on;
+    var wrap = document.getElementById('ve-url-wrap');
+    var btn = document.getElementById('ve-extract');
+    if (wrap) wrap.classList.toggle('busy', on);
+    if (btn) btn.disabled = on;
+  }
+
   function extract() {
     if (busy) return;
     var input = document.getElementById('ve-url');
     var url = (input.value || '').trim();
-    if (!url) { message('请先粘贴抖音视频链接或分享文案', 'err'); input.focus(); return; }
-    busy = true;
-    var btn = document.getElementById('ve-extract');
-    btn.disabled = true;
-    btn.textContent = '提取中…';
+    if (!url) { message('请先粘贴视频链接', 'err'); input.focus(); return; }
+    setBusy(true);
     resetResult();
     fetch('/api/video/extract', {
       method: 'POST',
@@ -171,11 +183,7 @@
         renderResult(d.data);
       }).catch(function () {
         message('网络异常，请稍后重试', 'err');
-      }).then(function () {
-        busy = false;
-        btn.disabled = false;
-        btn.textContent = '提取视频';
-      });
+      }).then(function () { setBusy(false); });
   }
 
   function startDrag(e) {
@@ -234,13 +242,12 @@
         '<button class="ve-close" id="ve-close" title="收起">&times;</button>' +
       '</div>' +
       '<div class="ve-body">' +
-        '<div>' +
-          '<div class="ve-label">视频链接</div>' +
-          '<textarea class="ve-url" id="ve-url" placeholder="粘贴抖音视频链接或完整分享文案，例如 https://v.douyin.com/xxxxx/"></textarea>' +
+        '<div class="ve-url-wrap" id="ve-url-wrap">' +
+          '<textarea class="ve-url" id="ve-url" placeholder="粘贴视频链接"></textarea>' +
+          '<button class="ve-clear" id="ve-clear" type="button" title="清空" aria-label="清空">&times;</button>' +
         '</div>' +
         '<div class="ve-actions">' +
-          '<button class="ve-btn ve-btn-primary" id="ve-extract" type="button">提取视频</button>' +
-          '<button class="ve-btn ve-btn-secondary" id="ve-clear" type="button">清空</button>' +
+          '<button class="ve-btn ve-btn-primary" id="ve-extract" type="button"><i class="ve-spinner"></i><span class="ve-btn-label">提取视频</span></button>' +
         '</div>' +
         '<div class="ve-msg" id="ve-msg"></div>' +
         '<div class="ve-result" id="ve-result">' +
@@ -259,8 +266,13 @@
     document.getElementById('ve-extract').addEventListener('click', extract);
     document.getElementById('ve-clear').addEventListener('click', function () {
       document.getElementById('ve-url').value = '';
+      this.classList.remove('show');
       message('');
       resetResult();
+      document.getElementById('ve-url').focus();
+    });
+    document.getElementById('ve-url').addEventListener('input', function () {
+      document.getElementById('ve-clear').classList.toggle('show', !!this.value);
     });
     document.getElementById('ve-url').addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); extract(); }

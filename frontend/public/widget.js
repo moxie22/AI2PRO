@@ -1582,7 +1582,7 @@
       var openVe = function () { if (window.VideoExtractWidget) window.VideoExtractWidget.toggle(); };
       if (window.VideoExtractWidget) { openVe(); return; }
       var vs = document.createElement('script');
-      vs.src = '/video_extract.js?v=20270101b';
+      vs.src = '/video_extract.js?v=20270101c';
       vs.onload = openVe;
       document.head.appendChild(vs);
       return;
@@ -1591,7 +1591,7 @@
       var openSa = function () { if (window.StockWidget) window.StockWidget.toggle(); };
       if (window.StockWidget) { openSa(); return; }
       var ss = document.createElement('script');
-      ss.src = '/stock_agent.js?v=20270101b';
+      ss.src = '/stock_agent.js?v=20270101c';
       ss.onload = openSa;
       document.head.appendChild(ss);
       return;
@@ -1600,7 +1600,7 @@
       var openPg = function () { if (window.ProductGuideWidget) window.ProductGuideWidget.toggle(); };
       if (window.ProductGuideWidget) { openPg(); return; }
       var ps = document.createElement('script');
-      ps.src = '/product_guide.js?v=20270101b';
+      ps.src = '/product_guide.js?v=20270101c';
       ps.onload = openPg;
       document.head.appendChild(ps);
       return;
@@ -1609,7 +1609,7 @@
       var openPw = function () { if (window.PaperWriterWidget) window.PaperWriterWidget.open(); };
       if (window.PaperWriterWidget) { openPw(); return; }
       var pws = document.createElement('script');
-      pws.src = '/paper_writer.js?v=20261229k';
+      pws.src = '/paper_writer.js?v=20270101c';
       pws.onload = openPw;
       document.head.appendChild(pws);
       return;
@@ -1618,7 +1618,7 @@
       var openPa = function () { if (window.ProductAuditWidget) window.ProductAuditWidget.toggle(); };
       if (window.ProductAuditWidget) { openPa(); return; }
       var pas = document.createElement('script');
-      pas.src = '/product_audit.js?v=20270101b';
+      pas.src = '/product_audit.js?v=20270101c';
       pas.onload = openPa;
       document.head.appendChild(pas);
     }
@@ -2801,7 +2801,7 @@
     loadConfig();
     if (!window.GoWidget) {
       var gs = document.createElement('script');
-      gs.src = '/go.js';
+      gs.src = '/go.js?v=20270101c';
       gs.onload = function () { if (window.GoWidget) window.GoWidget.mount(); };
       document.head.appendChild(gs);
     } else {

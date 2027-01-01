@@ -371,9 +371,7 @@
     } else if (state.my_queue >= 0) {
       msg = '排队中（第 ' + (state.my_queue + 1) + ' 位），可发起踢人进入对战席位';
     } else {
-      msg = state.seats.every(function (s) { return s; })
-        ? '对战席位已满，进入排队'
-        : (state.ai_seat >= 0 ? '点击「进入席位」与围棋AI 对弈' : '点击「进入席位」加入对局，或让 AI 先入座');
+      msg = state.seats.every(function (s) { return s; }) ? '对战席位已满，进入排队' : '';
     }
     el.textContent = msg;
   }
@@ -620,13 +618,13 @@
           '<div class="gw-side">' +
             '<div class="gw-card" id="gw-seats"></div>' +
             '<div class="gw-card" id="gw-queue"></div>' +
-            '<div class="gw-status" id="gw-status">点击进入席位</div>' +
+            '<div class="gw-status" id="gw-status"></div>' +
             '<div class="gw-actions" id="gw-actions"></div>' +
             '<div class="gw-advice" id="gw-advice"></div>' +
             '<div class="gw-card gw-taunt">' +
               '<div class="gw-card-h"><span>嘲讽</span></div>' +
               '<div class="gw-taunt-row">' +
-                '<input class="gw-input" id="gw-taunt-input" maxlength="40" placeholder="说点什么，留空随机">' +
+                '<input class="gw-input" id="gw-taunt-input" maxlength="40" placeholder="说点什么">' +
                 '<button class="gw-btn" data-act="taunt">发送</button>' +
               '</div>' +
             '</div>' +

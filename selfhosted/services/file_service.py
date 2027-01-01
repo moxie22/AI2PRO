@@ -239,11 +239,12 @@ def upload_chat(handler):
 
 
 def parse_pending_once():
-    """后台任务单次扫描：解析待处理文档，切片入库并编码向量。
+    """后台任务单次扫描：解析待处理文档并将文本切片入库。
 
-    返回本次处理条数。任一文件失败只标记 failed，不阻断其余文件。
+    向量编码拆分到独立的 embed_pending_once，避免单个大文件的编码耗时
+    阻塞后续文档的解析与全文检索。任一文件失败只标记 failed，不阻断其余文件。
     """
-    if not db.mysql_enabled() or not embedding.available():
+    if not db.mysql_enabled():
         return 0
     done = 0
     for meta in db.pending_docs():
@@ -255,21 +256,11 @@ def parse_pending_once():
             chunks = docparse.split(text)
             if not chunks:
                 raise ValueError("no text extracted")
-            file_chunks = []
-            vec_rows = []
-            version = embedding.model_version()
-            content_hash = meta["content_hash"]
-            for idx, chunk_text in enumerate(chunks):
-                ch = hashlib.md5(chunk_text.encode("utf-8")).hexdigest()
-                file_chunks.append((idx, chunk_text, ch))
-                # embedding.ref_id 为 VARCHAR(64)，content_hash 取 56 位再拼序号
-                ref_id = "%s:%d" % (content_hash[:56], idx)
-                vecs = embedding.encode([chunk_text])
-                if vecs and len(vecs[0]) == 512:
-                    vec_rows.append((ref_id, migrate._pack(vecs[0]), ch))
+            file_chunks = [
+                (idx, chunk_text, hashlib.md5(chunk_text.encode("utf-8")).hexdigest())
+                for idx, chunk_text in enumerate(chunks)
+            ]
             db.save_chunks(file_id, file_chunks)
-            if vec_rows:
-                db.upsert_embeddings("doc", version, vec_rows)
             db.set_parse_status(file_id, "done")
             done += 1
             print("[file] parsed doc id=%d name=%s chunks=%d" %
@@ -280,6 +271,38 @@ def parse_pending_once():
     return done
 
 
+def embed_pending_once(limit=8):
+    """后台任务单次扫描：为已切片但缺向量的切片分批补齐语义向量。
+
+    embedding.ref_id 为 VARCHAR(64)，content_hash 取 56 位再拼切片序号。
+    每轮最多编码 limit 个切片，不阻塞文本解析线程与全文检索。
+    """
+    if not db.mysql_enabled() or not embedding.available():
+        return 0
+    conn = db._connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT f.content_hash, c.chunk_index, c.text, c.content_hash "
+                "FROM `file` f JOIN `file_chunk` c ON f.id=c.file_id "
+                "LEFT JOIN `embedding` e ON e.`ref_type`='doc' "
+                "AND e.`ref_id`=CONCAT(LEFT(f.content_hash,56),':',c.chunk_index) "
+                "WHERE f.`biz_type`='doc' AND f.`parse_status`='done' "
+                "AND e.`ref_id` IS NULL ORDER BY f.id, c.chunk_index LIMIT %s", (limit,))
+            rows = cur.fetchall()
+    finally:
+        conn.close()
+    if not rows:
+        return 0
+    version = embedding.model_version()
+    vec_rows = []
+    for content_hash, idx, text, ch in rows:
+        vecs = embedding.encode([text])
+        if vecs and len(vecs[0]) == 512:
+            vec_rows.append(("%s:%d" % (content_hash[:56], idx), migrate._pack(vecs[0]), ch))
+    return db.upsert_embeddings("doc", version, vec_rows)
+
+
 def _doc_worker():
     """后台解析线程：每 DOC_SCAN_INTERVAL 秒扫描一次待解析文档。"""
     while True:
@@ -287,6 +310,16 @@ def _doc_worker():
             parse_pending_once()
         except Exception as e:
             print("[file] doc worker error: %s" % str(e)[:200])
+        time.sleep(DOC_SCAN_INTERVAL)
+
+
+def _embed_worker():
+    """后台向量线程：分批补齐文档切片向量，与解析线程解耦。"""
+    while True:
+        try:
+            embed_pending_once()
+        except Exception as e:
+            print("[file] embed worker error: %s" % str(e)[:200])
         time.sleep(DOC_SCAN_INTERVAL)
 
 
@@ -447,4 +480,5 @@ if __name__ == "__main__":
           (SERVICE_BIND, port, FILE_SERVICE, ROOT))
     if FILE_SERVICE:
         threading.Thread(target=_doc_worker, daemon=True).start()
+        threading.Thread(target=_embed_worker, daemon=True).start()
     ThreadingHTTPServer((SERVICE_BIND, port), Handler).serve_forever()

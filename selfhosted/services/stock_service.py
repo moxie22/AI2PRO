@@ -76,8 +76,10 @@ def _cached(key, fn):
         if hit and hit[0] > now:
             return hit[1]
     value = fn()
-    with _LOCK:
-        _CACHE[key] = (now + _CACHE_TTL, value)
+    # 外部行情源瞬时空响应或异常不进缓存，避免一次抖动被固化为 45 秒连续失败
+    if isinstance(value, dict) and value.get("ok"):
+        with _LOCK:
+            _CACHE[key] = (now + _CACHE_TTL, value)
     return value
 
 
@@ -286,7 +288,10 @@ def kline(raw, period="day"):
                 source = "新浪财经日线聚合（不复权）"
             else:
                 scale = SINA_SCALE[period]
-                bars = _sina_bars(symbol, scale, 240)
+                try:
+                    bars = _sina_bars(symbol, scale, 240)
+                except Exception:
+                    bars = _sina_bars(symbol, scale, 240)
                 source = "新浪财经（不复权，%s）" % PERIOD_LABELS[period]
             if not bars:
                 return _err("未获取到 K 线数据")

@@ -25,11 +25,25 @@ _cache = None
 _cache_mtime = None
 
 
+def _ensure_redis(mtime, data):
+    """确保 Redis 中存在当前版本缓存；单次写入失败后可由后续请求自愈补齐。"""
+    try:
+        client = db._redis()
+        if client is None or client.get(REDIS_KEY):
+            return
+        blob = json.dumps({"mtime": mtime, "data": data}, ensure_ascii=False)
+        if len(blob.encode("utf-8")) <= 4 * 1024 * 1024:
+            client.set(REDIS_KEY, blob, ex=REDIS_TTL)
+    except Exception:
+        pass
+
+
 def load_all():
     """返回全量更新日志数据，优先 L1，其次 Redis，最后读文件并回填。"""
     global _cache, _cache_mtime
     mtime = os.path.getmtime(DATA_FILE)
     if _cache is not None and mtime == _cache_mtime:
+        _ensure_redis(mtime, _cache)
         return _cache
 
     try:
@@ -48,15 +62,7 @@ def load_all():
     with open(DATA_FILE, encoding="utf-8") as f:
         _cache = json.load(f)
     _cache_mtime = mtime
-
-    try:
-        client = db._redis()
-        if client is not None:
-            blob = json.dumps({"mtime": mtime, "data": _cache}, ensure_ascii=False)
-            if len(blob.encode("utf-8")) <= 4 * 1024 * 1024:
-                client.set(REDIS_KEY, blob, ex=REDIS_TTL)
-    except Exception:
-        pass
+    _ensure_redis(mtime, _cache)
     return _cache
 
 

@@ -16,18 +16,18 @@
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	header X-Permitted-Cross-Domain-Policies "none"
 
-	# 阻断历史备份、敏感文件与隐藏路径被公网直读
+	# 阻断历史备份、敏感文件与隐藏路径被公网直读（大小写不敏感，防 .BAK/.ENV/.SQL 绕过）
 	@backup {
-		path_regexp backup \.(bak|old|orig|swp|tmp|sql|env|tar\.gz|tgz|zip|log|py|sh)|\/\.
+		path_regexp backup (?i)\.(bak|old|orig|swp|tmp|sql|env|yaml|yml|ini|conf|pem|key|crt|tar\.gz|tgz|zip|gz|log|py|sh)|\/\.
 	}
 	handle @backup {
 		respond 404
 	}
-	# 公开配置类接口禁止中间缓存，避免令牌与运行配置滞留代理/CDN
-	@nocache {
-		path /api/config /api/widget-skin /api/baseline /api/connectors/config /api/changelog
+	# 所有 API 响应一律禁止中间缓存，避免令牌与运行配置滞留代理/CDN
+	@api {
+		path /api/*
 	}
-	header @nocache Cache-Control "no-store"
+	header @api Cache-Control "no-store"
 	header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
 
 	request_body {
@@ -37,6 +37,7 @@
 	handle /api/connectors* {
 		reverse_proxy 127.0.0.1:8107 {
 			header_up X-Forwarded-For {remote_host}
+			header_up X-Real-Client-IP {remote_host}
 			header_up X-Forwarded-Host {host}
 			header_up X-Forwarded-Proto {scheme}
 		}

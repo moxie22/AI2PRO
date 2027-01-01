@@ -56,6 +56,7 @@ RATE_LIMITS = (
 )
 _RATE_BUCKETS = {}
 _RATE_LOCK = threading.Lock()
+RATE_BUCKET_MAX_KEYS = 5000
 
 
 def client_ip(headers, peer):
@@ -77,9 +78,14 @@ def rate_check(path, method, ip):
             now = time.monotonic()
             key = (prefix, ip)
             with _RATE_LOCK:
-                if len(_RATE_BUCKETS) > 5000:
+                if len(_RATE_BUCKETS) > RATE_BUCKET_MAX_KEYS:
+                    # 先清过期，再按最近命中时间强制淘汰最旧一批，避免海量来源 IP 撑爆内存
                     for k in [k for k, v in _RATE_BUCKETS.items() if not v or now - v[-1] > 600]:
                         _RATE_BUCKETS.pop(k, None)
+                    excess = len(_RATE_BUCKETS) - RATE_BUCKET_MAX_KEYS
+                    if excess > 0:
+                        for k in sorted(_RATE_BUCKETS, key=lambda x: _RATE_BUCKETS[x][-1])[:excess]:
+                            _RATE_BUCKETS.pop(k, None)
                 hits = [t for t in _RATE_BUCKETS.get(key, []) if now - t < window]
                 if len(hits) >= limit:
                     _RATE_BUCKETS[key] = hits

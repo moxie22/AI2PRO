@@ -474,6 +474,40 @@ def _check_replay(key):
     return True
 
 
+# 入站回调按来源 IP 限流，阻断伪造签名洪泛与验签 CPU 消耗
+CALLBACK_MAX_PER_MIN = 60
+_CALLBACK_HITS = {}
+_CALLBACK_LOCK = threading.Lock()
+
+
+def _callback_ip(headers):
+    real = str(headers.get("X-Real-Client-IP", "") or "").strip()
+    if real:
+        return real
+    xff = [x.strip() for x in str(headers.get("X-Forwarded-For", "") or "").split(",") if x.strip()]
+    return xff[-1] if xff else ""
+
+
+def _callback_allowed(ip):
+    now = time.monotonic()
+    key = ip or "_unknown"
+    with _CALLBACK_LOCK:
+        if len(_CALLBACK_HITS) > 5000:
+            for k in [k for k, v in _CALLBACK_HITS.items() if not v or now - v[-1] > 600]:
+                _CALLBACK_HITS.pop(k, None)
+            excess = len(_CALLBACK_HITS) - 5000
+            if excess > 0:
+                for k in sorted(_CALLBACK_HITS, key=lambda x: _CALLBACK_HITS[x][-1])[:excess]:
+                    _CALLBACK_HITS.pop(k, None)
+        hits = [t for t in _CALLBACK_HITS.get(key, []) if now - t < 60]
+        if len(hits) >= CALLBACK_MAX_PER_MIN:
+            _CALLBACK_HITS[key] = hits
+            return False
+        hits.append(now)
+        _CALLBACK_HITS[key] = hits
+    return True
+
+
 def _wecom_verify(token, timestamp, nonce, signature):
     if not token or not timestamp or not nonce or not signature:
         return False
@@ -706,6 +740,9 @@ class Handler(BaseHTTPRequestHandler):
         query = urllib.parse.parse_qs(parsed.query)
         if path.startswith("/api/connectors/callback/"):
             platform = path.rsplit("/", 1)[-1]
+            if not _callback_allowed(_callback_ip(self.headers)):
+                self._send(429, {"error": "callback too frequent"})
+                return
             if platform == "wecom":
                 try:
                     code, body = _handle_wecom(query, b"", self.headers)
@@ -748,6 +785,9 @@ class Handler(BaseHTTPRequestHandler):
         query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
         if path.startswith("/api/connectors/callback/"):
             platform = path.rsplit("/", 1)[-1]
+            if not _callback_allowed(_callback_ip(self.headers)):
+                self._send(429, {"error": "callback too frequent"})
+                return
             try:
                 body = self._body()
             except Exception:

@@ -237,7 +237,8 @@ const eventTest = reactive({ event: 'governance' })
 const logFilter = reactive({ platform: '', direction: '' })
 
 const platformList = computed(() => PLATFORM_META.map(m => Object.assign(
-  { label: m.label, icon: m.icon }, platforms[m.key] || { key: m.key, status: '未配置', enabled: false }
+  { key: m.key, label: m.label, icon: m.icon, status: '未配置', enabled: false },
+  platforms[m.key] || {}
 )))
 const filteredCards = computed(() => platformList.value.filter(p => {
   const kw = keyword.value.trim().toLowerCase()

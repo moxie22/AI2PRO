@@ -469,7 +469,7 @@ USAGE_CACHE_TTL = 60
 
 
 def usage_stats(limit=1000):
-    """从对话链路日志统计技能命中次数与最近调用记录；Redis 缓存 60 秒避免全表 LIKE 扫描。"""
+    """从对话链路日志统计技能命中次数与最近调用记录；生成列索引 + Redis 缓存 60 秒避免全表扫描。"""
     lim = int(max(1, min(5000, limit)))
     try:
         import db
@@ -485,40 +485,52 @@ def usage_stats(limit=1000):
         try:
             with conn.cursor() as cur:
                 cur.execute(
-                    "SELECT `raw_input`, `trace_json`, `created_at` FROM `chat_trace` "
-                    "WHERE `trace_json` LIKE %s ORDER BY `id` DESC LIMIT %s",
-                    ('%"skill":%', int(max(1, min(5000, limit)))))
+                    "SELECT `skill_id`, "
+                    "JSON_UNQUOTE(JSON_EXTRACT(`trace_json`,'$.skill.name')), "
+                    "LEFT(`raw_input`,300), `created_at`, "
+                    "JSON_EXTRACT(`trace_json`,'$.skill.tools'), "
+                    "JSON_EXTRACT(`trace_json`,'$.skill.steps') "
+                    "FROM `chat_trace` WHERE `skill_id` IS NOT NULL AND `skill_id`<>'' "
+                    "ORDER BY `id` DESC LIMIT %s",
+                    (int(max(1, min(5000, limit))),))
                 rows = cur.fetchall()
         finally:
             conn.close()
     except Exception:
         return {"items": [], "total_calls": 0}
     import json
+
+    def _jload(raw, default):
+        try:
+            val = json.loads(raw) if isinstance(raw, str) else raw
+        except Exception:
+            return default
+        return val if val is not None else default
+
     counts = {}
     records = []
-    for raw_input, trace_json, created_at in rows:
-        try:
-            tr = json.loads(trace_json or "{}")
-        except Exception:
+    for sid, sname, question, created_at, tools_raw, steps_raw in rows:
+        sid = str(sid or "")
+        if not sid:
             continue
-        info = tr.get("skill") if isinstance(tr, dict) else None
-        if not isinstance(info, dict) or not info.get("id"):
-            continue
-        sid = str(info["id"])
-        item = counts.setdefault(sid, {"id": sid, "name": info.get("name") or sid,
+        sname = str(sname or sid)
+        item = counts.setdefault(sid, {"id": sid, "name": sname,
                                        "call_count": 0, "last_called_at": None})
         item["call_count"] += 1
         stamp = str(created_at or "")
         if not item["last_called_at"]:
             item["last_called_at"] = stamp
         if len(records) < 50:
+            steps = _jload(steps_raw, [])
+            if not isinstance(steps, list):
+                steps = []
             records.append({
                 "skill_id": sid,
-                "skill_name": info.get("name") or sid,
+                "skill_name": sname,
                 "time": stamp,
-                "question": str(raw_input or "")[:300],
-                "tools": info.get("tools") or [],
-                "steps": [s.get("name") for s in (info.get("steps") or []) if isinstance(s, dict)],
+                "question": str(question or "")[:300],
+                "tools": _jload(tools_raw, []),
+                "steps": [s.get("name") for s in steps if isinstance(s, dict)],
             })
     out = {"items": sorted(counts.values(), key=lambda x: -x["call_count"]),
            "total_calls": sum(x["call_count"] for x in counts.values()),

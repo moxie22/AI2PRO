@@ -581,11 +581,13 @@ DDL = (
         `options_json` TEXT NOT NULL,
         `selected_option` VARCHAR(255) NOT NULL DEFAULT '',
         `trace_json` LONGTEXT NOT NULL,
+        `skill_id` VARCHAR(64) GENERATED ALWAYS AS (JSON_UNQUOTE(JSON_EXTRACT(`trace_json`,'$.skill.id'))) STORED,
         `total_ms` INT NOT NULL DEFAULT 0,
         `created_at` DATETIME NOT NULL,
         KEY `idx_trace_session` (`session_id`, `turn_index`),
         KEY `idx_trace_visitor` (`visitor_id`),
-        KEY `idx_trace_created` (`created_at`)
+        KEY `idx_trace_created` (`created_at`),
+        KEY `idx_trace_skill` (`skill_id`, `id`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""",
     """CREATE TABLE IF NOT EXISTS governance_batch (
         `id` VARCHAR(64) NOT NULL PRIMARY KEY,
@@ -662,6 +664,8 @@ _MIGRATIONS = (
     "ALTER TABLE chat_log ADD COLUMN `intent` VARCHAR(48) NOT NULL DEFAULT ''",
     "ALTER TABLE chat_log ADD INDEX `idx_log_scene_intent` (`scene`, `intent`)",
     "ALTER TABLE governance_batch ADD COLUMN `summary_json` LONGTEXT NULL",
+    "ALTER TABLE `chat_trace` ADD COLUMN `skill_id` VARCHAR(64) GENERATED ALWAYS AS (JSON_UNQUOTE(JSON_EXTRACT(`trace_json`,'$.skill.id'))) STORED",
+    "ALTER TABLE `chat_trace` ADD INDEX `idx_trace_skill` (`skill_id`, `id`)",
 )
 
 

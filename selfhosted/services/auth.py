@@ -213,6 +213,7 @@ API_PERM_RULES = (
     # 知识库 Wiki：留言面向具备知识库菜单权限的用户，库与文档维护按按钮权限控制
     ("/api/kb/wiki/comments", "POST", ("menu:kb",)),
     ("/api/kb/wiki/comments", "DELETE", ("menu:kb",)),
+    ("/api/kb/wiki/upload", "POST", ("btn:kb:save",)),
     ("/api/kb/wiki", "GET", ("menu:kb", "btn:kb:search")),
     ("/api/kb/wiki", "POST", ("btn:kb:save",)),
     ("/api/kb/wiki", "PUT", ("btn:kb:save",)),

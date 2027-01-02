@@ -9,6 +9,7 @@ import datetime
 import json
 import os
 import threading
+import urllib.error
 import urllib.request
 import uuid
 from pathlib import Path
@@ -60,14 +61,34 @@ def _user(handler):
     return (handler.headers.get("X-Auth-User") or "系统").strip()[:64]
 
 
+def _file_host():
+    """文件服务地址：双机部署时知识库在副机，文件服务在主机内网。"""
+    return os.environ.get("FILE_HOST", "172.30.32.1").strip() or "172.30.32.1"
+
+
+def _file_upload(payload):
+    """调用文件服务落盘并写元数据，返回 (status, dict)。"""
+    url = "http://%s:%d/api/file/upload" % (_file_host(), SERVICE_PORTS["file"])
+    req = urllib.request.Request(
+        url, data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            return resp.status, json.loads(resp.read().decode("utf-8") or "{}")
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, json.loads(e.read().decode("utf-8") or "{}")
+        except Exception:
+            return e.code, {"error": "文件服务拒绝上传"}
+
+
 def _delete_file_best_effort(file_id):
     """删除知识库文档时同步清理文件服务元数据与磁盘文件。"""
     if not file_id:
         return
-    host = os.environ.get("FILE_HOST", "file").strip() or "file"
     port = SERVICE_PORTS["file"]
     req = urllib.request.Request(
-        "http://%s:%d/api/file?id=%s" % (host, port, int(file_id)), method="DELETE")
+        "http://%s:%d/api/file?id=%s" % (_file_host(), port, int(file_id)), method="DELETE")
     try:
         with urllib.request.urlopen(req, timeout=8):
             pass
@@ -227,6 +248,57 @@ def _wiki_post(handler, path, body):
             data["libraries"].append(lib)
             _save(data)
             return 200, {"ok": True, "library": _library_view(lib, data)}
+    if path == "/api/kb/wiki/upload":
+        """单请求完成落盘与知识库登记，避免两步中断造成文件已保存但列表不可见。"""
+        lib_id = str(body.get("library_id") or "").strip()
+        name = str(body.get("original_name") or "").strip()
+        data_b64 = str(body.get("data") or "")
+        title = str(body.get("title") or "").strip()[:200] or Path(name).stem[:200]
+        replace_id = str(body.get("replace_doc_id") or "").strip()
+        if not name or not data_b64:
+            return 400, {"error": "请选择要上传的文件"}
+        with _LOCK:
+            check_data = _load()
+            if not any(x.get("id") == lib_id for x in check_data["libraries"]):
+                return 404, {"error": "所属库不存在"}
+        status, up = _file_upload({"biz_type": "doc", "original_name": name, "data": data_b64})
+        if not up.get("ok") or not up.get("fileId"):
+            return status if 400 <= status < 600 else 502, {
+                "error": up.get("error") or "文件服务不可用",
+                "allowed": up.get("allowed"),
+                "maxBytes": up.get("maxBytes"),
+            }
+        file_id = int(up["fileId"])
+        meta = db.get_file_by_id(file_id) or up.get("file") or {}
+        with _LOCK:
+            data = _load()
+            if not any(x.get("id") == lib_id for x in data["libraries"]):
+                return 404, {"error": "所属库不存在"}
+            doc = {
+                "id": "doc_" + uuid.uuid4().hex[:12], "library_id": lib_id,
+                "title": title, "file_id": file_id,
+                "original_name": meta.get("original_name", name),
+                "ext": Path(meta.get("original_name", name)).suffix.lower(),
+                "size": meta.get("size", 0), "mime": meta.get("mime", ""),
+                "uploaded_by": user, "uploaded_at": ts,
+                "call_count": 0, "last_called_at": "",
+                "parse_status": meta.get("parse_status", "none"),
+            }
+            old_id = None
+            if replace_id:
+                for old in data["docs"]:
+                    if old.get("id") == replace_id:
+                        old_id = int(old.get("file_id") or 0)
+                        break
+                if old_id:
+                    data["docs"] = [d for d in data["docs"] if d.get("id") != replace_id]
+            data["docs"].append(doc)
+            _save(data)
+            view = _doc_view(doc, data)
+        if old_id and old_id != file_id:
+            _delete_file_best_effort(old_id)
+        return 200, {"ok": True, "doc": view, "fileId": file_id,
+                     "duplicated": bool(up.get("duplicated"))}
     if path == "/api/kb/wiki/docs":
         lib_id = str(body.get("library_id") or "").strip()
         try:

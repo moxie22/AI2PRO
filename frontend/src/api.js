@@ -138,6 +138,7 @@ export const api = {
   wikiDeleteLibrary: (id) => sendJson('/api/kb/wiki/libraries?id=' + encodeURIComponent(id), 'DELETE'),
   wikiDocs: (libraryId = '') => getJson('/api/kb/wiki/docs' + (libraryId ? '?library_id=' + encodeURIComponent(libraryId) : '')),
   wikiRegisterDoc: (payload) => postJson('/api/kb/wiki/docs', payload),
+  wikiUpload: (payload) => postJson('/api/kb/wiki/upload', payload),
   wikiDeleteDoc: (id) => sendJson('/api/kb/wiki/docs?id=' + encodeURIComponent(id), 'DELETE'),
   wikiDocDetail: (id) => getJson('/api/kb/wiki/docs/detail?id=' + encodeURIComponent(id)),
   wikiComments: (docId) => getJson('/api/kb/wiki/comments?doc_id=' + encodeURIComponent(docId)),

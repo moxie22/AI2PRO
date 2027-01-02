@@ -1,7 +1,9 @@
 <template>
   <section class="view" id="view-kb">
     <div class="view-scroll view-col">
-      <ActionBar back back-label="返回工作台" back-view="overview" title="知识库" :actions="[]" />
+      <ActionBar back back-label="返回工作台" back-view="overview" title="知识库"
+        :actions="can('btn:kb:save') ? [{ key: 'upload', label: '上传文档', kind: 'primary', icon: '＋' }] : []"
+        @action="onBarAction" />
 
       <div class="wiki-shell">
         <aside class="wiki-side">
@@ -90,10 +92,6 @@
             <h1 class="wiki-title">{{ currentLibrary.name }}</h1>
             <p v-if="currentLibrary.description" class="wiki-intro">{{ currentLibrary.description }}</p>
             <p class="wiki-sub">创建者 {{ currentLibrary.created_by }} · 创建时间 {{ currentLibrary.created_at }} · 文档 {{ currentLibrary.doc_count }} 份</p>
-            <div class="wiki-actions">
-              <button v-if="can('btn:kb:save')" id="kbWikiUpload" class="ui-btn ui-btn-primary"
-                @click="openUpload()">上传文档</button>
-            </div>
             <div class="ui-table-wrap">
               <table class="ui-table">
                 <thead><tr>
@@ -114,7 +112,7 @@
                       </div>
                     </td>
                   </tr>
-                  <tr v-if="!libraryDocs.length"><td colspan="6" class="ui-table-empty">库内暂无文档，点「上传文档」添加。</td></tr>
+                  <tr v-if="!libraryDocs.length"><td colspan="6" class="ui-table-empty">库内暂无文档</td></tr>
                 </tbody>
               </table>
             </div>
@@ -131,7 +129,8 @@
               <span>大小 <b>{{ fmtSize(currentDoc.size) }}</b></span>
             </div>
             <div class="wiki-actions">
-              <a class="ui-btn ui-btn-other" :href="downloadUrl" target="_blank" rel="noopener">下载原文件</a>
+              <button id="kbWikiDownload" class="ui-btn ui-btn-other"
+                @click="downloadFile(currentDoc.file_id, currentDoc.original_name || currentDoc.title)">下载原文件</button>
               <button v-if="can('btn:kb:save')" id="kbWikiUpdateDoc" class="ui-btn ui-btn-primary"
                 @click="openUpload(currentDoc)">上传更新版本</button>
               <button v-if="can('btn:kb:delete')" class="ui-btn ui-btn-danger-plain"
@@ -139,12 +138,13 @@
             </div>
             <div id="kbWikiPreview" class="wiki-preview">
               <div v-if="loadingPreview" class="ui-empty-sm">预览加载中…</div>
-              <img v-else-if="preview.kind === 'image'" class="wiki-preview-img" :src="preview.downloadUrl" :alt="currentDoc.title">
-              <iframe v-else-if="preview.kind === 'pdf'" class="wiki-preview-pdf" :src="preview.downloadUrl" title="文档预览"></iframe>
+              <img v-else-if="preview.kind === 'image'" class="wiki-preview-img" :src="preview.blobUrl || preview.downloadUrl" :alt="currentDoc.title">
+              <iframe v-else-if="preview.kind === 'pdf'" class="wiki-preview-pdf" :src="preview.blobUrl || preview.downloadUrl" title="文档预览"></iframe>
               <div v-else-if="preview.kind === 'html'" class="wiki-doc-html" v-html="preview.html"></div>
               <div v-else class="ui-empty-card">
                 <p>{{ preview.message || '该格式暂不支持在线预览，请下载查看' }}</p>
-                <a class="ui-btn ui-btn-primary" :href="preview.downloadUrl || downloadUrl" target="_blank" rel="noopener">下载查看</a>
+                <button class="ui-btn ui-btn-primary"
+                  @click="downloadFile(currentDoc.file_id, currentDoc.original_name || currentDoc.title)">下载查看</button>
               </div>
             </div>
           </div>
@@ -240,7 +240,7 @@ const currentDocId = ref('')
 const currentDoc = ref(null)
 const preview = ref({ kind: '', html: '', message: '', downloadUrl: '' })
 const loadingPreview = ref(false)
-const downloadUrl = ref('')
+let previewBlobUrl = ''
 const comments = ref([])
 const commentText = ref('')
 const libModal = ref(false)
@@ -265,6 +265,7 @@ function fmtSize(n) {
   return (v / 1024 / 1024).toFixed(1) + ' MB'
 }
 function toggleExpand(id) { expanded[id] = !expanded[id] }
+function onBarAction(key) { if (key === 'upload') openUpload() }
 
 async function reloadAll() {
   try {
@@ -284,10 +285,23 @@ function openLibrary(id) {
   currentDocId.value = ''
   expanded[id] = true
 }
+async function downloadFile(fileId, name) {
+  const blob = await api.getBlob('/api/file/download?id=' + encodeURIComponent(fileId))
+  if (!blob) { showToast('下载失败，请重新登录后重试', 'err'); return }
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name || 'download'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
 async function openDoc(id) {
   mode.value = 'doc'
   currentDocId.value = id
   currentDoc.value = null
+  if (previewBlobUrl) { URL.revokeObjectURL(previewBlobUrl); previewBlobUrl = '' }
   preview.value = { kind: '', html: '', message: '', downloadUrl: '' }
   loadingPreview.value = true
   try {
@@ -295,16 +309,23 @@ async function openDoc(id) {
     currentDoc.value = detail.doc
     currentLibId.value = detail.doc.library_id
     expanded[currentLibId.value] = true
-    downloadUrl.value = '/api/file/download?id=' + detail.doc.file_id
+    const fileUrl = '/api/file/download?id=' + detail.doc.file_id
     const p = await api.filePreview(detail.doc.file_id)
-    preview.value = p && p.ok ? p : { kind: 'unsupported', message: (p && p.message) || '预览生成失败', downloadUrl: downloadUrl.value }
+    const pv = p && p.ok ? p : { kind: 'unsupported', message: (p && p.message) || '预览生成失败', downloadUrl: fileUrl }
+    if ((pv.kind === 'image' || pv.kind === 'pdf') && pv.downloadUrl) {
+      const blob = await api.getBlob(pv.downloadUrl)
+      if (blob) { previewBlobUrl = URL.createObjectURL(blob); pv.blobUrl = previewBlobUrl }
+    }
+    preview.value = pv
     const cs = await api.wikiComments(id)
     comments.value = (cs && cs.items) || []
     await reloadAll()
     currentDoc.value = docs.value.find(d => d.id === id) || detail.doc
+    return true
   } catch (e) {
     showToast('文档打开失败：' + e.message, 'err')
-    preview.value = { kind: 'unsupported', message: '文档打开失败', downloadUrl: downloadUrl.value }
+    preview.value = { kind: 'unsupported', message: '文档打开失败', downloadUrl: '' }
+    return false
   } finally {
     loadingPreview.value = false
   }
@@ -365,6 +386,7 @@ async function removeDoc(d) {
 }
 
 function openUpload(doc) {
+  if (!libraries.value.length) { showToast('请先新增知识库', 'err'); return }
   uploadForm.libraryId = doc ? doc.library_id : (currentLibId.value || (libraries.value[0] && libraries.value[0].id) || '')
   uploadForm.title = doc ? doc.title : ''
   uploadForm.file = null
@@ -395,27 +417,26 @@ async function submitUpload() {
   uploading.value = true
   try {
     const data = await readBase64(uploadForm.file)
-    const up = await api.uploadFile({ biz_type: 'doc', original_name: uploadForm.file.name, data })
-    if (!up.ok || !up.data || !up.data.ok) {
-      const allowed = (up.data && up.data.allowed) ? '，支持：' + up.data.allowed.join('、') : ''
-      showToast('上传失败：' + ((up.data && up.data.error) || up.status) + allowed, 'err')
+    const res = await api.wikiUpload({
+      library_id: uploadForm.libraryId,
+      original_name: uploadForm.file.name,
+      title: uploadForm.title.trim() || uploadForm.file.name.replace(/\.[^.]+$/, ''),
+      data,
+      replace_doc_id: uploadForm.replaceDocId
+    })
+    if (!res.ok || !res.data || !res.data.ok) {
+      const allowed = (res.data && res.data.allowed) ? '，支持：' + res.data.allowed.join('、') : ''
+      showToast('上传失败：' + ((res.data && res.data.error) || res.status) + allowed, 'err')
       return
     }
-    const reg = await api.wikiRegisterDoc({
-      library_id: uploadForm.libraryId,
-      file_id: up.data.fileId,
-      title: uploadForm.title.trim() || uploadForm.file.name
-    })
-    if (!reg.ok || !reg.data.ok) { showToast('入库失败：' + (reg.data.error || reg.status), 'err'); return }
-    const doc = reg.data.doc
+    const doc = res.data.doc
     uploadModal.value = false
-    if (uploadForm.replaceDocId) {
-      const old = await api.wikiDeleteDoc(uploadForm.replaceDocId)
-      if (old.ok) { await reloadAll(); await openDoc(doc.id); showToast('新版本已入库，旧文档已移除', 'ok'); return }
-    }
     await reloadAll()
-    await openDoc(doc.id)
-    showToast('文档已入库，可在线预览', 'ok')
+    expanded[doc.library_id] = true
+    currentLibId.value = doc.library_id
+    const opened = await openDoc(doc.id)
+    if (!opened) openLibrary(doc.library_id)
+    showToast(uploadForm.replaceDocId ? '新版本已入库，旧文档已移除' : '文档已入库', 'ok')
   } catch (e) {
     showToast('上传失败：' + e.message, 'err')
   } finally {

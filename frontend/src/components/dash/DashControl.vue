@@ -414,20 +414,20 @@ watch(() => props.pos, () => requestAnimationFrame(measure), { deep: true })
 .ca-cell b{font-family:var(--font-mono);font-size:var(--font-size-page);color:var(--color-text)}
 
 /* 尺寸自适应档位：小尺寸下收起辅助信息，保证内容不溢出、不遮罩 */
-.sz-xs .cm-val{font-size:var(--font-size-page)}
+.sz-xs .cm-val{font-size:14px;line-height:1}
 .sz-xs .cm-label,.sz-xs .cm-target{display:none}
-.sz-xs .dc-head{height:24px;padding:0 7px}
-.sz-xs .dc-body{padding:4px 6px}
+.sz-xs .dc-head{height:22px;padding:0 6px}
+.sz-xs .dc-body{padding:2px 5px}
 .sz-xs .c-status,.sz-sm .c-status{gap:8px}
-.sz-xs .cs-orb{height:48px;width:48px}
+.sz-xs .cs-orb{height:44px;width:44px}
 .sz-xs .cs-core b{font-size:var(--font-size-body)}
-.sz-xs .cs-meta{gap:4px}
-.sz-xs .cs-row{font-size:10px}
+.sz-xs .cs-meta{gap:2px}
+.sz-xs .cs-row{font-size:10px;line-height:1.3}
 .sz-xs .csr-label{width:48px;flex:0 0 48px}
-.sz-xs .ca-cell,.sz-sm .ca-cell{padding:3px 2px;gap:1px}
-.sz-xs .ca-ico{font-size:12px}
-.sz-xs .ca-label{font-size:10px}
-.sz-xs .ca-cell b{font-size:var(--font-size-body)}
+.sz-xs .ca-cell,.sz-sm .ca-cell{padding:2px 2px;gap:1px}
+.sz-xs .ca-ico{font-size:11px;line-height:1.1}
+.sz-xs .ca-label{font-size:10px;line-height:1.2}
+.sz-xs .ca-cell b{font-size:12px;line-height:1.1}
 .sz-xs .cb-name{max-width:96px}
 .sz-xs .cb-track{max-width:72px}
 .sz-xs .c-line-date,.sz-sm .c-line-date,.sz-xs .c-line-val,.sz-sm .c-line-val{display:none}

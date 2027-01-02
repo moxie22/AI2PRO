@@ -47,7 +47,7 @@ onBeforeUnmount(() => { if (timer) clearInterval(timer) })
 function kindClass(kind) {
   return ({
     primary: 'ui-btn-primary', secondary: 'ui-btn-secondary', other: 'ui-btn-other',
-    danger: 'ui-btn-danger-plain', text: 'ui-btn-text'
+    danger: 'ui-btn-danger-plain', 'danger-plain': 'ui-btn-danger-plain', text: 'ui-btn-text'
   })[kind] || 'ui-btn-other'
 }
 function onBack() {

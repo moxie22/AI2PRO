@@ -165,6 +165,7 @@ const props = defineProps({
   rows: { type: Array, default: () => [] },
   pos: { type: Object, required: true },         // { x, y, w, h }
   baseH: { type: Number, default: LAYOUT_BASE.h },
+  fluid: { type: Boolean, default: false },      // 新版布局：纵向按画布实际高度自适应
   dragging: { type: Boolean, default: false },
   editing: { type: Boolean, default: false },
   goto: { type: String, default: '' },           // 点击穿透目标，空则不穿透
@@ -178,10 +179,17 @@ const C = 2 * Math.PI * 36
 const gid = 'g' + Math.random().toString(36).slice(2, 8)
 
 // 控件四周各留 GAP，相邻控件之间形成 2*GAP 的间距；边缘也不贴画布
-// 纵向位置/高度按固定基准换算成 px，与看板容器高度解耦：调整看板高度时控件不变形。
-// 横向仍用百分比，跟随看板宽度（同排两列此消彼长）。
+// 经典布局纵向按固定基准换算成 px，与看板容器高度解耦；新版布局纵向直接按画布实际高度百分比定位。
 const posStyle = computed(() => {
   const p = props.pos
+  if (props.fluid) {
+    return {
+      left: `calc(${p.x}% + ${CTRL_GAP}px)`,
+      top: `calc(${p.y}% + ${CTRL_GAP}px)`,
+      width: `calc(${p.w}% - ${CTRL_GAP * 2}px)`,
+      height: `calc(${p.h}% - ${CTRL_GAP * 2}px)`
+    }
+  }
   return {
     left: `calc(${p.x}% + ${CTRL_GAP}px)`,
     top: `${p.y / 100 * props.baseH + CTRL_GAP}px`,

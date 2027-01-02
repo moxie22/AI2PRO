@@ -1,8 +1,6 @@
 <template>
   <section id="view-overview" class="view active dash-screen">
-    <ActionBar showClock :actions="barActions" @action="onBarAction">
-      <template v-if="editing"><span class="ab-editing">编辑中</span></template>
-    </ActionBar>
+    <ActionBar showClock :actions="barActions" @action="onBarAction" />
 
     <div :class="layoutMode === 'new' ? 'board board-new' : 'board'">
       <div class="new-col new-left">
@@ -16,7 +14,7 @@
             <template v-if="editing && layoutMode === 'classic'"><span v-for="(x,i) in boards.users.snap.v" :key="'v'+i" class="snap-line snap-v" :style="{ left: x + 'px' }"></span><span v-for="(y,i) in boards.users.snap.h" :key="'h'+i" class="snap-line snap-h" :style="{ top: y + 'px' }"></span></template>
             <template v-for="c in activeControls('users')" :key="c.id">
               <DashControl v-if="!boards.users.removed.includes(c.id)" v-bind="c.props" :pos="pos.users[c.id]"
-                :base-h="baseH('users')"
+                :fluid="layoutMode === 'new'"
                 :dragging="dragging === 'users:' + c.id"
                 :editing="editing && layoutMode === 'classic'"
                 :suppress-click="shouldSuppressClick"
@@ -41,7 +39,7 @@
             <template v-if="editing && layoutMode === 'classic'"><span v-for="(x,i) in boards.service.snap.v" :key="'v'+i" class="snap-line snap-v" :style="{ left: x + 'px' }"></span><span v-for="(y,i) in boards.service.snap.h" :key="'h'+i" class="snap-line snap-h" :style="{ top: y + 'px' }"></span></template>
             <template v-for="c in activeControls('service')" :key="c.id">
               <DashControl v-if="!boards.service.removed.includes(c.id)" v-bind="c.props" :pos="pos.service[c.id]"
-                :base-h="baseH('service')"
+                :fluid="layoutMode === 'new'"
                 :dragging="dragging === 'service:' + c.id"
                 :editing="editing && layoutMode === 'classic'"
                 :suppress-click="shouldSuppressClick"
@@ -64,7 +62,7 @@
             <template v-if="editing && layoutMode === 'classic'"><span v-for="(x,i) in boards.products.snap.v" :key="'v'+i" class="snap-line snap-v" :style="{ left: x + 'px' }"></span><span v-for="(y,i) in boards.products.snap.h" :key="'h'+i" class="snap-line snap-h" :style="{ top: y + 'px' }"></span></template>
             <template v-for="c in activeControls('products')" :key="c.id">
               <DashControl v-if="!boards.products.removed.includes(c.id)" v-bind="c.props" :pos="pos.products[c.id]"
-                :base-h="baseH('products')"
+                :fluid="layoutMode === 'new'"
                 :dragging="dragging === 'products:' + c.id"
                 :editing="editing && layoutMode === 'classic'"
                 :suppress-click="shouldSuppressClick"
@@ -87,7 +85,7 @@
             <template v-if="editing && layoutMode === 'classic'"><span v-for="(x,i) in boards.orch.snap.v" :key="'v'+i" class="snap-line snap-v" :style="{ left: x + 'px' }"></span><span v-for="(y,i) in boards.orch.snap.h" :key="'h'+i" class="snap-line snap-h" :style="{ top: y + 'px' }"></span></template>
             <template v-for="c in activeControls('orch')" :key="c.id">
               <DashControl v-if="!boards.orch.removed.includes(c.id)" v-bind="c.props" :pos="pos.orch[c.id]"
-                :base-h="baseH('orch')"
+                :fluid="layoutMode === 'new'"
                 :dragging="dragging === 'orch:' + c.id"
                 :editing="editing && layoutMode === 'classic'"
                 :suppress-click="shouldSuppressClick"
@@ -189,7 +187,6 @@ const defaultsNew = {
     o5: { x: 50, y: 50, w: 50, h: 50 }
   }
 }
-const BASE_NEW = { users: 640, service: 220, products: 220, orch: 220 }
 const minSize = { w: 12, h: 12 }
 const MODE_STORE = 'dash:layout:mode'
 
@@ -219,7 +216,6 @@ function onPointerDown(e, key, id, mode, min) {
   if (!editing.value || layoutMode.value !== 'classic') return
   boards[key].onPointerDown(e, id, mode, min || minSize)
 }
-function baseH(key) { return layoutMode.value === 'new' ? BASE_NEW[key] : LAYOUT_BASE.h }
 function setLayoutMode(mode) {
   layoutMode.value = mode
   try { localStorage.setItem(MODE_STORE, mode) } catch (e) {}
@@ -260,7 +256,7 @@ function minBoardHeight(key) {
     .filter(id => !boards[key].removed.includes(id) && activeIds(key).includes(id))
     .map(id => pos[key][id])
   const maxBottom = Math.max(0, ...visible.map(c => c.y + c.h))
-  return Math.max(160, Math.ceil(baseH(key) * maxBottom / 100) + BOARD_CHROME)
+  return Math.max(160, Math.ceil(LAYOUT_BASE.h * maxBottom / 100) + BOARD_CHROME)
 }
 function boardStyle(key) {
   if (layoutMode.value === 'new') return { width: '100%', height: '100%', minWidth: 0 }
@@ -459,11 +455,6 @@ onMounted(() => {
 
 <style scoped>
 .dash-screen{flex:1;min-height:0;padding:var(--page-pad-top) var(--page-pad-x) var(--page-pad-bottom);overflow-y:auto;background:var(--color-bg-layout);color:var(--color-text)}
-.board-toolbar{flex:0 0 auto;display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-bottom:10px;min-height:26px}
-.board-toolbar > *{opacity:0;pointer-events:none;transition:opacity .18s ease}
-.board-toolbar:hover > *,.board-toolbar.is-editing > *{opacity:1;pointer-events:auto}
-.bt-editing{font-size:var(--font-size-aux);color:var(--color-primary)}
-
 .board{display:flex;flex-wrap:wrap;gap:16px;align-items:stretch}
 .board .new-col{display:contents}
 .board-card{display:flex;flex-direction:column;min-width:0;position:relative;transition:border-color .15s}
@@ -478,14 +469,13 @@ onMounted(() => {
   justify-content:flex-end;padding:3px;color:var(--color-text-tertiary);cursor:nwse-resize;z-index:12}
 .board-resize:hover{color:var(--color-primary)}
 .board-resize svg{width:12px;height:12px}
-.ab-editing{font-size:var(--font-size-aux);color:var(--color-primary)}
 
 /* 新版布局：左右分屏，左侧系统运行独占，右侧上中下三中心 */
 .board-new{display:grid;grid-template-columns:minmax(0,40%) minmax(0,60%);gap:16px;align-items:stretch;
   min-height:calc(100vh - 148px);flex-wrap:nowrap}
-.board-new .new-col{display:flex;flex-direction:column;gap:16px;min-height:0;min-width:0}
+.board-new .new-col{display:flex;flex-direction:column;gap:16px;min-width:0}
 .board-new .new-left .board-card{flex:1 1 auto}
-.board-new .new-right .board-card{flex:1 1 0;min-height:220px}
+.board-new .new-right .board-card{flex:1 1 0;min-height:300px}
 
 @media(max-width:1100px){
   .board-card{width:100%!important}

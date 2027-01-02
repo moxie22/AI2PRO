@@ -11,6 +11,7 @@
 原 admin_view.py 与 public/admin/ 源文件保留作应急回滚，不参与新链路。
 """
 import os
+import sys
 import json
 import threading
 import time
@@ -167,6 +168,13 @@ def _bearer_token(headers):
 class Gateway(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         print("[gateway] %s" % (fmt % args))
+
+    def handle_error(self):
+        # 客户端提前断开（如取消视频流/下载）时静默收尾，避免打印无意义的 traceback
+        if isinstance(sys.exc_info()[1], (BrokenPipeError, ConnectionResetError)):
+            self.close_connection = True
+            return
+        super().handle_error()
 
     def _send(self, code, body, ctype="application/json; charset=utf-8", cache_control=None,
               public=False, sensitive=False, extra_headers=None):

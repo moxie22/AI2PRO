@@ -55,6 +55,13 @@
           <div class="ui-card sk-canvas-card" :class="{ 'sk-global': globalEdit }">
             <div v-if="globalEdit" class="sk-global-bar">
               <b class="sk-global-name">{{ draft.name }}</b>
+              <div class="ui-row-actions sk-global-edit-ops">
+                <button class="ui-btn ui-btn-other" @click="addNode('tool')">+ 工具节点</button>
+                <button class="ui-btn ui-btn-other" @click="addNode('reason')">+ 推理节点</button>
+                <button class="ui-btn ui-btn-other" @click="addNode('end')">+ 输出节点</button>
+                <button class="ui-btn ui-btn-other" @click="autoLayout">整理布局</button>
+                <button class="ui-btn ui-btn-other" @click="exportImage">导出图片</button>
+              </div>
               <div class="ui-row-actions sk-global-ops">
                 <button id="skGlobalZoomOut" class="ui-btn ui-btn-other" @click="setZoom(zoom - 0.1)">−</button>
                 <span class="sk-global-zoom">{{ Math.round(zoom * 100) }}%</span>
@@ -64,8 +71,8 @@
                 <button id="skGlobalExit" class="ui-btn ui-btn-other" @click="exitGlobal">退出</button>
               </div>
             </div>
-            <div class="sk-canvas-head">
-              <h4 v-if="!globalEdit" class="ui-card-title">可视化编排</h4>
+            <div v-else class="sk-canvas-head">
+              <h4 class="ui-card-title">可视化编排</h4>
               <div class="ui-row-actions">
                 <button id="addToolNode" class="ui-btn ui-btn-other" @click="addNode('tool')">+ 工具节点</button>
                 <button id="addReasonNode" class="ui-btn ui-btn-other" @click="addNode('reason')">+ 推理节点</button>
@@ -497,7 +504,8 @@ function fitGlobal() {
   nextTick(() => {
     const el = wrapEl.value
     if (!el) return
-    el.scrollLeft = Math.max(0, (minX + contentW / 2) * zoom.value - el.clientWidth / 2)
+    // 居中于未被右侧节点属性浮层遮挡的可用区，避免右侧节点被面板压住
+    el.scrollLeft = Math.max(0, (minX + contentW / 2) * zoom.value - (el.clientWidth - reserve) / 2)
     el.scrollTop = Math.max(0, (minY + contentH / 2) * zoom.value - el.clientHeight / 2)
   })
 }
@@ -875,15 +883,15 @@ onBeforeUnmount(() => {
 .sk-global-mode .view-scroll{padding:0;overflow:hidden}
 .sk-canvas-card.sk-global{position:fixed;inset:0;z-index:320;margin:0;padding:0;border:0;border-radius:0;display:flex;flex-direction:column;background:var(--color-bg-layout)}
 .sk-global-bar{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;height:48px;padding:0 16px;background:var(--card);border-bottom:1px solid var(--line2)}
-.sk-global-name{font-size:var(--font-size-body);font-weight:600;color:var(--color-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sk-global-ops{flex-wrap:nowrap}
+.sk-global-name{min-width:0;font-size:var(--font-size-body);font-weight:600;color:var(--color-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sk-global-ops,.sk-global-edit-ops{flex-wrap:nowrap}
+.sk-global-edit-ops{padding-left:12px;border-left:1px solid var(--line2)}
 .sk-global-zoom{font-family:var(--mono);font-size:var(--font-size-caption);color:var(--color-text-secondary);min-width:42px;text-align:center}
-.sk-canvas-card.sk-global .sk-canvas-head{flex:0 0 auto;margin:0;padding:8px 16px;background:var(--card);border-bottom:1px solid var(--line2)}
 .sk-canvas-card.sk-global .sk-canvas-wrap{flex:1;min-height:0;border:0;border-radius:0}
 .sk-stage{position:relative}
 .sk-canvas-card.sk-global .sk-canvas{transform-origin:0 0}
 .sk-canvas-card.sk-global .sk-canvas-wrap{cursor:grab}
 .sk-canvas-card.sk-global .sk-canvas-wrap:active{cursor:grabbing}
-.sk-global-panel{position:fixed;right:16px;top:112px;bottom:16px;width:280px;z-index:330;background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:var(--shadow-pop);padding:12px;display:flex;flex-direction:column;overflow:auto}
+.sk-global-panel{position:fixed;right:16px;top:64px;bottom:16px;width:280px;z-index:330;background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:var(--shadow-pop);padding:12px;display:flex;flex-direction:column;overflow:auto}
 .sk-global-panel .ui-field{display:flex;flex-direction:column;gap:4px;margin-bottom:8px;font-size:var(--font-size-aux);color:var(--color-text-secondary)}
 </style>

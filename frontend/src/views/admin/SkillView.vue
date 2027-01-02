@@ -1,8 +1,8 @@
 <template>
-  <section class="view active" id="view-skills">
+  <section class="view active" id="view-skills" :class="{ 'sk-global-mode': globalEdit }">
     <div class="view-scroll view-col">
       <ActionBar back back-label="返回工作台" back-view="overview" title="技能中心"
-        :actions="can('btn:skills:save') ? [{ key: 'save', label: '保存编排', kind: 'primary', icon: '✓' }] : []"
+        :actions="barActions"
         @action="onBarAction" />
 
       <div class="sk-layout">
@@ -52,9 +52,20 @@
             </label>
           </div>
 
-          <div class="ui-card sk-canvas-card">
+          <div class="ui-card sk-canvas-card" :class="{ 'sk-global': globalEdit }">
+            <div v-if="globalEdit" class="sk-global-bar">
+              <b class="sk-global-name">{{ draft.name }}</b>
+              <div class="ui-row-actions sk-global-ops">
+                <button id="skGlobalZoomOut" class="ui-btn ui-btn-other" @click="setZoom(zoom - 0.1)">−</button>
+                <span class="sk-global-zoom">{{ Math.round(zoom * 100) }}%</span>
+                <button id="skGlobalZoomIn" class="ui-btn ui-btn-other" @click="setZoom(zoom + 0.1)">+</button>
+                <button id="skGlobalFit" class="ui-btn ui-btn-other" @click="fitGlobal">适配</button>
+                <button v-if="can('btn:skills:save')" id="skGlobalSave" class="ui-btn ui-btn-primary" @click="save">保存编排</button>
+                <button id="skGlobalExit" class="ui-btn ui-btn-other" @click="exitGlobal">退出</button>
+              </div>
+            </div>
             <div class="sk-canvas-head">
-              <h4 class="ui-card-title">可视化编排</h4>
+              <h4 v-if="!globalEdit" class="ui-card-title">可视化编排</h4>
               <div class="ui-row-actions">
                 <button id="addToolNode" class="ui-btn ui-btn-other" @click="addNode('tool')">+ 工具节点</button>
                 <button id="addReasonNode" class="ui-btn ui-btn-other" @click="addNode('reason')">+ 推理节点</button>
@@ -63,42 +74,69 @@
                 <button id="exportSkillImage" class="ui-btn ui-btn-other" @click="exportImage">导出图片</button>
               </div>
             </div>
-            <div class="sk-canvas-wrap">
-              <div id="skillCanvas" class="sk-canvas" :class="{ linking: !!linkFrom }"
-                :style="{ width: canvasWidth + 'px', height: canvasHeight + 'px' }"
-                @click.self="cancelLink">
-                <svg class="sk-edges" :width="canvasWidth" :height="canvasHeight">
-                  <defs>
-                    <marker id="skArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-                      <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--color-primary)"></path>
-                    </marker>
-                  </defs>
-                  <path v-for="e in draft.edges" :key="e.id" class="sk-edge-hit" :d="edgePath(e)"
-                    @click.stop="removeEdge(e.id)"></path>
-                  <path v-for="e in draft.edges" :key="e.id + '_line'" class="sk-edge" :d="edgePath(e)"
-                    marker-end="url(#skArrow)"></path>
-                </svg>
-                <div v-for="n in draft.nodes" :key="n.id" class="sk-node" :class="[n.type, { selected: selectedNodeId === n.id }]"
-                  :id="'skNode_' + n.id" :style="{ left: n.x + 'px', top: n.y + 'px' }"
-                  @pointerdown="onNodeDown($event, n)" @click.stop="onNodeClick(n)">
-                  <div class="sk-node-head">
-                    <span class="sk-node-kind">{{ typeLabel(n.type) }}</span>
-                    <b>{{ n.name }}</b>
+            <div class="sk-canvas-wrap" ref="wrapEl">
+              <div class="sk-stage" :style="{ width: canvasWidth * zoom + 'px', height: canvasHeight * zoom + 'px' }">
+                <div id="skillCanvas" class="sk-canvas" :class="{ linking: !!linkFrom }"
+                  :style="{ width: canvasWidth + 'px', height: canvasHeight + 'px', transform: 'scale(' + zoom + ')' }"
+                  @click.self="cancelLink" @pointerdown.self="onCanvasDown" @wheel="onWheel">
+                  <svg class="sk-edges" :width="canvasWidth" :height="canvasHeight">
+                    <defs>
+                      <marker id="skArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                        <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--color-primary)"></path>
+                      </marker>
+                    </defs>
+                    <path v-for="e in draft.edges" :key="e.id" class="sk-edge-hit" :d="edgePath(e)"
+                      @click.stop="removeEdge(e.id)"></path>
+                    <path v-for="e in draft.edges" :key="e.id + '_line'" class="sk-edge" :d="edgePath(e)"
+                      marker-end="url(#skArrow)"></path>
+                  </svg>
+                  <div v-for="n in draft.nodes" :key="n.id" class="sk-node" :class="[n.type, { selected: selectedNodeId === n.id }]"
+                    :id="'skNode_' + n.id" :style="{ left: n.x + 'px', top: n.y + 'px' }"
+                    @pointerdown="onNodeDown($event, n)" @click.stop="onNodeClick(n)">
+                    <div class="sk-node-head">
+                      <span class="sk-node-kind">{{ typeLabel(n.type) }}</span>
+                      <b>{{ n.name }}</b>
+                    </div>
+                    <div class="sk-node-body">
+                      <span v-if="n.type === 'tool'" class="sk-node-tool">{{ n.tool || '未选择工具' }}</span>
+                      <span v-else class="sk-node-prompt">{{ n.prompt || '未填写提示词' }}</span>
+                    </div>
+                    <span v-if="n.type !== 'start'" class="sk-port sk-port-in" title="连线入口"></span>
+                    <span v-if="n.type !== 'end'" class="sk-port sk-port-out" :title="'从 ' + n.name + ' 引出连线'"
+                      @pointerdown.stop @click.stop="startLink(n)"></span>
                   </div>
-                  <div class="sk-node-body">
-                    <span v-if="n.type === 'tool'" class="sk-node-tool">{{ n.tool || '未选择工具' }}</span>
-                    <span v-else class="sk-node-prompt">{{ n.prompt || '未填写提示词' }}</span>
-                  </div>
-                  <span v-if="n.type !== 'start'" class="sk-port sk-port-in" title="连线入口"></span>
-                  <span v-if="n.type !== 'end'" class="sk-port sk-port-out" :title="'从 ' + n.name + ' 引出连线'"
-                    @pointerdown.stop @click.stop="startLink(n)"></span>
                 </div>
               </div>
             </div>
-            <div class="sk-canvas-foot">
+            <div v-if="!globalEdit" class="sk-canvas-foot">
               <span v-if="linkFrom">正在连线：点击目标节点完成连接，按 Esc 取消</span>
               <span v-else>拖拽节点调整位置 · 点击右侧圆点再点目标节点建立连线 · 点击连线删除</span>
               <span class="sk-canvas-count">{{ draft.nodes.length }} 节点 · {{ draft.edges.length }} 连线 · {{ compiledTools.length }} 工具</span>
+            </div>
+            <div v-if="globalEdit && selectedNode" class="sk-global-panel" id="skillGlobalNodePanel">
+              <h4 class="ui-card-title">节点属性</h4>
+              <label class="ui-field">节点名称
+                <input id="globalNodeName" class="ui-input" v-model="selectedNode.name" @input="touch">
+              </label>
+              <label v-if="selectedNode.type === 'tool'" class="ui-field">绑定工具
+                <select id="globalNodeTool" class="ui-input" v-model="selectedNode.tool" @change="touch">
+                  <option value="">请选择工具</option>
+                  <option v-for="t in toolCatalog" :key="t.name" :value="t.name">{{ t.name }} · {{ t.description }}</option>
+                </select>
+              </label>
+              <label v-if="selectedNode.type !== 'start'" class="ui-field">节点提示词
+                <textarea id="globalNodePrompt" class="ui-textarea" rows="4" v-model="selectedNode.prompt" @input="touch"></textarea>
+              </label>
+              <label v-if="selectedNode.type === 'tool'" class="ui-field">失败处理
+                <select class="ui-input" v-model="selectedNode.on_fail" @change="touch">
+                  <option value="fallback_model">转为自身分析补答</option>
+                  <option value="stop">停止并说明</option>
+                </select>
+              </label>
+              <div class="ui-row-actions sk-node-ops">
+                <button v-if="selectedNode.type !== 'start'" id="globalDeleteNode"
+                  v-perm="'btn:skills:save'" class="ui-btn ui-btn-other" @click="deleteNode">删除节点</button>
+              </div>
             </div>
           </div>
         </div>
@@ -167,7 +205,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { store, can, showToast } from '../../store'
 import { api } from '../../api'
 import ActionBar from '../../components/dash/ActionBar.vue'
@@ -190,6 +228,9 @@ const preview = ref(null)
 const usage = reactive({ items: [], total_calls: 0, records: [] })
 const canvasWidth = ref(820)
 const canvasHeight = ref(430)
+const globalEdit = ref(false)
+const zoom = ref(1)
+const wrapEl = ref(null)
 
 let dragging = null
 let dirty = false
@@ -213,7 +254,8 @@ const usageTotal = computed(() => {
 })
 const usageRecords = computed(() => (usage.records || []).filter(r => r.skill_id === draft.id))
 const barActions = computed(() => can('btn:skills:save')
-  ? [{ key: 'save', label: '保存编排', kind: 'primary', icon: '✓' }] : [])
+  ? [{ key: 'global', label: '全局编辑', kind: 'secondary', icon: '⤢' },
+     { key: 'save', label: '保存编排', kind: 'primary', icon: '✓' }] : [])
 
 function touch() { dirty = true }
 function typeLabel(t) { return TYPE_LABEL[t] || t }
@@ -386,23 +428,93 @@ function autoLayout() {
 
 function onNodeDown(e, node) {
   if (e.button !== 0) return
-  dragging = { node, x: e.clientX, y: e.clientY, nx: Number(node.x) || 0, ny: Number(node.y) || 0 }
+  dragging = { kind: 'node', node, x: e.clientX, y: e.clientY, nx: Number(node.x) || 0, ny: Number(node.y) || 0 }
   selectedNodeId.value = node.id
+}
+function onCanvasDown(e) {
+  if (!globalEdit.value || e.button !== 0 || !wrapEl.value) return
+  dragging = { kind: 'pan', x: e.clientX, y: e.clientY,
+    sx: wrapEl.value.scrollLeft, sy: wrapEl.value.scrollTop }
 }
 function onPointerMove(e) {
   if (!dragging) return
   const dx = e.clientX - dragging.x, dy = e.clientY - dragging.y
   if (Math.abs(dx) + Math.abs(dy) < 2) return
-  dragging.node.x = Math.max(0, Math.round(dragging.nx + dx))
-  dragging.node.y = Math.max(0, Math.round(dragging.ny + dy))
+  if (dragging.kind === 'pan') {
+    if (wrapEl.value) {
+      wrapEl.value.scrollLeft = dragging.sx - dx
+      wrapEl.value.scrollTop = dragging.sy - dy
+    }
+    return
+  }
+  dragging.node.x = Math.max(0, Math.round(dragging.nx + dx / zoom.value))
+  dragging.node.y = Math.max(0, Math.round(dragging.ny + dy / zoom.value))
   fitCanvas()
   touch()
 }
 function onPointerUp() {
   dragging = null
 }
+function setZoom(v) {
+  if (!globalEdit.value || !wrapEl.value) return
+  const el = wrapEl.value
+  const cx = el.scrollLeft + el.clientWidth / 2
+  const cy = el.scrollTop + el.clientHeight / 2
+  const next = Math.max(0.35, Math.min(1.6, Math.round(v * 100) / 100))
+  const ratio = next / zoom.value
+  zoom.value = next
+  nextTick(() => {
+    el.scrollLeft = Math.max(0, cx * ratio - el.clientWidth / 2)
+    el.scrollTop = Math.max(0, cy * ratio - el.clientHeight / 2)
+  })
+}
+function onWheel(e) {
+  if (!globalEdit.value || !wrapEl.value) return
+  e.preventDefault()
+  const el = wrapEl.value
+  const rect = el.getBoundingClientRect()
+  const px = e.clientX - rect.left + el.scrollLeft
+  const py = e.clientY - rect.top + el.scrollTop
+  const next = Math.max(0.35, Math.min(1.6, zoom.value * (e.deltaY < 0 ? 1.1 : 1 / 1.1)))
+  const ratio = next / zoom.value
+  zoom.value = next
+  nextTick(() => {
+    el.scrollLeft = Math.max(0, px * ratio - (e.clientX - rect.left))
+    el.scrollTop = Math.max(0, py * ratio - (e.clientY - rect.top))
+  })
+}
+function fitGlobal() {
+  if (!globalEdit.value || !wrapEl.value || !draft.nodes.length) return
+  const xs = draft.nodes.map(n => Number(n.x) || 0)
+  const ys = draft.nodes.map(n => Number(n.y) || 0)
+  const minX = Math.min(...xs), minY = Math.min(...ys)
+  const contentW = Math.max(1, Math.max(...xs) + NODE_W - minX)
+  const contentH = Math.max(1, Math.max(...ys) + NODE_H - minY)
+  const reserve = (selectedNode.value && wrapEl.value.clientWidth > 900) ? 316 : 48
+  const availW = Math.max(240, wrapEl.value.clientWidth - reserve)
+  const availH = Math.max(200, wrapEl.value.clientHeight - 40)
+  zoom.value = Math.max(0.35, Math.min(1.25, availW / contentW, availH / contentH))
+  nextTick(() => {
+    const el = wrapEl.value
+    if (!el) return
+    el.scrollLeft = Math.max(0, (minX + contentW / 2) * zoom.value - el.clientWidth / 2)
+    el.scrollTop = Math.max(0, (minY + contentH / 2) * zoom.value - el.clientHeight / 2)
+  })
+}
+function enterGlobal() {
+  globalEdit.value = true
+  linkFrom.value = ''
+  nextTick(fitGlobal)
+}
+function exitGlobal() {
+  globalEdit.value = false
+  zoom.value = 1
+  linkFrom.value = ''
+}
 function onKeydown(e) {
-  if (e.key === 'Escape') cancelLink()
+  if (e.key !== 'Escape') return
+  if (linkFrom.value) cancelLink()
+  else if (globalEdit.value) exitGlobal()
 }
 
 async function save() {
@@ -683,7 +795,10 @@ function exportImage() {
   }
 }
 
-function onBarAction(key) { if (key === 'save') save() }
+function onBarAction(key) {
+  if (key === 'save') save()
+  else if (key === 'global') enterGlobal()
+}
 
 onMounted(() => {
   window.addEventListener('pointermove', onPointerMove)
@@ -755,4 +870,20 @@ onBeforeUnmount(() => {
 .sk-usage-item{border-top:1px solid var(--line2);padding-top:6px}
 .sk-usage-time{font-size:var(--font-size-caption);font-family:var(--mono);color:var(--color-text-tertiary)}
 .sk-usage-q{font-size:var(--font-size-caption);color:var(--color-text-secondary);line-height:1.5}
+/* 全局编辑：画布铺满视口，收起三栏与基本信息，属性随选随出 */
+.sk-global-mode .sk-side,.sk-global-mode .sk-meta,.sk-global-mode .sk-inspector,.sk-global-mode .view-scroll>.action-bar{display:none}
+.sk-global-mode .view-scroll{padding:0;overflow:hidden}
+.sk-canvas-card.sk-global{position:fixed;inset:0;z-index:320;margin:0;padding:0;border:0;border-radius:0;display:flex;flex-direction:column;background:var(--color-bg-layout)}
+.sk-global-bar{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;height:48px;padding:0 16px;background:var(--card);border-bottom:1px solid var(--line2)}
+.sk-global-name{font-size:var(--font-size-body);font-weight:600;color:var(--color-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sk-global-ops{flex-wrap:nowrap}
+.sk-global-zoom{font-family:var(--mono);font-size:var(--font-size-caption);color:var(--color-text-secondary);min-width:42px;text-align:center}
+.sk-canvas-card.sk-global .sk-canvas-head{flex:0 0 auto;margin:0;padding:8px 16px;background:var(--card);border-bottom:1px solid var(--line2)}
+.sk-canvas-card.sk-global .sk-canvas-wrap{flex:1;min-height:0;border:0;border-radius:0}
+.sk-stage{position:relative}
+.sk-canvas-card.sk-global .sk-canvas{transform-origin:0 0}
+.sk-canvas-card.sk-global .sk-canvas-wrap{cursor:grab}
+.sk-canvas-card.sk-global .sk-canvas-wrap:active{cursor:grabbing}
+.sk-global-panel{position:fixed;right:16px;top:112px;bottom:16px;width:280px;z-index:330;background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:var(--shadow-pop);padding:12px;display:flex;flex-direction:column;overflow:auto}
+.sk-global-panel .ui-field{display:flex;flex-direction:column;gap:4px;margin-bottom:8px;font-size:var(--font-size-aux);color:var(--color-text-secondary)}
 </style>

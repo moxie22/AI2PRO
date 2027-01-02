@@ -1,5 +1,5 @@
 <template>
-  <div class="dash-ctrl" :class="['t-' + type, 'sz-' + size, { dragging, editing }]"
+  <div class="dash-ctrl" ref="rootEl" :class="['t-' + type, 'sz-' + size, { dragging, editing }]"
        :style="posStyle"
        @pointerdown.self="startMove"
        @click="onClick">
@@ -12,7 +12,7 @@
       <button v-if="editing" class="dc-del" title="删除控件" @pointerdown.stop @click.stop="$emit('delete')">×</button>
     </div>
 
-    <div class="dc-body" ref="bodyEl">
+    <div class="dc-body">
       <!-- 指标：数字 + 标签 -->
       <div v-if="type === 'metric'" class="c-metric">
         <div class="cm-val" :class="tone">{{ value }}</div>
@@ -173,7 +173,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['move', 'resize', 'navigate', 'delete'])
 
-const bodyEl = ref(null)
+const rootEl = ref(null)
 const size = ref('md')
 const C = 2 * Math.PI * 36
 const gid = 'g' + Math.random().toString(36).slice(2, 8)
@@ -285,20 +285,21 @@ function onCellClick(target) {
 
 let ro = null
 function measure() {
-  const el = bodyEl.value
+  const el = rootEl.value
   if (!el) return
-  // 按内容区实际可用高度分档，避免把 30px 标题栏算进去导致内容溢出、堆叠
+  // 按控件自身外框分档：外框由 posStyle 百分比决定，不受各档位 CSS（标题栏高度、内边距）影响，
+  // 避免「观察内容区高度 → 切档位 → 内容区高度变化 → 再切档位」的逐帧自激振荡。
   const w = el.clientWidth
   const h = el.clientHeight
-  if (h < 32) size.value = 'xxs'
-  else if (h < 52 || w < 80) size.value = 'xs'
-  else if (h < 78 || w < 110) size.value = 'sm'
-  else if (h > 140 && w > 260) size.value = 'lg'
+  if (h < 62) size.value = 'xxs'
+  else if (h < 98 || w < 100) size.value = 'xs'
+  else if (h < 124 || w < 130) size.value = 'sm'
+  else if (h > 186 && w > 280) size.value = 'lg'
   else size.value = 'md'
 }
 onMounted(() => {
   ro = new ResizeObserver(measure)
-  if (bodyEl.value) ro.observe(bodyEl.value)
+  if (rootEl.value) ro.observe(rootEl.value)
   measure()
 })
 onBeforeUnmount(() => { if (ro) ro.disconnect() })

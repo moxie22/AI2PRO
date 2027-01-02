@@ -497,7 +497,9 @@ function fitGlobal() {
   const minX = Math.min(...xs), minY = Math.min(...ys)
   const contentW = Math.max(1, Math.max(...xs) + NODE_W - minX)
   const contentH = Math.max(1, Math.max(...ys) + NODE_H - minY)
-  const reserve = (selectedNode.value && wrapEl.value.clientWidth > 900) ? 316 : 48
+  // 以实际挂载的属性浮层为准，避免进入全局编辑时 Vue 尚未渲染面板导致按全宽适配
+  const hasPanel = !!document.querySelector('#skillGlobalNodePanel')
+  const reserve = (hasPanel && wrapEl.value.clientWidth > 900) ? 316 : 48
   const availW = Math.max(240, wrapEl.value.clientWidth - reserve)
   const availH = Math.max(200, wrapEl.value.clientHeight - 40)
   zoom.value = Math.max(0.35, Math.min(1.25, availW / contentW, availH / contentH))
@@ -512,7 +514,7 @@ function fitGlobal() {
 function enterGlobal() {
   globalEdit.value = true
   linkFrom.value = ''
-  nextTick(fitGlobal)
+  nextTick(() => nextTick(fitGlobal))
 }
 function exitGlobal() {
   globalEdit.value = false

@@ -23,17 +23,22 @@ export function useDragResize(storageKey) {
   const removed = reactive([])         // 已删除的控件 id
   const dragging = ref(null)           // 当前拖动的控件 id
   const snap = reactive({ v: [], h: [] })  // 吸附参考线（px，相对画布）
-  const STORAGE = 'dash:layout:' + storageKey
-  const STORAGE_REMOVED = STORAGE + ':removed'
+  let fluid = false                    // 新版按画布实际高度定位，拖拽吸附同步按实际高度换算
+  let ns = ''                          // 布局命名空间：'' 经典 / 'new' 新版，互不污染
+  const storeKey = suffix => 'dash:layout:' + (ns ? ns + ':' : '') + storageKey + suffix
   let boardEl = null                   // 画布 DOM，由 setBoard 注入
   let suppressClickUntil = 0
   let lastPtr = null
 
   function setBoard(el) { boardEl = el }
+  function configure(opts = {}) {
+    if (typeof opts.fluid === 'boolean') fluid = opts.fluid
+    if (typeof opts.ns === 'string') ns = opts.ns
+  }
 
   function loadLayout(defaults) {
     let saved = {}
-    try { saved = JSON.parse(localStorage.getItem(STORAGE) || '{}') } catch (e) {}
+    try { saved = JSON.parse(localStorage.getItem(storeKey('')) || '{}') } catch (e) {}
     Object.keys(defaults).forEach(id => {
       const d = defaults[id]
       const s = saved[id]
@@ -45,7 +50,7 @@ export function useDragResize(storageKey) {
       }
     })
     let savedRemoved = []
-    try { savedRemoved = JSON.parse(localStorage.getItem(STORAGE_REMOVED) || '[]') } catch (e) {}
+    try { savedRemoved = JSON.parse(localStorage.getItem(storeKey(':removed')) || '[]') } catch (e) {}
     const ids = Array.isArray(savedRemoved)
       ? savedRemoved.filter(id => Object.prototype.hasOwnProperty.call(defaults, id))
       : []
@@ -53,10 +58,10 @@ export function useDragResize(storageKey) {
   }
   function numOr(v, fb) { return (typeof v === 'number' && isFinite(v)) ? v : fb }
   function saveLayout() {
-    try { localStorage.setItem(STORAGE, JSON.stringify(layout)) } catch (e) {}
+    try { localStorage.setItem(storeKey(''), JSON.stringify(layout)) } catch (e) {}
   }
   function saveRemoved() {
-    try { localStorage.setItem(STORAGE_REMOVED, JSON.stringify(removed)) } catch (e) {}
+    try { localStorage.setItem(storeKey(':removed'), JSON.stringify(removed)) } catch (e) {}
   }
   function remove(id) {
     if (!Object.prototype.hasOwnProperty.call(layout, id) || removed.includes(id)) return
@@ -85,8 +90,8 @@ export function useDragResize(storageKey) {
     const SPACING = CTRL_GAP * 2   // 相邻控件之间保持的间距（px）
     // 收集其他控件的视觉边/中线（px，相对画布，已扣 GAP）
     function edges(currentId) {
-      // 纵向吸附基准为固定值，与渲染层一致；横向为画布实际宽度
-      const W = box.width, H = BASE_H
+      // 横向为画布实际宽度；经典纵向按固定基准，新版按画布实际高度，与渲染层一致
+      const W = box.width, H = fluid ? Math.max(1, box.height) : BASE_H
       const others = { left: [], right: [], center: [], top: [], bottom: [], middle: [] }
       Object.keys(layout).forEach(other => {
         if (other === currentId) return
@@ -160,9 +165,9 @@ export function useDragResize(storageKey) {
     }
 
     const move = (ev) => {
-      // 横向按画布实际宽度、纵向按固定基准换算，与渲染层保持一致
+      // 横向按画布实际宽度、纵向按当前模式基准换算，与渲染层保持一致
       const dxPct = (ev.clientX - origin.x) / box.width * 100
-      const dyPct = (ev.clientY - origin.y) / BASE_H * 100
+      const dyPct = (ev.clientY - origin.y) / (fluid ? Math.max(1, box.height) : BASE_H) * 100
       if (Math.abs(ev.clientX - origin.x) > 3 || Math.abs(ev.clientY - origin.y) > 3) moved = true
       const e = edges(id)
       snap.v = []; snap.h = []
@@ -218,5 +223,5 @@ export function useDragResize(storageKey) {
     }
   })
 
-  return { layout, removed, dragging, snap, setBoard, loadLayout, resetLayout, remove, shouldSuppressClick, onPointerDown }
+  return { layout, removed, dragging, snap, setBoard, configure, loadLayout, resetLayout, remove, shouldSuppressClick, onPointerDown }
 }

@@ -5,7 +5,13 @@
         :actions="canSave ? [{ key: 'save', label: saving ? '保存中...' : '保存配置', kind: 'primary', icon: '✓' }] : []"
         @action="onBarAction" />
 
-      <div class="sc-grid">
+      <div class="sc-tabs" role="tablist">
+        <button v-for="t in tabs" :key="t.key" type="button" role="tab"
+          class="sc-tab" :class="{ active: tab === t.key }" :data-tab="t.key"
+          :aria-selected="tab === t.key" @click="tab = t.key">{{ t.label }}</button>
+      </div>
+
+      <div class="sc-pane" v-show="tab === 'brand'">
         <div class="ui-card">
           <h4 class="ui-card-title">站点品牌</h4>
           <div class="sc-fields">
@@ -20,7 +26,9 @@
             </label>
           </div>
         </div>
+      </div>
 
+      <div class="sc-pane" v-show="tab === 'home'">
         <div class="ui-card">
           <h4 class="ui-card-title">首页呈现</h4>
           <div class="sc-switches">
@@ -40,8 +48,10 @@
               :disabled="!canSave" @click="form.default_layout = 'new'">新版布局</button>
           </div>
         </div>
+      </div>
 
-        <div class="ui-card sc-span">
+      <div class="sc-pane" v-show="tab === 'video'">
+        <div class="ui-card">
           <h4 class="ui-card-title">首页视频</h4>
           <div class="sc-video-wrap">
             <div class="sc-preview">
@@ -74,37 +84,41 @@
             </div>
           </div>
         </div>
+      </div>
 
-        <div class="ui-card">
-          <h4 class="ui-card-title">运行参数</h4>
-          <div class="sc-fields">
-            <label class="ui-field">登录限流（次/分）
-              <input class="ui-input" type="number" min="10" max="120" v-model.number="form.login_rate_limit">
-            </label>
-            <label class="ui-field">审核限流（次/分）
-              <input class="ui-input" type="number" min="2" max="60" v-model.number="form.audit_rate_limit">
-            </label>
-            <label class="ui-field">请求体上限（MB）
-              <input class="ui-input" type="number" min="20" max="200" v-model.number="form.max_body_mb">
-            </label>
-            <label class="ui-field">缓存压缩阈值（KB）
-              <input class="ui-input" type="number" min="64" max="1024" v-model.number="form.cache_compress_kb">
-            </label>
+      <div class="sc-pane" v-show="tab === 'runtime'">
+        <div class="sc-grid">
+          <div class="ui-card">
+            <h4 class="ui-card-title">运行参数</h4>
+            <div class="sc-fields">
+              <label class="ui-field">登录限流（次/分）
+                <input class="ui-input" type="number" min="10" max="120" v-model.number="form.login_rate_limit">
+              </label>
+              <label class="ui-field">审核限流（次/分）
+                <input class="ui-input" type="number" min="2" max="60" v-model.number="form.audit_rate_limit">
+              </label>
+              <label class="ui-field">请求体上限（MB）
+                <input class="ui-input" type="number" min="20" max="200" v-model.number="form.max_body_mb">
+              </label>
+              <label class="ui-field">缓存压缩阈值（KB）
+                <input class="ui-input" type="number" min="64" max="1024" v-model.number="form.cache_compress_kb">
+              </label>
+            </div>
           </div>
-        </div>
 
-        <div class="ui-card">
-          <h4 class="ui-card-title">会话与解析</h4>
-          <div class="sc-fields">
-            <label class="ui-field">会话有效期（小时）
-              <input class="ui-input" type="number" min="1" max="72" v-model.number="form.session_ttl_hours">
-            </label>
-            <label class="ui-field">表格预览行数
-              <input class="ui-input" type="number" min="30" max="300" v-model.number="form.doc_preview_rows">
-            </label>
-            <label class="ui-field">单文档切片上限
-              <input class="ui-input" type="number" min="200" max="5000" v-model.number="form.doc_chunk_limit">
-            </label>
+          <div class="ui-card">
+            <h4 class="ui-card-title">会话与解析</h4>
+            <div class="sc-fields">
+              <label class="ui-field">会话有效期（小时）
+                <input class="ui-input" type="number" min="1" max="72" v-model.number="form.session_ttl_hours">
+              </label>
+              <label class="ui-field">表格预览行数
+                <input class="ui-input" type="number" min="30" max="300" v-model.number="form.doc_preview_rows">
+              </label>
+              <label class="ui-field">单文档切片上限
+                <input class="ui-input" type="number" min="200" max="5000" v-model.number="form.doc_chunk_limit">
+              </label>
+            </div>
           </div>
         </div>
       </div>
@@ -119,6 +133,13 @@ import { api } from '../../api'
 import { can, showToast } from '../../store'
 
 const canSave = computed(() => can('btn:system-config:save'))
+const tabs = [
+  { key: 'brand', label: '站点品牌' },
+  { key: 'home', label: '首页呈现' },
+  { key: 'video', label: '首页视频' },
+  { key: 'runtime', label: '运行参数' }
+]
+const tab = ref('brand')
 const current = ref({})
 const form = reactive({
   site_name: 'wuhuanjun', icp_no: '粤ICP备2026218807号', footer_text: 'wuhuanjun',
@@ -247,8 +268,14 @@ onMounted(loadCurrent)
 </script>
 
 <style scoped>
+.sc-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 16px; flex: 0 0 auto; }
+.sc-tab { position: relative; padding: 9px 18px; border: 0; background: transparent; color: var(--muted);
+  font-size: var(--font-size-body); font-family: inherit; cursor: pointer; white-space: nowrap; }
+.sc-tab:hover { color: var(--txt); }
+.sc-tab.active { color: var(--brand); font-weight: 600; }
+.sc-tab.active::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; background: var(--brand); border-radius: 2px 2px 0 0; }
+.sc-pane { flex: 0 0 auto; }
 .sc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.sc-span { grid-column: 1 / -1; }
 .sc-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; margin-top: 12px; }
 .sc-switches { display: flex; gap: 24px; align-items: center; margin: 14px 0 12px; }
 .sc-switch { display: inline-flex; align-items: center; gap: 8px; font-size: var(--font-size-body); cursor: pointer; }

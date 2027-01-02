@@ -71,12 +71,12 @@ const username = ref('')
 const shake = ref(false)
 const handoff = ref(false)
 const clock = ref('')
-const decryptedTitle = ref('wuhuanjun')
+const decryptedTitle = ref('Login System')
 const icpNo = ref('')
 
 const CIPHER_CHARS = '01ABCDEF#@$%&*<>?/\\|=+~'
-const TARGET_TITLE = 'wuhuanjun'
-const PROMPT = 'guest@wuhuanjun:~$'
+const TARGET_TITLE = 'Login System'
+const PROMPT = 'guest@Login System:~$'
 
 let titleTimer = null
 let clockTimer = null
@@ -160,7 +160,7 @@ function scrambleTitle() {
 
 function boot() {
   const seq = [
-    ['sys', '[BOOT] wuhuanjun AUTH GATEWAY // SECURE SHELL'],
+    ['sys', '[BOOT] Login System AUTH GATEWAY // SECURE SHELL'],
     ['info', '[SYS] 安全隧道已建立 · PBKDF2-SHA256 凭据派生 · Bearer 会话'],
     ['info', '[SYS] 权限矩阵就绪：菜单级 / 按钮级访问控制']
   ]

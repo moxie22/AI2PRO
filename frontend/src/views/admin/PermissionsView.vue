@@ -1,7 +1,7 @@
 <template>
   <section class="view active" id="view-permissions">
     <div class="view-scroll view-col">
-      <ActionBar back back-label="返回工作台" back-view="overview" title="权限管理" />
+      <ActionBar back back-label="返回角色管理" back-view="roles" title="权限配置" />
 
       <FilterCard title="权限对象">
         <select class="ui-select" v-model="selectedRole" @change="loadRolePerms">

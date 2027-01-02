@@ -99,10 +99,8 @@ PERMISSION_CATALOG = [
                 {"code": "btn:roles:create", "name": "创建角色"},
                 {"code": "btn:roles:edit", "name": "编辑角色"},
                 {"code": "btn:roles:delete", "name": "删除角色"},
-            ]},
-            {"code": "menu:permissions", "name": "权限管理", "buttons": [
-                {"code": "btn:permissions:view", "name": "查看用户权限"},
-                {"code": "btn:permissions:save", "name": "保存权限配置"},
+                {"code": "btn:permissions:view", "name": "查看角色权限"},
+                {"code": "btn:permissions:save", "name": "配置角色权限"},
             ]},
             {"code": "menu:widget-skin", "name": "悬浮球形象", "buttons": [
                 {"code": "btn:widget-skin:save", "name": "保存与发布悬浮球形象"},
@@ -121,7 +119,7 @@ PERMISSION_CATALOG = [
 ALL_PERMS = [m["code"] for mod in PERMISSION_CATALOG for m in mod["menus"]]
 MENU_PERMS = set(ALL_PERMS)
 BUTTON_PERMS = {b["code"] for mod in PERMISSION_CATALOG for m in mod["menus"] for b in m["buttons"]}
-ALL_PERMS = MENU_PERMS | BUTTON_PERMS
+ALL_PERMS = MENU_PERMS | BUTTON_PERMS | {"menu:permissions"}  # 兼容既有角色权限记录
 
 # 视图 -> 菜单权限码
 VIEW_MENU_PERM = {
@@ -137,7 +135,7 @@ VIEW_MENU_PERM = {
     "skills": "menu:skills",
     "users": "menu:users",
     "roles": "menu:roles",
-    "permissions": "menu:permissions",
+    "permissions": "menu:roles",
     "widget-skin": "menu:widget-skin",
     "system-config": "menu:system-config",
     "connectors": "menu:connectors",
@@ -154,12 +152,11 @@ API_PERM_RULES = (
     ("/api/users", "DELETE", ("btn:users:edit",)),
     ("/api/users", "GET", ("menu:users",)),
     ("/api/roles/permissions", "POST", ("btn:permissions:save",)),
-    ("/api/roles", "GET", ("menu:roles", "menu:users", "menu:permissions")),
+    ("/api/roles", "GET", ("menu:roles", "menu:users")),
     ("/api/roles", "POST", ("btn:roles:create",)),
     ("/api/roles", "PUT", ("btn:roles:edit",)),
     ("/api/roles", "DELETE", ("btn:roles:delete",)),
-    ("/api/permissions/catalog", "GET", ("menu:roles", "menu:permissions",
-                                         "btn:permissions:view", "btn:permissions:save")),
+    ("/api/permissions/catalog", "GET", ("menu:roles", "btn:permissions:view", "btn:permissions:save")),
     ("/api/permissions", "GET", ("btn:permissions:view", "btn:permissions:save")),
     ("/api/permissions", "POST", ("btn:permissions:save",)),
     # 悬浮球形象：GET 公开读取，写操作需后台按钮权限

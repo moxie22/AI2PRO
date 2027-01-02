@@ -287,14 +287,12 @@ let ro = null
 function measure() {
   const el = bodyEl.value
   if (!el) return
-  // 用控件整体尺寸分档（body 受 padding 影响会偏小，导致误判为 xs）
-  const host = el.parentElement
-  const w = host ? host.clientWidth : el.clientWidth
-  const h = host ? host.clientHeight : el.clientHeight
-  // 高度优先级更高：控件太扁时内容放不下，一律降档
-  if (h < 64 || w < 85) size.value = 'xs'
-  else if (h < 84 || w < 105) size.value = 'sm'
-  else if (h > 150 && w > 280) size.value = 'lg'
+  // 按内容区实际可用高度分档，避免把 30px 标题栏算进去导致内容溢出、堆叠
+  const w = el.clientWidth
+  const h = el.clientHeight
+  if (h < 52 || w < 80) size.value = 'xs'
+  else if (h < 78 || w < 110) size.value = 'sm'
+  else if (h > 140 && w > 260) size.value = 'lg'
   else size.value = 'md'
 }
 onMounted(() => {
@@ -325,7 +323,7 @@ watch(() => props.pos, () => requestAnimationFrame(measure), { deep: true })
 .dc-del{flex:0 0 auto;margin-left:auto;width:18px;height:18px;padding:0;border:0;border-radius:var(--radius);
   background:transparent;color:var(--color-text-tertiary);font-size:var(--font-size-page);line-height:1;cursor:pointer}
 .dc-del:hover{color:var(--color-danger);background:rgba(227,77,89,.08)}
-.dc-body{flex:1;min-height:0;min-width:0;padding:8px 10px;display:flex;align-items:center;justify-content:center}
+.dc-body{flex:1;min-height:0;min-width:0;padding:8px 10px;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .dc-resize{position:absolute;right:0;bottom:0;width:16px;height:16px;display:flex;align-items:flex-end;justify-content:flex-end;
   padding:2px;color:var(--color-text-tertiary);cursor:nwse-resize;user-select:none;opacity:.55}
 .dc-resize:hover{color:var(--color-primary);opacity:1}
@@ -343,7 +341,7 @@ watch(() => props.pos, () => requestAnimationFrame(measure), { deep: true })
 /* 折线：近 30 天活跃趋势 */
 .c-line{width:100%;height:100%;display:flex;align-items:stretch;justify-content:center}
 .c-line-plot{position:relative;width:100%;height:100%}
-.c-line svg{width:100%;height:100%;overflow:visible}
+.c-line svg{width:100%;height:100%;overflow:hidden}
 .cl-grid line{stroke:var(--color-border-light);stroke-width:1;stroke-dasharray:3 5;opacity:.65}
 .cl-curve{filter:drop-shadow(0 0 5px rgba(45,212,191,.3));animation:cl-in .55s ease-out}
 @keyframes cl-in{from{opacity:.15}to{opacity:1}}
@@ -365,7 +363,7 @@ watch(() => props.pos, () => requestAnimationFrame(measure), { deep: true })
 .cml-item i,.cml-tip i{display:inline-block;width:7px;height:7px;border-radius:50%;flex:none}
 .cml-item b{font-family:var(--font-mono);color:var(--color-text)}
 .cml-plot{position:relative;flex:1;min-height:0;width:100%}
-.cml-plot svg{width:100%;height:100%;overflow:visible}
+.cml-plot svg{width:100%;height:100%;overflow:hidden}
 .cml-tip{flex-direction:column;align-items:flex-start;gap:2px;top:0!important;transform:translateX(-50%)}
 .cml-tip span{display:inline-flex;align-items:center;gap:4px}
 
@@ -415,17 +413,33 @@ watch(() => props.pos, () => requestAnimationFrame(measure), { deep: true })
 .ca-label{font-size:var(--font-size-aux);color:var(--color-text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .ca-cell b{font-family:var(--font-mono);font-size:var(--font-size-page);color:var(--color-text)}
 
-/* 尺寸自适应档位 */
+/* 尺寸自适应档位：小尺寸下收起辅助信息，保证内容不溢出、不遮罩 */
 .sz-xs .cm-val{font-size:var(--font-size-page)}
+.sz-xs .cm-label,.sz-xs .cm-target{display:none}
 .sz-xs .dc-head{height:24px;padding:0 7px}
 .sz-xs .dc-body{padding:4px 6px}
-.sz-xs .cs-orb{height:54px;width:54px}
+.sz-xs .c-status,.sz-sm .c-status{gap:8px}
+.sz-xs .cs-orb{height:48px;width:48px}
 .sz-xs .cs-core b{font-size:var(--font-size-body)}
+.sz-xs .cs-meta{gap:4px}
+.sz-xs .cs-row{font-size:10px}
+.sz-xs .csr-label{width:48px;flex:0 0 48px}
+.sz-xs .ca-cell,.sz-sm .ca-cell{padding:3px 2px;gap:1px}
+.sz-xs .ca-ico{font-size:12px}
+.sz-xs .ca-label{font-size:10px}
 .sz-xs .ca-cell b{font-size:var(--font-size-body)}
 .sz-xs .cb-name{max-width:96px}
 .sz-xs .cb-track{max-width:72px}
+.sz-xs .c-line-date,.sz-sm .c-line-date,.sz-xs .c-line-val,.sz-sm .c-line-val{display:none}
+.sz-xs .cml-legend,.sz-sm .cml-legend{gap:8px;font-size:9px}
+.sz-xs .cr-track,.sz-xs .cr-seg{stroke-width:7}
+.sz-xs .cr-center{font-size:var(--font-size-body)}
+.sz-xs .c-bar{gap:3px}
+.sz-xs .cb-row{font-size:10px}
+.sz-xs .cb-track{height:4px}
 .sz-sm .cm-val{font-size:var(--font-size-metric-sm)}
-.sz-sm .cs-orb{height:64px;width:64px}
+.sz-sm .cs-orb{height:56px;width:56px}
+.sz-sm .dc-body{padding:6px 8px}
 .sz-lg .cm-val{font-size:var(--font-size-metric)}
 .sz-lg .ca-cell b{font-size:var(--font-size-metric-sm)}
 </style>

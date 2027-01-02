@@ -50,7 +50,7 @@
       <component :is="activeComponent" v-if="visibleModules > 0" />
       <div v-else class="ui-empty-card ui-empty-page">
         <h3 class="ui-empty-title">当前账号未分配任何菜单权限</h3>
-        <p class="ui-muted">请联系管理员在「系统管理 → 权限管理」中勾选授权后重新登录。</p>
+        <p class="ui-muted">请联系管理员在「系统管理 → 角色管理」中配置权限后重新登录。</p>
         <button class="ui-btn ui-btn-primary" @click="doLogout">切换账号</button>
       </div>
     </main>
@@ -91,9 +91,9 @@ const allModules = [
   { key: 'service', label: '客服中心', icon: '<svg viewBox="0 0 24 24"><path d="M4 5h16v12H8l-4 4V5z"/><path d="M8 10h8M8 13h5"/></svg>', items: [{ view: 'service', title: '客服配置' }, { view: 'conversations', title: '对话管理' }] },
   { key: 'product', label: '商品中心', icon: '<svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/></svg>', items: [{ view: 'products', title: '商品库' }, { view: 'category-standards', title: '品类标准' }, { view: 'governance', title: '商品治理' }] },
   { key: 'orchestration', label: '编排中心', icon: '<svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5M3 16l9 5 9-5"/></svg>', items: [{ view: 'kb', title: '知识库' }, { view: 'tools', title: '工具中心' }, { view: 'skills', title: '技能中心' }, { view: 'agents', title: '智能体管理' }] },
-  { key: 'system', label: '系统管理', icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/><path d="M19 4h2v3M3 17h2"/></svg>', items: [{ view: 'system-config', title: '系统配置' }, { view: 'users', title: '用户管理' }, { view: 'roles', title: '角色管理' }, { view: 'permissions', title: '权限管理' }, { view: 'widget-skin', title: '悬浮球形象' }, { view: 'connectors', title: '连接器' }] }
+  { key: 'system', label: '系统管理', icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/><path d="M19 4h2v3M3 17h2"/></svg>', items: [{ view: 'system-config', title: '系统配置' }, { view: 'users', title: '用户管理' }, { view: 'roles', title: '角色管理' }, { view: 'widget-skin', title: '悬浮球形象' }, { view: 'connectors', title: '连接器' }] }
 ]
-const VIEW_PERM = { overview: 'menu:overview', service: 'menu:service', conversations: 'menu:conversations', products: 'menu:products', 'category-standards': 'menu:category-standards', governance: 'menu:governance', kb: 'menu:kb', tools: 'menu:tools', skills: 'menu:skills', agents: 'menu:agents', 'system-config': 'menu:system-config', users: 'menu:users', roles: 'menu:roles', permissions: 'menu:permissions', 'widget-skin': 'menu:widget-skin', connectors: 'menu:connectors' }
+const VIEW_PERM = { overview: 'menu:overview', service: 'menu:service', conversations: 'menu:conversations', products: 'menu:products', 'category-standards': 'menu:category-standards', governance: 'menu:governance', kb: 'menu:kb', tools: 'menu:tools', skills: 'menu:skills', agents: 'menu:agents', 'system-config': 'menu:system-config', users: 'menu:users', roles: 'menu:roles', permissions: 'menu:roles', 'widget-skin': 'menu:widget-skin', connectors: 'menu:connectors' }
 const modules = computed(() => allModules.map(m => Object.assign({}, m, {
   items: m.items.filter(it => can(VIEW_PERM[it.view]))
 })).filter(m => m.items.length))

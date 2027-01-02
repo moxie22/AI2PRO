@@ -495,14 +495,17 @@ function fitGlobal() {
   const xs = draft.nodes.map(n => Number(n.x) || 0)
   const ys = draft.nodes.map(n => Number(n.y) || 0)
   const minX = Math.min(...xs), minY = Math.min(...ys)
-  const contentW = Math.max(1, Math.max(...xs) + NODE_W - minX)
+  const maxX = Math.max(...xs)
+  const contentW = Math.max(1, maxX + NODE_W - minX)
   const contentH = Math.max(1, Math.max(...ys) + NODE_H - minY)
   // 以实际挂载的属性浮层为准，避免进入全局编辑时 Vue 尚未渲染面板导致按全宽适配
   const hasPanel = !!document.querySelector('#skillGlobalNodePanel')
   const reserve = (hasPanel && wrapEl.value.clientWidth > 900) ? 316 : 48
   const availW = Math.max(240, wrapEl.value.clientWidth - reserve)
   const availH = Math.max(200, wrapEl.value.clientHeight - 40)
-  zoom.value = Math.max(0.35, Math.min(1.25, availW / contentW, availH / contentH))
+  // 按画布绝对右边界（含 minX 偏移）约束缩放，保证 scrollLeft=0 时也不越过属性浮层
+  const fitW = availW - 16
+  zoom.value = Math.max(0.35, Math.min(1.25, fitW / Math.max(1, maxX + NODE_W), availH / contentH))
   nextTick(() => {
     const el = wrapEl.value
     if (!el) return

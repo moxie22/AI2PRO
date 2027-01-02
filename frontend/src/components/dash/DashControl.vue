@@ -290,7 +290,8 @@ function measure() {
   // 按内容区实际可用高度分档，避免把 30px 标题栏算进去导致内容溢出、堆叠
   const w = el.clientWidth
   const h = el.clientHeight
-  if (h < 52 || w < 80) size.value = 'xs'
+  if (h < 32) size.value = 'xxs'
+  else if (h < 52 || w < 80) size.value = 'xs'
   else if (h < 78 || w < 110) size.value = 'sm'
   else if (h > 140 && w > 260) size.value = 'lg'
   else size.value = 'md'
@@ -419,15 +420,16 @@ watch(() => props.pos, () => requestAnimationFrame(measure), { deep: true })
 .sz-xs .dc-head{height:22px;padding:0 6px}
 .sz-xs .dc-body{padding:2px 5px}
 .sz-xs .c-status,.sz-sm .c-status{gap:8px}
-.sz-xs .cs-orb{height:44px;width:44px}
-.sz-xs .cs-core b{font-size:var(--font-size-body)}
-.sz-xs .cs-meta{gap:2px}
-.sz-xs .cs-row{font-size:10px;line-height:1.3}
-.sz-xs .csr-label{width:48px;flex:0 0 48px}
-.sz-xs .ca-cell,.sz-sm .ca-cell{padding:2px 2px;gap:1px}
-.sz-xs .ca-ico{font-size:11px;line-height:1.1}
-.sz-xs .ca-label{font-size:10px;line-height:1.2}
-.sz-xs .ca-cell b{font-size:12px;line-height:1.1}
+.sz-xs .cs-orb{height:32px;width:32px}
+.sz-xs .cs-core b{font-size:11px}
+.sz-xs .cs-core span{display:none}
+.sz-xs .cs-meta{gap:0}
+.sz-xs .cs-row{font-size:9px;line-height:1.15}
+.sz-xs .csr-label{width:44px;flex:0 0 44px}
+.sz-xs .ca-cell,.sz-sm .ca-cell{padding:2px 2px;gap:0}
+.sz-xs .ca-ico{display:none}
+.sz-xs .ca-label{font-size:9px;line-height:1.15}
+.sz-xs .ca-cell b{font-size:11px;line-height:1.15}
 .sz-xs .cb-name{max-width:96px}
 .sz-xs .cb-track{max-width:72px}
 .sz-xs .c-line-date,.sz-sm .c-line-date,.sz-xs .c-line-val,.sz-sm .c-line-val{display:none}
@@ -442,4 +444,19 @@ watch(() => props.pos, () => requestAnimationFrame(measure), { deep: true })
 .sz-sm .dc-body{padding:6px 8px}
 .sz-lg .cm-val{font-size:var(--font-size-metric)}
 .sz-lg .ca-cell b{font-size:var(--font-size-metric-sm)}
+/* 极小高度：指标卡改标题左、数值右的单行表达 */
+.sz-xxs.t-metric{flex-direction:row;align-items:center}
+.sz-xxs.t-metric .dc-head{height:100%;flex:1 1 auto;min-width:0;border-bottom:0}
+.sz-xxs.t-metric .dc-title{font-size:10px;color:var(--color-text-secondary)}
+.sz-xxs.t-metric .dc-body{flex:0 0 auto;padding:0 8px;justify-content:flex-end}
+.sz-xxs.t-metric .cm-val{font-size:14px}
+.sz-xxs .dc-head{height:20px;padding:0 6px}
+.sz-xxs .dc-body{padding:1px 4px}
+.sz-xxs .cs-orb{height:26px;width:26px}
+.sz-xxs .cs-core b{font-size:10px}
+.sz-xxs .cs-row{font-size:9px;line-height:1.1}
+.sz-xxs .ca-cell{padding:0 2px;gap:0}
+.sz-xxs .ca-label{font-size:9px;line-height:1.1}
+.sz-xxs .ca-cell b{font-size:10px;line-height:1.1}
+.sz-xxs .cr-center{font-size:11px}
 </style>

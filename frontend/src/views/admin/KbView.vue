@@ -10,7 +10,7 @@
           <div class="wiki-search">
             <input id="kbWikiQuery" type="text" class="ui-input" v-model="query"
               placeholder="搜索知识库任意文档" @keydown.enter="doSearch">
-            <button id="kbWikiSearchBtn" class="ui-btn ui-btn-primary" @click="doSearch">搜索</button>
+            <button id="kbWikiSearchBtn" class="ui-btn ui-btn-other" @click="doSearch">搜索</button>
           </div>
           <button id="kbWikiHome" class="wiki-home" :class="{ active: mode === 'home' }" @click="showHome">
             <span class="wiki-home-ico">⌂</span>主页

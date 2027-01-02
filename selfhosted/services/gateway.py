@@ -47,6 +47,7 @@ RATE_LIMITS = (
     ("/api/auth/login", "POST", 30, 60),
     ("/api/site-config", "POST", 10, 60),
     ("/api/chat/file/upload", "POST", 20, 60),
+    ("/api/kb/wiki/upload", "POST", 12, 60),
     ("/api/chat", "POST", 60, 60),
     ("/api/go", None, 120, 60),
     ("/api/video/extract", "POST", 12, 60),

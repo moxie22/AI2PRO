@@ -15,7 +15,7 @@ import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { mountWidget } from '../widget'
 
 const muted = ref(true)
-const heroPoster = ref('/hero-poster.jpg')
+const heroPoster = ref('')
 const heroVideo = ref('/hero.mp4')
 const heroAutoplay = ref(true)
 const heroDeferLoad = ref(true)
@@ -64,7 +64,9 @@ onMounted(async () => {
     if (cfg && cfg.hero_defer_load !== undefined) heroDeferLoad.value = !!cfg.hero_defer_load
     icpNo.value = (cfg && cfg.icp_no) || ''
     footerText.value = (cfg && cfg.footer_text) || ''
-  } catch (e) {}
+  } catch (e) {
+    heroPoster.value = '/hero-poster.jpg'
+  }
   if (!heroDeferLoad.value) startHeroVideo()
   else scheduleHeroVideo()
 })

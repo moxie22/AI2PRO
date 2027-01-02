@@ -251,12 +251,14 @@ def _wiki_post(handler, path, body):
     if path == "/api/kb/wiki/upload":
         """单请求完成落盘与知识库登记，避免两步中断造成文件已保存但列表不可见。"""
         lib_id = str(body.get("library_id") or "").strip()
-        name = str(body.get("original_name") or "").strip()
+        name = str(body.get("original_name") or "").strip()[:200]
         data_b64 = str(body.get("data") or "")
         title = str(body.get("title") or "").strip()[:200] or Path(name).stem[:200]
         replace_id = str(body.get("replace_doc_id") or "").strip()
         if not name or not data_b64:
             return 400, {"error": "请选择要上传的文件"}
+        if len(data_b64) > 40 * 1024 * 1024:
+            return 413, {"error": "单个文档不能超过 30MB"}
         with _LOCK:
             check_data = _load()
             if not any(x.get("id") == lib_id for x in check_data["libraries"]):

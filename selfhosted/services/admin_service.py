@@ -12,6 +12,7 @@ import urllib.request
 import urllib.error
 from urllib.parse import urlparse
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 
 from common import (
     ServiceHandler, SERVICE_PORTS, SERVICE_BIND, CONFIG_FILE, KB_FILE,
@@ -171,10 +172,27 @@ def validate_config(data):
     return cfg
 
 
+_STATUS_HEAVY_CACHE = {"key": None, "ts": 0.0, "kb": [], "ontology": 0}
+
+
+def _status_heavy():
+    """缓存驾驶舱快照中的重开销读取（知识库全量加载与本体计数），文件变更立即失效，最长 5 秒。"""
+    key = (CONFIG_FILE.stat().st_mtime_ns if CONFIG_FILE.exists() else 0,
+           Path(KB_FILE).stat().st_mtime_ns if Path(KB_FILE).exists() else 0)
+    now = time.monotonic()
+    cached = _STATUS_HEAVY_CACHE
+    if cached["key"] == key and now - cached["ts"] < 5:
+        return cached["kb"], cached["ontology"]
+    kb_items = rag.load(KB_FILE)
+    ontology_count = ontology_tool.count()
+    cached.update({"key": key, "ts": now, "kb": kb_items, "ontology": ontology_count})
+    return kb_items, ontology_count
+
+
 def build_status():
     """给驾驶舱总览用的运行快照，全部只读，不需要口令。"""
     cfg = load_config()
-    kb_items = rag.load(KB_FILE)
+    kb_items, ontology_count = _status_heavy()
     checks = {
         "客服名称": bool(str(cfg.get("bot_name", "")).strip()),
         "欢迎语": bool(str(cfg.get("welcome", "")).strip()),
@@ -193,7 +211,6 @@ def build_status():
     if CONFIG_FILE.exists():
         updated = datetime.datetime.fromtimestamp(
             CONFIG_FILE.stat().st_mtime).strftime("%Y-%m-%d %H:%M:%S")
-    ontology_count = ontology_tool.count()
     status = {
         "ok": True,
         "now": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
